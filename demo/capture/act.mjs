@@ -554,6 +554,8 @@ export function createActions(ctx) {
       // Jobs "Interrupted when Toolbox quit" are left by an earlier capture app the harness stopped (background
       // indexing, mostly); they'd show as "N failed" in every clip's footer. They're the harness's doing, not the
       // scene's, so remove them from the history (untimed).
+      // A scene with keepHistory (it records nothing) leaves the job history exactly as it is.
+      if (scene.keepHistory) return;
       try {
         const jobs = (await t.svc("toolbox/api.JobsService", "List", { moduleId: "", statuses: ["failed"], limit: 200, pipelineRunId: "" })) ?? [];
         for (const j of jobs) if (j.errorCode === "interrupted") await t.svc("toolbox/api.JobsService", "Remove", j.id);

@@ -54,7 +54,7 @@ export async function loadScenes(dir = path.join(HERE, "scenes")) {
 }
 
 export function selectScenes(scenes, only) {
-  if (!only) return scenes;
+  if (!only) return scenes.filter((s) => !s.onlyWhenAsked); // e.g. 98, which renders a 25-minute film
   const want = new Set(only.map((s) => (/^\d+$/.test(s) ? String(Number(s)) : s.toLowerCase())));
   return scenes.filter((s) => want.has(String(s.number)) || want.has(s.id.toLowerCase()));
 }
@@ -232,9 +232,11 @@ async function main() {
   } finally {
     cleanup();
   }
-  if (results.length) {
-    const entries = buildEntries(results);
-    writeShotlist(outDir, entries, results.map((r) => r.scene.id));
+  // Setup scenes (rough cut, demo video) film nothing: they never rewrite the shot list.
+  const filmed = results.filter((r) => r.scene.kind !== "setup");
+  if (filmed.length) {
+    const entries = buildEntries(filmed);
+    writeShotlist(outDir, entries, filmed.map((r) => r.scene.id));
     console.log(`Shot list: ${path.join(outDir, "shotlist.md")}`);
   }
   console.log(failures.length ? `${failures.length} scene(s) failed.` : "Done.");
