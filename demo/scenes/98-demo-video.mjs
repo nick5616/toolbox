@@ -9,14 +9,19 @@
 //   narration      the shot list's voice-over lines, spoken by Text to Speech (voice am_michael) from one script,
 //                  <library>/Extras/<name> narration.md, one heading per sentence -> one file per sentence in Speech/
 //   subtitles      the editor's own captions, timed to the narration (boxed, at the bottom)
-//   cold open      12 quick shots (B-roll, showcase renders, Color Grader) cut on the loud part of a song
-//   title          "Toolbox" over the live Visualizer
+//   cold open      12 quick shots (B-roll, showcase renders, Color Grader) on one song; the shots that show a
+//                  song playing show the part that is heard
+//   title          "Toolbox" over the live Visualizer, the same song running on
 //   chapters       a title card per chapter (B-roll or a still with a slow zoom, a shade, title and subtitle), then
 //                  the chapter's A-roll with its 1.2 s handles trimmed and 0.4 s crossfades
-//   showcase       after Music: every Visualizer preset render, 3.5 s each, with its own sound
-//   outro          "Toolbox" again, then a fade to black
-//   music          a playlist under everything except the showcase, levelled per song, crossfaded between
-//                  songs, and ducked under the narration with gain keys
+//   showcase       after Music: the Visualizer preset renders grouped by song, each group's presets cutting through
+//                  its 12 s render window in order while the song plays on
+//   outro          "Toolbox" again over the live Visualizer
+//   music          wherever the footage plays a song (the Visualizer, the editors, the stems), the music is that
+//                  song at that moment (SYNC, read off the players' clocks); songs run on past their footage and
+//                  start early before it, meeting in crossfades, and a playlist fills the rest. Every song is
+//                  levelled to −18 LUFS and ducked under the narration with gain keys. Songs dropped into
+//                  <library>/Demo Music/ join the playlist.
 // A-roll that no chapter names (scenes filmed later) goes into a last "And more" chapter.
 //
 // Dev knobs: DEMO_VIDEO_STILLS="12,40,95" renders those seconds as PNGs instead of the film;
@@ -26,6 +31,7 @@ import { spawnSync } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import { locate, loudness } from "../capture/audiomatch.mjs";
 import { findFfmpeg } from "../capture/record.mjs";
 
 const BASE_NAME = process.env.DEMO_VIDEO_NAME || "Toolbox demo video";
@@ -37,7 +43,6 @@ const HANDLE_MS = 1200; // each A-roll clip opens and ends on a 1.5 s still hand
 const XFADE_MS = 400;
 const CARD_MS = 4500;
 const CARD_XFADE_MS = 600;
-const SHOWCASE_EACH_MS = 3500;
 // A card's background is darkened to ~40 % with the Exposure effect (−1.3 stops).
 const DIM_FX = JSON.stringify([{ id: "dim", type: "exposure", enabled: true, params: { amount: -1, stops: 1.3 } }]);
 const VO_GAP_MS = 450; // silence between two narration sentences
@@ -69,34 +74,75 @@ const CHAPTERS = [
 ];
 const MORE = { id: "more", title: "And more", sub: "", bg: { broll: "B-roll/Library scroll.mp4", at: 30 }, scenes: [] };
 
-// The cold open: [footage file, second to start at, transition into it].
+// ---- music
+// The songs by key: their roles (several = stems played together). Each is levelled to TARGET_LUFS from its measured
+// loudness. Audio files in <library>/Demo Music/ join the playlist too (keys x0, x1, …).
+const SONGS = {
+  main: { roles: ["song.main"], name: "Do I Wanna Know" },
+  alt: { roles: ["song.alt"], name: "dazies" },
+  tickle: { roles: ["song.short.tickle"], name: "tickle hehe" },
+  intense: { roles: ["song.short.intense"], name: "Mind Heist" },
+  misery: { roles: ["stems.mix"], name: "Misery Business" },
+  lovefield: { roles: ["stems.underscores.vocals", "stems.underscores.drums", "stems.underscores.bass", "stems.underscores.other"], name: "Lovefield", stems: true },
+};
+const TARGET_LUFS = -18;
+const MUSIC_DIR = "Demo Music";
+const AUDIO_EXT = /\.(mp3|wav|flac|m4a|aac|ogg|opus)$/i;
+// Between the synced parts the playlist plays (song key, start second). Songs from Demo Music come first.
+const FILL = [
+  { key: "alt", at: 0 },
+  { key: "lovefield", at: 0 },
+  { key: "misery", at: 0 },
+  { key: "alt", at: 72 },
+  { key: "main", at: 99 },
+  { key: "tickle", at: 0 },
+];
+const MUSIC_XFADE_MS = 2500;
+const CUT_XFADE_MS = 200; // two songs that change on a picture cut
+const PREROLL_MAX_MS = 30000; // how early a synced song may start before its footage
+
+// Footage that plays a song on screen, read off the player's clock in each file (re-read it after re-filming):
+// [from s, to s, song key, offset s]; while it plays, the song is at (footage second + offset).
+const SYNC = {
+  "B-roll/Visualizer live.mp4": [[0, 37.6, "main", 79.4]],
+  "A-roll/52 Designer and saved presets.mp4": [[2.46, 59.7, "main", -2.46]],
+  "A-roll/07 Lyric Video.mp4": [[15.2, 21.2, "main", 14.137], [22.2, 40, "main", 7.8]],
+  "A-roll/08 Edit Studio.mp4": [[31.62, 36.9, "tickle", -31.62]],
+  "B-roll/Editor timeline.mp4": [[3.35, 18.2, "tickle", -3.35]],
+  "B-roll/Stems waveforms.mp4": [[3.33, 11.5, "misery", -3.333], [11.97, 19.7, "misery", -11.967]],
+};
+
+// The Visualizer showcase renders (scene 66): five presets per song, each a 12 s render of the same part of its
+// song (found by matching the render's sound near `approx`). They play in order, each a slice of that part, so
+// the song runs on under them.
+const SHOWCASE = [
+  { song: "main", approx: 59.88, presets: ["Golden Hour", "Neon Highway", "Nebula", "Synthwave", "Spectrum Classic"] },
+  { song: "alt", approx: 94.33, presets: ["Radial Pulse", "Silk Waves", "Warp Drive", "Kaleido Bloom", "Ink & Water"] },
+  { song: "tickle", approx: 29.84, presets: ["Particle Storm", "Aurora Curtains", "Tunnel Run", "Night Terrain", "Oscilloscope Lab"] },
+  { song: "intense", approx: 38.22, presets: ["Vortex", "Lyric Stage", "Mood Field", "Clean Captions", "Frame Pulse"] },
+];
+const SHOWCASE_SPAN_MS = 11800; // of each 12 s render window
+const SHOWCASE_MAX_MS = 6000; // one preset alone on a song gets at most this
+
+// The cold open plays COLD_SONG from `at` s; shots with a null second show the moment the song is at.
+// [footage file, second to start at | null, transition into it].
+const COLD_SONG = { song: "main", at: 61.2 };
 const COLD_OPEN = [
+  ["Showcase/Visualizer/Golden Hour.mp4", null, "flash"],
   ["B-roll/Bonkers montage.mp4", 2, "flash"],
-  ["B-roll/Visualizer live.mp4", 12, "whip"],
-  ["Showcase/Visualizer/Nebula.mp4", 5, "zoom"],
+  ["Showcase/Visualizer/Nebula.mp4", null, "zoom"],
   ["B-roll/Paint timelapse.mp4", 12, "whip"],
-  ["B-roll/Bonkers montage.mp4", 9, "flash"],
-  ["Showcase/Visualizer/Synthwave.mp4", 4, "zoom"],
+  ["Showcase/Visualizer/Synthwave.mp4", null, "zoom"],
   ["A-roll/46 Color Grader.mp4", 33, "whip"],
-  ["B-roll/Editor timeline.mp4", 6, "flash"],
-  ["Showcase/Visualizer/Kaleido Bloom.mp4", 4, "zoom"],
-  ["B-roll/Bonkers montage.mp4", 16, "whip"],
-  ["Showcase/Visualizer/Warp Drive.mp4", 6, "flash"],
-  ["B-roll/Visualizer live.mp4", 26, "zoom"],
+  ["B-roll/Bonkers montage.mp4", 9, "flash"],
+  ["B-roll/Library scroll.mp4", 10, "whip"],
+  ["B-roll/Bonkers montage.mp4", 16, "zoom"],
+  ["B-roll/Paint timelapse.mp4", 4, "whip"],
+  ["B-roll/Pipeline running.mp4", 6, "flash"],
+  ["B-roll/Visualizer live.mp4", null, "zoom"],
 ];
 const COLD_SHOT_MS = 1750;
-
-// The music, levelled to roughly −18 LUFS (integrated loudness measured per song): role(s), start second, gain dB.
-const OPENER = { roles: ["song.short.tickle"], at: 61.5, gainDb: -8 }; // the song's loud ending, for the cold open
-const PLAYLIST = [
-  { roles: ["song.main"], at: 0, gainDb: -8 },
-  { roles: ["song.alt"], at: 0, gainDb: -11 },
-  { roles: ["stems.underscores.vocals", "stems.underscores.drums", "stems.underscores.bass", "stems.underscores.other"], at: 0, gainDb: -8 },
-  { roles: ["stems.mix"], at: 0, gainDb: -10 },
-  { roles: ["song.main"], at: 99, gainDb: -9 },
-  { roles: ["song.alt"], at: 72, gainDb: -12 },
-];
-const MUSIC_XFADE_MS = 3000;
+const VIZ_LIVE = "B-roll/Visualizer live.mp4";
 
 const clipBase = {
   color: "", inMs: 0, speed: "", slow: "blend", volume: 1, fit: "fill", fitColor: "#000000", flipX: false, blend: "normal",
@@ -247,6 +293,129 @@ export function joinNarration(placed, out) {
   }
 }
 
+/**
+ * The footage ms at which `rel` plays song `key` at `songMs` and keeps playing for `len` ms (from the sync table),
+ * or null.
+ */
+export function syncIn(sync, rel, key, songMs, len) {
+  for (const [from, to, k, off] of sync[rel] ?? []) {
+    const t = songMs - off * 1000;
+    if (k === key && t >= from * 1000 && t + len <= to * 1000) return Math.round(t);
+  }
+  return null;
+}
+
+/** The synced moments of placed video clips ({rel, start, end, inMs}): {key, start, end, songAt} in timeline ms. */
+export function syncAnchors(sync, placed) {
+  const out = [];
+  for (const p of placed) {
+    for (const [from, to, key, off] of sync[p.rel] ?? []) {
+      const a = Math.max(p.inMs, from * 1000);
+      const b = Math.min(p.inMs + (p.end - p.start), to * 1000);
+      if (b - a < 300) continue;
+      out.push({ key, start: Math.round(p.start + a - p.inMs), end: Math.round(p.start + b - p.inMs), songAt: Math.round(a + off * 1000) });
+    }
+  }
+  return out.sort((x, y) => x.start - y.start);
+}
+
+/**
+ * The music bed: every synced moment (`anchors`) plays its song at the part the footage shows. A song keeps playing
+ * past its footage and starts early before it; two songs meet in one crossfade where they can, and the playlist
+ * (`fill`: {key, at}) plays where they can't. Returns segments {key, start, end, songAt, fadeIn, fadeOut} (ms).
+ */
+export function musicBed(anchors, end, lenOf, fill, { xfade = MUSIC_XFADE_MS, cut = CUT_XFADE_MS, preroll = PREROLL_MAX_MS, minFill = 8000, tail = 4000 } = {}) {
+  // one run per stretch of a song that plays continuously
+  const runs = [];
+  for (const a0 of anchors) {
+    const last = runs[runs.length - 1];
+    let a = { ...a0 };
+    if (last && a.start < last.end) {
+      const cutBy = last.end - a.start;
+      a = { ...a, start: last.end, songAt: a.songAt + cutBy };
+      if (a.end <= a.start) continue;
+    }
+    if (last && last.key === a.key && Math.abs(a.songAt - last.songAt - (a.start - last.start)) < 150) {
+      last.end = Math.max(last.end, a.end);
+      continue;
+    }
+    runs.push({ ...a, fadeIn: xfade, fadeOut: xfade });
+  }
+  const segs = [];
+  const avail = (s) => lenOf(s.key) - (s.songAt + (s.end - s.start)); // ms of the song left after s.end
+  let fi = 0;
+  const nextFill = (avoid) => {
+    for (let k = 0; k < fill.length; k++) {
+      const f = fill[fi++ % fill.length];
+      if (!avoid.includes(f.key) && lenOf(f.key) - f.at * 1000 > minFill) return f;
+    }
+    return null;
+  };
+  // the playlist over [f0, f1]; its first song fades in from f0, its last one runs to f1
+  const fillGap = (f0, f1, avoid) => {
+    let cur = f0;
+    let last = null;
+    while (f1 - cur > xfade) {
+      if (last && f1 - cur < minFill + xfade && avail(last) >= f1 - last.end) {
+        last.end = f1;
+        return;
+      }
+      const f = nextFill([...avoid, last?.key]);
+      if (!f) return;
+      const len = Math.min(lenOf(f.key) - f.at * 1000, f1 - cur);
+      last = { key: f.key, start: Math.round(cur), end: Math.round(cur + len), songAt: Math.round(f.at * 1000), fadeIn: xfade, fadeOut: xfade, fill: true };
+      segs.push(last);
+      cur = last.end - xfade;
+    }
+  };
+  let P = null;
+  for (let i = 0; i <= runs.length; i++) {
+    const N = runs[i] ?? null;
+    const a = P ? P.end : 0;
+    const b = N ? N.start : end;
+    if (!N) {
+      // after the last synced moment: the song plays on, then the playlist, to the end
+      if (P) {
+        P.end += Math.max(0, Math.min(avail(P), b - a));
+        if (P.end >= end - 50) P.fadeOut = tail;
+        else fillGap(P.end - xfade, end, [P.key]);
+      } else fillGap(0, end, []);
+      break;
+    }
+    if (!P) {
+      const pre = Math.min(N.songAt, b - a, preroll);
+      N.start -= pre;
+      N.songAt -= pre;
+      N.fadeIn = Math.max(30, Math.min(xfade, pre));
+      if (N.start > 0) fillGap(0, N.start + xfade, [N.key]);
+    } else {
+      const xf = b - a < 1000 ? cut : xfade;
+      const lo = b - N.songAt - xf / 2; // N can't start before its song does
+      const hi = a + avail(P) - xf / 2; // P can't run past its song's end
+      if (lo <= hi) {
+        const x = Math.max(lo, Math.min(hi, (a + b) / 2));
+        P.end = Math.round(x + xf / 2);
+        P.fadeOut = xf;
+        const start = Math.round(Math.max(b - N.songAt, x - xf / 2));
+        N.songAt -= N.start - start;
+        N.start = start;
+        N.fadeIn = Math.max(30, P.end - start);
+      } else {
+        P.end = Math.round(a + avail(P));
+        P.fadeOut = xfade;
+        const pre = Math.min(N.songAt, preroll, b - a);
+        N.start = Math.round(b - pre);
+        N.songAt -= pre;
+        N.fadeIn = Math.max(30, Math.min(xfade, pre));
+        fillGap(P.end - xfade, N.start + xfade, [P.key, N.key]);
+      }
+    }
+    segs.push(N);
+    P = N;
+  }
+  return segs.sort((x, y) => x.start - y.start);
+}
+
 export default {
   id: "demo-video",
   title: "Toolbox demo video",
@@ -254,7 +423,7 @@ export default {
   kind: "setup",
   keepHistory: true,
   onlyWhenAsked: true,
-  roles: ["song.main", "song.alt", "song.short.tickle", "stems.mix", "stems.underscores"],
+  roles: ["song.main", "song.alt", "song.short.tickle", "song.short.intense", "stems.mix", "stems.underscores"],
   async run(t) {
     const svc = (m, ...a) => t.svc(SVC, m, ...a);
     const footDir = process.env.DEMO_FOOTAGE ? path.resolve(process.env.DEMO_FOOTAGE) : t.outDir;
@@ -264,9 +433,6 @@ export default {
     const list = JSON.parse(fs.readFileSync(listFile, "utf8"));
     const aroll = list.filter((e) => e.kind === "a-roll" && e.duration > 0 && fs.existsSync(foot(e.file)));
     const arollById = new Map(aroll.map((e) => [e.scene, e]));
-    const showcase = list
-      .filter((e) => e.file.startsWith("Showcase/Visualizer/") && fs.existsSync(foot(e.file)))
-      .sort((a, b) => a.file.localeCompare(b.file));
     const probe = async (files) => {
       const info = (await svc("Probe", files)) ?? [];
       return new Map(files.map((f, i) => [f, info[i]?.durationMs ?? 0]));
@@ -278,6 +444,42 @@ export default {
     for (let i = 2; existing.has(name); i++) name = `${BASE_NAME} ${i}`;
     const library = path.dirname(t.role("song.main"));
 
+    // ---- the songs: files, lengths and levels (Demo Music adds to the playlist)
+    const songs = {};
+    for (const [key, s] of Object.entries(SONGS)) songs[key] = { ...s, files: s.roles.map((r) => t.role(r)) };
+    const fill = [...FILL];
+    const musicDir = path.join(library, MUSIC_DIR);
+    if (fs.existsSync(musicDir)) {
+      const extra = fs.readdirSync(musicDir).filter((f) => AUDIO_EXT.test(f)).sort();
+      extra.forEach((f, i) => {
+        songs[`x${i}`] = { name: path.parse(f).name, files: [path.join(musicDir, f)] };
+      });
+      fill.unshift(...extra.map((_, i) => ({ key: `x${i}`, at: 0 })));
+    }
+    const songLen = await probe([...new Set(Object.values(songs).map((s) => s.files[0]))]);
+    for (const s of Object.values(songs)) {
+      s.lenMs = songLen.get(s.files[0]) ?? 0;
+      const lufs = loudness(s.files);
+      s.gainDb = lufs == null ? -10 : Math.max(-30, Math.min(6, Math.round((TARGET_LUFS - lufs) * 2) / 2));
+      console.log(`  song ${s.name}: ${(s.lenMs / 1000).toFixed(1)} s, ${lufs} LUFS -> ${s.gainDb} dB`);
+    }
+
+    // ---- the showcase renders, grouped by song; each group's render window is found by its sound
+    const sync = { ...SYNC };
+    const showcase = [];
+    for (const g of SHOWCASE) {
+      const files = g.presets.map((p) => `Showcase/Visualizer/${p}.mp4`).filter((rel) => fs.existsSync(foot(rel)));
+      if (!files.length || !songs[g.song]) continue;
+      for (const rel of files) {
+        const at = locate(foot(rel), songs[g.song].files[0], g.approx);
+        const sec = at.score > 0.8 ? at.sec : g.approx;
+        if (at.score <= 0.8) console.log(`  note: ${rel} doesn't match ${songs[g.song].name} near ${g.approx} s (${at.score.toFixed(2)}); using ${g.approx} s`);
+        sync[rel] = [[0, 12, g.song, sec]];
+      }
+      showcase.push({ ...g, files });
+    }
+    const showcaseCount = showcase.reduce((s, g) => s + g.files.length, 0);
+
     // ---- narration first: the edit is laid out around how long each line takes to say.
     // layout() runs twice: once to collect the lines (no lengths yet), then for real with the spoken lengths.
     const spoken = (x) => SPOKEN.reduce((y, [re, to]) => y.replace(re, to), x);
@@ -286,7 +488,7 @@ export default {
     const chapters = [...CHAPTERS, ...(more.scenes.length ? [more] : [])];
 
     function layout(voLens) {
-      const L = { V1: [], V3: [], V4: [], A: { vo: [], a1: [], a2: [], s1: [], s2: [], s3: [], s4: [] }, custom: [], sources: new Set(), slots: [], gaps: [] };
+      const L = { V1: [], V3: [], V4: [], A: { vo: [], a1: [], a2: [], a3: [], s1: [], s2: [], s3: [], s4: [] }, custom: [], sources: new Set(), slots: [], placed: [] };
       let n = 0;
       const id = (p) => `${p}${String(n++).padStart(4, "0")}`;
       L.id = id;
@@ -297,6 +499,7 @@ export default {
       const video = (rel, start, len, inMs, o = {}) => {
         const p = foot(rel);
         L.sources.add(p);
+        L.placed.push({ rel, start, end: start + len, inMs });
         return { ...clipBase, id: id("v"), kind: "video", path: p, startMs: start, endMs: start + len, inMs, volume: 0, ...o };
       };
       // The time the next slot's lines need (0 on the first pass).
@@ -308,9 +511,18 @@ export default {
 
       let at = 0;
       marker(0, "Cold open");
-      for (const [i, [rel, sec, kind]] of COLD_OPEN.entries()) {
+      // the song the cold open plays, in ms, at timeline ms `ms` (it runs on into the title)
+      const coldSong = (ms) => Math.round(COLD_SONG.at * 1000 + ms);
+      let first = true;
+      for (const [rel, sec, kind] of COLD_OPEN) {
         if (!fs.existsSync(foot(rel))) continue;
-        L.V1.push(video(rel, at, COLD_SHOT_MS, Math.round(sec * 1000), { in: i === 0 ? transition("crossfade", 500) : transition(kind, 250) }));
+        const inMs = sec == null ? syncIn(sync, rel, COLD_SONG.song, coldSong(at), COLD_SHOT_MS + 300) : Math.round(sec * 1000);
+        if (inMs == null) {
+          if (!voLens) console.log(`  note: ${rel} doesn't play ${COLD_SONG.song} at ${(coldSong(at) / 1000).toFixed(1)} s; left out of the cold open`);
+          continue;
+        }
+        L.V1.push(video(rel, at, COLD_SHOT_MS, inMs, { in: first ? transition("crossfade", 500) : transition(kind, 250) }));
+        first = false;
         at += COLD_SHOT_MS;
       }
 
@@ -334,8 +546,9 @@ export default {
         at += len;
       };
 
-      narratedCard({ broll: "B-roll/Visualizer live.mp4", at: 2 }, 5600, "Toolbox", "Every tool on your own machine. Nothing leaves it.", "This is Toolbox. Every tool on your own machine, and nothing leaves it.", { titleSize: 16, xfade: 300 });
-      L.openerEnd = at;
+      // the title over the live Visualizer, at the moment of the song the cold open reached
+      const titleAt = syncIn(sync, VIZ_LIVE, COLD_SONG.song, coldSong(at), 12000);
+      narratedCard({ broll: VIZ_LIVE, at: titleAt == null ? 2 : titleAt / 1000 }, 5600, "Toolbox", "Every tool on your own machine. Nothing leaves it.", "This is Toolbox. Every tool on your own machine, and nothing leaves it.", { titleSize: 16, xfade: 300 });
 
       for (const ch of chapters) {
         const scenes = ch.scenes.map((s) => arollById.get(s)).filter(Boolean);
@@ -358,20 +571,22 @@ export default {
           at += len;
         }
         if (ch.showcase && showcase.length) {
-          const gapFrom = at;
-          narratedCard({ broll: "B-roll/Visualizer live.mp4", at: 14 }, CARD_MS, "Every preset, rendered", `${showcase.length} Visualizer designs, straight out of the export`, "Every Visualizer preset, rendered straight out of the export.", { titleSize: 9 }, 400);
-          const cardEnd = at;
-          for (const [i, e] of showcase.entries()) {
-            L.V1.push(video(e.file, at, SHOWCASE_EACH_MS, 4000, { volume: 1, gain: JSON.stringify({ base: -8 }), fadeInMs: 120, fadeOutMs: 120, in: transition("crossfade", i === 0 ? CARD_XFADE_MS : 300) }));
-            addText(L.V4, at + 300, SHOWCASE_EACH_MS - 600, path.basename(e.file, ".mp4"), { size: 3.4, weight: 700, position: "lower", outline: 0.06 });
-            at += SHOWCASE_EACH_MS;
-          }
-          // the music fades out under the card's narration; the renders bring their own sound
-          L.gaps.push([Math.max(gapFrom + 1500, cardEnd - 1500), at]);
+          const queue = "B-roll/Visualizer render queue.mp4";
+          const bgq = fs.existsSync(foot(queue)) ? { broll: queue, at: 14 } : { broll: VIZ_LIVE, at: 14 };
+          narratedCard(bgq, CARD_MS, "Every preset, rendered", `${showcaseCount} Visualizer designs on ${showcase.length} songs, straight out of the export`, "Every Visualizer preset, rendered straight out of the export.", { titleSize: 9 }, 400);
+          // each song's presets share its render window in order, so the song plays on across the cuts
+          showcase.forEach((g, gi) => {
+            const each = Math.round(Math.min(SHOWCASE_SPAN_MS / g.files.length, SHOWCASE_MAX_MS));
+            g.files.forEach((rel, i) => {
+              L.V1.push(video(rel, at, each, i * each, { in: transition("crossfade", i > 0 ? 250 : gi === 0 ? CARD_XFADE_MS : 400) }));
+              addText(L.V4, at + 250, each - 500, path.basename(rel, ".mp4"), { size: 3.4, weight: 700, position: "lower", outline: 0.06 });
+              at += each;
+            });
+          });
         }
       }
 
-      narratedCard({ broll: "B-roll/Visualizer live.mp4", at: 30 }, 6500, "Toolbox", "Local. Private. Yours.", "Toolbox. Local, private, and yours.", { titleSize: 16 }, 700, 3000);
+      narratedCard({ broll: VIZ_LIVE, at: 26 }, 6500, "Toolbox", "Local. Private. Yours.", "Toolbox. Local, private, and yours.", { titleSize: 16 }, 700, 3000);
       L.end = at;
       return L;
     }
@@ -403,9 +618,7 @@ export default {
     // Pass 2: the edit, with every card and clip long enough for its lines.
     const L = layout(perSlot);
     const { V1, V3, V4, A, custom, sources, id } = L;
-    const openerEnd = L.openerEnd;
     const end = L.end;
-    const musicGaps = L.gaps;
 
     // ---- place the narration and its subtitles
     const voSpans = [];
@@ -441,40 +654,30 @@ export default {
     A.vo.push({ ...clipBase, id: id("n"), kind: "audio", path: narrationWav, startMs: 0, endMs: Math.min(end, narrLen), inMs: 0 });
     console.log(`  narration track: ${path.basename(narrationWav)} (${(narrLen / 1000).toFixed(1)} s)`);
 
-    // ---- music
-    const songFiles = (roles) => roles.map((r) => t.role(r));
-    const songLen = await probe([...new Set([OPENER, ...PLAYLIST].flatMap((s) => songFiles(s.roles)))]);
-    const lenOf = (s) => (songLen.get(songFiles(s.roles)[0]) ?? 0) - Math.round(s.at * 1000);
-    let lane = 0; // alternates a1/a2 for single-file songs; stems go on s1..s4
-    const place = (song, start, stop, { fadeIn = MUSIC_XFADE_MS, fadeOut = MUSIC_XFADE_MS } = {}) => {
-      const files = songFiles(song.roles);
-      const tracks = files.length > 1 ? ["s1", "s2", "s3", "s4"] : [lane++ % 2 === 0 ? "a1" : "a2"];
-      const gain = duckKeys(song.gainDb, voSpans, start, stop) ?? { base: song.gainDb };
-      files.forEach((p, i) => {
-        sources.add(p);
-        A[tracks[i]].push({ ...clipBase, id: id("a"), kind: "audio", path: p, startMs: start, endMs: stop, inMs: Math.round(song.at * 1000), gain: JSON.stringify(gain), fadeInMs: fadeIn, fadeOutMs: fadeOut });
-      });
-    };
-    place(OPENER, 0, Math.min(openerEnd + 1500, lenOf(OPENER)), { fadeIn: 400, fadeOut: 3500 });
-    const spans = [];
-    let from = openerEnd - 1000;
-    for (const [g0, g1] of musicGaps) {
-      spans.push([from, g0]);
-      from = g1;
-    }
-    spans.push([from, end]);
-    let pi = 0;
-    for (const [s0, s1] of spans) {
-      let cur = s0;
-      while (cur < s1 - 2000) {
-        const song = PLAYLIST[pi++ % PLAYLIST.length];
-        const len = lenOf(song);
-        if (len < 10000) continue;
-        const stop = Math.min(s1, cur + len);
-        const last = stop >= s1;
-        place(song, cur, stop, { fadeIn: cur === s0 ? 2000 : MUSIC_XFADE_MS, fadeOut: last ? 4000 : MUSIC_XFADE_MS });
-        cur = last ? s1 : stop - MUSIC_XFADE_MS;
+    // ---- music: wherever the footage plays a song, the bed is that song at that moment; the playlist fills between
+    const anchors = syncAnchors(sync, L.placed);
+    const bed = musicBed(anchors, end, (key) => songs[key]?.lenMs ?? 0, fill);
+    const laneEnd = { a1: -Infinity, a2: -Infinity, a3: -Infinity };
+    let stemsEnd = -Infinity;
+    for (const s of bed) {
+      const song = songs[s.key];
+      let tracks;
+      if (song.files.length > 1) {
+        if (s.start < stemsEnd) console.log(`  note: ${song.name} overlaps itself at ${(s.start / 1000).toFixed(1)} s`);
+        tracks = ["s1", "s2", "s3", "s4"];
+        stemsEnd = s.end;
+      } else {
+        const lane = Object.keys(laneEnd).find((k) => laneEnd[k] <= s.start) ?? "a3";
+        laneEnd[lane] = s.end;
+        tracks = [lane];
       }
+      const gain = duckKeys(song.gainDb, voSpans, s.start, s.end) ?? { base: song.gainDb };
+      song.files.forEach((p, i) => {
+        sources.add(p);
+        A[tracks[i]].push({ ...clipBase, id: id("a"), kind: "audio", path: p, startMs: s.start, endMs: s.end, inMs: Math.max(0, s.songAt), gain: JSON.stringify(gain), fadeInMs: Math.round(s.fadeIn), fadeOutMs: Math.round(s.fadeOut) });
+      });
+      const mmss = (ms) => `${Math.floor(ms / 60000)}:${String(Math.floor((ms % 60000) / 1000)).padStart(2, "0")}`;
+      console.log(`  music ${mmss(s.start).padStart(5)}-${mmss(s.end).padEnd(5)} ${song.name} from ${mmss(s.songAt)}${s.fill ? "" : " (synced)"}`);
     }
 
     // ---- the project
@@ -486,6 +689,7 @@ export default {
       track("vo", "audio", "Narration", A.vo),
       track("a1", "audio", "Music A", A.a1),
       track("a2", "audio", "Music B", A.a2),
+      track("a3", "audio", "Music C", A.a3),
       track("s1", "audio", "Lovefield vocals", A.s1),
       track("s2", "audio", "Lovefield drums", A.s2),
       track("s3", "audio", "Lovefield bass", A.s3),

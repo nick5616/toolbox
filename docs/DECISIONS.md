@@ -898,3 +898,16 @@ Newest last. Format: date — decision — why.
   - **Found while rehearsing (open):**
     - A Video Editor export with ~190 audio clips fails on Windows ("The filename or extension is too long"): every audio file is an FFmpeg `-i` argument. Hence the single narration track. The real fix is a mix graph that reads its inputs from a file.
     - Colour clips (a shade over a card, a fade to black) didn't show in still renders, and a bottom-track clip's opacity didn't darken it over the black background. The cards use the Exposure effect instead and the edit ends on the outro card. Not yet investigated.
+- **2026-11-20: Demo 98, music in sync with the footage.** Asked for: music that matches the music on screen, and showcase cuts that don't repeat the same few seconds. The first video stays; the run makes "Toolbox demo video 2".
+  - **What's in sync:** wherever the footage plays a song, the music is that song at that moment:
+    - the live Visualizer B-roll (title, showcase and outro cards);
+    - the Visualizer designer and Lyric Video A-roll;
+    - the Edit Studio A-roll and the editor-timeline B-roll (tickle);
+    - the stems B-roll (Misery Business).
+
+    The moments are a table (`SYNC`) read off each player's clock in the footage (the A-roll has no sound to match against), so it has to be re-read if those scenes are re-filmed.
+  - **Showcase:** each song's presets cut through that song's 12 s render window in order, while the song plays on under them. The windows are found by matching each render's sound against the song (`demo/capture/audiomatch.mjs`, sample cross-correlation near a known second). The renders' own sound is muted; the song is on a music track.
+  - **The cold open** is now on Do I Wanna Know from 1:01. Its render shots show the moment that's heard, and it runs straight on into the title over the live Visualizer. The old opener (tickle's ending) couldn't match its Visualizer shots.
+  - **Joining songs:** a synced song plays on past its footage and starts up to 30 s early before it. Two songs meet in one crossfade where their lengths allow: 2.5 s, or 0.2 s on a picture cut. The playlist fills the rest.
+  - **Levels and extra songs:** every song is levelled to −18 LUFS from its measured loudness, instead of hand-set gains. Audio files in `<library>/Demo Music/` join the playlist.
+  - **Not synced:** the editor scenes that play rain or speech (09–11, 47–50). Stems A-roll 03 plays the vocals stem from 0:00, which is silent.
