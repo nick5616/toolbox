@@ -911,3 +911,7 @@ Newest last. Format: date — decision — why.
   - **Joining songs:** a synced song plays on past its footage and starts up to 30 s early before it. Two songs meet in one crossfade where their lengths allow: 2.5 s, or 0.2 s on a picture cut. The playlist fills the rest.
   - **Levels and extra songs:** every song is levelled to −18 LUFS from its measured loudness, instead of hand-set gains. Audio files in `<library>/Demo Music/` join the playlist.
   - **Not synced:** the editor scenes that play rain or speech (09–11, 47–50). Stems A-roll 03 plays the vocals stem from 0:00, which is silent.
+- **2026-11-28: Phase 23 approved; order and workspace.** You approved Phase 23 (Proofs to picks) and asked for Flipbook (Phase 22) right after it, committed separately.
+  - **Order:** Phase 23 is `SPEC.md`; Phase 22 waits in `docs/specs/phase-22.md` (approved). Phase 23 takes migration `0012`, Flipbook `0013`.
+  - **Your sheet's results stay in Personal** ("create this in the personal workspace and just leave it there"): the split pictures and a Picks session (N = 20, nothing picked) are left in the Personal workspace for you to continue. Throwaway ground-truth checks run in `.dev/workspaces/p23-qa/` and are deleted. SPEC §0.1 says so.
+  - **Phase 22's "need your OK" items** (§0.1 bespoke tool, §0.2 camera and microphone, §0.3 originality) count as approved with the phase.
