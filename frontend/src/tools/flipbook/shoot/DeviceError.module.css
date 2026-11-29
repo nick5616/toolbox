@@ -1,0 +1,32 @@
+.panel {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--fb-gap);
+  max-width: 44ch;
+  margin: auto;
+  padding: var(--fb-gap-l);
+  text-align: center;
+  color: var(--fb-ink);
+  background: var(--fb-panel-raised);
+  border: var(--fb-outline-w) solid var(--fb-outline);
+  border-radius: var(--fb-radius-m);
+  box-shadow: var(--fb-shadow);
+}
+
+.title {
+  font-size: var(--fb-text-l);
+}
+
+.hint {
+  margin: 0;
+  font-size: var(--fb-text-m);
+  color: var(--fb-ink-dim);
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--fb-gap);
+}

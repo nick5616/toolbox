@@ -1,0 +1,193 @@
+/* The Export sheet (Phase 22). Tokens only. */
+.scrim {
+  position: absolute;
+  inset: 0;
+  z-index: 20;
+  display: grid;
+  place-items: center;
+  padding: var(--fb-gap);
+  background: var(--fb-scrim);
+}
+
+.sheet {
+  width: min(560px, 100%);
+  max-height: 100%;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: var(--fb-gap-l);
+  padding: var(--fb-gap-l);
+  color: var(--fb-ink);
+  background: var(--fb-panel);
+  border: var(--fb-outline-w) solid var(--fb-outline);
+  border-radius: var(--fb-radius-l);
+  box-shadow: var(--fb-shadow);
+  font-size: var(--fb-text-m);
+}
+
+.head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.title {
+  margin: 0;
+  font-size: var(--fb-text-l);
+}
+
+.formats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--fb-gap);
+}
+
+.format {
+  position: relative;
+  padding: 6px 12px;
+  cursor: pointer;
+  background: var(--fb-panel-raised);
+  border: var(--fb-outline-w) solid var(--fb-outline);
+  border-radius: var(--fb-radius-pill);
+}
+
+.format input {
+  position: absolute;
+  opacity: 0;
+  inset: 0;
+  cursor: pointer;
+}
+
+.format:focus-within {
+  outline: var(--fb-outline-w) solid var(--fb-focus);
+  outline-offset: 2px;
+}
+
+.formatOn {
+  color: var(--fb-on-accent);
+  background: var(--fb-accent);
+}
+
+.gate {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--fb-gap);
+  padding: var(--fb-gap) var(--fb-gap-l);
+  background: var(--fb-danger-bg);
+  border: 1px solid var(--fb-warn);
+  border-radius: var(--fb-radius-m);
+}
+
+.gateText {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-size: var(--fb-text-s);
+}
+
+.gateText strong {
+  font-size: var(--fb-text-m);
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+  gap: var(--fb-gap-l);
+  align-items: end;
+}
+
+.group {
+  grid-column: 1 / -1;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.group legend {
+  padding: 0;
+  margin-bottom: 4px;
+  font-size: var(--fb-text-s);
+  color: var(--fb-ink-dim);
+}
+
+.inline {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--fb-gap);
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: var(--fb-text-s);
+  color: var(--fb-ink-dim);
+}
+
+.field input,
+.field select {
+  height: var(--fb-hit-compact);
+  padding: 0 var(--fb-gap);
+  font: inherit;
+  font-size: var(--fb-text-m);
+  color: var(--fb-ink);
+  background: var(--fb-field);
+  border: var(--fb-outline-w) solid var(--fb-outline);
+  border-radius: var(--fb-radius-s);
+}
+
+.field input[type="number"] {
+  width: 9ch;
+}
+
+.field input:focus-visible,
+.field select:focus-visible {
+  outline: var(--fb-outline-w) solid var(--fb-focus);
+  outline-offset: 1px;
+}
+
+.dim {
+  font-size: var(--fb-text-s);
+  color: var(--fb-ink-dim);
+}
+
+.predict {
+  padding: var(--fb-gap) var(--fb-gap-l);
+  font-size: var(--fb-text-l);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  background: var(--fb-panel-raised);
+  border: 1px dashed var(--fb-outline);
+  border-radius: var(--fb-radius-m);
+}
+
+.actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--fb-gap);
+}
+
+.result {
+  display: flex;
+  flex-direction: column;
+  gap: var(--fb-gap);
+}
+
+.progress {
+  display: flex;
+  align-items: center;
+  gap: var(--fb-gap);
+}
+
+.progress progress {
+  flex: 1;
+  accent-color: var(--fb-accent);
+}
+
+.fail {
+  margin: 0;
+  color: var(--fb-danger);
+}

@@ -1,33 +1,23 @@
+import { useMemo } from "react";
 import { Field } from "@/components/Field";
 import { SegmentedControl } from "@/components/SegmentedControl";
+import { Select } from "@/components/Select";
 import { Stepper } from "@/components/Stepper";
+import { Switch } from "@/components/Switch";
 import { TemplateField } from "@/components/TemplateField";
+import { FlipbookService, type FlipStepOptions, type ProjectInfo } from "@/lib/api";
+import { useLoadedList } from "./context";
 import { bool, num, oneOf, str } from "./phase14";
 import { registerSteps, parseObject, type StepEditorProps, type StepUI } from "./registry";
 import { PARAMS } from "./paramDefs";
 import styles from "./phase14.module.css";
 
-// Step editor for "Make a stop-motion" (flipbook), Phase 22. Wave 0 stub: the
-// options type is hand-written until the bindings are regenerated (then swap
-// it for `FlipbookStepOptions` from @/lib/api); F5 builds the full editor
-// (size, fit, speed, overlay picker). parse() keeps unknown fields and fills
-// anything missing or out of range with the default.
+// Step editor for "Make a stop-motion" (flipbook), Phase 22 SPEC §8: pictures
+// (or a video's frames) become a stop-motion MP4 or GIF, optionally with a
+// flipbook's drawing laid over them. parse() keeps unknown fields and fills
+// anything missing or out of range with the default (it never throws).
 
-export interface FlipbookStepOptions {
-  size: string;
-  fit: string;
-  fps: number;
-  hold: number;
-  format: string;
-  scale: number;
-  pad: string;
-  loops: number;
-  pingPong: boolean;
-  sort: string;
-  overlay: string;
-  paper: string;
-  name: string;
-}
+export type FlipbookStepOptions = FlipStepOptions;
 
 /** Mirrors modules/flipbook DefaultStepOptions() (a Go test pins the JSON). */
 export const DEFAULT_FLIPBOOK_STEP: FlipbookStepOptions = {
@@ -46,7 +36,17 @@ export const DEFAULT_FLIPBOOK_STEP: FlipbookStepOptions = {
   name: "Stop-motion {date}",
 };
 
-const SIZES = ["pocket", "classic", "wide", "square", "tall", "hd", "fhd", "source"] as const;
+export const FLIPBOOK_SIZES = [
+  { value: "pocket", label: "Pocket 320×240" },
+  { value: "classic", label: "Classic 640×480" },
+  { value: "wide", label: "Wide 640×360" },
+  { value: "square", label: "Square 480×480" },
+  { value: "tall", label: "Tall 360×640" },
+  { value: "hd", label: "HD 1280×720" },
+  { value: "fhd", label: "Full HD 1920×1080" },
+  { value: "source", label: "Like the first picture" },
+] as const;
+const SIZES = FLIPBOOK_SIZES.map((s) => s.value);
 const FITS = ["cover", "contain"] as const;
 const FORMATS = ["mp4", "gif"] as const;
 const PADS = ["", "16:9", "9:16", "1:1"] as const;
@@ -82,8 +82,35 @@ export function parseFlipbookStep(json: string): FlipbookStepOptions {
   } as FlipbookStepOptions;
 }
 
+const speedOptions = SPEEDS.map((s) => ({ value: String(s), label: `${s} per second` }));
+const scaleOptions = [{ value: "0", label: "Automatic" }, ...[1, 2, 3, 4, 5, 6, 7, 8].map((s) => ({ value: String(s), label: `×${s}` }))];
+const sortOptions = [
+  { value: "name", label: "Name" },
+  { value: "taken", label: "Date taken" },
+  { value: "input", label: "The order they arrive" },
+];
+const padOptions = [
+  { value: "", label: "Don't pad" },
+  { value: "16:9", label: "16:9 (wide)" },
+  { value: "9:16", label: "9:16 (tall)" },
+  { value: "1:1", label: "1:1 (square)" },
+];
+
+/** The overlay picker's choices: none, the flipbooks, and (if it was deleted) the stale choice. */
+export function overlayOptions(items: readonly ProjectInfo[], loading: boolean, selected: string) {
+  const gone = selected !== "" && !loading && !items.some((p) => p.id === selected);
+  return [
+    { value: "", label: loading ? "Loading…" : "None" },
+    ...(gone ? [{ value: selected, label: "(this flipbook is gone)" }] : []),
+    ...items.map((p) => ({ value: p.id, label: p.name || "Untitled" })),
+  ];
+}
+
 function Editor({ value, onChange, vars }: StepEditorProps<FlipbookStepOptions>) {
   const set = (patch: Partial<FlipbookStepOptions>) => onChange({ ...value, ...patch });
+  const projects = useLoadedList<ProjectInfo>(() => FlipbookService.Projects());
+  const overlayOpts = useMemo(() => overlayOptions(projects.items, projects.loading, value.overlay), [projects.items, projects.loading, value.overlay]);
+  const mp4 = value.format === "mp4";
   return (
     <div className={styles.stack}>
       <Field label="Make">
@@ -91,17 +118,51 @@ function Editor({ value, onChange, vars }: StepEditorProps<FlipbookStepOptions>)
           aria-label="Make"
           value={value.format}
           options={[
-            { value: "mp4", label: "MP4 video" },
-            { value: "gif", label: "Looping GIF" },
+            { value: "mp4", label: "MP4 video", tip: "A video; needs FFmpeg" },
+            { value: "gif", label: "Looping GIF", tip: "A looping picture with no sound" },
           ]}
           onChange={(format) => set({ format })}
         />
       </Field>
-      <Field label="Ticks per picture">
-        {(c) => <Stepper {...c} value={value.hold} min={1} max={60} aria-label="Ticks per picture" onChange={(hold) => set({ hold })} />}
+      <div className={styles.pair}>
+        <Field label="Size">{(c) => <Select {...c} value={value.size} options={FLIPBOOK_SIZES.map((s) => ({ value: s.value, label: s.label }))} onChange={(size) => set({ size })} />}</Field>
+        <Field label="Speed">{(c) => <Select {...c} value={String(value.fps)} options={speedOptions} onChange={(v) => set({ fps: Number(v) })} />}</Field>
+      </div>
+      <div className={styles.pair}>
+        <Field label="Fit pictures">
+          <SegmentedControl
+            aria-label="Fit pictures"
+            value={value.fit}
+            options={[
+              { value: "cover", label: "Fill", tip: "Fill the frame; the edges of a picture may be cropped" },
+              { value: "contain", label: "Show it all", tip: "Show the whole picture, with paper around it" },
+            ]}
+            onChange={(fit) => set({ fit })}
+          />
+        </Field>
+        <Field label="Ticks per picture">{(c) => <Stepper {...c} value={value.hold} min={1} max={60} onChange={(hold) => set({ hold })} />}</Field>
+      </div>
+      <Field label="Drawn overlay" hint="A flipbook whose drawing is laid over the pictures.">
+        {(c) => <Select {...c} value={value.overlay} options={overlayOpts} onChange={(overlay) => set({ overlay })} />}
       </Field>
       <TemplateField label="File name" value={value.name} vars={vars} onChange={(name) => set({ name })} />
-      <p className={styles.hint}>More options (size, speed, overlay) are in the step's parameters.</p>
+      <details className={styles.stack}>
+        <summary>More</summary>
+        <div className={styles.stack}>
+          <Field label="Order pictures by">{(c) => <Select {...c} value={value.sort} options={sortOptions} onChange={(sort) => set({ sort })} />}</Field>
+          <Field label="Scale">{(c) => <Select {...c} value={String(value.scale)} options={scaleOptions} onChange={(v) => set({ scale: Number(v) })} />}</Field>
+          {mp4 ? (
+            <>
+              <Field label="Pad to">{(c) => <Select {...c} value={value.pad} options={padOptions} onChange={(pad) => set({ pad })} />}</Field>
+              <Field label="Loops">{(c) => <Stepper {...c} value={value.loops} min={1} max={20} onChange={(loops) => set({ loops })} />}</Field>
+            </>
+          ) : null}
+          <Switch checked={value.pingPong} label="Ping-pong" tip="Play forward, then backward" onChange={(pingPong) => set({ pingPong })} />
+          <Field label="Paper colour" hint="Fills the space around a picture that doesn't fill the frame.">
+            {(c) => <input {...c} type="color" value={value.paper} onChange={(e) => set({ paper: e.target.value })} />}
+          </Field>
+        </div>
+      </details>
     </div>
   );
 }
