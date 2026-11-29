@@ -96,3 +96,12 @@ func (m *Module) requireModels(faces, plates bool) error {
 	}
 	return nil
 }
+
+// FaceModelPath returns the installed face detector (YuNet), for other tools
+// that only locate faces (Phase 23 Picks); false when it isn't downloaded.
+func (m *Module) FaceModelPath() (string, bool) {
+	if !m.modelPresent(PresetFaces) {
+		return "", false
+	}
+	return m.modelPath(models[PresetFaces]), true
+}

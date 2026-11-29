@@ -527,3 +527,42 @@ func writePNG(path string, img image.Image) error {
 	}
 	return nil
 }
+
+// EmbedImages returns one unit-length SigLIP 2 vector per picture (nil for a
+// picture the engine couldn't read), for other tools that group pictures
+// (Phase 23 Picks). modelDir is ModelInfo(modelsDir).Dir.
+func EmbedImages(ctx context.Context, caller sidecar.Caller, modelDir string, paths []string) ([][]float32, error) {
+	if caller == nil {
+		return nil, core.Errorf(core.CodeNotImplemented, "The AI engine isn't available")
+	}
+	raw, err := caller.Call(ctx, "search.embed_images", map[string]any{
+		"modelDir": modelDir,
+		"paths":    paths,
+		"threads":  max(1, runtime.NumCPU()/2),
+	}, func(sidecar.Event) {})
+	if err != nil {
+		return nil, err
+	}
+	var res struct {
+		Dim     int      `json:"dim"`
+		Vectors []string `json:"vectors"`
+	}
+	if err := json.Unmarshal(raw, &res); err != nil {
+		return nil, fmt.Errorf("reading the engine's answer: %w", err)
+	}
+	if len(res.Vectors) != len(paths) {
+		return nil, fmt.Errorf("the engine returned %d vectors for %d pictures", len(res.Vectors), len(paths))
+	}
+	out := make([][]float32, len(paths))
+	for i, s := range res.Vectors {
+		if s == "" {
+			continue
+		}
+		v, err := decodeHalf(s, res.Dim)
+		if err != nil {
+			return nil, err
+		}
+		out[i] = v
+	}
+	return out, nil
+}

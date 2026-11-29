@@ -443,12 +443,6 @@ func run() error {
 	}
 	// --- end Part B ---
 
-	// --- Phase 23: Proofs to picks (architect) ---
-	proofs := newProofsModules(proofsConfig{DB: db, Paths: paths, ProjectsDir: projectsDir, PDF: pdfRenderer, Resolve: depSvc.Resolve})
-	if err := proofs.register(reg); err != nil {
-		return err
-	}
-
 	// --- Phase 9: Edit Studio (architect) ---
 	editMod := editstudio.New(editstudio.Config{
 		Store: db, ProjectsDir: projectsDir, CacheDir: filepath.Join(paths.CacheDir, "editstudio"),
@@ -483,6 +477,16 @@ func run() error {
 	projectdocs.SetOnSaved(searchIdx.ProjectSaved)
 	searchMod, err = mediaindex.Register(reg, mediaindex.Deps{Writer: searchIdx, Caller: engine, PDF: pdfRenderer, ModelsDir: paths.ModelsDir})
 	if err != nil {
+		return err
+	}
+
+	// --- Phase 23: Proofs to picks (architect) ---
+	proofs := newProofsModules(proofsConfig{
+		DB: db, Paths: paths, ProjectsDir: projectsDir, PDF: pdfRenderer, Deps: depSvc, Engine: engine,
+		Eraser: eraserMod, Redact: redactMod,
+		SearchModel: func() bool { return searchMod != nil && searchMod.ModelPresent(mediaindex.ModelPreset) },
+	})
+	if err := proofs.register(reg); err != nil {
 		return err
 	}
 	defer searchIdx.Close()
