@@ -23,12 +23,12 @@ func (s *Service) Defaults() Options { return DefaultOptions() }
 // Analyze looks at a sheet quickly for the preview: its page count, the mode
 // Auto picks and the first page's plan (≤ 2 s for the first page).
 func (s *Service) Analyze(path string, opts Options) (SheetPlan, error) {
-	return SheetPlan{}, core.NotImplemented("Analyze")
+	return s.m.analyze(context.Background(), path, opts)
 }
 
 // AnalyzePage is the plan for one page (1-based).
 func (s *Service) AnalyzePage(path string, page int, opts Options) (PagePlan, error) {
-	return PagePlan{}, core.NotImplemented("AnalyzePage")
+	return s.m.analyzePage(context.Background(), path, page, opts)
 }
 
 // Enqueue queues one job per sheet.
