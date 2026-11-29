@@ -194,6 +194,21 @@ export interface Item {
 }
 
 /**
+ * PairResult is the next narrow question (OK false: nothing to ask, the
+ * session has Target pictures or fewer picked).
+ */
+export interface PairResult {
+    /**
+     * item indexes, a first in shooting order
+     */
+    "a": number;
+    "b": number;
+    "ok": boolean;
+    "picked": number;
+    "target": number;
+}
+
+/**
  * PickState is what the user (or a suggestion) decided about a picture.
  */
 export enum PickState {

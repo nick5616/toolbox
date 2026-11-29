@@ -19,6 +19,14 @@ import * as core$0 from "../../core/models.js";
 import * as $models from "./models.js";
 
 /**
+ * Choose answers a narrow question: winner (a or b) stays, the other becomes
+ * not-this. It returns the updated document.
+ */
+export function Choose(id: string, a: number, b: number, winner: number): $CancellablePromise<$models.Doc> {
+    return $Call.ByID(3645357581, id, a, b, winner);
+}
+
+/**
  * Create makes a session over the pictures (Target N) and starts its
  * analysis job. Pictures that aren't images are left out.
  */
@@ -69,6 +77,13 @@ export function Load(id: string): $CancellablePromise<$models.Doc> {
 }
 
 /**
+ * NextPair returns the next "Which one?" question.
+ */
+export function NextPair(id: string): $CancellablePromise<$models.PairResult> {
+    return $Call.ByID(3531938913, id);
+}
+
+/**
  * Regroup recomputes the groups (quality is kept).
  */
 export function Regroup(id: string): $CancellablePromise<core$0.Job> {
@@ -112,4 +127,11 @@ export function StepShape(): $CancellablePromise<$models.StepOptions> {
  */
 export function Suggest(id: string): $CancellablePromise<$models.Doc> {
     return $Call.ByID(2099403174, id);
+}
+
+/**
+ * Undo takes back the last narrow answer and returns the document.
+ */
+export function Undo(id: string): $CancellablePromise<$models.Doc> {
+    return $Call.ByID(1153514986, id);
 }

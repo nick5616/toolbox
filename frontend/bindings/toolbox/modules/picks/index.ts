@@ -17,6 +17,7 @@ export type {
     ExportResult,
     Group,
     Item,
+    PairResult,
     PipelineLink,
     Rect,
     Round,

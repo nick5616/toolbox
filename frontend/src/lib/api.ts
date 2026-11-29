@@ -617,6 +617,7 @@ export type {
   ExportResult as PicksExportResult,
   Group as PicksGroup,
   Item as PicksItem,
+  PairResult as PicksPairResult,
   PipelineLink as PicksPipelineLink,
   Round as PicksRound,
   StepOptions as PicksStepOptions,
