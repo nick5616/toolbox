@@ -29,14 +29,16 @@ export interface ButtonProps extends Omit<ButtonHTMLAttributes<HTMLButtonElement
   dot?: boolean;
   /** One of Flipbook's own hand-inked icons (ui/icons); wins over `icon`. */
   glyph?: GlyphName;
+  /** The children are only a picture (a colour chip, a size number): the tooltip is the accessible name. */
+  decorative?: boolean;
   iconSize?: number;
 }
 
 export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button(
-  { tip, icon, glyph, kbd, children, variant = "default", pressed, disabled, reason, dot, iconSize = 18, className, onClick, type = "button", ...rest },
+  { tip, icon, glyph, decorative, kbd, children, variant = "default", pressed, disabled, reason, dot, iconSize = 18, className, onClick, type = "button", ...rest },
   ref,
 ) {
-  const iconOnly = (icon !== undefined || glyph !== undefined) && children === undefined;
+  const iconOnly = decorative === true || ((icon !== undefined || glyph !== undefined) && children === undefined);
   return (
     <button
       ref={ref}

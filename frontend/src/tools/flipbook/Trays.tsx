@@ -255,13 +255,13 @@ export function InkTray({ compact }: { compact: boolean }) {
     return (
       <Tray label="Ink, size, tone and layer" vertical className={styles.inkTray}>
         <div style={currentStyle(color)} className={styles.col}>
-          <Button tip="Inks" onClick={open("ink")} pressed={pop === "ink"}>
+          <Button tip="Inks" decorative onClick={open("ink")} pressed={pop === "ink"}>
             <span className={styles.chip} style={{ background: color }} aria-hidden="true" />
           </Button>
-          <Button tip={`Pen size (${view.tip.size} px), shape and steady`} onClick={open("size")} pressed={pop === "size"}>
+          <Button tip={`Pen size (${view.tip.size} px), shape and steady`} decorative onClick={open("size")} pressed={pop === "size"}>
             {view.tip.size}
           </Button>
-          <Button tip="Tone pattern" onClick={open("tone")} pressed={pop === "tone"}>
+          <Button tip="Tone pattern" decorative onClick={open("tone")} pressed={pop === "tone"}>
             <PatternChip id={view.tip.pattern} size={18} />
           </Button>
           <Button tip={`Layer: ${layerName}`} icon="layers" onClick={open("layer")} pressed={pop === "layer"} />

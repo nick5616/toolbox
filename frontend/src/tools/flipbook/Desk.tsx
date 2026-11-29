@@ -198,6 +198,13 @@ export function Desk({ onMakeStamp }: DeskProps) {
   };
   const pressureOf = (e: React.PointerEvent | PointerEvent): number => (e.pointerType === "pen" ? (e.pressure > 0 ? e.pressure : 0.5) : 1);
 
+  const capture = (e: React.PointerEvent<HTMLDivElement>) => {
+    try {
+      e.currentTarget.setPointerCapture(e.pointerId);
+    } catch {
+      /* a pointer that is already gone */
+    }
+  };
   const handing = view.tool === "hand" || handHeld;
   const onPointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
     if (e.pointerType === "pen") penSeen.current = true;
@@ -205,12 +212,12 @@ export function Desk({ onMakeStamp }: DeskProps) {
     e.currentTarget.focus();
     if (e.button === 1 || (e.button === 0 && handing)) {
       e.preventDefault();
-      e.currentTarget.setPointerCapture(e.pointerId);
+      capture(e);
       panning.current = { x: e.clientX, y: e.clientY, px: pan.x, py: pan.y };
       return;
     }
     if (e.button !== 0) return;
-    e.currentTarget.setPointerCapture(e.pointerId);
+    capture(e);
     ctl.down({ ...toCanvas(e), pressure: pressureOf(e) }, { alt: e.altKey, shift: e.shiftKey });
   };
   const onPointerMove = (e: React.PointerEvent<HTMLDivElement>) => {

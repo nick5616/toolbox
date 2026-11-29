@@ -49,10 +49,12 @@ export function useCompositorCanvas(w: number, h: number, paper: string, inks: r
     };
   }, [w, h]);
 
+  // Keyed by value: a caller that builds a fresh `[]` every render must not loop.
+  const paletteKey = `${paper}|${inks.join(",")}`;
   useEffect(() => {
-    comp.current?.setPalette(paper, inks);
+    comp.current?.setPalette(palette.current.paper, palette.current.inks);
     setReady((n) => n + 1);
-  }, [paper, inks]);
+  }, [paletteKey]);
 
   return { canvasRef, comp, ready, gl };
 }
