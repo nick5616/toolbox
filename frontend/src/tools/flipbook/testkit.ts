@@ -1,5 +1,5 @@
 /** Test helpers for Flipbook's UI: a viewport, a document, and a fake engine that records what it's asked. */
-import { vi } from "vitest";
+import { vi, type Mock } from "vitest";
 import type { Compositor, FlipDoc, FlipFrame, InkBitmap, LayerId } from "@/flipbook/types";
 import type { InkBackend, InkStore, SaveStatus, Saver } from "@/flipbook/api";
 import { engine } from "./engine";
@@ -71,7 +71,7 @@ export function px(store: InkStore, frame: string, layer: LayerId, x: number, y:
 export interface FakeEngine {
   drawn: { target: string; frame: string }[];
   uploads: number;
-  saver: { schedule: ReturnType<typeof vi.fn>; flush: ReturnType<typeof vi.fn>; status: SaveStatus };
+  saver: { schedule: Mock<(doc: FlipDoc, name: string) => void>; flush: Mock<(doc: FlipDoc, name: string) => Promise<void>>; status: SaveStatus };
   restore(): void;
 }
 

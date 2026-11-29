@@ -31,7 +31,7 @@ vi.mock("@/lib/api", async (orig) => {
   };
 });
 
-import { setCurrentWindowForTest } from "@/lib/windows";
+import { popOutPart, setCurrentWindowForTest } from "@/lib/windows";
 import { useWindows } from "@/state/windows";
 import { editFrames, flushNow, newFrame, openFlipbook, persist, redo, undo } from "./actions";
 import { newFrameAfter } from "./doc";
@@ -102,6 +102,16 @@ describe("layouts", () => {
     await userEvent.click(screen.getByRole("button", { name: "Swap the screens" }));
     expect(useFlipbook.getState().view.swapped).toBe(true);
     expect(document.querySelector("[data-swapped]")).toBeTruthy();
+  });
+});
+
+describe("the Stage in a window", () => {
+  it("saves first, then opens the flipbook.stage part", async () => {
+    await mountStudio();
+    await userEvent.click(screen.getByRole("button", { name: "Stage in a window" }));
+    await waitFor(() => expect(popOutPart).toHaveBeenCalled());
+    expect(fake.saver.flush).toHaveBeenCalled();
+    expect(vi.mocked(popOutPart).mock.calls.at(-1)?.[0]).toBe("flipbook.stage");
   });
 });
 
