@@ -6,6 +6,7 @@ import type { RunFileView, RunView } from "@/state/pipelines";
 import { orderItems } from "./RunGridModel";
 import { ResultTable } from "@/tools/_kit";
 import { RunFileRow } from "./RunResultsFileRow";
+import { Capped } from "./Capped";
 import styles from "./RunResults.module.css";
 
 // Results of a run (SPEC.md §11.5): the files of every Keep step, grouped by
@@ -49,9 +50,9 @@ export function RunResults({ run }: { run: RunView }) {
         <div key={item.index} className={styles.group}>
           <div className={styles.groupLabel}>{item.label}</div>
           <div className={styles.files}>
-            {files.map((f) => (
-              <RunFileRow key={f.path} file={f} />
-            ))}
+            <Capped items={files} noun="files">
+              {(f) => <RunFileRow key={f.path} file={f} />}
+            </Capped>
           </div>
         </div>
       ))}

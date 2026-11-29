@@ -71,8 +71,9 @@ func release(key string) {
 // With split, Submit makes one job per input (like most tools); register a
 // non-split one for together steps so they run as a single job.
 type fakeStep struct {
-	id    string
-	split bool
+	id        string
+	split     bool
+	maxInputs int // descriptor MaxInputs
 
 	accepts  []string // overrides the accepted extensions
 	requires []string // descriptor Requires
@@ -87,7 +88,7 @@ func (f *fakeStep) Descriptor() core.Descriptor {
 		exts = f.accepts
 	}
 	return core.Descriptor{ID: f.id, Name: "Fake " + f.id, Icon: "box", Category: core.CategoryUtility, Requires: f.requires,
-		Status: core.StatusReady, Accepts: core.Accepts{Extensions: exts}, OutputSubdir: f.id, SplitInputs: f.split}
+		Status: core.StatusReady, Accepts: core.Accepts{Extensions: exts}, OutputSubdir: f.id, SplitInputs: f.split, MaxInputs: f.maxInputs}
 }
 
 func (f *fakeStep) Validate(inputs []string, options json.RawMessage) error {

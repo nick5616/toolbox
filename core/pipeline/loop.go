@@ -198,14 +198,29 @@ func (l *loop) recompute(rs *runState) {
 // markDirty schedules the debounced persist and the throttled event.
 func (l *loop) markDirty(rs *runState) {
 	now := time.Now()
+	scale := runScale(&rs.r)
 	if rs.persistDue.IsZero() {
-		rs.persistDue = now.Add(l.r.persistEvery)
+		rs.persistDue = now.Add(l.r.persistEvery * scale)
 	}
-	if now.Sub(rs.lastEmit) >= l.r.emitEvery {
+	if every := l.r.emitEvery * scale; now.Sub(rs.lastEmit) >= every {
 		l.emit(rs)
 	} else if rs.emitDue.IsZero() {
-		rs.emitDue = rs.lastEmit.Add(l.r.emitEvery)
+		rs.emitDue = rs.lastEmit.Add(every)
 	}
+}
+
+// runScale stretches the save and event intervals of a big run: its whole
+// state goes out each time, and a run with thousands of files would otherwise
+// write and send megabytes four times a second. 1 up to 2,000 files and jobs,
+// at most 8 (2 s at the default 250 ms).
+func runScale(r *core.PipelineRun) time.Duration {
+	n := 0
+	for _, it := range r.Items {
+		for _, c := range it.Cells {
+			n += len(c.Inputs) + len(c.Files) + len(c.JobIDs)
+		}
+	}
+	return time.Duration(min(8, 1+n/2000))
 }
 
 func (l *loop) emit(rs *runState) {

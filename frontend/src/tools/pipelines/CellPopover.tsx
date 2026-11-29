@@ -7,6 +7,7 @@ import type { RunItemView, RunView } from "@/state/pipelines";
 import { useUI } from "@/state/ui";
 import { cellLook, stepName } from "./RunGridModel";
 import { RunFileRow } from "./RunResultsFileRow";
+import { Capped } from "./Capped";
 import { isTimeWait } from "./timeWait";
 import { TimeWaitCard } from "./TimeWaitCard";
 import styles from "./CellPopover.module.css";
@@ -85,18 +86,20 @@ export function CellPopover({ run, item, stepIndex, anchor, onClose }: CellPopov
         <div className={styles.section}>
           <div className={styles.label} data-tip="The tool jobs that ran for this step">Jobs</div>
           <ul className={styles.list}>
-            {cell.jobIds.map((id) => {
-              const job = byId[id];
-              return (
-                <li key={id} className={styles.job}>
-                  <span className={styles.jobTitle}>{job ? job.title || job.id : id}</span>
-                  {job && <StatusChip status={job.status as ChipStatus} />}
-                  <Button size="sm" variant="ghost" onClick={() => showLog(id)} aria-label={`Show log for ${job?.title || id}`} data-tip="Open the job tray with this job's technical output">
-                    Show log
-                  </Button>
-                </li>
-              );
-            })}
+            <Capped items={cell.jobIds} noun="jobs" inList>
+              {(id) => {
+                const job = byId[id];
+                return (
+                  <li key={id} className={styles.job}>
+                    <span className={styles.jobTitle}>{job ? job.title || job.id : id}</span>
+                    {job && <StatusChip status={job.status as ChipStatus} />}
+                    <Button size="sm" variant="ghost" onClick={() => showLog(id)} aria-label={`Show log for ${job?.title || id}`} data-tip="Open the job tray with this job's technical output">
+                      Show log
+                    </Button>
+                  </li>
+                );
+              }}
+            </Capped>
           </ul>
         </div>
       )}
@@ -105,9 +108,9 @@ export function CellPopover({ run, item, stepIndex, anchor, onClose }: CellPopov
         <div className={styles.section}>
           <div className={styles.label} data-tip="Files this step made">Files</div>
           <div className={styles.list}>
-            {cell.files.map((f) => (
-              <RunFileRow key={f.path} file={f} />
-            ))}
+            <Capped items={cell.files} noun="files">
+              {(f) => <RunFileRow key={f.path} file={f} />}
+            </Capped>
           </div>
         </div>
       )}

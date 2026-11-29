@@ -975,3 +975,11 @@ Newest last. Format: date — decision — why.
   - **Not checked in the app (covered by tests only):** MP4 and GIF-with-photos exports (the sandbox has no FFmpeg; the backend's integration tests ran them against a real FFmpeg), the Stage pop-out window, recording, the sound drawer, the pipeline step and the "Photo stop-motion" template end to end, 2-minute ink/latency and 300-frame playback timing, the demo scenes (Wave 3).
   - **Open:** "Ghost shows ink" in Shoot mode is a no-op (the adapter's `ghostInk` isn't wired); the corrupt-`.ink` banner, "Tool sounds" and the stats overlay aren't in the UI; bin/kit sound audition and delete-from-bin are missing.
 
+
+## Pipelines take a whole contact sheet (2026-11-29)
+
+- **Why:** a "split the contact sheet → remove watermark → upscale → Picks" run failed at the first step with "This step made too many files" (1,284 pictures, cap 1,000 per step). Upscale would then have refused them too (it takes 200 files per submission).
+- **Limits** (`core/pipeline/runner.go`; phase-8 §8.7 is superseded): ≤ 5,000 files per step (Picks and Watermark Remover hold 5,000), ≤ 20,000 jobs per run, ≤ 64 MiB of persisted run state. Files per run (200 inputs) is unchanged.
+- **One-job-per-file tools are fed in slices:** when a step's job has more files than the module's `MaxInputs` and the module is `SplitInputs`, the runner submits it in several parts (`fitInputs`). Tools that take their files together (Picks, Image Batch, PDF) aren't cut, since cutting would change what they make; they still refuse more than their own cap.
+- **Big runs update less often:** a run's whole state is saved and sent each time, so the 250 ms save/event interval stretches with the run's size (×1 up to 2,000 files and jobs, at most ×8 = 2 s).
+- **Run views list 100 files or jobs per cell, then "Show all N"** (`tools/pipelines/Capped.tsx`).

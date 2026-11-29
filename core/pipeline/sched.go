@@ -582,6 +582,34 @@ func (l *loop) onPrepared(runID string, ii, si, gen int, jobs []core.StepJob, er
 	l.submit(rs, ii, si, jobs)
 }
 
+// fitInputs cuts a step job into several when its module makes one job per
+// file anyway (SplitInputs) and caps how many files one submission takes, so a
+// step after a contact sheet's 1,300 pictures isn't refused at 200. Modules
+// that take their files together are left alone: cutting would change what
+// they make.
+func (l *loop) fitInputs(moduleID string, sjobs []core.StepJob) []core.StepJob {
+	if l.r.cfg.Reg == nil {
+		return sjobs
+	}
+	d, ok := l.r.cfg.Reg.Descriptor(moduleID)
+	if !ok || !d.SplitInputs || d.MaxInputs <= 0 {
+		return sjobs
+	}
+	out := make([]core.StepJob, 0, len(sjobs))
+	for _, sj := range sjobs {
+		if len(sj.Inputs) <= d.MaxInputs {
+			out = append(out, sj)
+			continue
+		}
+		for start := 0; start < len(sj.Inputs); start += d.MaxInputs {
+			part := sj
+			part.Inputs = sj.Inputs[start:min(start+d.MaxInputs, len(sj.Inputs))]
+			out = append(out, part)
+		}
+	}
+	return out
+}
+
 // submit turns prepared jobs into tagged jobs; no jobs passes the inputs on.
 func (l *loop) submit(rs *runState, ii, si int, sjobs []core.StepJob) {
 	step := rs.r.Steps[si]
@@ -601,6 +629,7 @@ func (l *loop) submit(rs *runState, ii, si int, sjobs []core.StepJob) {
 		l.completeCell(rs, ii, si, files, nil)
 		return
 	}
+	sjobs = l.fitInputs(sr.typ.ModuleID, sjobs)
 	if rs.jobCount+len(sjobs) > MaxJobsPerRun {
 		l.failCell(rs, ii, si, core.Errorf(core.CodeValidation, "This run is too big").WithHint(fmt.Sprintf("At most %d jobs per run", MaxJobsPerRun)))
 		return

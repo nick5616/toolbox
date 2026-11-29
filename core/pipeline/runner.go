@@ -19,9 +19,9 @@ const (
 	MaxPipelines     = 100
 	MaxSteps         = 30
 	MaxItems         = 200
-	MaxJobsPerRun    = 2000
-	MaxFilesPerCell  = 1000
-	MaxRunStateBytes = 16 << 20
+	MaxJobsPerRun    = 20000
+	MaxFilesPerCell  = 5000 // a contact sheet splits into ~1,300 pictures; Picks holds 5,000
+	MaxRunStateBytes = 64 << 20
 	MaxOptionsBytes  = 1 << 20
 	KeepFinishedRuns = 200
 	WaitRetry        = 5 * time.Second
