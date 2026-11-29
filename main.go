@@ -58,6 +58,7 @@ import (
 	"toolbox/modules/editstudio"
 	"toolbox/modules/eraser"
 	"toolbox/modules/exif"
+	"toolbox/modules/flipbook"
 	focusmod "toolbox/modules/focus"
 	"toolbox/modules/gif"
 	"toolbox/modules/grade"
@@ -489,6 +490,12 @@ func run() error {
 	if err := proofs.register(reg); err != nil {
 		return err
 	}
+	// --- Phase 22: Flipbook ---
+	flipbookMod := newFlipbookModule(db, projectsDir)
+	if err := flipbook.Register(reg, flipbookMod); err != nil {
+		return err
+	}
+	// --- end Phase 22 ---
 	defer searchIdx.Close()
 	captionsMod := captions.New(captions.Config{
 		Vision: chatSvc, Hints: searchIdx, Sink: searchIdx, Emitter: emitter, Resolve: depSvc.Resolve, LibraryDir: libraryDir,
@@ -687,6 +694,7 @@ func run() error {
 			application.NewServiceWithOptions(sheetsplit.NewService(jobs, proofs.split), opts),
 			application.NewServiceWithOptions(unwatermark.NewService(jobs, proofs.unwm), opts),
 			application.NewServiceWithOptions(picks.NewService(jobs, proofs.picks), opts),
+			application.NewServiceWithOptions(flipbook.NewService(jobs, flipbookMod), opts),
 			application.NewServiceWithOptions(subtitles.NewService(jobs, subtitlesMod), opts),
 			application.NewServiceWithOptions(audiocleanup.NewService(jobs, cleanupMod), opts),
 			application.NewServiceWithOptions(lyricvideo.NewService(jobs), opts),
@@ -776,6 +784,7 @@ func run() error {
 		BackgroundColour: application.NewRGB(11, 12, 14),
 		URL:              startURL(),
 	}
+	allowCameraAndMic(&winOpts) // Flipbook (Phase 22): the main window only
 	placeMainWindow(&winOpts, app, winHint)
 	win := app.Window.NewWithOptions(winOpts)
 	desktop.SetRelaunchWindow(win)
@@ -972,7 +981,8 @@ func appOrigins() []string {
 // Chromium must not throttle occluded windows (their clock and audio drive the
 // pop-out preview).
 func browserArgs(sandboxed bool) []string {
-	return append([]string{"--disable-backgrounding-occluded-windows"}, devtoolsArgs(sandboxed)...)
+	args := append([]string{"--disable-backgrounding-occluded-windows"}, devtoolsArgs(sandboxed)...)
+	return append(args, fakeMediaArgs(sandboxed)...)
 }
 
 func devtoolsArgs(sandboxed bool) []string {

@@ -269,6 +269,7 @@ func Catalog() []PackSpec {
 				{Module: "silence", Needs: []string{"ffmpeg"}},
 				{Module: "compress", Needs: []string{"ffmpeg"}},
 				{Module: "video-studio", Needs: []string{"ffmpeg"}},
+				{Module: "flipbook", Needs: []string{}},
 			},
 		},
 		{

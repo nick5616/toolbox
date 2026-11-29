@@ -24,6 +24,7 @@ import (
 	"toolbox/modules/editstudio"
 	"toolbox/modules/eraser"
 	"toolbox/modules/exif"
+	"toolbox/modules/flipbook"
 	focusmod "toolbox/modules/focus"
 	"toolbox/modules/gif"
 	"toolbox/modules/grade"
@@ -81,6 +82,7 @@ func TestEveryToolIsInOnePack(t *testing.T) {
 		func() error { return sheetsplit.Register(reg, sheetsplit.New(sheetsplit.Deps{})) },
 		func() error { return unwatermark.Register(reg, unwatermark.New(unwatermark.Deps{Dir: t.TempDir()})) },
 		func() error { return picks.Register(reg, picks.New(picks.Deps{})) },
+		func() error { return flipbook.Register(reg, flipbook.New(flipbook.Deps{})) },
 		func() error {
 			rt, err := lan.New(lan.Config{Dir: t.TempDir()})
 			if err != nil {

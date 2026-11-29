@@ -23,6 +23,7 @@ import (
 	"toolbox/modules/editstudio"
 	"toolbox/modules/eraser"
 	"toolbox/modules/exif"
+	"toolbox/modules/flipbook"
 	focusmod "toolbox/modules/focus"
 	"toolbox/modules/gif"
 	"toolbox/modules/imagebatch"
@@ -96,6 +97,8 @@ var varTypes = map[string]core.ValueType{
 	"needs_look":       core.ValueNumber, // unwatermark
 	"picked_count":     core.ValueNumber, // picks
 	"list":             core.ValueText,   // picks
+	"frames":           core.ValueNumber, // flipbook
+	"seconds":          core.ValueNumber, // flipbook
 }
 
 // TestEveryStepVariableHasAType lists the variables every registered tool
@@ -126,6 +129,7 @@ func TestEveryStepVariableHasAType(t *testing.T) {
 		func() error { return sheetsplit.Register(reg, sheetsplit.New(sheetsplit.Deps{})) },
 		func() error { return unwatermark.Register(reg, unwatermark.New(unwatermark.Deps{Dir: t.TempDir()})) },
 		func() error { return picks.Register(reg, picks.New(picks.Deps{})) },
+		func() error { return flipbook.Register(reg, flipbook.New(flipbook.Deps{})) },
 		func() error {
 			rt, err := lan.New(lan.Config{Dir: t.TempDir()})
 			if err != nil {
