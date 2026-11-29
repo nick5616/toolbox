@@ -7,10 +7,10 @@
 package flipbook
 
 import (
-	"context"
 	"encoding/json"
 	"fmt"
 	"slices"
+	"sync"
 
 	"toolbox/core"
 	"toolbox/core/deps"
@@ -33,12 +33,29 @@ type Deps struct {
 	OpenURI func(uri string) error
 	// GOOS overrides runtime.GOOS (tests).
 	GOOS string
+	// MediaURL turns a file inside a project into a /media/<token>/<name> URL
+	// (api.MediaService.URLFor). Nil = the URL methods report "unavailable".
+	MediaURL func(path string) (string, error)
+	// Tool resolves a managed tool ("ffmpeg", "ffprobe") outside a job, for
+	// early "needs FFmpeg" errors and the music length probe. Nil = unknown.
+	Tool func(depID string) (string, error)
+	// StampsDir is where stamps.json lives ("" = <ProjectsDir>/../flipbook).
+	StampsDir string
 }
 
 // Module implements core.Module and core.Chainable.
 type Module struct {
 	d    Deps
 	docs *projectdocs.Docs
+
+	sizeMu sync.Mutex
+	sizes  map[string][2]int // project ID -> canvas size (fixed at creation)
+
+	stampMu sync.Mutex
+
+	resMu      sync.Mutex
+	results    map[string]ImportResult // import job ID -> result (too big for a job result at 999 frames)
+	resultKeys []string
 }
 
 // New builds the module.
@@ -164,9 +181,4 @@ func (o JobOptions) validate(inputs int) error {
 		return o.Step.Validate()
 	}
 	return fieldErr("action", fmt.Sprintf("Unknown action %q", o.Action))
-}
-
-// Run implements core.Module. Wave 1 (F3) implements every action.
-func (m *Module) Run(_ context.Context, _ *core.JobContext) error {
-	return core.NotImplemented("Flipbook")
 }
