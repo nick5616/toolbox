@@ -373,3 +373,32 @@ func (r *Renderer) RenderDPIFrom(ctx context.Context, src Source, password strin
 func FileSource(path string, size int64, modUnixNano int64, load func() ([]byte, error)) Source {
 	return Source{Key: fmt.Sprintf("file:%s:%d:%d", path, size, modUnixNano), Load: load}
 }
+
+// DecodeImages decodes the page's (1-based) image objects with the given
+// object indexes (PageImage.Index) and returns them by index. Use it after
+// PageImages to decode only what a caller needs: decoding every image of a
+// page can cost gigabytes when it carries big overlay layers.
+func (r *Renderer) DecodeImages(ctx context.Context, src Source, password string, page int, indexes []int) (map[int]image.Image, error) {
+	out := map[int]image.Image{}
+	if len(indexes) == 0 {
+		return out, nil
+	}
+	err := r.withPage(ctx, src, password, page, func(inst pdfium.Pdfium, _ references.FPDF_DOCUMENT, p requests.Page, _, _ float64) error {
+		for _, i := range indexes {
+			if err := ctx.Err(); err != nil {
+				return err
+			}
+			obj, err := inst.FPDFPage_GetObject(&requests.FPDFPage_GetObject{Page: p, Index: i})
+			if err != nil {
+				return fmt.Errorf("object %d: %w", i, err)
+			}
+			img, err := decodeImageObject(inst, obj.PageObject)
+			if err != nil {
+				continue // the caller falls back (e.g. Go's JPEG decoder)
+			}
+			out[i] = img
+		}
+		return nil
+	})
+	return out, err
+}

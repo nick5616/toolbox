@@ -19,12 +19,31 @@ func (m *Module) planPDFPage(ctx context.Context, s *sheetSrc, page int, opts Op
 	if err != nil {
 		return nil, err
 	}
-	imgs, err := m.d.PDF.PageImages(ctx, s.src, "", page, pdfium.PageImagesOptions{Decode: decode, MinSide: opts.MinSide})
+	imgs, err := m.d.PDF.PageImages(ctx, s.src, "", page, pdfium.PageImagesOptions{MinSide: opts.MinSide})
 	if err != nil {
 		return nil, err
 	}
 	p := &pagePlanData{page: page, mode: cs.ModePDFPictures, unit: "pt", w: w, h: h}
 	pics, layers := classifyImages(imgs)
+	if decode {
+		// Decode only pictures that aren't plain JPEG, never layers (a page can
+		// carry a dozen 7200 × 4800 logo overlays).
+		var need []int
+		for _, i := range pics {
+			if !pdfium.IsJPEGOnly(imgs[i].Filters) {
+				need = append(need, imgs[i].Index)
+			}
+		}
+		dec, err := m.d.PDF.DecodeImages(ctx, s.src, "", page, need)
+		if err != nil {
+			return nil, err
+		}
+		for _, i := range pics {
+			if img, ok := dec[imgs[i].Index]; ok {
+				imgs[i].Decoded = img
+			}
+		}
+	}
 	for k, i := range pics {
 		im := imgs[i]
 		p.cells = append(p.cells, cell{id: i, Box: fromBox(im.Box), Pic: &imgs[pics[k]], Mode: cs.ModePDFPictures, CapSource: cs.CaptionNone})

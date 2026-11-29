@@ -908,3 +908,19 @@ func mustPNG(t *testing.T, w, h int) []byte {
 	}
 	return buf.Bytes()
 }
+
+func TestCleanOCRCaption(t *testing.T) {
+	for _, tc := range []struct{ in, want string }{
+		{"DSC09967. 7.ARW", "DSC09967.ARW"},
+		{"DSC09981.\n1.ARW", "DSC09981.ARW"},
+		{"IMG_0001 .JPG", "IMG_0001.JPG"},
+		{"Frame  12", "Frame 12"},
+		{"DSC09967. .ARW", "DSC09967.ARW"},
+		{"DSC09968.ARW", "DSC09968.ARW"},
+		{"", ""},
+	} {
+		if got := cleanOCRCaption(tc.in); got != tc.want {
+			t.Errorf("cleanOCRCaption(%q) = %q, want %q", tc.in, got, tc.want)
+		}
+	}
+}
