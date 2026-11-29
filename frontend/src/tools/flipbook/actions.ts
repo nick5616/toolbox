@@ -81,7 +81,7 @@ export function persist(): void {
   if (!ses || !snap) return;
   ses.thumbsDirty = true;
   S().patch({ saveStatus: "saving" });
-  ses.saver.schedule(snap.doc, snap.name);
+  ses.saver.schedule(structuredClone(snap.doc), snap.name);
 }
 
 /** Saves now (frame flips, Ctrl+S, before a pop-out or an export). */
@@ -91,7 +91,7 @@ export async function flushNow(): Promise<void> {
   const snap = snapshotDoc();
   if (!ses || !snap) return;
   try {
-    await ses.saver.flush(snap.doc, snap.name);
+    await ses.saver.flush(structuredClone(snap.doc), snap.name);
   } finally {
     S().patch({ saveStatus: ses.saver.status });
   }

@@ -24,10 +24,23 @@ import type {
   StampDef,
   WriteRect,
 } from "@/flipbook/api";
-import { createHistory, createInkStore, createSaver, patchFor } from "./engine/frames";
-import { createCompositor, createPlayer, renderThumbs } from "./engine/play";
-import { createSelectOps, drawSegment, floodFill, readRect, writeRect } from "./engine/raster";
-import { BUILTIN_STAMPS, decodeStamp, encodeStamp } from "./engine/stamps";
+// The real engine (F1 ink engine, F2 player), wired at integration. The
+// stand-ins in ./engine/ remain as test fakes.
+import { createCompositor } from "@/flipbook/composite/gl";
+import { createInkStore } from "@/flipbook/frames/cache";
+import { createSaver } from "@/flipbook/frames/saver";
+import { createHistory, patchFor } from "@/flipbook/history";
+import { floodFill } from "@/flipbook/ink/fill";
+import { drawSegment, readRect, writeRect } from "@/flipbook/ink/raster";
+import { selectOps } from "@/flipbook/ink/select";
+import { createPlayer as realCreatePlayer } from "@/flipbook/playback";
+import { createPlayer as silentPlayer } from "./engine/play";
+import {
+  BUILTIN_STAMPS,
+  decodeStamp,
+  encodeStamp,
+} from "@/flipbook/stamps/builtin";
+import { renderThumbs } from "@/flipbook/thumbs";
 
 export interface FlipEngine {
   drawSegment: DrawSegment;
@@ -50,7 +63,7 @@ export interface FlipEngine {
 export const engine: FlipEngine = {
   drawSegment,
   floodFill,
-  selectOps: createSelectOps,
+  selectOps,
   readRect,
   writeRect,
   createCompositor,
@@ -59,7 +72,11 @@ export const engine: FlipEngine = {
   createHistory,
   patchFor,
   renderThumbs,
-  createPlayer,
+  // Without WebAudio (tests, very old webviews) playback runs silently.
+  createPlayer: (doc, sounds, opts) =>
+    typeof AudioContext !== "undefined" || opts?.ctx
+      ? realCreatePlayer(doc, sounds, opts)
+      : silentPlayer(doc, sounds, opts),
   BUILTIN_STAMPS,
   encodeStamp,
   decodeStamp,
