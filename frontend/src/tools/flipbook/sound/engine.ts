@@ -8,10 +8,16 @@
  *
  * Tests replace pieces with `setEngine({...})` (never a real camera or mic).
  */
-import type { CreateCamera, CreatePlayer, CreateRecorder, EncodeWav, IntervalTimer, KitSound, Player, RenderKit, SoundSource, StartInterval } from "@/flipbook/api";
+import type { CreateCamera, CreatePlayer, CreateRecorder, EncodeWav, KitSound, Player, RenderKit, SoundSource, StartInterval } from "@/flipbook/api";
 import { CameraError } from "@/flipbook/types";
 import type { FlipDoc } from "@/flipbook/types";
 import { FlipbookService, MediaService } from "@/lib/api";
+import { createCamera as realCreateCamera } from "@/flipbook/camera/camera";
+import { startInterval as realStartInterval } from "@/flipbook/camera/capture";
+import { createPlayer as realCreatePlayer } from "@/flipbook/playback";
+import { KIT as realKit, renderKit as realRenderKit } from "@/flipbook/sound/kit";
+import { createRecorder as realCreateRecorder } from "@/flipbook/sound/recorder";
+import { encodeWav as realEncodeWav } from "@/flipbook/sound/wav";
 
 export { CameraError };
 
@@ -46,41 +52,6 @@ const KIT_NAMES: ReadonlyArray<readonly [string, KitSound["group"]]> = [
 
 const fallbackKit: readonly KitSound[] = KIT_NAMES.map(([id, group]) => ({ id, name: id.charAt(0).toUpperCase() + id.slice(1), group }));
 
-const fallbackRenderKit: RenderKit = () => {
-  const rate = 48000;
-  const n = Math.round(rate * 0.2);
-  const out = new Float32Array(n);
-  for (let i = 0; i < n; i++) out[i] = 0.5 * Math.sin((2 * Math.PI * 440 * i) / rate) * (1 - i / n);
-  return out;
-};
-
-const fallbackEncodeWav: EncodeWav = (samples, sampleRate, channels) => {
-  const bytes = samples.length * 2;
-  const buf = new ArrayBuffer(44 + bytes);
-  const v = new DataView(buf);
-  const tag = (o: number, s: string) => {
-    for (let i = 0; i < s.length; i++) v.setUint8(o + i, s.charCodeAt(i));
-  };
-  tag(0, "RIFF");
-  v.setUint32(4, 36 + bytes, true);
-  tag(8, "WAVE");
-  tag(12, "fmt ");
-  v.setUint32(16, 16, true);
-  v.setUint16(20, 1, true);
-  v.setUint16(22, channels, true);
-  v.setUint32(24, sampleRate, true);
-  v.setUint32(28, sampleRate * channels * 2, true);
-  v.setUint16(32, channels * 2, true);
-  v.setUint16(34, 16, true);
-  tag(36, "data");
-  v.setUint32(40, bytes, true);
-  for (let i = 0; i < samples.length; i++) {
-    const s = Math.max(-1, Math.min(1, samples[i] ?? 0));
-    v.setInt16(44 + i * 2, Math.round(s * 32767), true);
-  }
-  return new Uint8Array(buf);
-};
-
 const noDevice = (what: string): CameraError => new CameraError("failed", `${what} isn't available in this build yet`);
 
 const fallbackCreateCamera: CreateCamera = () => ({
@@ -106,37 +77,6 @@ const fallbackCreateRecorder: CreateRecorder = () => ({
   live: false,
   level: () => 0,
 });
-
-const fallbackStartInterval: StartInterval = (everyS, max, onShot) => {
-  let shots = 0;
-  let next = Date.now() + everyS * 1000;
-  let stopped = false;
-  let handle: ReturnType<typeof setTimeout> | undefined;
-  const tick = () => {
-    if (stopped) return;
-    void Promise.resolve(onShot()).finally(() => {
-      shots++;
-      if (shots >= max) {
-        stopped = true;
-        return;
-      }
-      next += everyS * 1000;
-      handle = setTimeout(tick, Math.max(0, next - Date.now()));
-    });
-  };
-  handle = setTimeout(tick, everyS * 1000);
-  const timer: IntervalTimer = {
-    stop: () => {
-      stopped = true;
-      if (handle !== undefined) clearTimeout(handle);
-    },
-    get shots() {
-      return shots;
-    },
-    remaining: () => Math.max(0, next - Date.now()),
-  };
-  return timer;
-};
 
 const fallbackCreatePlayer: CreatePlayer = () => {
   let playing = false;
@@ -245,14 +185,17 @@ export interface FlipEngine {
 
 const hasUserMedia = (): boolean => typeof navigator !== "undefined" && typeof navigator.mediaDevices?.getUserMedia === "function";
 
+// The real engine (F2), wired at integration. The fallbacks above stay for
+// builds without WebAudio/getUserMedia and as test seams.
 export const engine: FlipEngine = {
-  createCamera: fallbackCreateCamera,
-  createRecorder: fallbackCreateRecorder,
-  startInterval: fallbackStartInterval,
-  createPlayer: (doc, projectId) => fallbackCreatePlayer(doc, realSoundSource(projectId)),
-  KIT: fallbackKit,
-  renderKit: fallbackRenderKit,
-  encodeWav: fallbackEncodeWav,
+  createCamera: (o) => (hasUserMedia() ? realCreateCamera({ media: o?.media, idleMs: o?.idleMs }) : fallbackCreateCamera(o)),
+  createRecorder: (o) => (hasUserMedia() && typeof MediaRecorder !== "undefined" ? realCreateRecorder({ media: o?.media, maxMs: o?.maxMs }) : fallbackCreateRecorder(o)),
+  startInterval: (everyS, max, onShot) => realStartInterval(everyS, max, onShot),
+  createPlayer: (doc, projectId) =>
+    typeof AudioContext !== "undefined" ? realCreatePlayer(doc, realSoundSource(projectId), { ctx: audioCtx() }) : fallbackCreatePlayer(doc, realSoundSource(projectId)),
+  KIT: realKit.length > 0 ? realKit : fallbackKit,
+  renderKit: realRenderKit,
+  encodeWav: realEncodeWav,
   decodeFile: realDecodeFile,
   supports: (kind) => hasUserMedia() && (kind === "camera" || typeof MediaRecorder !== "undefined"),
   ghostInk: async () => null,
