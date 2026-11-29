@@ -53,6 +53,11 @@ func (m *Module) preview(ctx context.Context, input string, o Options) (PreviewR
 	full = nil
 	after := cloneNRGBA(before)
 
+	if m.d.TmpDir != "" {
+		if err := os.MkdirAll(m.d.TmpDir, 0o755); err != nil {
+			return PreviewResult{}, fmt.Errorf("create preview scratch: %w", err)
+		}
+	}
 	work, err := os.MkdirTemp(m.d.TmpDir, "unwatermark-preview-")
 	if err != nil {
 		return PreviewResult{}, fmt.Errorf("create preview scratch: %w", err)

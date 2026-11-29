@@ -1,4 +1,4 @@
-import { useRef, type ReactNode } from "react";
+import { useRef, useState, type ReactNode } from "react";
 import { Button, ClickIn, ClickInHost, DropZone, Icon, IconButton, Section, cx, splitPath } from "@/components";
 import { useCommands } from "@/lib/commands";
 import { useEmbed } from "@/lib/embed";
@@ -14,6 +14,10 @@ import { displayPath } from "@/lib/displayPath";
 import { KitToolContext } from "./toolContext";
 import type { FileInputs } from "./useFileInputs";
 import styles from "./FileToolLayout.module.css";
+
+/** Input lists longer than LONG_LIST show SHORT_LIST rows until expanded. */
+const LONG_LIST = 12;
+const SHORT_LIST = 8;
 
 export interface FileToolLayoutProps {
   moduleId: string;
@@ -104,6 +108,11 @@ export function FileToolLayout({
   );
 
   const hasPanels = advanced != null || moreClickIns != null;
+  // A long list (a contact sheet's 1,284 pictures) shows its first few rows
+  // and any rejected ones until the user asks for all of it.
+  const [showAll, setShowAll] = useState(false);
+  const collapsed = !showAll && inputs.files.length > LONG_LIST;
+  const shownFiles = collapsed ? inputs.files.filter((f, i) => i < SHORT_LIST || inputErrors?.[f.path]) : inputs.files;
 
   return (
     <KitToolContext.Provider value={moduleId}>
@@ -160,7 +169,7 @@ export function FileToolLayout({
           </div>
         ) : (
           <ul className={styles.files} aria-label="Input files">
-            {inputs.files.map((f) => {
+            {shownFiles.map((f) => {
               const err = inputErrors?.[f.path];
               return (
                 <li key={f.path} className={styles.file}>
@@ -185,6 +194,13 @@ export function FileToolLayout({
                 </li>
               );
             })}
+            {inputs.files.length > LONG_LIST && (
+              <li className={styles.file}>
+                <Button size="sm" variant="ghost" data-tip={showAll ? "Show only the first files" : "List every file"} onClick={() => setShowAll(!showAll)}>
+                  {showAll ? "Show fewer" : `Show all ${inputs.files.length.toLocaleString()} files`}
+                </Button>
+              </li>
+            )}
           </ul>
         )}
       </Section>

@@ -117,6 +117,12 @@ func (rm remover) removeLogo(ctx context.Context, img *image.NRGBA, t Template, 
 	} else {
 		k := strengthSearch(J, A, Wc, o.Strength, solid)
 		res.K = k
+		// A few clipped pixels (JPEG noise on a see-through logo) aren't worth
+		// a fill: they're clamped instead, unless the logo has solid parts or
+		// clipping is widespread.
+		logoPx, solidPx, clipPx := 0, 0, 0
+		clipOnly := make([]bool, len(A.v))
+		pxAll := make([]float32, len(A.v)*3)
 		for i, a0 := range A.v {
 			if a0 <= 0.003 {
 				continue
@@ -132,7 +138,16 @@ func (rm remover) removeLogo(ctx context.Context, img *image.NRGBA, t Template, 
 				}
 				px[c] = clamp01(v)
 			}
-			wantFill := a >= float32(solid) || clip
+			logoPx++
+			copy(pxAll[i*3:], px[:])
+			isSolid := a >= float32(solid)
+			if isSolid {
+				solidPx++
+			} else if clip {
+				clipPx++
+				clipOnly[i] = true
+			}
+			wantFill := isSolid || clip
 			if o.Method == MethodUnblend {
 				wantFill = false
 			}
@@ -147,7 +162,23 @@ func (rm remover) removeLogo(ctx context.Context, img *image.NRGBA, t Template, 
 				unblended[i] = true
 			}
 		}
-		if allowFill && o.CleanEdges {
+		if allowFill && solidPx == 0 && clipPx < max(25, logoPx/200) {
+			for i, c := range clipOnly {
+				if c && fill[i] {
+					fill[i] = false
+					copy(R.v[i*3:], pxAll[i*3:i*3+3])
+					unblended[i] = true
+				}
+			}
+		}
+		anyFillYet := false
+		for _, f := range fill {
+			if f {
+				anyFillYet = true
+				break
+			}
+		}
+		if allowFill && o.CleanEdges && anyFillYet {
 			cleanEdgeBand(R, A, fill)
 		}
 	}
