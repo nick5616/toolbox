@@ -12,10 +12,19 @@ import (
 
 // Grouping thresholds (SPEC §4.4).
 const (
-	burstMaxHamming = 12   // dHash bits
-	burstMinCosine  = 0.92 // SigLIP vectors
-	burstMaxGap     = 2    // camera numbers
-	setupMinCosine  = 0.80 // burst centroid vs the setup so far (vectors)
+	burstMaxHamming = 12 // dHash bits (look only)
+	burstMaxGap     = 2  // camera numbers
+	// With SigLIP vectors (calibrated 2026-11-28 on a real 1,284-picture
+	// shoot, where consecutive frames sit at a median cosine of 0.97, so a
+	// plain cosine cut merges whole setups): a burst link needs a close look
+	// (dHash ≤ 10) or a very close meaning with a similar look.
+	burstVecHamming    = 10
+	burstVecCosine     = 0.97
+	burstVecLooseHam   = 16
+	setupWindow        = 6     // pictures on each side of a candidate cut
+	setupNeighbourhood = 8     // a cut is the lowest within ±8 pictures
+	setupMaxCross      = 0.905 // mean cosine across the cut (≈ the 10th percentile there)
+	setupMinLen        = 8     // pictures
 	// setupMaxLayout is the colour-layout distance (mean absolute difference,
 	// 0..1) above which a burst starts a new setup when only the look is
 	// known. Calibrated on fixture photos (TestSetupThreshold): pictures
@@ -159,10 +168,15 @@ func groupItems(items []Item, feats []feature) grouping {
 		if !fa.ok || !fb.ok {
 			return false
 		}
-		if fa.hash.Distance(fb.hash) <= burstMaxHamming {
-			return true
+		d := fa.hash.Distance(fb.hash)
+		if !g.usedVectors {
+			return d <= burstMaxHamming
 		}
-		return g.usedVectors && cosine(fa.vec, fb.vec) >= burstMinCosine
+		return d <= burstVecHamming || (d <= burstVecLooseHam && cosine(fa.vec, fb.vec) >= burstVecCosine)
+	}
+	var cuts map[int]bool // positions in order that start a new setup (vectors)
+	if g.usedVectors {
+		cuts = setupCuts(order, feats)
 	}
 
 	// Bursts.
@@ -176,7 +190,7 @@ func groupItems(items []Item, feats []feature) grouping {
 	for pos, i := range order {
 		if pos > 0 {
 			prev := order[pos-1]
-			split := !similar(prev, i)
+			split := !similar(prev, i) || cuts[pos]
 			if !split {
 				na, oka := cameraNumber(items[prev].Camera)
 				nb, okb := cameraNumber(items[i].Camera)
@@ -225,15 +239,22 @@ func groupItems(items []Item, feats []feature) grouping {
 			setupC = centroid{}
 		}
 	}
+	posOf := make(map[int]int, len(order))
+	for pos, i := range order {
+		posOf[i] = pos
+	}
 	for _, b := range g.bursts {
+		if g.usedVectors {
+			if len(b.Items) > 0 && cuts[posOf[b.Items[0]]] {
+				closeSetup()
+			}
+			setupItems = append(setupItems, b.Items...)
+			continue
+		}
 		c, ok := burstCentroid(b)
 		if ok && len(setupC.layouts) > 0 {
 			var differs bool
-			if g.usedVectors {
-				differs = cosine(meanLayout(c.vecs), meanLayout(setupC.vecs)) < setupMinCosine
-			} else {
-				differs = layoutDistance(meanLayout(c.layouts), meanLayout(setupC.layouts)) > setupMaxLayout
-			}
+			differs = layoutDistance(meanLayout(c.layouts), meanLayout(setupC.layouts)) > setupMaxLayout
 			if differs {
 				closeSetup()
 			}
@@ -253,4 +274,57 @@ func groupItems(items []Item, feats []feature) grouping {
 		}
 	}
 	return g
+}
+
+// setupCuts finds where setups change in shooting order, from SigLIP
+// vectors: at each position the mean cosine between the setupWindow
+// pictures before and after it; a cut is a local minimum (within
+// ±setupNeighbourhood) under setupMaxCross, at least setupMinLen pictures
+// after the previous cut. Unreadable pictures don't count.
+func setupCuts(order []int, feats []feature) map[int]bool {
+	n := len(order)
+	cross := make([]float64, n)
+	for p := range cross {
+		cross[p] = 2 // "no cut here"
+	}
+	for p := setupWindow; p <= n-setupWindow; p++ {
+		var sum float64
+		cnt := 0
+		for a := p - setupWindow; a < p; a++ {
+			fa := feats[order[a]]
+			if !fa.ok || len(fa.vec) == 0 {
+				continue
+			}
+			for b := p; b < p+setupWindow; b++ {
+				fb := feats[order[b]]
+				if !fb.ok || len(fb.vec) == 0 {
+					continue
+				}
+				sum += cosine(fa.vec, fb.vec)
+				cnt++
+			}
+		}
+		if cnt > 0 {
+			cross[p] = sum / float64(cnt)
+		}
+	}
+	cuts := map[int]bool{}
+	last := 0
+	for p := setupWindow; p <= n-setupWindow; p++ {
+		if cross[p] >= setupMaxCross || p-last < setupMinLen || n-p < setupMinLen/2 {
+			continue
+		}
+		lowest := true
+		for q := max(setupWindow, p-setupNeighbourhood); q <= min(n-setupWindow, p+setupNeighbourhood); q++ {
+			if cross[q] < cross[p] || (cross[q] == cross[p] && q < p) {
+				lowest = false
+				break
+			}
+		}
+		if lowest {
+			cuts[p] = true
+			last = p
+		}
+	}
+	return cuts
 }
