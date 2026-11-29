@@ -47,11 +47,15 @@ export function JobTray() {
     if (open && failedIds.length > 0) useUI.getState().markFailedSeen(failedIds);
   }, [open, failedIds]);
 
-  const idle = counts.running === 0 && counts.queued === 0;
+  // Background work (Smart search indexing new files, Paint+'s Lab) is counted apart, so a strip that
+  // says "1 running" after a pipeline stopped isn't read as the pipeline still going.
+  const fg = useMemo(() => countJobs(jobs.filter((j) => !j.quiet)), [jobs]);
+  const background = counts.running + counts.queued - fg.running - fg.queued;
   const parts: string[] = [];
-  if (counts.running) parts.push(`${counts.running} running`);
-  if (counts.queued) parts.push(`${counts.queued} queued`);
-  if (idle) parts.push(counts.done > 0 ? `${counts.done} done` : "Idle");
+  if (fg.running) parts.push(`${fg.running} running`);
+  if (fg.queued) parts.push(`${fg.queued} queued`);
+  if (fg.running === 0 && fg.queued === 0) parts.push(counts.done > 0 ? `${counts.done} done` : "Idle");
+  if (background > 0) parts.push(`${background} in the background`);
   const summary = parts.join(" · ");
 
   const effective = clampHeight(height);

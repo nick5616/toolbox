@@ -251,4 +251,11 @@ describe("job tray failures", () => {
     expect(screen.queryByText(/failed/)).toBeNull();
     expect(screen.getByText("1 done")).toBeTruthy();
   });
+
+  it("counts running background work apart, so it isn't read as a pipeline still going", () => {
+    useJobs.getState().setAll([{ ...job("q1", "media-index", JobStatus.JobRunning), quiet: true }, job("d1", "unwatermark", JobStatus.JobFailed)]);
+    render(<JobTray />);
+    expect(screen.getByText(/Idle · 1 in the background/)).toBeTruthy();
+    expect(screen.queryByText(/1 running/)).toBeNull();
+  });
 });
