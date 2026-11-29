@@ -83,11 +83,6 @@ func (m *Module) Validate(inputs []string, options json.RawMessage) error {
 	return o.Validate()
 }
 
-// Run implements core.Module.
-func (m *Module) Run(ctx context.Context, job *core.JobContext) error {
-	return core.NotImplemented("Watermark Remover")
-}
-
 // estimateModule learns a logo (hidden, quiet, interactive).
 type estimateModule struct{ m *Module }
 
@@ -108,8 +103,4 @@ func (e *estimateModule) Validate(inputs []string, options json.RawMessage) erro
 	}
 	_, err := core.DecodeOptionsJSON[EstimateOptions](options)
 	return err
-}
-
-func (e *estimateModule) Run(ctx context.Context, job *core.JobContext) error {
-	return core.NotImplemented("Find the logo")
 }

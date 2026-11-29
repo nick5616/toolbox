@@ -41,12 +41,12 @@ func (s *Service) Estimate(inputs []string, opts EstimateOptions) (core.Job, err
 // picture (maskPNG: a PNG data URL the picture's size, white = logo). The
 // template is kept as a temp (Watermark.ID empty; use the returned TempID).
 func (s *Service) EstimateFromMask(input string, maskPNG string) (EstimateResult, error) {
-	return EstimateResult{}, core.NotImplemented("EstimateFromMask")
+	return s.m.fromMask(context.Background(), input, maskPNG)
 }
 
 // Preview removes the logo from one picture without writing anything.
 func (s *Service) Preview(input string, opts Options) (PreviewResult, error) {
-	return PreviewResult{}, core.NotImplemented("Preview")
+	return s.m.preview(context.Background(), input, opts)
 }
 
 // Watermarks lists the saved watermarks (with logo previews).
@@ -66,7 +66,7 @@ func (s *Service) DeleteWatermark(id string) error { return s.m.store.Delete(id)
 // FillReady reports whether solid parts can be filled (the inpainting model
 // and the AI engine are installed).
 func (s *Service) FillReady() bool {
-	return s.m.d.Inpaint != nil && s.m.d.InpaintReady != nil && s.m.d.InpaintReady()
+	return s.m.canFill()
 }
 
 // Enqueue queues one removal job with every picture.
