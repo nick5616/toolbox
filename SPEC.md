@@ -1,423 +1,842 @@
-# Toolbox — Phase 23 Spec: Proofs to picks (Contact Sheet Splitter, Watermark Remover, Picks)
+# Toolbox — Phase 22 Spec: Flipbook, a two-screen stop-motion studio
 
-Status: **Approved 2026-11-28.** Built before Phase 22 (Flipbook, approved the same day, `docs/specs/phase-22.md`), which follows it.
+Status: **Approved 2026-11-28**, built after Phase 23 (Proofs to picks). Its migration is the next free one after Phase 23's `0012` (`0013`), wherever this text says `0012`.
 
-Phase 22 (Flipbook) waits in `docs/specs/phase-22.md` and is built right after this phase. Neither depends on the other. This phase takes migration `0012`; Flipbook takes the next free one (`0013`).
-
-Every earlier rule still holds:
-- **every tool stands on its own** (CLAUDE.md, 2026-11-06): where the result went, Reveal / Open / Save a copy, keep text results, find past results, know when it finished;
-- every sidebar tool is a pipeline step with a `StepUI` and deliberate `paramDefs` labels;
-- every file row is a draggable `ResultRow`; native picks have a Library counterpart;
-- accessibility, 960 × 600, light/dark, the polish rules, the performance rules (2026-11-17);
-- workspaces and "Hide personal details";
+Phase 21 (Workspaces, editor parity, calm visuals, Color Grader and the demo) is archived in `docs/specs/phase-21.md`. Every earlier rule still holds unless §0 changes it:
+- **every tool stands on its own** (CLAUDE.md, 2026-11-06);
+- every sidebar tool is a pipeline step with a `StepUI`;
+- every file row is a draggable `ResultRow` with Send to, Reveal, Open and Save a copy;
+- accessibility (a tooltip on every control, `aria-disabled` with a reason, keyboard reachability), 960 × 600 and light/dark always apply;
+- the performance rules (2026-11-17);
+- workspaces: every piece of app data lives in the workspace (Phase 21 §A6b), and paths on screen follow "Hide personal details";
 - **never start a real Focus session while developing.**
 
 ---
 
-## 0. Rule amendments and the material this phase is built from (need your OK)
+## 0. Rule amendments (need your OK)
 
-**0.1 The reference sheet is private.** The phase is designed from your contact sheet (`Downloads/Copy of Nicole_Contact_Sheet.pdf`, 81 pages, 110 MB). It's a personal shoot, so:
-- it is **never copied into the repo**, a fixture, a test, a screenshot that gets committed, the demo or `demoAssets/`;
-- acceptance reads it **in place** (read-only) and runs in your **Personal workspace** (amended at approval, 2026-11-28: "create this in the personal workspace and just leave it there"). The split pictures (`<library>/Contact Sheets/Copy of Nicole_Contact_Sheet/`) and a **Picks session** over them (N = 20, nothing picked) are left there for you to continue. Ground-truth checks that need throwaway files (§8.2, §8.3) run in `.dev/workspaces/p23-qa/`, which is deleted afterwards;
-- builders never see it; they work from synthetic fixtures (§7.1) shaped like it;
-- QA screenshots of the three tools use the synthetic fixtures; screenshots of your sheet are never committed;
-- the demo scene (§11, Wave 3) uses a synthetic sheet made from `demoAssets/` stock photos.
+**0.1 Flipbook is a bespoke tool.** Under the "Bespoke tools" rule (approved 2026-11-06, Paint+ only so far), Flipbook gets its own design language (§3):
+- its own tokens under `[data-design="flipbook"]` in `tools/flipbook/ui/tokens.css`;
+- its own components in `tools/flipbook/ui/**`;
+- its own two-screen layout and motion;
+- Studio mode, the same shell flag Paint+ uses.
 
-**0.2 Watermark removal keeps the credit.** Watermark Remover removes the *visible* mark only. It copies the source's metadata unchanged, including copyright, creator and rights fields (EXIF `Artist`/`Copyright`, XMP `dc:creator`/`dc:rights`, IPTC). It never adds, edits or strips them. The intended use is your own proofs, to judge pictures without the mark in the way; the tool says nothing beyond a one-line note in its empty state: "Removes a visible mark. Credits in the file's metadata are kept."
+It keeps everything that rule keeps: accessibility, 960 × 600, light/dark, colours from (its own) tokens, the kit's file contract (`ResultRow`/`FileActions`/`LastExport`, restyled), and the global affordances (job tray, toasts, palette, Show in Library).
+
+**0.2 Camera and microphone.** Today Toolbox never uses either. Flipbook needs the camera for real stop-motion and the microphone for recording sounds. The new rule (it goes into CLAUDE.md's App rules):
+- **Only Flipbook** turns them on, and **only while you're in Shoot mode (camera) or recording a sound (microphone).** Nothing starts them at launch, in the background, from a pipeline or in another window.
+- **You can always see it.** While the stream is live, a red "Camera on" or "Mic on" badge shows on the hinge and in the tool header.
+- **Automatic stop.** The stream stops when you leave Shoot mode or the tool, when the window is hidden or minimised, and after 5 minutes with no capture ("Camera paused — click to resume").
+- **Nothing is kept unless you press.** Only the frames you capture and the sounds you record are saved, inside the flipbook's project folder. There's no recording to a buffer, no preview cache and nothing sent anywhere.
+- **The browser permission** is granted to the main window only: Wails `Permissions{Camera: Allow, Microphone: Allow}`. Every other window keeps the default, and Flipbook's in-app button is the gate. The OS-level permission (Windows privacy settings, macOS TCC) still applies, and Flipbook explains how to turn it on when it's off (§9).
+- **macOS:** `NSCameraUsageDescription` and `NSMicrophoneUsageDescription` go into `build/darwin/Info.plist` and `Info.dev.plist`. Without them macOS kills the app on first use.
+- **While developing:** never open the real camera or microphone. Tests use a fake `MediaDevices`. Real-app QA uses Chromium's fake devices (a moving test pattern and a beep), which a sandboxed run turns on with `TOOLBOX_FAKE_MEDIA=1` (§7.4). The demo never enters Shoot mode, because it would film you.
+
+**0.3 Originality.** You asked for a tool "based on" the DS-era flipbook app. Flipbook takes the *ideas* — two screens, frame-by-frame drawing with onion skin, a few inks, tone patterns, stamps, per-frame sound — and nothing else:
+- **No names:** no Flipnote, Hatena, Nintendo, DS/DSi, Ugomemo, or anything that suggests a connection.
+- **No look:** no copy of its layout, tab bars, colours, icons, fonts, frog mascot or other characters.
+- **No sounds:** none of its sound effects or jingles. Our sound kit is synthesised by our own code (§5.5).
+- **No file compatibility:** it doesn't read or write `.ppm`/`.kwz`.
+- **An enforced check:** a test fails if any of those names appear in Flipbook's code or strings (§10).
 
 ---
 
 ## Overview
 
-You get proofs from a photographer as a contact sheet: a PDF (or an image) with a grid of small pictures, a caption under each (the camera file name, `DSC09967.ARW`), and their logo over every picture. You want to pull the pictures out, see them without the logo, and choose the N you're paying to have edited, then send the photographer the list of file names.
+**Flipbook** (module `flipbook`) is a pocket animation studio with two screens:
+- **the Stage** shows your animation exactly as people will see it: playing, or the current frame clean, with no onion skin and no tools;
+- **the Desk** is where you draw: the current frame with onion skin, the pens and the tools around it.
 
-What your sheet actually is (measured on page 1, 2026-11-28):
-- **81 pages, 4 × 4 grid, 1,284 pictures** (80 full pages + 4 on the last), each captioned with its camera file name as **real PDF text** (not pixels).
-- **Each picture is its own embedded JPEG**, 283 × 425 px (≈ 170 dpi at its 120 × 180 pt box), with an ICC profile. They're proof-sized: fine for choosing, not for printing or posting.
-- **The logo is a separate layer.** One 7200 × 4800 RGBA PNG is drawn 16 times per page (72 × 48 pt, centred on each picture, through an ExtGState). **The embedded JPEGs have no logo on them.**
-- The content stream draws pictures **column by column** (Im0..Im3 are the first column), so reading order must come from positions, not stream order.
+**The hinge** between them holds the transport: play, frame flipping, the frame counter and the speed.
 
-So for a PDF like yours, the splitter alone gives clean pictures, byte-for-byte as embedded. Watermark Remover is for the other common case: proofs whose logo is **burned into the pixels** (a JPEG proof gallery, a screenshot, a flattened PDF, a scanned print). Your sheet is also the perfect test for it: render the page with the logo, split, remove, and compare against the clean embedded JPEGs (§10).
+It does two kinds of animation, and mixes them freely:
+1. **Drawn animation.** Draw a frame, add the next (blank or a copy to trace over), flip back and forth, play. The ink is **crisp pixels** in up to 16 inks on paper, with tone patterns and stamps, on three layers. That's the charm and the constraint: no blur, no opacity, no brush engine. It's fast to learn and every frame stays light.
+2. **Stop-motion.** In **Shoot mode** the Desk shows your camera live, with the last frame laid over it as a ghost, so you can nudge the clay figure a little and press Enter. You can also build frames from photos you already have, or from a video (rotoscoping). Then you draw on top of the photos: sparkles, speech bubbles, a drawn character walking through a real room.
 
-Three tools, one flow, each usable alone:
+**Sound** is part of the flipbook:
+- a **music** track;
+- **four sound lanes** that pin sounds to frames, so when you move or retime frames, their sounds follow;
+- sounds come from a synthesised **sound kit** (pops, boings, whooshes, drums), your **microphone** (record over the playback, Foley-style) or audio files.
 
-1. **Contact Sheet Splitter** (`sheet-split`): a sheet in, one file per picture out, named by its caption.
-2. **Watermark Remover** (`unwatermark`): learn a logo from a batch ("isolate the logo"), then remove it from every picture.
-3. **Picks** (`picks`): go through a shoot by setup, rate, compare, narrow to exactly N, add edit notes, and export the list for the photographer.
+**Out:** an MP4 with sound, a looping GIF, a PNG sequence, a sprite sheet, or a `.flipbook` file you can send to another Toolbox (Local File Transfer works). It is also a **pipeline step**: "Make a stop-motion" turns a folder of photos into an animation, optionally with a drawn flipbook laid over them.
 
-Plus a template pipeline, **Proofs to picks**: Splitter → (Watermark Remover, off by default) → Picks (waits for you) → the list on the clipboard and in a file.
+**The two screens are real.** The Stage can **pop out into its own window**: put it on a second monitor, or turn it towards someone while you draw on the Desk.
 
 ### Goals
-- Exact extraction from PDFs that embed pictures; good extraction from flat images and scans.
-- Captions become file names, and every picture stays traceable to its camera file and sheet position.
-- A watermark learned once from many pictures, saved, and reused; un-blending where the logo is see-through, inpainting only where it's solid.
-- Culling 1,000+ pictures down to N in one sitting, by keyboard, with near-duplicates grouped and a running "picked / N" count.
-- A hand-off the photographer can act on: file names + notes, as text, CSV and a picks sheet PDF.
+- **Standalone.** You can start blank, from the camera, from photos or from a video, then draw, time, add sound, save, reopen and export, all without another tool and without anything installed (only MP4, GIFs with photos and video import need FFmpeg).
+- **The feel.** Flipping frames is instant, drawing has no lag, and playback never stutters:
+  - flipping a frame takes ≤ 16 ms;
+  - ink appears on screen within one frame of the pointer at 1920 × 1080;
+  - playback holds 30 fps at 1920 × 1080 with photos and three layers.
+- **Two screens that matter.** The Stage is always the truth: what it shows is what the export contains. It works stacked, side by side, alone, or in its own window.
+- **Real stop-motion.** Shoot with onion skin over the live camera, an interval timer for time-lapse, and capture straight into the timeline.
+- **Sound tied to frames.** Sounds stay on their frame through every edit, and the preview's sound matches the export's within one frame.
+- **Original and safe.** It's original (§0.3), and the camera and microphone follow §0.2.
 
 ### Non-goals (this phase)
-- Upscaling the 283 px proofs (Upscale exists: Send to).
-- Face recognition, naming people, or any "who is this" signal. Faces are only *located* (YuNet, already shipped) to zoom comparisons and measure focus.
-- An aesthetic-score model or anything trained to rate photos. Suggestions use focus, exposure, duplicates and spread only (§5.4).
-- Removing watermarks from video.
-- Emailing the photographer (Toolbox makes no outbound calls); you copy or save the list.
-- Reading RAW files. Picks works on the proofs; RAW names come from captions.
+- Anti-aliased or pressure-opacity brushes, blend modes, layer opacity: that's Paint+'s job (a Later bridge could send a frame to Paint+).
+- Vector drawing, tweening, automatic in-betweening (AI interpolation smears flat ink; see Later).
+- Text tool with fonts (Later: a built-in pixel font).
+- Reading or writing the DS app's file formats (§0.3).
+- Changing a flipbook's canvas size after creation (Later: "Resize flipbook").
+- Camera controls the browser can't reach: manual exposure, focus or white-balance lock. Shoot mode says to lock them on the camera itself or with its own app.
+- Online sharing. A `.flipbook` file plus Local File Transfer is the sharing story.
 
 ---
 
 ## 1. Product — what a user can do (the standalone checklist)
 
-### 1.1 Contact Sheet Splitter
-- Drop or pick sheets (PDF, JPG, PNG, TIFF, WebP, HEIC), or **From Library…**. Several sheets at once.
-- The preview shows each page with a box around every picture found and its caption under it; a count: "1,284 pictures on 81 pages · named from captions".
-- **Mode** (primary setting): **Auto** (default: PDF pictures if the PDF has them, else Find on page), **PDF pictures**, **Find on page**, **Grid** (rows × columns + margins + gaps, dragged on the preview).
-- Click a box to leave that picture out; drag a box's edges to fix it (Find/Grid modes); per page "Use this layout for every page".
-- **Names** (primary): **From captions** (default when captions exist), or a pattern with `{sheet} {page} {row} {col} {n} {caption}`.
-- Advanced: Find sensitivity, Trim borders (px), Output format (Keep as embedded / JPEG / PNG), Render DPI for Find mode (default 300), Include layers drawn over pictures (off; §4.2), Skip pictures smaller than (px, default 64).
-- Result: a folder `<library>/Contact Sheets/<sheet name>/` with the pictures and `sheet.json`; result rows with Reveal / Open / Save a copy / Send to (Picks and Watermark Remover first); "Show all in Library".
+### 1.1 Start
+The **shelf** (start screen) shows your flipbooks as cards:
+- each card shows its cover and **plays on hover** from a small sprite strip (no autoplay under `prefers-reduced-motion`);
+- with its name, frame count, length ("48 frames · 6.0 s") and when it was last changed;
+- with Rename, Duplicate, Delete (confirmed) and Export on a menu.
 
-### 1.2 Watermark Remover
-- **Step 1, Find the logo.** Drop a batch (or a Splitter folder). The tool looks at up to 300 of them and shows **the isolated logo** on a checkerboard (its colour and see-through-ness), its box over a sample, and how sure it is. You can drag the box, or **paint** over the logo on one picture when it can't find it.
-- **Save the logo** with a name ("Sinner Vision proofs") to reuse on the next batch. Saved logos are listed in a click-in.
-- **Step 2, Remove.** A before/after slider on 6 samples (the most confident and the least). **Remove from N pictures** runs the batch.
-- Settings: Method **Auto** (default; un-blend where see-through, fill where solid) / **Un-blend only** / **Fill only**; Strength (0.8–1.2, how much logo to take out; default 1.0); Clean edges (on).
-- Each result row shows a **clean score**; pictures under the threshold are listed under "Need a look" with **Fix in Object Eraser** (hand-off with the mask preset).
-- Output: `<library>/Unwatermarked/<batch name>/<same names>`; metadata copied as-is (§0.2).
+Ways to start, as big tiles:
+- **New flipbook:** a size (§2.1), a speed, a paper colour. Defaults: Pocket 320 × 240, 8 fps, Cream.
+- **Shoot stop-motion:** a new HD flipbook that opens straight into Shoot mode.
+- **From photos…:** pick files or **From Library**; one frame per photo (§4.6).
+- **From a video…:** pick a range and a rate; the frames arrive as photos or as a tracing guide (§4.6).
+- **Open a .flipbook file…**
 
-### 1.3 Picks
-- Start a **picks session** from a folder, a Splitter result, Library files or a drop. Set **N** ("How many edits does your package include?"), default 20.
-- The session is a project (saved, listed, resumable; Library → Projects).
-- **Sets** view: pictures grouped into **setups** (outfit/location/lighting changes) and within a setup into **bursts** (near-duplicates). One row per setup: name ("Setup 3 · 112 pictures · 2 picked"), thumbnails.
-- **Loupe**: one picture large; ← → move, ↑ ↓ jump burst, `P` pick, `X` reject, `U` unmark, `1`–`5` stars, `C` compare, `N` note, `Z` zoom to face, `Space` pick and go to the next burst.
-- **Compare**: 2–4 side by side, synced zoom and pan, optional "zoom to face". Pick one = the others in the burst get "Not this one" (soft reject, reversible).
-- **Narrow to N**: when picked > N, a tournament asks "Which one?" between pairs (same setup first) until exactly N remain; you can stop any time. When picked < N, it offers the best unpicked from setups with no picks.
-- **Suggest a start** (optional): proposes one picture per burst-group, spread across setups, sharp and well exposed, up to N. Shown as "Suggested" (a dashed ring) until you accept each or all.
-- **Notes**: a short note per pick ("soften the shine on the shoulder", "crop tighter"). A session note for the whole set.
-- **Counter** always visible: "17 / 20 picked".
-- **Send to the photographer** (primary action): a sheet with
-  - the list (one line per pick: camera file name, note), with Copy and Save as `.txt`/`.csv`;
-  - **Picks sheet PDF**: the picks in a grid, captioned with file names and notes;
-  - **Copy pictures to a folder** (the proofs themselves).
-  Files go to `<library>/Picks/<session name>/`.
+The whole shelf is a drop zone: dropped pictures start "From photos", a video starts "From a video", a `.flipbook` file imports. The shelf also shows **Recent exports** as `ResultRow`s.
 
----
+### 1.2 Draw
+- **Pen** (P): 10 sizes (1, 2, 3, 4, 6, 8, 12, 16, 24, 32 px), round or square tip, any ink, any tone pattern (§2.4). Optional **pressure sizes** (a pen's pressure scales the size between 1 px and the chosen size). **Steady** 0–10 smooths a shaky hand (Paint+'s streamline).
+- **Eraser** (E): the same sizes and patterns (a patterned eraser makes tones by removal).
+- **Line** (L): straight lines; Shift snaps to 15° steps.
+- **Fill** (G): fills an area with the ink and pattern. **Sees:** "all layers" (default: lines on the top layer stop a fill on the bottom one, so you can colour under your lines) or "this layer".
+- **Select** (S): lasso or rectangle. A selection can be moved, copied (Alt-drag), scaled (pixel-crisp), rotated (90° steps, or free), flipped, deleted, **copied to the next frame**, or **pasted onto a range of frames**. Enter or a tool switch commits; Esc cancels.
+- **Stamp** (T): 32 built-in pixel stamps (stars, hearts, arrows, speech bubbles, sparkles, music notes, drops, puffs and more, drawn by us) in the current ink and pattern, plus **your stamps**: turn any selection into a stamp ("Make stamp"), kept across flipbooks.
+- **Eyedropper** (I, or Alt while drawing): picks the ink under the cursor.
+- **Hand** (hold H or the middle button) pans. Ctrl+wheel zooms; the zoom steps are Fit, 1×, 2×, 3×, 4×, 6×, 8×, 12× and 16×, always pixel-crisp.
+- **Undo/redo** (Ctrl+Z / Ctrl+Y or Ctrl+Shift+Z): 200 steps, covering drawing and frame edits.
 
-## 2. Data (frozen in Wave 0)
+### 1.3 Inks, paper, layers
+- **Inks:** 16 slots; 8 show by default and "More inks" shows all 16. Click a slot to use it, double-click to change its colour. **Changing an ink recolours it on every frame**: inks are references, so you can try a new colour scheme on the whole animation in one click.
+  - Palette presets: **Pencil box** (default), **Two-tone**, **Night** (light inks for dark paper), **Riso**, **Mono**. A preset replaces the slots after a confirm, and can be undone.
+- **Paper:** each flipbook has a paper colour (Cream, White, Kraft, Slate, Black, Mint, Blush, Sky, or any colour). Each frame can override it with its own colour, or a **photo**.
+- **Layers:** three ink layers per frame, **Top**, **Middle** and **Bottom** (you can rename them). Each layer can be shown or hidden and locked, and these settings hold for the whole flipbook. A typical use: lines on Top, colour fills on Middle, a background on Bottom. "Clear layer on this frame" and "Clear layer on all frames" (confirmed) are on the layer's menu.
 
-### 2.1 `sheet.json` (Splitter manifest, `modules/sheetsplit/manifest.go`, bindings-visible)
+### 1.4 Frames and timing
+- **The reel** is a strip of frame thumbnails under the screens. Click to go to a frame; Shift-click selects a range; drag moves frames; the context menu offers Cut/Copy/Paste/Duplicate/Delete/Reverse/Ping-pong/Set hold.
+- **New frame** (N) inserts after the current frame. "New frames start as": **Blank**, **Copy of this frame** (trace and change), or **Copy of the Top layer only**. Also **Duplicate** (D) and **Delete** (Delete, when nothing is selected on the Desk).
+- **Flip:** ← / → (Shift: 10 frames), Home / End. Holding → plays forward at the flipbook's speed (a "thumb flip").
+- **Speed:** 1, 2, 3, 4, 6, 8, 12, 15, 24 or 30 frames per second (one "tick" is one step at that speed).
+- **Hold:** each frame lasts 1–60 ticks (+ / −), so you can animate "on twos" or pause on a pose. The reel shows holds as wider tiles with "×2".
+- **Loop** on or off. **Ping-pong** appends the selected frames in reverse.
+- **Onion skin** (O): up to 3 frames before and 2 after, tinted (before warm, after cool), with opacity. It can include photos or not. It's shown only on the Desk.
+- **Light table:** while you hold Q, the Desk shows the previous frame at full strength so you can compare.
 
-```go
-type SheetManifest struct {
-    Version   int          `json:"version"`   // 1
-    Source    string       `json:"source"`    // absolute path of the sheet
-    SourceSHA string       `json:"sourceSha"` // sha256 of the sheet file
-    Mode      SplitMode    `json:"mode"`      // pdf-pictures | find | grid
-    Pages     int          `json:"pages"`
-    Cells     []SheetCell  `json:"cells"`     // reading order: page, then row, then col
-    Overlays  []SheetLayer `json:"overlays"`  // layers drawn over pictures (not written unless asked)
-    CreatedAt int64        `json:"createdAt"` // unix ms
-}
+### 1.5 Shoot (stop-motion)
+- **Shoot mode** (the camera button on the hinge, or C) replaces the Desk with the live camera, cover-fitted to the canvas. The previous frame lies over it as a ghost: its photo at 40% (adjustable), and optionally its ink.
+- **Capture:** Enter or the big button. A frame is inserted after the current one with the captured photo as its paper and the chosen hold (default 1). The shutter flashes on the Desk, and a shutter sound plays only if UI sounds are on (§3).
+- **Options:** camera picker, mirror, a thirds grid, ghost opacity, "Ghost shows ink", and the **interval timer**: every 1–60 s, stop after N frames (≤ 999), with a countdown ring and a Stop button.
+- **Draw between shots:** leaving Shoot mode (Esc or the camera button) returns to the Desk on the last captured frame, so you can draw on it and come back.
+- **Privacy:** the rules in §0.2 apply (badge, automatic stops, nothing kept unless captured).
 
-type SheetCell struct {
-    N        int     `json:"n"`        // 1-based in reading order
-    Page     int     `json:"page"`     // 1-based
-    Row, Col int     `json:"row"`/`json:"col"` // 1-based in the page's lattice; 0 if not on a lattice
-    Box      Rect    `json:"box"`      // page units: PDF points (pdf-pictures) or source pixels (find/grid), top-left origin
-    Caption  string  `json:"caption"`  // "" when none
-    Stem     string  `json:"stem"`     // caption without extension ("DSC09967"), "" when none
-    CaptionSource string `json:"captionSource"` // pdf-text | ocr | none
-    File     string  `json:"file"`     // output file name (in the manifest's folder)
-    Width, Height int `json:"width"`/`json:"height"` // output pixels
-    Exact    bool    `json:"exact"`    // bytes are the embedded stream unchanged
-    Skipped  string  `json:"skipped"`  // "" or why it wasn't written (excluded, too-small)
-}
+### 1.6 Sound
+- **The Sound drawer** (the note button on the hinge, or M) opens above the reel. It has a **Music** lane and **four sound lanes**, laid out on the same frame columns as the reel.
+- **Adding a sound:**
+  - drag a sound from the **bin** (this flipbook's sounds) onto a lane at a frame;
+  - or select a frame and a lane and press a kit sound.
 
-type SheetLayer struct {
-    Page int  `json:"page"`
-    Box  Rect `json:"box"`
-    Over []int `json:"over"` // cell Ns it covers
-    Hash string `json:"hash"` // sha256 of the layer's pixels (same logo → same hash)
-}
+  A cue starts at its frame's start time, and it plays to its end or until the next cue on the same lane (lanes are monophonic, like a drum pad). Each cue has a gain, from −24 to +12 dB.
+- **Sound kit:** 24 synthesised sounds (§5.5). They're generated in the app, and placing one copies it into the flipbook.
+- **Record:** the mic button records into the bin, up to 60 s each, with an optional 3-2-1 count-in. **Record over playback** plays from the current frame while you record, then places the recording as a cue at that frame on the lane you choose.
+- **Import sound:** files or From Library (≤ 60 s; longer files offer "Use as music").
+- **Music:** one audio file per flipbook (≤ 10 min), with an offset (start the song at 0:12) and a gain. It plays from frame 1 for the length of the animation, and continues across loops in the preview.
+- **Mute** per lane and a master **Sound on/off** for the preview.
 
-type Rect struct{ X, Y, W, H float64 }
-```
+### 1.7 Play and present
+- **Play** (Space) plays on the Stage from the current frame, with sound, looping if Loop is on. The Desk keeps showing your current frame, so you can watch and draw.
+- **Stage layouts** (§3.2): **Side by side**, **Stacked**, **Desk only** (the Stage hides; hold V to peek), **Stage in a window** (a pop-out you can make full screen on another monitor; F11 in it).
+- **Swap screens** (W) swaps the screens' places (the order in Stacked, the sides in Side by side).
 
-(The struct tags above are written compactly; Wave 0 writes one field per line.)
-
-`SplitMode` values: `auto` (options only, never in a manifest), `pdf-pictures`, `find`, `grid`.
-
-Other tools read the manifest when it sits next to their inputs (`core/contactsheet.Lookup(path) (SheetCell, SheetManifest, bool)`, §4.1). That's how Picks shows "DSC09967.ARW" for `DSC09967.jpg` and Watermark Remover carries the caption through.
-
-### 2.2 Watermark template (`<support>/watermarks/<id>/`)
-- `logo.png`: RGBA, straight (not premultiplied) alpha; RGB = the logo's colour, A = how opaque it is. Size = the logo's box at the reference size.
-- `meta.json`:
-
-```go
-type Watermark struct {
-    ID        string    `json:"id"`        // 16 hex
-    Name      string    `json:"name"`
-    RefW, RefH int      `json:"refW"`/`json:"refH"` // the picture size the box is measured at
-    Box       Rect      `json:"box"`       // in reference pixels
-    Anchor    Anchor    `json:"anchor"`    // center | top-left | top-right | bottom-left | bottom-right | free
-    Scale     ScaleRule `json:"scale"`     // with-width | with-short-side | fixed
-    Solid     float64   `json:"solid"`     // alpha at or above which pixels are filled, not un-blended (default 0.85)
-    Samples   int       `json:"samples"`   // pictures it was learned from
-    Quality   float64   `json:"quality"`   // 0..1, how consistent the estimate was
-    FromMask  bool      `json:"fromMask"`  // painted by hand (alpha 1 everywhere in the mask, fill only)
-    CreatedAt int64     `json:"createdAt"`
-}
-```
-
-Max 50 saved watermarks; `WatermarkService` CRUD. They live in the workspace support dir (workspace rule).
-
-### 2.3 Picks session (projectdocs kind `picks`, `modules/picks/document.go`)
-
-```go
-type PicksDoc struct {
-    Version  int          `json:"version"` // 1
-    Name     string       `json:"name"`
-    Target   int          `json:"target"`  // N, 1..500
-    Note     string       `json:"note"`    // for the photographer
-    Items    []PickItem   `json:"items"`   // input order
-    Setups   []PickGroup  `json:"setups"`  // computed; recomputed on "Regroup"
-    Bursts   []PickGroup  `json:"bursts"`
-    Rounds   []PickRound  `json:"rounds"`  // tournament history (undo)
-}
-
-type PickItem struct {
-    Path     string `json:"path"`
-    Camera   string `json:"camera"`   // "DSC09967.ARW" from the manifest, else the file name
-    State    PickState `json:"state"` // none | picked | rejected | not-this | suggested
-    Stars    int    `json:"stars"`    // 0..5
-    Note     string `json:"note"`
-    Setup, Burst int `json:"setup"`/`json:"burst"` // indexes
-    Focus    float64 `json:"focus"`   // 0..1, §5.4
-    Exposure float64 `json:"exposure"` // 0..1 (1 = no clipping)
-    Faces    []Rect  `json:"faces"`   // normalised 0..1 boxes, for zoom only
-}
-
-type PickGroup struct{ ID int; Name string; Items []int }
-type PickRound struct{ A, B, Winner int; At int64 }
-```
-
-New `core.ProjectPicks = "picks"` and a migration adding the kind (as `0007_project_kind_edit.sql` did), at the next free number.
+### 1.8 Keep and send
+- **Autosave:** 1.5 s after the last change, on every frame flip and on Ctrl+S. The header shows "Saved", "Saving…" or "Not saved — retrying".
+- **Export** (the primary button, or Ctrl+E) opens the Export sheet (§6): **Video (MP4)**, **GIF**, **PNG frames (zip)**, **Sprite sheet**, or **Flipbook file**, with the frame range, the scale, loops and sound.
+- **Results** use `LastExport` and `ResultRow`s, restyled: name on screen, path on hover, Reveal, Open, Save a copy…, Send to (for example to the Video Editor or Compress to Size), and "Show in Library".
+- **Finished jobs** get the completion toast with Reveal, even while the tool is on screen (`announceWhenDone`).
 
 ---
 
-## 3. Design
+## 2. The flipbook model (frozen in Wave 0)
 
-Ordinary tools (not bespoke). Kit components, tokens, `ToolHeader`, click-ins, `ResultRow`/`FileActions`/`LastExport`.
+### 2.1 Sizes and speeds
+| Preset | Size | Notes |
+|---|---|---|
+| `pocket` | 320 × 240 | 4:3, the default for drawing |
+| `classic` | 640 × 480 | 4:3 |
+| `wide` | 640 × 360 | 16:9 |
+| `square` | 480 × 480 | |
+| `tall` | 360 × 640 | 9:16 |
+| `hd` | 1280 × 720 | the default for Shoot |
+| `fhd` | 1920 × 1080 | photos at full HD |
+| custom | even W, H in 64…1920, W × H ≤ 2 073 600 | |
 
-- **Splitter**: a form-and-preview tool (like Image Batch): inputs on the left of the header bar, the page preview fills the view with floating zoom and a page strip at the bottom (one line). Boxes are drawn with `--accent` (kept) and `--line-strong` dashed (left out); captions in a chip under each box.
-- **Watermark Remover**: two-step workspace: a step switcher in the one-line bar ("1 Find the logo · 2 Remove"). Step 1: the sample picture large with the logo box; the isolated logo on a checkerboard in a floating card. Step 2: before/after slider + sample strip; results list.
-- **Picks**: a workspace tool (`defineWorkspace`) with a rail (Sets, Picks, Notes, Export), a big loupe/compare preview, and a one-line bar: counter, stars, Pick / Reject, Compare, Note. Filmstrip at the bottom (the current burst). Dark-neutral backdrop around pictures uses `--surface-sunken` (no new colours). Pick = a filled check badge, reject = dimmed 40 % with a cross, suggested = dashed ring, not-this = dimmed 70 %.
-- All three: 960 × 600 works (Picks hides the rail into a click-in under 1080 px wide), keyboard everywhere, tooltips with shortcuts.
+- **Speeds:** `SpeedSteps = [1, 2, 3, 4, 6, 8, 12, 15, 24, 30]` fps; the default is 8.
+- **Holds:** 1–60 ticks; the default is 1.
+- **Limits:** a flipbook has 1–999 frames, and its size is fixed at creation.
+
+### 2.2 Go document (`modules/flipbook/document.go`, bindings-visible)
+```go
+const DocVersion = 1
+
+type FlipDoc struct {
+    Version int         `json:"version"` // 1
+    Width   int         `json:"width"`
+    Height  int         `json:"height"`
+    FPS     int         `json:"fps"`    // one of SpeedSteps
+    Loop    bool        `json:"loop"`
+    Paper   string      `json:"paper"`  // "#rrggbb"
+    Inks    [16]string  `json:"inks"`   // "#rrggbb"; ink index i+1 in .ink files (0 = clear)
+    Shown   int         `json:"shown"`  // 8 or 16 visible slots (UI only)
+    Layers  [3]FlipLayer `json:"layers"` // bottom → top; IDs fixed "c","b","a"
+    Frames  []FlipFrame `json:"frames"` // 1..999
+    Sounds  []FlipSound `json:"sounds"` // the bin, ≤ 32
+    Cues    []FlipCue   `json:"cues"`   // ≤ 2000
+    Music   *FlipMusic  `json:"music,omitempty"`
+    Cover   string      `json:"cover"`  // frame ID for thumb.jpg ("" = first frame)
+    View    string      `json:"view"`   // JSON (frontend schema: onion, layout, trace mode, active layer/ink/tool); opaque to Go
+}
+
+type FlipLayer struct {
+    ID     string `json:"id"`   // "a" | "b" | "c"
+    Name   string `json:"name"` // ≤ 40 chars
+    Hidden bool   `json:"hidden"`
+    Locked bool   `json:"locked"`
+}
+
+type FlipFrame struct {
+    ID     string   `json:"id"`              // 8 chars [a-z0-9], unique in the flipbook
+    Hold   int      `json:"hold"`            // 1..60 ticks
+    Paper  string   `json:"paper,omitempty"` // "" = doc paper, else "#rrggbb"
+    Photo  string   `json:"photo,omitempty"` // photo ID (photos/<id>.jpg): the frame's backdrop, exported
+    Guide  string   `json:"guide,omitempty"` // photo ID shown on the Desk only (tracing), never exported
+    Inked  []string `json:"inked"`           // layer IDs that have a .ink file for this frame
+    Rev    int      `json:"rev"`             // bumps on every ink save (thumbnail/cache key)
+}
+
+type FlipSound struct {
+    ID         string `json:"id"`     // 8 chars
+    Name       string `json:"name"`   // ≤ 60 chars
+    Kind       string `json:"kind"`   // "kit" | "recorded" | "imported"
+    KitID      string `json:"kitId,omitempty"`
+    Source     string `json:"source,omitempty"` // imported-from path (lineage only; never modified)
+    DurationMs int    `json:"durationMs"`       // ≤ 60000
+}
+
+type FlipCue struct {
+    ID    string  `json:"id"`
+    Lane  int     `json:"lane"`  // 0..3
+    Frame string  `json:"frame"` // frame ID: the cue moves with its frame
+    Sound string  `json:"sound"` // sound ID
+    Gain  float64 `json:"gain"`  // dB, -24..12
+}
+
+type FlipMusic struct {
+    File       string  `json:"file"`   // "music/<sanitised name>.<ext>" inside the project
+    Name       string  `json:"name"`
+    Source     string  `json:"source"` // lineage only
+    OffsetMs   int     `json:"offsetMs"` // 0..duration
+    Gain       float64 `json:"gain"`   // dB, -24..12
+    DurationMs int     `json:"durationMs"` // ≤ 600000
+}
+```
+- **Validation** (`Validate(doc) error`, a `core.ValidationError` naming the field) enforces every limit above:
+  - the size rule;
+  - `FPS ∈ SpeedSteps`;
+  - unique IDs;
+  - the layer IDs and order;
+  - `Inked ⊆ {a, b, c}`;
+  - every cue's frame and sound exist;
+  - the hex colours.
+- **Defaults:** `NewDoc(preset, fps, paper)`. Inks = Pencil box (§3.4 lists the colours); layers = Bottom/Middle/Top; one blank frame.
+
+### 2.3 On disk (`<support>/projects/<id>/`)
+```
+frames/<frameId>/<layerId>.ink   indexed ink (§2.4); absent = empty
+photos/<photoId>.jpg             exactly Width × Height, JPEG q92, sRGB, no metadata
+sounds/<soundId>.wav             PCM s16le, 48 kHz, mono or stereo
+music/<name>.<ext>               a copy of the chosen audio file
+thumb.jpg                        cover, ≤ 512 px (Library, Smart search, shelf)
+reel.jpg                         sprite: up to 16 evenly spaced frames, 160 px wide, one row (shelf hover)
+```
+- **The project row:** a `projectdocs` document of the new kind **`flipbook`**. Migration `0012_flipbook.sql` rebuilds `projects` with the kind added to the CHECK, as 0009 did; `core.ProjectFlipbook = "flipbook"`.
+- **Saving:**
+  - each `.ink` is written atomically (temp file + rename);
+  - inks are saved before the document, so a document never references a missing file. An `Inked` layer whose file is absent loads as empty and is logged.
+- **Clean-up:**
+  - `SaveDoc` never deletes files, so undo can bring back a deleted frame;
+  - `Compact(id)` runs when the flipbook closes and at `Load`. It deletes frame folders, photos (not a frame's `Photo` or `Guide`) and sounds that the saved document no longer references.
+- **User stamps:** `<support>/flipbook/stamps.json` (≤ 200 stamps, each ≤ 256 × 256, indexes 0–16 RLE-encoded as base64). A user stamp keeps its ink indexes, so it takes the current flipbook's colours.
+
+### 2.4 The `.ink` format and the compositor (frozen; Go and TS share the vectors)
+- **`.ink` bytes:**
+  - `"INK1"` (4 bytes);
+  - width (uint16 LE), height (uint16 LE);
+  - flags (1 byte, 0);
+  - then a **zlib** (RFC 1950) stream of `width × height` bytes, row-major, each 0–16 (0 = clear, n = ink slot n).
+
+  TS encodes with `CompressionStream("deflate")` (zlib format) and Go with `compress/zlib`. Shared vectors: `core/testdata/flipbook-ink.json`, with bitmaps and their expected decoded hashes; encoder output isn't compared byte for byte.
+- **Composite rule (exact, no blending):**
+  - start from the backdrop: the frame's `Photo` pixel if set, else `Paper || doc.Paper`;
+  - then, for each layer bottom → top that isn't hidden, a non-zero index replaces the pixel with `Inks[index−1]`.
+
+  The Stage, thumbnails, every export and the pipeline step use this rule. Onion skin and guides are Desk-only and never part of it. Shared vectors: `core/testdata/flipbook-composite.json` (ink-only cases; photo decoding may differ between JPEG decoders, so photo cases compare with a ±2 per-channel tolerance).
+- **Tone patterns** (TS only; the rasteriser writes plain indexes, so Go never needs them) are frozen 8 × 8 bit masks anchored to canvas coordinates (`x & 7`, `y & 7`), so tones line up from frame to frame and don't shimmer:
+  - `solid`, `tone12`, `tone25`, `tone50`, `tone75`;
+  - `hlines`, `vlines`, `diag`, `diag2`;
+  - `dots`, `grid`, `brick`.
+
+  "Off" bits leave the pixel untouched (pen) or not erased (eraser).
+- **Rasterising (TS, `flipbook/ink/raster.ts`, integer and deterministic):**
+  - **Tips:** a round tip of size d covers the pixel offsets (i, j) in 0…d−1 with `(i + 0.5 − d/2)² + (j + 0.5 − d/2)² ≤ (d/2)²`; a square tip covers all of them. The tip is centred at `floor(x − d/2 + 0.5)`.
+  - **Segments:** stamped at every step of a DDA over `max(|dx|, |dy|)` integer steps.
+  - **Fill:** 4-connected, over the "sees" boundary map.
+  - **Free rotate and scale:** nearest neighbour, with inverse mapping.
+
+  Pinned vectors live in `flipbook/ink/raster.test.ts`.
+
+### 2.5 Time (frozen; `flipbook/timing.ts` and `modules/flipbook/timing.go` share `core/testdata/flipbook-timing.json`)
+- **One tick** = `1000 / FPS` ms. Frame `i` starts at `Σ hold[0..i−1]` ticks, and the animation is `Σ hold` ticks long.
+- **Cue time** = its frame's start; music plays from 0 with `OffsetMs` into the file.
+- **MP4 output rate** = the smallest multiple of FPS that's ≥ 24 (1 → 24, 3 → 24, 8 → 24, 12 → 24, 15 → 30, 24 → 24, 30 → 30). Every frame lasts a whole number of output frames, so the timing is exact.
+- **GIF delays** are centiseconds, assigned with cumulative rounding: delay_i = round(end_i) − round(start_i) in cs. The total drift is under 10 ms, and a delay under 2 cs is raised to 2 (browsers clamp smaller ones), so 30 fps GIFs are honest about it (the export sheet says "GIF plays at most 50 fps").
+- **Loops (MP4):** repeat the frames N times. Cues repeat on every loop; music continues and is cut at the end.
+
+---
+
+## 3. Design language and layout (bespoke, §0.1)
+
+### 3.1 The look: a sketchbook on a desk
+- **Surfaces:**
+  - **light:** warm paper (cream-white panels, a faint paper grain from an inline SVG noise in the tokens) on a soft kraft-grey desk;
+  - **dark:** deep blue-graphite, with the panels like a lightbox.
+
+  The screens are inset slightly, with a thick rounded bezel (16 px radius) in a single solid colour. No device art, no buttons drawn as hardware.
+- **Controls:** chunky and friendly. 36 px hit targets on the trays (28 px compact), a 2 px "ink" outline, and a press that drops 1 px. The accent is the **current ink** (the selected tool glows in it).
+- **Icons:** our own small set on a 24 px grid with 2 px rounded strokes, drawn to look hand-inked: pen, eraser, line, bucket, lasso, rectangle select, stamp, eyedropper, onion, reel, hinge layouts, camera, mic, note, loop, hold, ping-pong, light table. They live in `tools/flipbook/ui/icons/`; lucide is used for generic actions.
+- **Type:** the app font. Counters and times use tabular numbers, set a little larger (the frame counter is the hero of the hinge).
+- **Motion:**
+  - the reel tiles flip with a 120 ms page turn when you add, delete or move frames;
+  - panels spring open in 150 ms;
+  - **never anything on the Stage or Desk canvases**;
+  - all of it is off under `prefers-reduced-motion`.
+- **UI sounds:** off by default. "Tool sounds" in the flipbook's settings plays kit clicks for pen down, flips and capture, at a low volume.
+- **Tokens:** `tools/flipbook/ui/tokens.css` under `[data-design="flipbook"]`, in light and dark: surfaces, bezel, ink outline, accent, onion before/after tints, the hinge, the badge red, the radius scale and the motion curves. No raw colours appear outside it. **Ink and paper colours are document data, not UI colours**, so they're exempt, as Paint+'s canvas colours are.
+
+### 3.2 Layouts
+```
+Side by side (landscape, default when the area is ≥ 1.3:1)
+┌──────────────┬──┬────────────────────────────────┐
+│              │  │ tools │                 │ inks │
+│    STAGE     │H │ tray  │      DESK       │ size │
+│  (≈ 40 %)    │I │       │  (onion skin)   │ tone │
+│              │N │       │                 │      │
+│              │G │       │                 │      │
+├──────────────┴──┴───────┴─────────────────┴──────┤
+│ [sound drawer: music + 4 lanes, when open]       │
+│ REEL ▢▢▢▣▢▢▢▢▢▢▢▢▢▢▢▢▢▢▢▢▢▢▢▢▢▢▢▢▢▢▢▢▢▢▢▢▢▢▢▢▢▢▢ │
+└──────────────────────────────────────────────────┘
+
+Stacked (portrait windows, or chosen)
+┌────────────────────────┐
+│         STAGE          │
+├─HINGE: ⏮ ◀ ▶ ▶ ⏭ 12/48 ─┤
+│tools│    DESK    │inks │
+├─────┴────────────┴─────┤
+│ REEL ▢▢▢▣▢▢▢▢▢▢▢▢▢▢▢▢▢ │
+└────────────────────────┘
+```
+- **The hinge** holds:
+  - the transport: ⏮ ◀ ▶/■ ▶ ⏭;
+  - the frame counter (click it to type a number);
+  - the hold (×n), the speed and loop;
+  - toggles for onion, sound drawer and Shoot;
+  - the layout switch;
+  - the Camera on / Mic on badge.
+
+  In Side by side the hinge is a vertical bar between the screens.
+- **Screen sizes:** both screens keep the flipbook's aspect ratio and are centred in their area with the bezel. The Desk scales by whole-pixel steps when it can (Fit picks the largest integer zoom that fits, else the largest fit).
+- **Desk only:** the Stage hides and the hinge becomes a slim bar over the reel.
+- **Stage in a window:** the `flipbook.stage` part, opened with `popOutPart`. The window shows the Stage edge to edge with a minimal overlay (frame, time, speed) that fades after 2 s; F11 makes it full screen. The main window switches to Desk only, and closing the pop-out restores the previous layout.
+- **At 960 × 600 inside Toolbox:**
+  - trays compact to icons, and the size/tone/ink pickers become popovers;
+  - the Sound drawer overlays the reel instead of pushing it;
+  - the shell suggests **Studio mode** (F) with a one-time hint.
+
+  Every control stays reachable.
+- **Studio mode** hides the shell's sidebar and top bar (the shared `useUI.studio` flag from Phase 19), with a thin hover strip at the top to return.
+- **Rails never scroll.** Bars that run out of room overflow to "More…".
+
+### 3.3 Accessibility
+- **The canvases:**
+  - the Desk is a focusable element with `aria-label` "Desk, frame 12 of 48, layer Top";
+  - the Stage is labelled "Stage, playing" or "Stage, frame 12";
+  - frame changes are announced politely, at most every 500 ms.
+- **Keys and focus:** every tool, frame action and toggle has a key or a menu item, a tooltip naming its key, and a visible focus ring. The reel is a `listbox` (arrows move, Shift+arrows extend, Enter goes to the frame). Sound cues are focusable buttons (Delete removes, ←/→ move by a frame).
+- **Shoot mode** announces captures ("Frame 13 captured").
+
+### 3.4 Built-in palettes and papers (our own)
+- **Pencil box:**
+  - Graphite `#2a2a2e`, Tomato `#e5533d`, Cobalt `#2f5fd0`, Moss `#4c9a52`;
+  - Marigold `#f2b233`, Plum `#8a4fa3`, Sky `#59b7e6`, Chalk `#ffffff`;
+  - slots 9–16 hold tints and shades of those (computed once and frozen in `palettes.ts`).
+- **The other palettes:**
+  - **Two-tone:** Graphite + Tomato, with the rest greyed;
+  - **Night:** light inks for dark paper;
+  - **Riso:** fluorescent pink `#ff48b0`, blue `#0078bf`, yellow `#ffe800`, teal `#00a95c`, …;
+  - **Mono:** greys.
+- **Papers:**
+  - Cream `#f6f1e3`, White `#ffffff`, Kraft `#c9a878`, Slate `#2b2f36`;
+  - Black `#111111`, Mint `#dff3e4`, Blush `#f9e0e0`, Sky `#dcecf8`.
 
 ---
 
 ## 4. Architecture
 
 ### 4.1 Files
-
 ```
-core/contactsheet/         manifest Lookup (reads sheet.json next to a file; cached by dir mtime)
-core/pdfium/               + PageImages, PageWords (§4.2)
-core/imaging/              + Laplacian focus, exposure clipping, Gaussian/box blur helpers (pure Go)
-modules/sheetsplit/        module, options, manifest, pdfpictures.go, find.go, grid.go, captions.go, naming.go, service, pipeline
-modules/unwatermark/       module, options, template.go (types + store), estimate.go, locate.go, unblend.go, fill.go (engine LaMa), service, pipeline
-modules/picks/             module (export job), document.go, options, group.go, quality.go, suggest.go, narrow.go, export.go (txt/csv/PDF), service, pipeline
-frontend/src/tools/sheet-split/   SheetSplitView, PagePreview, GridEditor, steps
-frontend/src/tools/unwatermark/   UnwatermarkView, FindLogo, LogoCard, MaskPainter, RemoveStep, BeforeAfter
-frontend/src/tools/picks/         PicksView, workspace.ts, Sets, Loupe, Compare, Narrow, Notes, ExportSheet
-frontend/src/pipelines/steps/proofs.tsx   the three StepUIs
+modules/flipbook/
+  module.go       Module, ModuleID "flipbook", Descriptor (Name "Flipbook", icon "book-open",
+                  CategoryMedia, OutputSubdir "Flipbooks", Requires none, Recommends deps.FFmpeg)
+  document.go     FlipDoc & co, NewDoc, Validate, SpeedSteps, presets
+  options.go      JobOptions, ExportOptions, ImportPhotoOptions, ImportVideoOptions, StepOptions (+ defaults)
+  service.go      FlipbookService (Wails)
+  projects.go     CRUD over core/projectdocs, inks/photos/sounds/music files, Compact, thumbs
+  ink.go          .ink codec + the compositor (pure Go)
+  timing.go       ticks, cue times, MP4 rate, GIF delays
+  export.go       mp4 / gif / png-zip / sheet / package writers; FFmpeg graph builders (pure functions)
+  imports.go      photos, video (FFmpeg), package import (zip caps, sanitising)
+  stamps.go       <support>/flipbook/stamps.json
+  pipeline.go     core.Chainable (§8)
+  *_test.go
+core/store/migrations/0012_flipbook.sql
+core/testdata/flipbook-{ink,composite,timing}.json
+frontend/src/flipbook/            engine, no React, no tools/ imports (an architecture test enforces it)
+  types.ts                        frozen in Wave 0 (§4.3)
+  ink/codec.ts raster.ts patterns.ts fill.ts select.ts stamps.ts
+  composite/cpu.ts gl.ts onion.ts         CPU reference (exact) + WebGL2 (R8 index textures + palette LUT)
+  frames/cache.ts saver.ts                compressed bytes in memory, decoded LRU, dirty set, save queue
+  history.ts                              ink rect patches + structural ops, 200 steps / 256 MB
+  timing.ts                               mirror of timing.go
+  playback.ts                             AudioContext clock, decode-ahead, frame scheduler
+  sound/kit.ts synth.ts wav.ts mixer.ts recorder.ts
+  camera/camera.ts capture.ts             getUserMedia lifecycle, privacy timers, cover-fit capture → JPEG
+  stamps/builtin.ts                       32 pixel stamps as text art
+  palettes.ts papers.ts
+frontend/src/tools/flipbook/
+  FlipbookView.tsx Shelf.tsx Studio.tsx workspace.ts store.ts commands.ts
+  layout/ Stage.tsx Desk.tsx Hinge.tsx Reel.tsx Layouts.tsx
+  desk/ tools, trays, selection overlay, zoom/pan, light table
+  panels/ Inks.tsx Paper.tsx Layers.tsx Onion.tsx Settings.tsx ExportSheet.tsx Stamps.tsx
+  sound/ SoundDrawer.tsx Bin.tsx Lanes.tsx Record.tsx
+  shoot/ ShootMode.tsx CameraPicker.tsx Interval.tsx PermissionHelp.tsx
+  ui/ tokens.css icons/ Button.tsx Tray.tsx Popover.tsx Badge.tsx Slider.tsx Swatch.tsx …
+frontend/src/pipelines/steps/flipbook.tsx   StepUI (+ paramDefs lines)
 ```
 
-### 4.2 Splitter engine
-
-**PDF pictures** (pure Go through `core/pdfium`, WebAssembly, no FS mounts):
-- New `Renderer.PageImages(ctx, src, pw, page) ([]PageImage, error)`: for every image page object in drawing order: `Index`, `Box` (points, top-left origin, from `FPDFPageObj_GetBounds`), `PixelW/H`, `Filters` (`FPDFImageObj_GetImageFilter`), `Raw []byte` (`FPDFImageObj_GetImageDataRaw`, the encoded stream), `Colorspace`, `HasAlpha`, and `Decode() (image.Image, error)` (`FPDFImageObj_GetRenderedBitmap`, lazy).
-- New `Renderer.PageWords(ctx, src, pw, page) ([]TextRun, error)`: text runs with boxes (`FPDFText_CountRects`/`GetRect`/`GetBoundedText`), merged into words on the same baseline.
-- **Pictures vs layers:** an image is a **layer** when it lies inside an earlier-drawn image's box (≥ 95 % of its area) and is ≤ 60 % of that image's area, or when it has alpha and the same `Raw` hash appears ≥ 2 times on the page over different pictures. Layers go to `Overlays`, not to files, unless "Include layers drawn over pictures" is on, in which case that cell is rendered as it appears (§4.2 render path) instead of exported raw.
-- **Output:** a `DCTDecode`-only stream in DeviceRGB/DeviceGray/ICCBased-RGB is written **unchanged** as `.jpg` (`Exact: true`). CMYK/other filters are decoded and written as PNG (or JPEG q 95 when "JPEG" is chosen). Images smaller than the skip size (default 64 px on the short side) are ignored (logos, icons).
-- **Captions:** for each picture, the nearest text run whose box centre is horizontally within the picture's box and lies below it within 1.2 × the run's height + 25 % of the picture height; if none, above it with the same rule. Several runs on one line are joined with a space.
-- **Order:** cluster tops (tolerance 2 % of page height) into rows, lefts into columns; reading order = row, then column. `Row/Col` from those clusters.
-
-**Find on page** (images, scans, PDFs without embedded pictures, PDFs whose pictures are already flattened): pure Go, `par.CPUHalf()` across pages.
-1. Load (images through `imaging.ToReadable`; PDF pages rendered at the Render DPI). Work copy: long side 2000 px.
-2. **Background**: median colour of a 2 % border ring. **Foreground**: max channel distance to it > `18 × (1.5 − sensitivity)`; morphological close 5 px; open 3 px.
-3. **Deskew** (scans): try −3°..+3° in 0.25° steps on the foreground mask; keep the angle with the most peaked row profile; apply only if > 0.3°.
-4. **Bands**: row and column projection profiles; runs where > 2 % of the line is foreground, gaps ≥ 0.6 % of the side. The bands' crossings are candidate blocks.
-5. **Photo vs caption inside a block**: the photo is the largest axis-aligned component with fill ≥ 85 % of its bounding box; foreground left in the block outside it, shorter than 25 % of the block, is the caption band.
-6. **Lattice**: cluster block lefts/tops (tolerance 1.5 %); if ≥ 80 % of blocks fit an R × C lattice, snap sizes to the median and fill a missing cell only if its area has foreground ≥ 50 %.
-7. **Refine at full resolution**: each edge moves to the first line where ≥ 90 % of pixels differ from the background, at most 3 % of the side (so photos with pale edges aren't eaten); then Trim borders.
-8. **Captions**: the caption band is OCR'd through the engine's `ocr.image` (OCR pack). Without the pack, names fall back to the pattern and the UI says "Install Text recognition to name pictures from captions".
-9. Crop from the full-resolution source (rendered page or image), oriented; write JPEG q 95 (or PNG).
-
-**Grid**: the user's rows × cols + outer margins (t/r/b/l, % of page) + gaps (h/v) + caption band (above/below/none, % of cell); boxes are computed, then step 7 refines unless "Exact grid" is on.
-
-### 4.3 Watermark Remover engine (pure Go except Fill)
-
-Model: a watermarked pixel is `J = α·W + (1 − α)·I` (J observed, I clean, W the logo's colour, α its opacity), per channel, in sRGB 0..1 (the same space the logo was composited in by the photographer's software).
-
-**Find the logo (estimate)**, from K = min(300, batch) pictures sampled evenly, resized to the batch's median size:
-1. **Where**: per-pixel **median of gradient magnitude** (Sobel on luma) across K. Picture content averages out; the logo's edges don't. Threshold at the 99.5th percentile, close 9 px, largest component = the logo box (+ 6 px). Pictures of different sizes are first scaled to the reference size (`Scale` rule `with-width` by default; the rule giving the sharper median wins).
-2. **Align**: per picture, search ±3 % of the size around the box with normalised cross-correlation of the gradient against the median gradient; keep pictures with peak ≥ 0.35 (others are "not found" for the estimate).
-3. **Colour and opacity**: inside the box, for each pixel x and channel: median over aligned pictures of J(x) → m_J(x); the clean median m_I(x) is estimated from a ring just outside the logo's mask (median of the ring's per-picture medians, blurred inward with a 31 px Gaussian). With W constant over the logo (W = the colour maximising the agreement of α across channels, searched over the 4096-colour cube, then refined), α(x) = (m_J − m_I)/(W − m_I) per channel, combined weighting channels by |W − m_I|, clamped to 0..1, then smoothed with a 3 px edge-preserving filter guided by the median gradient.
-4. **Quality** = mean NCC peak × the fraction of pictures aligned; < 0.4 says "Couldn't isolate a logo; paint over it instead".
-5. **Paint** (fallback): the painted mask on one picture becomes a template with α = 1 and `FromMask` (fill only), placed by the same anchor/scale rule.
-
-**Remove**, per picture (`par.CPUHalf()` across pictures, results in input order):
-1. Locate (step 2 above, ±3 %); if the peak < 0.25 the picture is copied unchanged and marked "logo not found".
-2. **Per-picture strength**: a 1-D search k ∈ [0.7, 1.3] × Strength minimising the gradient energy inside the logo's mask of `I = (J − kα·W)/(1 − kα)` (leftover logo leaves edges; over-removal leaves inverted edges).
-3. **Un-blend** where kα < `Solid`.
-4. **Fill** where kα ≥ `Solid` or where the un-blend clipped (any channel outside −0.02..1.02): the mask, dilated 2 px, goes to the engine's `eraser.inpaint` (LaMa; the Image pack's `inpaint` model). Without the model, Auto falls back to un-blend everywhere and says so in the job warning.
-5. **Clean edges**: where residual gradient energy along the logo outline is > 2 × the surrounding median, a 2 px band there is inpainted too (same call).
-6. **Clean score** = 1 − (residual gradient energy in the mask / energy in the ring), clamped 0..1. < 0.6 → "Need a look".
-7. Write in the source's format (JPEG q 95, PNG, WebP via FFmpeg as Image Batch does); copy all metadata with ExifTool if installed, else Go's JPEG APPn copy (EXIF/XMP/ICC segments copied verbatim); never touch the source.
-
-### 4.4 Picks engine
-
-- **Quality** (Go, per picture, `par.CPUHalf()`): `Focus` = variance of the Laplacian on the largest face box (YuNet through the engine's `redact` face detector when the Image pack is installed) else on the centre 50 %, mapped through the batch's 5th–95th percentile to 0..1. `Exposure` = 1 − fraction of pixels with any channel ≤ 2/255 or ≥ 253/255 (over 1 % costs).
-- **Bursts**: consecutive pictures (by camera name number, else sheet order, else name, else EXIF time) with dHash Hamming ≤ 12 (64-bit) **or** SigLIP cosine ≥ 0.92 when vectors exist (from the Smart search index if the files are indexed, else `search.embed_images` when the search model is installed). A burst never spans a gap of > 2 in the camera numbers.
-- **Setups**: agglomerative clustering of burst centroids (SigLIP if available, else a 16×16 colour layout + dHash), cut at cosine 0.80, constrained to contiguous runs in shooting order (a new setup starts at a boundary, not mid-run). Named "Setup 1…". Regroup is a button.
-- **Suggest a start**: score = 0.6·Focus + 0.2·Exposure + 0.2·(stars/5 if any); take the best of each burst, then greedily pick N with max-marginal-relevance across setups (λ = 0.7 score, 0.3 distance to picks so far, SigLIP or dHash distance). Suggestions never override a pick or a reject.
-- **Narrow**: candidates = picked; while > Target: pair the two most similar picks (same burst > same setup > nearest), ask; the loser becomes `not-this`. Undo pops `Rounds`. When picked < Target: offer the best suggestion from the setup with the fewest picks.
-- **Export** (`picks` job, `OutputSubdir: "Picks"`): `picks.txt` (camera names, one per line, then `— note` when there is one; the session note at the top), `picks.csv` (`n,camera,file,setup,stars,note`), `picks-sheet.pdf` (pure Go via pdfcpu: A4 portrait, 3 × 4 per page, picture + camera name + note under it, Go fonts from `golang.org/x/image/font/gofont`, the session name and date in the header), and optionally the pictures copied (named by camera stem).
-
-### 4.5 Services (bindings-visible; errors are `*core.AppError`)
-
+### 4.2 `FlipbookService` (all bound; errors are `*core.AppError`)
 ```go
-// modules/sheetsplit
-func (s *Service) Defaults() Options
-func (s *Service) Analyze(path string, opts Options) (SheetPlan, error)          // fast plan for the preview; PDFs: pages analysed lazily, ≤ 2 s for the first page
-func (s *Service) AnalyzePage(path string, page int, opts Options) (PagePlan, error)
-func (s *Service) Enqueue(inputs []string, opts Options) ([]core.Job, error)      // opts may carry per-page box edits (Edits map[int][]CellEdit)
-
-// modules/unwatermark
-func (s *Service) Defaults() Options
-func (s *Service) Estimate(inputs []string, hint *Rect) (core.Job, error)       // interactive job; result: EstimateResult{TempID, Watermark, LogoPNG(data URL ≤ 512 px), Found, Aligned}
-func (s *Service) EstimateFromMask(input string, maskPNG string) (Watermark, error)
-func (s *Service) Preview(input string, wm WatermarkRef, opts Options) (PreviewResult, error) // before/after data URLs ≤ 1200 px + score
-func (s *Service) Watermarks() ([]Watermark, error)
-func (s *Service) SaveWatermark(tempID, name string) (Watermark, error)
-func (s *Service) RenameWatermark(id, name string) error
-func (s *Service) DeleteWatermark(id string) error
-func (s *Service) Enqueue(inputs []string, opts Options) ([]core.Job, error)     // opts.Watermark = WatermarkRef{ID | TempID}
-
-// modules/picks
-func (s *Service) Create(name string, inputs []string, target int) (core.ProjectSummary, error) // starts a quiet "picks-analyze" job (quality + groups)
-func (s *Service) Load(id string) (PicksDoc, error)
-func (s *Service) Save(id string, doc PicksDoc) error
-func (s *Service) Regroup(id string) (core.Job, error)
-func (s *Service) Suggest(id string) (PicksDoc, error)
-func (s *Service) Export(id string, opts ExportOptions) (core.Job, error)
-func (s *Service) ListText(id string) (string, error)                          // the picks.txt content, for Copy
+Projects() ([]core.ProjectInfo, error)
+Create(name string, preset string, w, h, fps int, paper string) (string, error) // preset "custom" uses w, h
+Load(id string) (FlipDoc, error)                                    // runs Compact first
+Inks(id string, keys []string) (map[string]string, error)           // "<frame>/<layer>" → base64 .ink (≤ 256 keys per call)
+SaveInks(id string, inks map[string]string) error                   // "" deletes; ≤ 8 MiB per call
+SaveDoc(id, name string, doc FlipDoc) error                         // validates; never deletes files
+Close(id string) error                                              // Compact
+SaveThumbs(id, thumbJPEG, reelJPEG string) error                    // data URLs
+PhotoURL(id, photoID string) (string, error)                        // media URL via MediaService
+SavePhoto(id, jpegDataURL string) (string, error)                   // a camera capture, already W×H; returns photo ID; ≤ 8 MiB
+ImportPhotos(id string, paths []string, o ImportPhotoOptions) (core.Job, error)
+ImportVideo(id string, path string, o ImportVideoOptions) (core.Job, error)
+ImportResult(jobID string) (ImportResult, error)
+SaveSound(id, name, kind, kitID, source, wavBase64 string) (FlipSound, error) // ≤ 16 MiB, ≤ 60 s, validated WAV header
+SoundURL(id, soundID string) (string, error)
+SetMusic(id, path string) (FlipMusic, error)                        // copies the file (≤ 200 MB, ≤ 10 min via ffprobe if present, else a header read)
+MusicURL(id string) (string, error)
+Rename(id, name string) error; Duplicate(id string) (string, error); Delete(id string) error
+Export(id string, o ExportOptions) (core.Job, error)
+ImportPackage(path string) (core.Job, error)                        // result: the new project ID
+Stamps() ([]UserStamp, error); SaveStamp(s UserStamp) (UserStamp, error); DeleteStamp(id string) error
+OpenPrivacySettings(kind string) error                              // "camera" | "microphone" → fixed OS settings URI only
 ```
+- **`ImportPhotoOptions`:** `{Fit "cover"|"contain", Sort "name"|"taken"|"given", As "photo"|"guide", Hold int, After string (frame ID)}`.
+- **`ImportVideoOptions`:** `{StartMs, EndMs int, Every int (take 1 of N ticks; default 1), As "photo"|"guide", After string}`. The extraction rate is the flipbook's FPS ÷ Every.
+- **`ImportResult`:** `{Frames []ImportedFrame{PhotoID, Source string, TakenMs int64}, Skipped []SkippedFile{Path, Reason}}`. When the job is done, the frontend inserts the frames (one undo step).
+- **The `flipbook` job module** runs every slow action as one job type, `JobOptions{Action "export"|"import-photos"|"import-video"|"import-package"|"step", Project, Export, Photos, Video, Package, Step}`:
+  - all of them are cancellable;
+  - imports set `Descriptor.Interactive` (the user is waiting), exports don't;
+  - outputs are registered with `OutputFrom(path, sources…)`, where the sources are the imported photo, video, music and sound files that still exist.
+- **Photos** are read with `imaging.ToReadable` (HEIC) and `imaging.Orient`, cover- or contain-fitted (padded with the paper colour) to W × H in pure Go (`x/image/draw` CatmullRom), and written as JPEG q92 with no metadata. **Inputs are never modified.**
+- **Video** goes through FFmpeg with cwd = TempDir: `-ss/-to`, `fps=<rate>`, `scale=W:H:force_original_aspect_ratio=increase,crop=W:H` (or `decrease,pad`) to `f%05d.png`, then each frame becomes a JPEG photo. A video longer than 999 frames at that rate is refused at validation, naming the longest range that fits.
+- **`OpenPrivacySettings`** opens only `ms-settings:privacy-webcam` / `ms-settings:privacy-microphone` on Windows and `x-apple.systempreferences:com.apple.preference.security?Privacy_Camera|Privacy_Microphone` on macOS, through the same opener `FilesService.Open` uses. Any other value is a validation error.
 
-Hidden quiet module `picks-analyze` does the per-picture work and grouping (`Descriptor.Quiet`); `picks` is the export module. Picks is interactive-first: `Interactive` on analyze and export.
-
-### 4.6 Packs and deps
-- **Splitter**: built in. OCR naming in Find mode needs the "Text recognition" pack (optional; the DepsGate banner only appears in Find mode with captions on).
-- **Watermark Remover**: built in; Fill needs the Image pack (`inpaint`). Un-blend-only works with nothing installed.
-- **Picks**: built in; SigLIP grouping uses the search model if installed (pack holding `search-default`), face zoom/focus uses `face-detect` if installed. Both optional, named in a one-line "Better grouping with …" hint in Sets, never a gate.
-- No new external tools, no new models, no new Python handlers. (`ocr.image`, `eraser.inpaint`, `search.embed_images` and the face detector are reused as they are.)
-
----
-
-## 5. Pipeline steps (required)
-
-| Step | Accepts | Produces (roles) | Vars | Notes |
-|---|---|---|---|---|
-| `sheet-split` | pdf, image | `picture` (many), `manifest` | `count`, `sheet` | fans out; `{caption}` usable in later names |
-| `unwatermark` | image | `image` | `cleaned`, `needs_look` | needs a saved watermark (`Watermark` option, a choice of saved names) or `learn` (estimate from this run's files first, then remove) |
-| `picks` | image | `picked` (many), `list` (picks.txt), `sheet` (PDF) | `picked_count`, `list` | modes: **Ask me** (default: creates the session, opens Picks, waits with `ErrWaiting("Pick {target} in Picks")` until you press Done) and **Suggest** (automatic, takes the suggestion) |
-
-Template **Proofs to picks** (Practical): Splitter → Watermark Remover (disabled step, "turn on if the logo is in the pixels") → Picks (Ask me, N = run parameter "How many edits?", default 20) → Copy to clipboard (`{list}`).
-
----
-
-## 6. Errors and limits
-
-- Encrypted PDF: the PDF module's password flow (`passwordRef`), never stored.
-- PDF with no pictures in PDF-pictures mode: "This PDF has no embedded pictures. Switch to Find on page." (Auto switches by itself.)
-- Find finds 0 or 1 boxes on a page: "Couldn't find a grid on page 3. Use Grid to draw it."
-- Max 2,000 pages per sheet, 10,000 cells per run; Find mode renders ≤ 12,000 px on the long side.
-- Watermark estimate with < 8 pictures: allowed, quality capped at 0.5 and a hint "More pictures give a cleaner logo"; with 1 picture only Paint is offered.
-- Picks: max 5,000 items per session; Target 1..500; picks never edit files.
-- Every long operation is a cancellable job; cancel during Splitter keeps the files already written and writes a partial manifest (`"partial": true`).
-
----
-
-## 7. Tests
-
-### 7.1 Synthetic fixtures (`core/testdata/contactsheet/`, generated by `go run ./core/testdata/contactsheet/gen`)
-- `grid4x4.pdf`: 2 pages, 4 × 4 + 4 cells, each a distinct generated photo-like image (gradients + shapes + noise, 283 × 425 JPEG with an ICC profile), captions `TST00001.ARW…` as text, drawn column by column (like your sheet), plus a semi-transparent generated logo (our own shape: a ring and the word "PROOF") drawn over each cell through an ExtGState with 0.35 opacity.
-- `grid4x4-flat.pdf`: the same, flattened to one page image per page (no text, no embedded cells).
-- `scan.jpg`: page 1 rendered at 200 dpi, rotated 1.2°, JPEG q 80, paper tint + noise.
-- `irregular.png`: 3 × 5 with two empty slots and uneven gaps.
-- Expected values in `expected.json` (boxes, captions, order).
-
-### 7.2 Go
-- `pdfium`: `PageImages` returns raw DCT bytes equal to the embedded streams; `PageWords` boxes.
-- `sheetsplit`: PDF pictures → 20 files, byte-identical, named `TST000NN.jpg`, row-major order, overlays detected (none written); flat PDF and scan → 20 boxes within 3 px (flat) / 6 px (scan) of truth; irregular → 13 boxes, no phantom cells; Grid mode math; naming collisions get ` (2)`; manifest round trip; cancel → partial manifest.
-- `unwatermark`: composite the fixture logo onto 60 generated pictures with known α → estimate α within 0.04 MAE and W within 3/255; remove → PSNR ≥ 38 dB in the logo region vs ground truth (un-blend), score ≥ 0.8; an opaque logo uses the fill path (fake `Caller`); metadata segments copied byte-for-byte; source never written (mtime + hash).
-- `picks`: bursts on a generated sequence (3 setups × 5 bursts); suggest returns N spread across setups; narrow reaches exactly N in exactly (picks − N) questions; export txt/csv contents; PDF has the right page count and text.
-- Pipeline: step tests for all three, `TestEveryToolIsAPipelineStep`, template validation.
-
-### 7.3 Frontend
-- Splitter preview box editing (drag edges, exclude), Grid editor maths, naming pattern preview.
-- Watermark: mask painter, saved list, before/after.
-- Picks store: keyboard map, state transitions, counter, narrow flow, suggested → accepted, undo; `everyTool.test.tsx`, `params.test.ts`, icons.
+### 4.3 Frontend contracts (frozen in Wave 0: `frontend/src/flipbook/types.ts`)
+```ts
+export type InkIndex = number;                 // 0..16
+export type LayerId = "a" | "b" | "c";
+export type PatternId = "solid"|"tone12"|"tone25"|"tone50"|"tone75"|"hlines"|"vlines"|"diag"|"diag2"|"dots"|"grid"|"brick";
+export type ToolId = "pen"|"eraser"|"line"|"fill"|"select"|"stamp"|"eyedropper"|"hand";
+export interface InkBitmap { w: number; h: number; data: Uint8Array }      // row-major indexes
+export interface Tip { size: number; shape: "round"|"square"; pattern: PatternId; pressure: boolean }
+export interface InkPatch { frame: string; layer: LayerId; x: number; y: number; w: number; h: number; before: Uint8Array; after: Uint8Array }
+export type HistoryOp =
+  | { kind: "ink"; patches: InkPatch[] }
+  | { kind: "frames"; before: FrameSnapshot; after: FrameSnapshot }   // order, holds, papers, photos, cues
+  | { kind: "doc"; before: DocSnapshot; after: DocSnapshot };         // inks, layers, fps, loop, music, sounds
+export interface FlipView {                     // FlipDoc.view (JSON)
+  layout: "side"|"stacked"|"desk"|"popout"; swapped: boolean;
+  onion: { before: 0|1|2|3; after: 0|1|2; opacity: number; tint: boolean; photos: boolean };
+  newFrame: "blank"|"copy"|"copy-top"; layer: LayerId; ink: InkIndex; tool: ToolId; tip: Tip;
+  fillSees: "all"|"layer"; steady: number; guideOpacity: number; shoot: ShootPrefs; mutedLanes: boolean[];
+}
+export interface ShootPrefs { deviceId: string; mirror: boolean; grid: boolean; ghost: number; ghostInk: boolean; hold: number; intervalS: number; intervalMax: number }
+export interface Compositor {                   // composite/cpu.ts and composite/gl.ts both implement it
+  setPalette(paper: string, inks: readonly string[]): void;
+  drawFrame(target: "stage"|"desk", f: ComposeFrame, onion?: OnionFrames): void;
+  uploadRect(frame: string, layer: LayerId, bmp: InkBitmap, x: number, y: number, w: number, h: number): void;
+  readThumb(f: ComposeFrame, width: number): Promise<ImageBitmap>;
+  dispose(): void;
+}
+export interface Camera {                       // camera/camera.ts; a fake implements it in tests
+  devices(): Promise<MediaDeviceInfo[]>;
+  start(deviceId: string, w: number, h: number): Promise<MediaStream>;  // throws CameraError {code: "denied"|"notFound"|"inUse"|"failed"}
+  capture(w: number, h: number, mirror: boolean): Promise<Blob>;       // cover-fit JPEG q0.92
+  stop(): void; readonly live: boolean;
+}
+```
+- **The workspace:** `tools/flipbook/workspace.ts` calls `defineWorkspace` with the part `flipbook.stage`. The bridge mirrors `{docRev, frameIndex, playing, playFrom, layout}`. A replica (the popped-out Stage) loads inks and photos itself through `FlipbookService` (by frame ID and `rev`) and never saves.
+- **Before a pop-out or an export**, the host flushes pending saves (`useBeforePopOut`).
+- **Memory:** the decoded cache budget is 384 MB, with photos counted as decoded `ImageBitmap`s. Playback decodes 30 frames ahead. Thumbnails are cached by `(frameId, rev)`.
+- **Rendering:** the GL compositor uploads only the dirty rectangle of a stroke (`texSubImage2D` on an R8 texture) and composites in one pass with a 17-entry palette texture. Without WebGL2 it falls back to the CPU compositor and shows a note when the size is above HD.
 
 ---
 
-## 8. Acceptance (Windows PC, real build; your sheet's results stay in the Personal workspace, §0.1)
+## 5. Engine details
 
-1. **Your sheet, PDF pictures:** Splitter on `Copy of Nicole_Contact_Sheet.pdf` (read in place) → **1,284 files**, named `DSC09967.jpg … DSC09966.jpg` from the captions, each **byte-identical** to its embedded stream, 283 × 425, **no logo on any**, 0 layers written, reading order row-major (page 1: 09967, 09968, 09969, 09970 across the top row). Under 60 s.
-2. **Your sheet, Find on page:** pages 1–3 rendered with the logo at 300 dpi → 48 boxes within 4 px of the PDF boxes; captions read by OCR match ≥ 46/48.
-3. **Watermark Remover against ground truth:** crop the 1,284 cells from the rendered pages (logo burned in), learn the logo, remove → mean PSNR vs the clean embedded JPEGs **≥ 34 dB inside the logo box**, ≥ 95 % with a clean score ≥ 0.6, and the isolated logo visibly matches the PDF's own logo layer (compared by IoU of α > 0.1 ≥ 0.85 after scaling).
-4. **Picks:** a session from (1), N = 25: setups and bursts appear in < 30 s; pick, reject, compare, narrow from 31 to exactly 25; notes; export → `picks.txt` lists the 25 `DSC…ARW` names with notes, CSV, picks-sheet PDF; Reveal/Open/Save a copy on each.
-5. **Template** "Proofs to picks" on the sheet with N = 10 (Suggest mode) end to end; the list lands on the clipboard (the QA writes and restores the clipboard per the clipboard rules).
-6. Synthetic sheets: all of §7.1 through the UI at 1180 × 720 and 960 × 600, light and dark (these screenshots go to `.dev/polish/`).
-7. Standalone checklist for each tool with no other tool open.
-8. All checks green: `go build/vet/test`, `gofmt -l .`, `npm run check`.
+### 5.1 Drawing input
+- **Pointer handling** reuses Paint+'s `attachPointer` (coalesced events, pressure, tilt ignored, palm rejection) and its streamline smoothing for Steady.
+- **Pressure:** a mouse always draws at full size; a pen uses pressure when "Pressure sizes" is on.
+- **Stroke lifecycle:** a stroke rasterises into the active layer's bitmap as it goes. Its bounding box becomes one `InkPatch` at pointer-up, and the dirty frame/layer is queued for saving.
+- **Locked or hidden layers** refuse drawing, with a tooltip-style hint on the Desk ("Top is locked").
+
+### 5.2 Frame cache and saving
+- **The cache** keeps every frame's `.ink` bytes compressed in memory (a 999-frame Pocket flipbook is a few MB) and decodes on demand into an LRU.
+- **The saver** batches dirty inks (≤ 8 MiB per `SaveInks` call), then calls `SaveDoc`. A failed save keeps everything in memory, retries every 10 s and shows "Not saved — retrying".
+- **Thumbnails:** `thumb.jpg` and `reel.jpg` are re-rendered at most once a minute and on close.
+
+### 5.3 Playback
+- **The clock** runs on `AudioContext` time (as in the Video Editor). The scheduler maps time to a frame index through `timing.ts`.
+- **Sound scheduling:** cues and music are scheduled 200 ms ahead and re-scheduled on seek or loop.
+- **The picture** is drawn on `requestAnimationFrame` from the decode-ahead window. A frame that isn't ready yet keeps the previous one (never a blank) and is counted in a dev-only stats overlay.
+
+### 5.4 Shoot mode
+- **Starting the stream:** `getUserMedia({video: {deviceId, width: {ideal: W}, height: {ideal: H}}})`, falling back to `{video: true}` on `OverconstrainedError`.
+- **Capture:** the current video frame is drawn cover-fitted (mirrored if chosen) to an offscreen canvas of W × H, encoded as JPEG q0.92, sent to `SavePhoto`, and a frame is inserted.
+- **The interval timer** captures on a wall-clock schedule (`setTimeout` chained from the target time, so it doesn't drift) and pauses while the window is hidden.
+- **The privacy timers** are those of §0.2. The stop is `track.stop()` on every track; the badge reads `camera.live`.
+- **Microphone:** `getUserMedia({audio: {echoCancellation: false, noiseSuppression: false, autoGainControl: false}})` → `MediaRecorder` (Opus) → `decodeAudioData` → `wav.ts` (s16le 48 kHz) → `SaveSound`.
+
+### 5.5 The sound kit (`flipbook/sound/synth.ts`, our own)
+- **The 24 sounds:**
+  - **cartoon:** pop, blip, boing, whoosh, zap, thud, click, ding, buzz, swish, splash, tick;
+  - **voices of things:** chirp, rise, fall, wobble, sparkle, bonk, slide;
+  - **drums:** kick, snare, hat, clap, shaker.
+- **Synthesis:** pure math into a `Float32Array` at 48 kHz (oscillators, pitch and amplitude envelopes, filtered seeded noise), with no WebAudio, so vitest can hash them. Each sound is a frozen recipe in `kit.ts`, and a golden test pins every sound's hash.
+- **Placing a kit sound** writes its WAV into the flipbook (`SaveSound` kind `kit`), so exports only ever mix files.
 
 ---
 
-## 9. Work packages
+## 6. Export (`flipbook` job, `OutputSubdir: "Flipbooks"`)
+```go
+type ExportOptions struct {
+    Format   string // "mp4" | "gif" | "png-zip" | "sheet" | "flipbook"
+    From, To int    // frame indexes, inclusive; To -1 = last
+    Scale    int    // 1..8; 0 = auto (mp4: the largest integer that fits 1920×1080; gif: the largest ≤ 640 px long side, min 1)
+    Pad      string // mp4 only: "" | "16:9" | "9:16" | "1:1" — pad to that shape with the paper colour
+    Loops    int    // mp4: 1..20
+    Sound    bool   // mp4: default true
+    Name     string // base name; default the flipbook's name; templates allowed in the step
+}
+```
+- **Rendering:** every export first composites each frame in range once, in Go, to `TempDir/f%04d.png` at 1×. Scaling is always nearest-neighbour.
+- **MP4:**
+  - **The picture:** an `ffconcat` file with per-frame durations (from `timing.go`), `-fps_mode cfr -r <MP4 rate>`, `scale=iw*S:ih*S:flags=neighbor[,pad=…:color=<paper>]`, `format=yuv420p`, libx264 CRF 18, `-tune animation` when the frames have no photos.
+  - **The sound:** one input per used sound file plus the music. A sound with k cues is split with `asplit=k`, each cue gets `adelay=<ms>:all=1` and `volume=<dB>dB`, then everything is mixed with `amix=normalize=0` and `alimiter=limit=0.95`, as AAC 192k. A cue cut off by the next cue on its lane gets `atrim`.
+  - **How FFmpeg runs:** the graph goes in a file run with `-/filter_complex`, and FFmpeg runs with cwd = TempDir (the CLAUDE.md rule).
+  - The graph builders are pure functions with table tests.
+- **GIF:**
+  - **Ink-only** flipbooks are written in **pure Go** (`image/gif`) with the exact palette (paper + used inks ≤ 17 colours) and the §2.5 delays. No FFmpeg is needed and the colours are exact.
+  - **With photos:** FFmpeg `palettegen=stats_mode=diff` → `paletteuse=dither=bayer:bayer_scale=3`, with the same delays via `ffconcat`.
+  - Loop forever when Loop is on, else play once.
+- **PNG frames:** a zip of `0001.png…` at the chosen scale, plus `timing.json` (`{fps, frames: [{file, holdTicks, startMs}]}`).
+- **Sprite sheet:** one PNG grid, `cols = ceil(sqrt(n))`, plus `<name>.json` (`{frameW, frameH, cols, frames: [{x, y, durationMs}]}`); both are registered.
+- **Flipbook file (`.flipbook`):**
+  - a zip of `flipbook.json` (`{"format": "toolbox-flipbook/1", "name", "doc"}`), `frames/**`, `photos/**`, `sounds/**`, `music/**` and `thumb.jpg`;
+  - **importing** checks: ≤ 2 GB uncompressed, ≤ 20 000 entries, only those prefixes, sanitised names (no `..`, no absolute paths, no links), the doc validates, and each `.ink`'s size matches. It always creates a new project.
+- **Naming:** outputs are `<library>/Flipbooks/<name>.<ext>`, never overwriting (` (2)`). The export sheet shows the predicted size in pixels and the length.
+
+---
+
+## 7. Integration
+
+### 7.1 Packs, shell, library, search
+- **Pack:** Media, `{Module: "flipbook", Needs: []string{}}`. Drawing, PNG, sprite, ink-only GIF and `.flipbook` need nothing.
+- **Per-feature gates:** MP4, GIF with photos, video import and music length probing show "Needs FFmpeg (Media pack)" with the install button (one `DepsGate`-style banner inside the Export sheet or import dialog, not over the tool).
+- **Shell:** the sidebar entry is under Media; `shell/keywords.ts` adds animation, stop motion, flipbook, frame by frame, onion skin, rotoscope, gif, doodle, cartoon. Mod+O adds photos as frames (the `tool.addFiles` command).
+- **Palette commands:** New flipbook, Shoot stop-motion, Export flipbook, Play/Stop, New frame, Toggle onion skin, Pop out the Stage.
+- **Handoffs** (`useToolHandoff("flipbook", …)`): images become frames (a new flipbook if none is open, after a "Add 12 photos as frames?" confirm), a video opens "From a video", and a `.flipbook` file imports. Send to → Flipbook appears for images, videos and `.flipbook` files.
+- **Library and Smart search:** exports show under Flipbooks. Project thumbnails (`thumb.jpg`) are indexed by Smart search like other projects' thumbnails. The Library's project preview plays `reel.jpg` on hover.
+
+### 7.2 Workspaces and privacy
+- **Workspace:** everything lives under the workspace's support dir (projects, `flipbook/stamps.json`) and Library. `workspace_isolation_test.go` covers `modules/flipbook`.
+- **Hide personal details:** imported `Source` paths are shown through `displayPath`.
+- **Exported files carry no metadata** (no location, no device).
+
+### 7.3 Windows and processes
+- **Wails options:** the main window's `WebviewWindowOptions.Permissions = {Camera: Allow, Microphone: Allow}`. Pop-outs and the popup keep the defaults.
+- **The Stage window** is a normal pop-out (`DesktopService.PopOut`), so the one-process and relay rules hold.
+
+### 7.4 Dev and QA
+- **Fake media:** `TOOLBOX_FAKE_MEDIA=1`, only when the run is sandboxed (as `TOOLBOX_DEVTOOLS_PORT`), adds `--use-fake-device-for-media-stream --use-fake-ui-for-media-stream` to `browserArgs`. Chromium then supplies a synthetic camera (a moving test pattern) and microphone (a beep). Real-app checks of Shoot mode and recording use only this.
+- **FlipLab is not needed:** the CPU compositor is exact, and goldens come from vitest. A dev-only stats overlay (`?fbstats=1`) shows decode-ahead depth, dropped frames and the last stroke's latency.
+
+---
+
+## 8. Pipeline step (required: every tool is a step)
+- **The step:** `flipbook` implements `core.Chainable`, labelled **"Make a stop-motion"**. It accepts images and video (a video is taken as frames, as in "From a video").
+- **`StepOptions`:**
+  ```
+  {Size "pocket"|"classic"|"wide"|"square"|"tall"|"hd"|"fhd"|"source", Fit "cover"|"contain",
+   FPS, Hold, Format "mp4"|"gif", Scale, Pad, Loops, PingPong bool, Sort "name"|"taken"|"input",
+   Overlay string (a flipbook project ID, "" none), Paper, Name}
+  ```
+  - `source` takes the first image's size, made even and capped to 1920 × 1080.
+  - The defaults are hd, cover, 12 fps, hold 1, mp4.
+- **What it does:**
+  - `PrepareStep` makes **one job over all the run's images** (merged, as the Video Editor's Assemble does), with no webview needed;
+  - frames are fitted in Go;
+  - if `Overlay` is set, frame i gets the overlay flipbook's frame `i mod n` ink layers, scaled nearest-neighbour to cover the size;
+  - then the §6 exporter runs.
+- **Produces:** role `video` (mp4) or `image` (gif). Vars: `{frames}`, `{seconds}`. `Templates: ["/name"]`, defaulting to `Stop-motion {date}`.
+- **The `StepUI`:** `pipelines/steps/flipbook.tsx`, with a project picker for Overlay; the `paramDefs` give every option a label.
+- **New template "Photo stop-motion"** (Just cool): photos → Make a stop-motion (12 fps, hold 2, loops 3) → Compress to Size (Discord). It uses the next free template number.
+
+---
+
+## 9. Errors and limits
+- **Camera errors:**
+  - **`denied`:** "Toolbox isn't allowed to use the camera." On Windows the hint is "Turn on *Let desktop apps access your camera* in Windows Settings", with an **Open camera settings** button (`OpenPrivacySettings("camera")`); on macOS "Allow Toolbox in System Settings → Privacy & Security → Camera".
+  - **`notFound`:** "No camera found" with Try again.
+  - **`inUse`:** "The camera is being used by another app."
+  - **`failed`:** the browser's message, plus Try again.
+
+  All of these show inside Shoot mode and never crash the tool. The microphone has the same four, with "Open microphone settings".
+- **Storage errors:**
+  - **A corrupt `.ink`:** that layer loads empty, the reel tile gets a red corner, and a banner says "Some drawings couldn't be read (N)", with "Clear them". The bad files are renamed to `.ink.bad`, never deleted silently.
+  - **A missing photo:** the frame shows its paper with a dashed outline, and the banner offers "Remove missing photos".
+- **Limits and what happens at them:**
+  - 999 frames: New frame, Capture and imports are disabled with the reason, and an import is cut at the limit (Skipped says why).
+  - Sounds: 32, each ≤ 60 s. Cues: 2000. Music: ≤ 10 min and ≤ 200 MB.
+  - Size: as §2.1. User stamps: 200.
+  - At 1.5 GB a flipbook project warns "This flipbook is large (1.6 GB) — photos take most of it" (no hard cap).
+- **Export failures:** an FFmpeg error shows the last 20 log lines in the job log, and the job error names the step ("Mixing the sound failed").
+- **Package import errors:**
+  - "This isn't a flipbook file";
+  - "This flipbook was made by a newer Toolbox" (format version > 1);
+  - "Part of this flipbook is missing (frames/…)", which imports what's valid and lists the rest.
+- **Missing features:**
+  - **No WebGL2:** the CPU compositor is used, with a note at HD and above.
+  - **No `MediaRecorder` or `getUserMedia`:** the Shoot and Record buttons are `aria-disabled`, with the reason.
+
+---
+
+## 10. Tests
+- **Go:**
+  - **`modules/flipbook`:**
+    - document validation (every limit, table);
+    - `NewDoc` presets;
+    - `.ink` codec against the shared vectors;
+    - compositor goldens (shared vectors);
+    - timing vectors (MP4 rate, GIF cumulative delays, loops);
+    - `Compact` (keeps referenced files, deletes the rest, never a file outside the project);
+    - atomic saves;
+    - the FFmpeg concat file and audio graph builders (table: asplit counts, adelay values, atrim on cut-off, loops, no Windows paths in the graph);
+    - pure-Go GIF exact colours and delays;
+    - PNG zip and sprite JSON;
+    - `.flipbook` round-trip;
+    - package import refusals (zip slip, absolute names, links, oversize, unknown prefixes, bad doc, newer format);
+    - photo import fit, orientation and HEIC through a fake converter;
+    - video import with the fake-FFmpeg re-exec helper (args, cwd, refusal over 999 frames);
+    - `OpenPrivacySettings` accepting only the two kinds;
+    - `Chainable` (describe, prepare merges into one job, overlay cycling, outputs, vars);
+    - **inputs never modified** (hash before and after).
+  - **`core/store`:** migration 0012 upgrades a 0011 DB fixture with every existing kind kept.
+  - **Root tests:** `TestEveryToolIsAPipelineStep`, the packs test, `workspace_isolation_test.go` and `pipeline_proof_test.go` include `flipbook`.
+  - **`main.go` tests:**
+    - `browserArgs` adds fake-media flags only when sandboxed with `TOOLBOX_FAKE_MEDIA=1`;
+    - the main window options carry the camera/mic permissions, and pop-outs don't.
+- **Frontend (vitest):**
+  - **The ink engine:**
+    - codec against the shared vectors;
+    - raster vectors (tips at every size, DDA segments, patterns anchored across frames);
+    - fill (sees all / layer, patterns);
+    - selection transforms (nearest scale and rotate, flips, paste onto a range);
+    - stamps (built-ins in bounds, user stamp round-trip).
+  - **The CPU compositor** against the shared composite vectors, with the GL compositor behind an interface tested through a fake GL that records uploads (dirty rect only).
+  - **History:** ink patches, structural ops, 200-step and budget drops, undoing a frame delete brings back its inks.
+  - **`timing.ts`** against the shared vectors.
+  - **Playback scheduler** with a fake clock: frame at time, cue scheduling, loop and seek re-schedule, held frame on a late decode.
+  - **Sound:** each of the 24 kit sounds has a pinned hash, is non-silent, peaks ≤ −1 dBFS and lasts ≤ 2 s; the `wav.ts` header round-trips.
+  - **Camera and recorder** with a fake `MediaDevices`:
+    - start, capture (cover-fit size, mirror);
+    - **stops on leaving Shoot mode, on unmount, on `visibilitychange` hidden and after 5 idle minutes**;
+    - the badge follows `live`;
+    - error mapping to the four codes;
+    - the interval timer doesn't drift (fake timers) and pauses when hidden.
+  - **UI:**
+    - the shelf (cards, hover play off under reduced motion, start tiles, drop routing);
+    - layouts (side, stacked, desk, pop-out; auto choice at 1.3:1; 960 × 600 compact trays through the media-query mocks);
+    - the hinge counter typing;
+    - reel listbox keys;
+    - the Sound drawer (drag a cue, lanes monophonic, mute);
+    - the Export sheet (FFmpeg gate only on the formats that need it, predicted size);
+    - Shoot mode states (denied/notFound/inUse panels with the settings button);
+    - `LastExport` actions;
+    - the `StepUI` and paramDefs labels.
+  - **Architecture:** `src/flipbook/**` never imports `src/tools/**`.
+  - **Originality:** `flipbook/originality.test.ts` scans `src/flipbook/**`, `src/tools/flipbook/**` and (via a Go test) `modules/flipbook/**` for `/flipnote|hatena|nintendo|ugomemo|\bdsi?\b/i` in code and strings and fails on any hit.
+  - **The every-tool tests** include `flipbook`.
+
+---
+
+## 11. Acceptance (on the Windows PC, a real build, sandbox env)
+1. **Drawing core, with nothing installed:**
+   - make a Pocket flipbook, draw a 12-frame bouncing ball with "Copy of this frame" and onion skin, set holds, play with Loop, use a pattern fill and a stamp;
+   - save, quit, reopen: the pixel hashes of every frame are identical;
+   - export a GIF (pure Go, exact colours) and PNG frames, and the sprite sheet.
+2. **Feel:** at 1920 × 1080 with a photo on every frame and three inked layers:
+   - a 2-minute ink session with a pen shows no gaps, and stroke latency is ≤ 16 ms (stats overlay);
+   - flipping is ≤ 16 ms cached;
+   - a 300-frame playback at 30 fps drops 0 frames.
+3. **Two screens:** each layout at 1180 × 720 and 960 × 600; the Stage popped out onto a second window plays in sync (within one frame) while drawing continues on the Desk; closing it restores the layout.
+4. **Shoot with fake media** (`TOOLBOX_FAKE_MEDIA=1`):
+   - capture 10 frames by hand and 20 with the interval timer (2 s), and the ghost shows the previous frame;
+   - the badge shows while live;
+   - the stream stops on leaving Shoot mode, minimising the window and after the idle timeout (checked with a shortened timeout in a dev flag);
+   - the captured frames export.
+5. **Sound:**
+   - place kit sounds on two lanes, record over playback (fake mic), add music with an offset, move a frame with a cue (the cue follows), change the FPS (the cues follow their frames);
+   - export an MP4: its audio onsets are within one frame of the cue times (checked by an ffprobe/astats test script on the output).
+6. **Photos and video:**
+   - "From photos" with 24 demo photos (HEIC included, oriented, cover fit) and drawn sparkles on top;
+   - "From a video" as a tracing guide: the guide is visible on the Desk and absent on the Stage and in the export.
+7. **Exports:**
+   - MP4 auto-scaled to 1920 × 1080 with 16:9 padding, the scaling pixel-crisp;
+   - a GIF with photos;
+   - a `.flipbook` exported and imported back, identical (doc + every file hash).
+8. **Pipeline:** "Make a stop-motion" over a folder of 12 photos with an overlay flipbook gives one MP4 and one GIF; the "Photo stop-motion" template runs end to end.
+9. **Standalone checklist** (CLAUDE.md, with no other tool open): result name, path on hover, Reveal/Open/Save a copy, the Library filter, toasts.
+10. **Isolation and privacy:**
+    - the fs diff after a session shows writes only inside the workspace;
+    - no camera or microphone stream is ever live outside Shoot or recording (checked with `navigator.mediaDevices` instrumentation in the dev build);
+    - the originality test passes.
+11. **QA shots** at 960 × 600, 1180 × 720, 1920 × 1080 and Studio mode, in light and dark (`.dev/p22-qa/`).
+
+---
+
+## 12. Work packages
 
 ### Wave 0 — foundation (architect, sequential, on main)
-1. Docs: a CLAUDE.md section "Proofs to picks (Phase 23)" (§0.1 private-material rule, §0.2 metadata rule, the engines' one-liners); DECISIONS for the §10 defaults; ROADMAP row.
-2. `core/pdfium`: `PageImages`, `PageWords` + tests (spike first: confirm `FPDFImageObj_GetImageDataRaw`, `GetRenderedBitmap`, `FPDFText_GetRect` work in go-pdfium's WebAssembly build; fallback for raw bytes: pdfcpu by object number, matched by pixel size and order).
-3. Contracts: `SheetManifest` & co, `core/contactsheet.Lookup`; `Watermark` + store skeleton; `PicksDoc`, `core.ProjectPicks` + migration; options for all three; services with every method stubbed `NotImplemented` except `Defaults`, `Watermarks`, picks `Create/Load/Save`; `Chainable` with real `StepDefaults`/`DescribeStep`.
-4. Fixture generator + `expected.json`.
-5. Wiring: `main.go`, `tools/index.ts` stubs, `shell/keywords.ts`, catalog fixture, packs tests, icons (`grid-3x3`, `scissors`, `eraser`, `check-check`, `star` — register what's missing), stub StepUIs and `paramDefs`.
-6. Bindings regenerated and re-exported from `lib/api.ts`. All checks green.
+1. **Docs:**
+   - **CLAUDE.md:**
+     - the camera/microphone rule (§0.2) in App rules;
+     - "never open the real camera or microphone while developing" in Safety rules;
+     - Flipbook added to "Bespoke tools";
+     - a new section "Flipbook (Phase 22)".
+   - **The rest:** DECISIONS for the Q defaults; the ROADMAP row; the MAC-CHECKLIST camera/mic items.
+2. **Store and plists:**
+   - migration `0012_flipbook.sql` and `core.ProjectFlipbook`;
+   - the Info.plist usage strings (both plists).
+3. **Go contracts:**
+   - `modules/flipbook` skeleton: Descriptor; `FlipDoc` & co with real `Validate`/`NewDoc`; options; `FlipbookService` with every method stubbed `NotImplemented`, except `Projects`/`Create`/`Load`/`SaveDoc`;
+   - **real** `ink.go` codec and compositor, and `timing.go`;
+   - the shared testdata vectors;
+   - `Chainable` with real `StepDefaults`/`DescribeStep` and a stub `PrepareStep`.
+4. **Wiring:**
+   - `main.go`: service, module, the main window `Permissions`, `TOOLBOX_FAKE_MEDIA` in `browserArgs`;
+   - packs (Media), `pipeline_proof_test.go`, `packs_test.go`, `catalogFixture.ts`, `shell/keywords.ts`;
+   - `tools/index.ts` (a stub `FlipbookView` shelf), `parts/` (the `flipbook.stage` part stub);
+   - icons: `book-open` and `mic` exist; register `camera`, `music`, `repeat` and `layers` in `components/Icon.tsx`;
+   - the stub `StepUI` and `paramDefs`.
+5. **Frontend contracts:**
+   - `flipbook/types.ts`;
+   - **real** `ink/codec.ts`, `ink/patterns.ts`, `timing.ts` and `composite/cpu.ts` (small, and they pin the shared vectors from both sides);
+   - `palettes.ts`/`papers.ts`;
+   - the `tools/flipbook/ui/tokens.css` skeleton (names only) and the `ui/` primitives' signatures, so W1 packages can use them.
+6. **Spikes** (results in DECISIONS):
+   - (a) `getUserMedia` at the app origin in WebView2 with `Permissions: Allow`, using only fake media;
+   - (b) `CompressionStream("deflate")` ↔ Go `compress/zlib` round trip;
+   - (c) `texSubImage2D` R8 throughput and the compositor pass at 1920 × 1080;
+   - (d) `ffconcat` durations + `-fps_mode cfr` giving exact frame timing at 8 and 15 fps;
+   - (e) WebView2's `MediaRecorder` mime types (`audio/webm;codecs=opus` expected).
+7. **Finish:** regenerate bindings and re-export from `lib/api.ts`. All checks green. Builders branch from here.
 
 ### Wave 1 — parallel builders
 
 | Package | Scope | Owns | Needs |
 |---|---|---|---|
-| **S1 Splitter backend** | §4.2 PDF pictures, Find, Grid, captions (PDF text + OCR), naming, manifest, job, step | `modules/sheetsplit/**` (beyond Wave 0 files) | Wave 0 |
-| **W1 Watermark backend** | §4.3 estimate, locate, un-blend, fill, scores, metadata copy, template store, job, step | `modules/unwatermark/**`, `core/imaging` additions for blur/gradients | Wave 0 |
-| **P1 Picks backend** | §4.4 quality, bursts, setups, suggest, narrow helpers, export (txt/csv/PDF/copies), analyze + export jobs, step (Ask/Suggest) | `modules/picks/**`, `core/imaging` focus/exposure (coordinate: P1 owns `imaging/quality.go`, W1 owns `imaging/filters.go`) | Wave 0 |
-| **U1 Splitter + Watermark UI** | §1.1, §1.2, §3: views, preview + box editing, Grid editor, Find-the-logo, mask painter, saved logos, before/after, results, StepUIs for both | `frontend/src/tools/{sheet-split,unwatermark}/**`, their part of `pipelines/steps/proofs.tsx` | Wave 0 (fakes until S1/W1) |
-| **U2 Picks UI** | §1.3, §3: workspace, Sets, Loupe, Compare (synced zoom), Narrow, Notes, Export sheet, keyboard map, StepUI (incl. the waiting state) | `frontend/src/tools/picks/**`, its part of `pipelines/steps/proofs.tsx` | Wave 0 (fakes until P1) |
+| **F1 Ink engine** | §2.4 rasteriser, patterns use, fill, selection + transforms, stamps (built-ins + user stamp encoding), GL compositor + onion + guides, frame cache + saver, history, thumbnails, stats overlay | `frontend/src/flipbook/{ink,composite,frames,stamps}/**`, `flipbook/history.ts` | Wave 0 |
+| **F2 Time, sound, camera** | §5.3 playback scheduler, §5.4 Shoot + recorder + privacy timers, §5.5 synth + kit + WAV, mixer | `frontend/src/flipbook/{playback.ts,sound/**,camera/**}` | Wave 0 |
+| **F3 Backend** | §4.2 service, projects, Compact, imports (photos, video, package), §6 export (all formats, graphs), stamps, §8 step, privacy-settings opener, tests | `modules/flipbook/**` (beyond Wave 0's files), `core/store` migration test | Wave 0 |
+| **F4 Studio UI** | §1, §3: the `ui/` kit + tokens + icons, shelf, layouts, Stage, Hinge, Reel, Desk tools and trays, panels (Inks, Paper, Layers, Onion, Settings, Stamps), workspace + Stage pop-out, commands, handoffs, LastExport | `frontend/src/tools/flipbook/**` except `sound/`, `shoot/`, `panels/ExportSheet.tsx` | Wave 0 (fakes until F1/F2 merge) |
+| **F5 Sound, Shoot and Export UI** | Sound drawer, bin, lanes, record UI; Shoot mode UI + permission help; Export sheet with gates and predicted size; the `StepUI` | `frontend/src/tools/flipbook/{sound,shoot}/**`, `tools/flipbook/panels/ExportSheet.tsx`, `frontend/src/pipelines/steps/flipbook.tsx` + its `paramDefs` lines | Wave 0 (F4's `ui/` signatures from Wave 0) |
 
-`pipelines/steps/proofs.tsx` is split by Wave 0 into `proofsSplit.tsx`, `proofsUnwatermark.tsx`, `proofsPicks.tsx` so no two builders share a file.
+**Order of value:** F1 + F4 + F3 make drawn animation real (acceptance 1–3, 7), and they're merged and checked first. F2 + F5 (Shoot and sound) integrate right after.
 
-### Wave 2 — integration (architect)
-Merge, bindings, the real engines in the UIs, the template, acceptance §8 with your sheet in the sandboxed workspace (then deleted), QA shots on synthetic sheets, CLAUDE.md final pass, DECISIONS.
+### Wave 2 — after Wave 1 merges
+- **I1 Integration** (architect):
+  - merge, bindings;
+  - the real engine in the UI;
+  - acceptance §11 1–10 (Shoot and recording with fake media only);
+  - the "Photo stop-motion" template;
+  - QA shots;
+  - the CLAUDE.md final pass.
 
-### Wave 3 — demo
-Scene `48-proofs.mjs` in the Demo workspace: a synthetic contact sheet made from `demoAssets/` stock photos with our own "PROOF" logo, split → remove → pick 6 → export. Never your sheet (§0.1).
+### Wave 3 — the demo (in the Demo workspace, as you asked)
+- **Scene `47-flipbook.mjs`** (A-roll):
+  - a new Pocket flipbook;
+  - a scripted 8-frame bouncing ball with onion skin and "Copy of this frame";
+  - a kit "boing" on the bounce frame;
+  - play on the Stage;
+  - then "From photos" with 12 demo photos, sparkles stamped across them, and an MP4 export.
+- **B-roll `66-broll-flipbook.mjs`:** the Stage popped out and playing full window while the Desk draws.
+- **Never Shoot mode or the microphone** (they'd film or record you; §0.2).
+- **Leave in `workspaces/demo`:** the two flipbooks (as projects) and their exports in `Library/Flipbooks/`. The footage goes in `Demo Footage/` with the shot list updated, and the rough cut gets the new clip.
+- **Privacy:** an OCR and contact-sheet scan of the new clips, as in Phase 21.
+
+### Later
+- A pixel-font Text tool.
+- Resize or crop a flipbook.
+- Send a frame to Paint+ and back.
+- In-betweening help: a "half-way ghost" of the frames on either side (no AI). Possibly an optical-flow guide for photos.
+- Export as APNG / animated WebP.
+- Cut-out stop-motion: put drawn layers *behind* a subject cut out of each photo (Background Remover masks).
+- Camera controls through a native capture path (exposure and focus lock).
+- Reading the DS app's files: deliberately not planned (§0.3).
 
 ---
 
-## 10. Open questions (defaults chosen; change them before approving)
-
-1. **Names.** "Contact Sheet Splitter", "Watermark Remover", "Picks". Alternatives: "Grid Splitter", "Logo Remover", "Shortlist".
-2. **Default N** in Picks: 20.
-3. **Splitter output for your sheet**: exact embedded JPEGs (default) vs re-encoded. Exact is lossless and keeps the ICC profile.
-4. **Watermark Remover's Solid threshold**: 0.85. Lower = more inpainting (smoother, less faithful).
-5. **Picks export folder copies** the proofs too: off by default (the list and the sheet PDF are what a photographer needs).
-6. **Sidebar category**: all three under **Photo** (with Image Batch, Organizer).
+## 13. Open questions (defaults chosen; change them before approving)
+- [ ] **Q1 Name.** **Default: "Flipbook"** (module `flipbook`). It's a plain word for the thing, it isn't anyone's brand, and it's searchable in the palette. Alternatives: "Flip Studio" (too close to the original's name, so I'd avoid it), "Frame by Frame", "Doodle Reel", "Stop-Motion Studio" (also the name of an existing app).
+- [ ] **Q2 The ink model.** **Default: crisp indexed pixels, 16 ink slots, 3 layers, no opacity.** It's the DS-era charm and keeps frames tiny and flipping instant. If you want soft brushes in animation, that's a different tool (Paint+ with frames) and a bigger phase.
+- [ ] **Q3 Camera and microphone** (§0.2). **Default: allowed in Flipbook only**, under the rules there.
+- [ ] **Q4 The bespoke design** (§0.1, §3). **Default: yes**, the "sketchbook on a desk" look.
+- [ ] **Q5 Default layout.** **Default: automatic**: Side by side on landscape areas, Stacked on portrait ones. You can pick Stacked to always have the pocket feel.
+- [ ] **Q6 Limits.** **Default: 999 frames, up to 1920 × 1080, sounds ≤ 60 s, music ≤ 10 min.**
+- [ ] **Q7 Tool sounds** (clicks for pen, flip and capture). **Default: off**, with a toggle.
+- [ ] **Q8 Video import default.** **Default: as a tracing guide** (Desk only, not exported), because rotoscoping is the main reason to bring a video into a flipbook. "As photos" is one click away.
+- [ ] **Q9 The pipeline step** works on photos only, plus an optional drawn overlay. **Default: yes**; a step can't draw.

@@ -488,6 +488,10 @@ A tool may have **its own design language** when its spec says so. **Paint+ is t
 - **Watermark Remover** copies metadata unchanged, including copyright/creator fields; it removes only the visible mark. Un-blend is pure Go; only solid parts go to the engine's `eraser.inpaint` (through `Deps.Inpaint`). Saved logos live in `<support>/watermarks/<id>/`.
 - **Engine hooks** (OCR, inpaint, image vectors, faces) are functions in each module's `Deps`, built in `wiring_proofs.go`; the modules never import each other or other modules.
 - **Picks never edits pictures.** `PicksService.Save` merges: analysis fields from a newer analysis win over the UI's copy.
+- **Picks grouping** (calibrated on a real 1,284-picture shoot): with SigLIP vectors, setups are cuts where the mean cosine across a 6-picture window has a local minimum under 0.905; bursts need dHash ≤ 10 or cosine ≥ 0.97 with dHash ≤ 16. Look-only grouping (no vectors) keeps dHash ≤ 12 and the colour layout.
+- **Never decode every image of a PDF page:** list with `pdfium.PageImages`, then `DecodeImages` only what you write (proof sheets carry huge overlay layers).
+- **Template "Proofs to picks":** Splitter → Picks (Ask, `{edits}`) → Copy to clipboard (`{list}`).
+- **Dev QA while a Toolbox runs from `bin/`:** `wails3 dev` can't replace a running `bin/toolbox.exe`; build a dev binary elsewhere (`go build -o .dev/<dir>/toolbox-dev.exe .`) and run it with the sandbox env vars plus `FRONTEND_DEVSERVER_URL=http://localhost:9245` against `npm run dev -- --port 9245`. Never stop the user's own Toolbox.
 
 ## Polish rules (every screen)
 

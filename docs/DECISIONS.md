@@ -921,4 +921,24 @@ Newest last. Format: date — decision — why.
   - **`sheet.json` is registered as a job output** (so a pipeline can pass it on, role `manifest`).
   - **Step options** are their own types (`StepOptions`): the Splitter's leave out per-page edits; the Remover's `Watermark` is a saved logo's ID or `"learn"` (learn from the run's pictures, `Options.Learn`); Picks' are `mode`/`target`/`name`/`sheet`/`copies`.
   - **Picks export results carry `Picked`** (the originals) so the step passes the picked pictures on even without copies.
+- **2026-11-28: Phase 23 integration and acceptance.**
+  - **Merged:** S1 (Splitter), W1 (Watermark Remover), P1 (Picks backend), U1 (Splitter + Remover UI), U2 (Picks UI). Every builder's worktree started before Wave 0 and fast-forwarded first.
+  - **Acceptance on your sheet:**
+    - **1 (PDF pictures):** 1,284 files from 81 pages in 3.5 s, all byte-identical to their embedded JPEGs, named `DSC…jpg` from the captions, reading order row by row, 1,284 logo layers recorded and none written.
+    - **2 (Find on page, pages 1–3 at 300 dpi, OCR):** 48 boxes, worst edge 1.2 px off the PDF's boxes; 47 of 48 captions read right (one `DSC09967..ARW` before the double-dot fix).
+    - **3 (Watermark Remover against ground truth):** cells rendered with the logo at 170 dpi, then the logo learned from them and un-blended. Mean PSNR inside the logo box **32.1 dB** (24.2 dB before; the spec asked for 34). The rendering itself only matches the embedded JPEGs to 38.3 dB away from the logo, and un-blending with the PDF's *own* logo at its exact place gives ~30 dB, so the estimate is already at what this test can show. The logo is 15 % opaque white; the isolated logo matches the PDF's layer (IoU 0.88 for α > 0.02, alpha MAE 0.023). 61 of 1,284 pictures weren't found (copied unchanged, listed under "Need a look"): 95.2 % clean.
+    - **4 (Picks):** analysis of 1,284 pictures in about 2 minutes with SigLIP vectors.
+  - **Fixes from acceptance and app QA:**
+    - **Out of memory:** the Splitter decoded every image of a page, including 16 copies of a 7200 × 4800 logo per page. `pdfium.DecodeImages` now decodes only the pictures it writes.
+    - **OCR captions:** text touching the band's edge wasn't found; bands get a margin, and fragments OCR splits ("DSC09967." + "7.ARW") are merged.
+    - **Picks grouping recalibrated on the real shoot:** consecutive frames sit at a median SigLIP cosine of 0.97, so "cosine ≥ 0.92" made a 90-frame burst and 3 setups. Setups are now cuts where the mean cosine across a 6-picture window drops (local minimum under 0.905, at least 8 pictures apart): 21 setups, which matched the outfit/light changes when checked by eye. Bursts need dHash ≤ 10, or cosine ≥ 0.97 with dHash ≤ 16: 571 bursts, mean 2.3.
+    - **Watermark Remover:** previews failed on a missing scratch dir; a few JPEG-noise clipped pixels sent every picture through LaMa (75 s for 20). Clipped pixels are clamped unless there are solid parts or clipping is widespread (≥ 0.5 % of the logo).
+    - **Picks UI:** the bar collapsed into "…", session names used the UTC date, a button inside a button in Sets, the stage height.
+    - **Kit:** input lists longer than 12 files show 8 rows and "Show all N files".
+    - **Picks** analyses a session that was never analysed when it's opened (once per run).
+  - **Template "Proofs to picks"** is Splitter → Picks (Ask, N from the run parameter "How many edits?") → Copy to clipboard (`{list}`). The Watermark Remover isn't in it (a PDF sheet's pictures come out clean; there are no disabled steps to ship it off). It needs no pack, so the template test allows that for all-built-in templates.
+  - **The Splitter's name pattern isn't a pipeline template field** (its `{sheet} {page} …` tokens aren't variables); PrepareStep still fills pipeline variables in it.
+  - **Your Personal workspace:** your sheet was split into `~/Toolbox/Contact Sheets/Copy of Nicole_Contact_Sheet/` (1,284 pictures + `sheet.json`), and a Picks session **"Contact sheet picks"** (N = 20, nothing picked, already grouped: 21 setups) was added to the Personal database. The split ran with a separate job database, so the Splitter's own result list doesn't show it (the Library does). Your running Toolbox was never stopped; the database was backed up first to `.dev/backups/personal-toolbox-before-p23.db`, and migration 0012 was applied to it.
+  - **Dev QA note:** `wails3 dev` can't rebuild while another Toolbox runs from `bin/toolbox.exe` (Windows locks the file). QA used a dev binary built next to it (`.dev/p23-bin/`) against its own Vite server.
+  - **Open:** Find-on-page previews of scanned sheets take several seconds (OCR of every caption band); the Remover's estimate on images of mixed sizes uses only the median shape; a scanned sheet's OCR on the AI engine is the slowest step.
 
