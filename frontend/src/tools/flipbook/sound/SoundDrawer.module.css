@@ -1,0 +1,350 @@
+/* The Sound drawer (Phase 22). Tokens only. */
+.root {
+  --label-w: 104px;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: var(--fb-gap);
+  min-height: 0;
+  max-height: 100%;
+  padding: var(--fb-gap);
+  color: var(--fb-ink);
+  background: var(--fb-panel);
+  border-top: var(--fb-outline-w) solid var(--fb-outline);
+  border-radius: var(--fb-radius-m) var(--fb-radius-m) 0 0;
+  font-size: var(--fb-text-m);
+  container-type: inline-size;
+}
+
+.head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--fb-gap);
+}
+
+.meter {
+  width: 64px;
+  height: 10px;
+  border-radius: var(--fb-radius-pill);
+  background: var(--fb-track);
+  overflow: hidden;
+}
+
+.meterFill {
+  height: 100%;
+  background: var(--fb-accent);
+}
+
+.notice {
+  display: flex;
+  align-items: center;
+  gap: var(--fb-gap);
+  padding: var(--fb-gap);
+  background: var(--fb-danger-bg);
+  border-radius: var(--fb-radius-s);
+}
+
+.notice span {
+  flex: 1;
+}
+
+.body {
+  display: flex;
+  gap: var(--fb-gap);
+  min-height: 0;
+  flex: 1;
+}
+
+.bin {
+  flex: none;
+  width: 190px;
+  display: flex;
+  flex-direction: column;
+  gap: var(--fb-gap);
+  overflow-y: auto;
+  padding-right: var(--fb-gap);
+  border-right: 1px solid var(--fb-line);
+}
+
+.h {
+  margin: 0;
+  font-size: var(--fb-text-s);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--fb-ink-dim);
+}
+
+.dim {
+  margin: 0;
+  font-size: var(--fb-text-s);
+  color: var(--fb-ink-dim);
+}
+
+.binList {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.binItem {
+  width: 100%;
+  display: flex;
+  justify-content: space-between;
+  gap: var(--fb-gap);
+  padding: 4px var(--fb-gap);
+  font: inherit;
+  font-size: var(--fb-text-s);
+  color: var(--fb-ink);
+  background: var(--fb-panel-raised);
+  border: 1px solid var(--fb-outline);
+  border-radius: var(--fb-radius-s);
+  cursor: grab;
+}
+
+.binItem:hover {
+  background: var(--fb-hover);
+}
+
+.binName {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.binDur {
+  font-variant-numeric: tabular-nums;
+  color: var(--fb-ink-dim);
+}
+
+.kit {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.kitBtn {
+  padding: 3px 8px;
+  font: inherit;
+  font-size: var(--fb-text-s);
+  color: var(--fb-ink);
+  background: var(--fb-panel-raised);
+  border: 1px solid var(--fb-outline);
+  border-radius: var(--fb-radius-pill);
+  cursor: pointer;
+}
+
+.kitBtn:hover {
+  background: var(--fb-hover);
+}
+
+.kitBtn:active {
+  transform: translateY(var(--fb-press-drop));
+}
+
+.kitBtn[aria-disabled="true"] {
+  opacity: 0.5;
+}
+
+.binItem:focus-visible,
+.kitBtn:focus-visible,
+.laneBtn:focus-visible,
+.muteBtn:focus-visible,
+.cue:focus-visible,
+.music:focus-visible {
+  outline: var(--fb-outline-w) solid var(--fb-focus);
+  outline-offset: 1px;
+}
+
+.scroller {
+  flex: 1;
+  min-width: 0;
+  overflow: auto;
+}
+
+.rows {
+  min-width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.row {
+  display: flex;
+  align-items: stretch;
+  min-height: 30px;
+}
+
+.label {
+  position: sticky;
+  left: 0;
+  z-index: 2;
+  flex: none;
+  width: var(--label-w);
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding-right: 4px;
+  background: var(--fb-panel);
+}
+
+.laneName {
+  font-size: var(--fb-text-s);
+  color: var(--fb-ink-dim);
+}
+
+.laneBtn,
+.muteBtn {
+  font: inherit;
+  font-size: var(--fb-text-s);
+  padding: 2px 6px;
+  color: var(--fb-ink);
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: var(--fb-radius-s);
+  cursor: pointer;
+}
+
+.laneBtn:hover,
+.muteBtn:hover {
+  background: var(--fb-hover);
+}
+
+.laneOn {
+  font-weight: 700;
+  border-color: var(--fb-outline);
+  background: var(--fb-selected);
+}
+
+.muteBtn[aria-pressed="true"] {
+  color: var(--fb-on-accent);
+  background: var(--fb-ink-dim);
+}
+
+.ruler {
+  flex: none;
+  display: flex;
+}
+
+.ruler span {
+  flex: none;
+  width: var(--col);
+  text-align: center;
+  font-size: 10px;
+  font-variant-numeric: tabular-nums;
+  color: var(--fb-ink-faint);
+}
+
+.rulerNow {
+  color: var(--fb-ink);
+  font-weight: 700;
+}
+
+.track {
+  position: relative;
+  flex: none;
+  min-height: 30px;
+  background-color: var(--fb-field);
+  background-image: repeating-linear-gradient(to right, transparent 0, transparent calc(var(--col) - 1px), var(--fb-line) calc(var(--col) - 1px), var(--fb-line) var(--col));
+  border-radius: var(--fb-radius-s);
+}
+
+.mutedTrack {
+  opacity: 0.55;
+}
+
+.playCol,
+.pickCol {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  pointer-events: none;
+}
+
+.playCol {
+  background: var(--fb-active);
+}
+
+.pickCol {
+  outline: var(--fb-outline-w) dashed var(--fb-accent);
+  outline-offset: -2px;
+}
+
+.cue,
+.music {
+  position: absolute;
+  top: 3px;
+  bottom: 3px;
+  display: block;
+  overflow: hidden;
+  padding: 0 6px;
+  text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font: inherit;
+  font-size: var(--fb-text-s);
+  color: var(--fb-ink);
+  background: var(--fb-panel-raised);
+  border: var(--fb-outline-w) solid var(--fb-outline);
+  border-radius: var(--fb-radius-s);
+  cursor: pointer;
+}
+
+.music {
+  left: 1px;
+}
+
+.cut {
+  border-right-style: dashed;
+}
+
+.sel {
+  background: var(--fb-selected);
+  border-color: var(--fb-accent);
+}
+
+.addMusic {
+  display: flex;
+  align-items: center;
+  gap: var(--fb-gap);
+  height: 100%;
+  position: sticky;
+  left: var(--label-w);
+}
+
+.inspector {
+  display: flex;
+  align-items: center;
+  flex-wrap: nowrap;
+  gap: var(--fb-gap-l);
+  min-height: var(--fb-hit);
+}
+
+.inspName {
+  font-weight: 700;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.inspector > div {
+  min-width: 140px;
+}
+
+.sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+@container (max-width: 700px) {
+  .bin {
+    width: 140px;
+  }
+}
