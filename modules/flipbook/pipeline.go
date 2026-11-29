@@ -2,7 +2,6 @@ package flipbook
 
 import (
 	"bytes"
-	"context"
 	"encoding/json"
 	"fmt"
 
@@ -58,14 +57,4 @@ func (m *Module) DescribeStep(options json.RawMessage) (core.StepInfo, error) {
 		Secrets:   []core.StepSecret{},
 		Summary:   fmt.Sprintf("%s · %d fps · %s", format, o.FPS, o.Size),
 	}, nil
-}
-
-// PrepareStep implements core.Chainable (Wave 1, F3).
-func (m *Module) PrepareStep(_ context.Context, _ core.StepRequest) ([]core.StepJob, error) {
-	return nil, core.NotImplemented("Make a stop-motion")
-}
-
-// StepOutputs implements core.Chainable (Wave 1, F3).
-func (m *Module) StepOutputs(_ core.Job) (core.StepResult, error) {
-	return core.StepResult{}, core.NotImplemented("Make a stop-motion")
 }

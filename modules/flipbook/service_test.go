@@ -134,22 +134,6 @@ func TestServiceLoadRefusesOtherKinds(t *testing.T) {
 	_ = raw
 }
 
-func TestStubsReportNotImplemented(t *testing.T) {
-	s, _ := newTestService(t, nil, "")
-	calls := map[string]error{}
-	_, calls["Inks"] = s.Inks("x", nil)
-	calls["SaveInks"] = s.SaveInks("x", nil)
-	calls["Close"] = s.Close("x")
-	_, calls["Export"] = s.Export("x", DefaultExportOptions())
-	_, calls["Stamps"] = s.Stamps()
-	for name, err := range calls {
-		var ae *core.AppError
-		if !errors.As(err, &ae) || ae.Code != core.CodeNotImplemented {
-			t.Errorf("%s: %v", name, err)
-		}
-	}
-}
-
 func TestOpenPrivacySettings(t *testing.T) {
 	var opened []string
 	open := func(u string) error { opened = append(opened, u); return nil }

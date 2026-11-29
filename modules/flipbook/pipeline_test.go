@@ -1,7 +1,6 @@
 package flipbook
 
 import (
-	"context"
 	"encoding/json"
 	"errors"
 	"testing"
@@ -79,17 +78,6 @@ func TestStepOptionsValidate(t *testing.T) {
 	}
 }
 
-func TestStepStubs(t *testing.T) {
-	m := New(Deps{})
-	var ae *core.AppError
-	if _, err := m.PrepareStep(context.Background(), core.StepRequest{}); !errors.As(err, &ae) || ae.Code != core.CodeNotImplemented {
-		t.Errorf("PrepareStep: %v", err)
-	}
-	if _, err := m.StepOutputs(core.Job{}); !errors.As(err, &ae) || ae.Code != core.CodeNotImplemented {
-		t.Errorf("StepOutputs: %v", err)
-	}
-}
-
 func TestJobValidate(t *testing.T) {
 	m := New(Deps{})
 	exp := DefaultExportOptions()
@@ -124,10 +112,6 @@ func TestJobValidate(t *testing.T) {
 	}
 	if m.IsInteractive(json.RawMessage(`{"action":"import-photos"}`)) != true || m.IsInteractive(json.RawMessage(`{"action":"export"}`)) {
 		t.Error("IsInteractive")
-	}
-	var ae *core.AppError
-	if err := m.Run(context.Background(), nil); !errors.As(err, &ae) || ae.Code != core.CodeNotImplemented {
-		t.Errorf("Run: %v", err)
 	}
 }
 
