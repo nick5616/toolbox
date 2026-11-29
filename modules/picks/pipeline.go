@@ -2,10 +2,8 @@ package picks
 
 import (
 	"bytes"
-	"context"
 	"encoding/json"
 	"fmt"
-	"path/filepath"
 
 	"toolbox/core"
 )
@@ -68,30 +66,4 @@ func (m *Module) DescribeStep(options json.RawMessage) (core.StepInfo, error) {
 		Secrets:   []core.StepSecret{},
 		Summary:   summary,
 	}, nil
-}
-
-// PrepareStep implements core.Chainable.
-//
-// Ask: the first call makes a session linked to the cell (Doc.Link) and
-// returns core.ErrWaiting("Pick {target} in Picks", …); later calls find it
-// by its link and wait until Doc.Done, then return the export job.
-// Suggest: makes the session, waits for its analysis (ErrWaiting), applies
-// the suggestion as picks and returns the export job.
-func (m *Module) PrepareStep(ctx context.Context, req core.StepRequest) ([]core.StepJob, error) {
-	if _, err := decodeStep(req.Options); err != nil {
-		return nil, err
-	}
-	return nil, core.NotImplemented("Picks step")
-}
-
-// StepOutputs implements core.Chainable: the picked pictures (copies when
-// exported, else the originals passed through), the list and the sheet.
-func (m *Module) StepOutputs(job core.Job) (core.StepResult, error) {
-	res := core.StepResult{Files: []core.RunFile{}, Vars: map[string]string{}}
-	var r ExportResult
-	if job.ResultJSON == "" || json.Unmarshal([]byte(job.ResultJSON), &r) != nil {
-		return res, core.Errorf(core.CodeInternal, "The picks export returned no result")
-	}
-	_ = filepath.Base
-	return res, core.NotImplemented("Picks step outputs")
 }
