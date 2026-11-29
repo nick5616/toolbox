@@ -32,7 +32,8 @@ type Deps struct {
 
 // Module implements core.Module and core.Chainable.
 type Module struct {
-	d Deps
+	d     Deps
+	pages pageCache
 }
 
 // New builds the module.
@@ -72,11 +73,6 @@ func (m *Module) Validate(inputs []string, options json.RawMessage) error {
 		return err
 	}
 	return o.Validate()
-}
-
-// Run implements core.Module.
-func (m *Module) Run(ctx context.Context, job *core.JobContext) error {
-	return core.NotImplemented("Contact Sheet Splitter")
 }
 
 // PlanCell is one picture found on a page (preview).
