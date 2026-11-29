@@ -1,0 +1,61 @@
+{
+ "comment": "Encoded by frontend/scripts/flipbook-ts-ink.mjs with CompressionStream(deflate). Go must decode each to the same indexes.",
+ "valid": [
+  {
+   "name": "empty-1x1",
+   "w": 1,
+   "h": 1,
+   "sha256": "6e340b9cffb37a989ca544e6bb780a2c78901d3fb33738768511a30617afa01d",
+   "ink": "SU5LMQEAAQAAeJxjAAAAAQAB"
+  },
+  {
+   "name": "single-ink-8x6",
+   "w": 8,
+   "h": 6,
+   "sha256": "bae0441407d7f6e0fe664fd07f8d144340acea5f88820f2ad0c800671c9479e3",
+   "ink": "SU5LMQgABgAAeJxjZSUNAAAXKADx"
+  },
+  {
+   "name": "every-index-17x1",
+   "w": 17,
+   "h": 1,
+   "sha256": "3e5718fea51a8f3f5baca61c77afab473c1810f8b9db330273b4011ce92c787e",
+   "ink": "SU5LMREAAQAAeJxjYGRiZmFlY+fg5OLm4eXjFwAAA0EAiQ=="
+  },
+  {
+   "name": "gradient-16x12",
+   "w": 16,
+   "h": 12,
+   "sha256": "21e8135ea9af35e22d28c1c749599838108aded479bda5249be2a85558e8afa1",
+   "ink": "SU5LMRAADAAAeJxdzDkCACAIAzBEURCv/7/WuR2zRIrWZn14zFz7XMCTAtDaANYHwGMCcm3qH/VKvVHv1Cf15wNC/wX8"
+  },
+  {
+   "name": "checker-24x18",
+   "w": 24,
+   "h": 18,
+   "sha256": "f86248a52abd18bc7dc5772a8a15bfd7bec6b9e38f854c6d1aa579fe5540dd95",
+   "ink": "SU5LMRgAEgAAeJxjZGQUEBBgpJikiiGMYDDqHjwkACPQDlk="
+  },
+  {
+   "name": "stripes-31x7",
+   "w": 31,
+   "h": 7,
+   "sha256": "ad6b40ec87fc5bbd706340a71cee1f56857a886246c8766b056e55ddf790f303",
+   "ink": "SU5LMR8ABwAAeJzVyckBADAIAjDEA3T/gTtH8w2AiCCZmVXV3TMjyfbuHr7tB5qEA/g="
+  },
+  {
+   "name": "noise-32x24",
+   "w": 32,
+   "h": 24,
+   "sha256": "294abaafe4370ba9292e64a07dc21857a605a0ae09b0430b03f9d9f224f7bc13",
+   "ink": "SU5LMSAAGAAAeJwV0scRA0EIADAyC0fqv1qP/3oq7zzCLeM1HOi94SFrWYmH9kQ2BNRXg/xjYBSCjm6Wjc1w+0CIvxZSxhHq7fhaWvJ1csCOxfGNWj9FclhhFWc7oqwpasjG7Bea1i2M4eBCMVNzM6EnNdahs9VSBq7xhlcgznbgiGSDSSPeftMtHoOILLtPsxl0dbvs2JoYVGuYFoY7ytH6TCStvoQPSwUdBBrvA1fz6bcB8UzFy82ilHVP5NExV5m9z1Bb8svmw5XDt8Q697T33fc3hBjmBXa6j+fhFpGSwmWv8WEuYMq39xAMoWA1HwU+QH10gfhmLhOnkj/IbC0qQAadkc8iM/Sb5draAPesHftKLmTG5/P+DCcVKQrbXnLgxwen9UHnN+QGu35G6sevsYZbH5uR6kLOY5+wmyWIC0yS8ByDvirZnG+I/Jw5MIgapyJUOPXdePNNYDm3bgiWl+p80o10wx/sHLQxHGZ02l7q+HF+OL5Ik8qlcHv/e9hfXVFS7ZoBoS0sM2Ale9U3DYx0hXXxVUMXJhBT07MP8vWmLzB/Df0Dza8YEA=="
+  },
+  {
+   "name": "tall-5x40",
+   "w": 5,
+   "h": 40,
+   "sha256": "750aadb3630e2a9c4a4983666545c5af779d27d6c17d757a05d843418d9d8383",
+   "ink": "SU5LMQUAKAAAeJxtzksOgDAMA9E0aYF+gN7/tGi8RFm8nTWymZl51HbgxIWOgcnC+pjrxoMXGwWuyS4eFS3raaIeVtbTRD1E1tPk90+9DxsSBW4="
+  }
+ ]
+}

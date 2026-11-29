@@ -57,6 +57,32 @@ func TestInkVectors(t *testing.T) {
 	}
 }
 
+// Spike (b), the other direction: ink bytes the frontend codec's primitive
+// (CompressionStream "deflate") wrote must decode with compress/zlib.
+// Regenerate with `node scripts/flipbook-ts-ink.mjs` in frontend/.
+func TestDecodesTSEncodedInk(t *testing.T) {
+	var v struct {
+		Valid []inkVector `json:"valid"`
+	}
+	readJSON(t, "flipbook-ink-ts.json", &v)
+	if len(v.Valid) < 5 {
+		t.Fatal("fixture looks empty")
+	}
+	for _, c := range v.Valid {
+		raw, err := base64.StdEncoding.DecodeString(c.Ink)
+		if err != nil {
+			t.Fatal(err)
+		}
+		b, err := DecodeInk(raw)
+		if err != nil {
+			t.Fatalf("%s: %v", c.Name, err)
+		}
+		if b.W != c.W || b.H != c.H || sha(b.Data) != c.SHA256 {
+			t.Errorf("%s: decoded %dx%d sha %s", c.Name, b.W, b.H, sha(b.Data))
+		}
+	}
+}
+
 func TestEncodeInkRefusals(t *testing.T) {
 	for _, c := range []struct {
 		name string

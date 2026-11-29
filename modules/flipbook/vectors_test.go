@@ -341,6 +341,10 @@ func TestWriteVectors(t *testing.T) {
 		"flipbook-ink.json":       buildInkVectors(t),
 		"flipbook-composite.json": buildCompVectors(t),
 		"flipbook-timing.json":    buildTimingVectors(t),
+		"flipbook-palette.json": map[string]any{
+			"comment":   "Go's PencilBox (NewDoc default inks); frontend/src/flipbook/palettes.ts must match slot for slot.",
+			"pencilBox": PencilBox,
+		},
 	}
 	for name, v := range files {
 		want := marshalVectors(t, v)
