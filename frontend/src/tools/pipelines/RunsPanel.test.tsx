@@ -146,7 +146,7 @@ describe("RunGrid", () => {
       }),
     );
     render(<RunsPanel />);
-    const labels = ["Done", "Failed", "Blocked", "Skipped", "Gathered", "Not applicable"];
+    const labels = ["Done", "Failed", "Not run", "Skipped", "Gathered", "Not applicable"];
     labels.forEach((l, i) => expect(screen.getByRole("button", { name: `Stem Splitter, a.mp3: ${l}` }), `step ${i}`).toBeTruthy());
     const rows = within(screen.getByRole("table", { name: "Run progress" })).getAllByRole("row");
     expect(rows.map((r) => r.querySelector("th")?.textContent)).toEqual(["File", "a.mp3", "b.mp3", "All 2 files"]);

@@ -237,4 +237,11 @@ describe("run status", () => {
     expect(wireRunState(stepRunCounts([r], A))).toBe("failed");
     expect(wireRunState(stepRunCounts([], A))).toBe("idle");
   });
+
+  it("a step that never ran says so instead of failed, and a problem needs you", () => {
+    const r = run([[cell(A, CellStatus.CellWaiting, WaitKind.WaitProblem), cell(B, CellStatus.CellPending)], [cell(A, CellStatus.CellFailed), cell(B, CellStatus.CellBlocked)], [cell(A, CellStatus.CellCancelled), cell(B, CellStatus.CellBlocked)]]);
+    expect(countsText(stepRunCounts([r], A))).toBe("1 need you · 1 failed · 1 stopped");
+    expect(countsText(stepRunCounts([r], B))).toBe("1 pending · 2 not run");
+    expect(wireRunState(stepRunCounts([r], B))).toBe("idle");
+  });
 });

@@ -311,9 +311,20 @@ func (r *Runner) Continue(req core.ContinueRequest) error {
 	return r.cmd(func(l *loop) error { return l.doContinue(req) })
 }
 
-// SkipStep carries a waiting manual or check cell's inputs on unchanged.
+// SkipStep carries the inputs of a cell waiting for you on unchanged.
 func (r *Runner) SkipStep(runID string, item int, stepID string) error {
 	return r.cmd(func(l *loop) error { return l.doSkip(runID, item, stepID) })
+}
+
+// RetryStep tries a step that stopped for you (WaitProblem) again.
+func (r *Runner) RetryStep(runID string, item int, stepID string) error {
+	return r.cmd(func(l *loop) error { return l.doRetryStep(runID, item, stepID) })
+}
+
+// DoItMyself turns a step that stopped for you into a manual step: run its
+// tool on the files yourself, then Continue.
+func (r *Runner) DoItMyself(runID string, item int, stepID string) error {
+	return r.cmd(func(l *loop) error { return l.doItMyself(runID, item, stepID) })
 }
 
 // StopItem cancels one item's active jobs; its later cells are blocked.

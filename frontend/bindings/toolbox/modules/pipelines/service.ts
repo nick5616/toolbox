@@ -70,6 +70,13 @@ export function Describe(p: core$0.Pipeline): $CancellablePromise<core$0.Pipelin
 }
 
 /**
+ * DoItMyself turns a step that stopped for you into one you do in its tool.
+ */
+export function DoItMyself(runID: string, item: number, stepID: string): $CancellablePromise<void> {
+    return $Call.ByID(3216441183, runID, item, stepID);
+}
+
+/**
  * Duplicate saves a copy named "<name> copy".
  */
 export function Duplicate(id: string): $CancellablePromise<core$0.PipelineEntry> {
@@ -115,6 +122,13 @@ export function RenameShape(): $CancellablePromise<$models.RenameStep> {
  */
 export function Retry(runID: string): $CancellablePromise<core$0.PipelineRun> {
     return $Call.ByID(3098915943, runID);
+}
+
+/**
+ * RetryStep tries a step that stopped for you again.
+ */
+export function RetryStep(runID: string, item: number, stepID: string): $CancellablePromise<void> {
+    return $Call.ByID(446439541, runID, item, stepID);
 }
 
 /**

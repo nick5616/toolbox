@@ -20,8 +20,8 @@ export function PipelineBanner({ view }: { view: string }) {
     usePipelines.getState().showRun(first.run.id);
   };
   const showRuns = () => {
+    usePipelines.getState().setTab("needs");
     useUI.getState().navigate("pipelines");
-    usePipelines.getState().setTab("runs");
   };
 
   const many = waiting.length > 1;
@@ -45,7 +45,7 @@ export function PipelineBanner({ view }: { view: string }) {
             </Button>
           </>
         )}
-        <Button size="sm" variant="ghost" data-tip={many ? "See all pipeline runs that are waiting" : "Open this pipeline run to see where it is"} onClick={many ? showRuns : show}>
+        <Button size="sm" variant="ghost" data-tip={many ? "See every step that is waiting for you" : "Open this pipeline run to see where it is"} onClick={many ? showRuns : show}>
           {many ? "Show" : "Show run"}
         </Button>
       </span>

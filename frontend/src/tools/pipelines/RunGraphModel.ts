@@ -1,5 +1,5 @@
 import { CellStatus, WaitKind, type PipelineStep } from "@/lib/api";
-import type { RunCellView, RunItemView, RunView } from "@/state/pipelines";
+import { waitsForYou, type RunCellView, type RunItemView, type RunView } from "@/state/pipelines";
 import { autoLayout, buildGraph, NODE_W, parseLayout, stepRunCounts, topoSort, type BuildOptions, type Graph, type StepRunCounts } from "./graphModel";
 import type { WireVisualState } from "./graph/wireStyle";
 import { cellLook, orderItems } from "./RunGridModel";
@@ -19,7 +19,7 @@ export interface StepRunStats extends StepRunCounts {
 }
 
 export function emptyStats(): StepRunStats {
-  return { pending: 0, running: 0, waiting: 0, needsYou: 0, done: 0, failed: 0, skipped: 0, files: 0, error: "" };
+  return { pending: 0, running: 0, waiting: 0, needsYou: 0, done: 0, failed: 0, blocked: 0, stopped: 0, skipped: 0, files: 0, error: "" };
 }
 
 function firstLine(s: string): string {
@@ -34,7 +34,7 @@ export function stepStats(run: RunView, stepId: string): StepRunStats {
       if (c.stepId !== stepId) continue;
       if (c.status === CellStatus.CellSkipped) out.skipped++;
       out.files += c.files.length;
-      if (!out.error && c.status === CellStatus.CellFailed) out.error = firstLine(c.error);
+      if (!out.error && (c.status === CellStatus.CellFailed || (c.status === CellStatus.CellWaiting && c.wait === WaitKind.WaitProblem))) out.error = firstLine(c.error);
     }
   }
   return out;
@@ -56,6 +56,8 @@ export function statsText(s: StepRunStats): string {
   if (s.waiting > 0) parts.push(`${s.waiting} waiting`);
   if (s.done > 0) parts.push(`${s.done} done`);
   if (s.failed > 0) parts.push(`${s.failed} failed`);
+  if (s.stopped > 0) parts.push(`${s.stopped} stopped`);
+  if (s.blocked > 0) parts.push(`${s.blocked} not run`);
   if (s.skipped > 0) parts.push(`${s.skipped} skipped`);
   if (parts.length === 0 && s.pending > 0) parts.push("Not started");
   return parts.join(" · ");
@@ -103,7 +105,7 @@ export function stepCells(run: RunView, stepId: string): StepCellRow[] {
 }
 
 export function isNeedsYou(cell: RunCellView): boolean {
-  return cell.status === CellStatus.CellWaiting && (cell.wait === WaitKind.WaitManual || cell.wait === WaitKind.WaitCheck);
+  return cell.status === CellStatus.CellWaiting && waitsForYou(cell.wait);
 }
 
 /** The run's pipeline as a graph, laid out as the editor lays it out (columns by depth), with room under each node for its run block. */

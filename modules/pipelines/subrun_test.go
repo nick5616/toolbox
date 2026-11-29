@@ -204,8 +204,12 @@ func TestRunAnotherPipelineCarriesTheKeptFiles(t *testing.T) {
 
 func TestRunAnotherPipelineFailureNamesThePipeline(t *testing.T) {
 	e := newSubEnv(t)
-	inner := e.save(core.Pipeline{Name: "Breaks", Steps: []core.PipelineStep{echoStep("inner001", echoOpts{Fail: true}, true)}})
-	outer := e.save(core.Pipeline{Name: "Outer", Steps: []core.PipelineStep{runStep("outer001", inner.ID)}})
+	broken := echoStep("inner001", echoOpts{Fail: true}, true)
+	broken.FailFast = true
+	inner := e.save(core.Pipeline{Name: "Breaks", Steps: []core.PipelineStep{broken}})
+	call := runStep("outer001", inner.ID)
+	call.FailFast = true
+	outer := e.save(core.Pipeline{Name: "Outer", Steps: []core.PipelineStep{call}})
 	run, err := e.r.StartRun(core.RunRequest{PipelineID: outer.ID, Inputs: []string{e.file("a.txt")}}, "manual")
 	if err != nil {
 		t.Fatal(err)

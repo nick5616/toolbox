@@ -89,7 +89,7 @@ export function isRunActive(r: Pick<PipelineRun, "status">): boolean {
   return r.status === RunStatus.RunRunning || r.status === RunStatus.RunWaiting;
 }
 
-export type PipelinesTab = "pipelines" | "runs";
+export type PipelinesTab = "pipelines" | "runs" | "needs";
 
 export interface RunSheetState {
   pipelineId: string;
@@ -184,7 +184,13 @@ export function useRunList(): RunView[] {
   return useMemo(() => Object.values(runs).sort((a, b) => b.createdAt - a.createdAt), [runs]);
 }
 
-/** One waiting manual or check cell (a "needs you" card). */
+/** The waits that need the person: do it in the tool, check the files, a
+ * tool waiting on you (Picks), or a step that hit a problem and paused. */
+export function waitsForYou(w: WaitKind | string): boolean {
+  return w === WaitKind.WaitManual || w === WaitKind.WaitCheck || w === WaitKind.WaitYou || w === WaitKind.WaitProblem;
+}
+
+/** One cell waiting for the person (a "needs you" card). */
 export interface WaitingCell {
   run: RunView;
   item: RunItemView;
@@ -202,7 +208,7 @@ export function waitingCells(runs: Record<string, RunView>): WaitingCell[] {
       item.cells.forEach((cell, stepIndex) => {
         const step = run.steps[stepIndex];
         if (!step || cell.status !== CellStatus.CellWaiting) return;
-        if (cell.wait !== WaitKind.WaitManual && cell.wait !== WaitKind.WaitCheck) return;
+        if (!waitsForYou(cell.wait)) return;
         out.push({ run, item, cell, step, stepIndex, kind: cell.wait });
       });
     }

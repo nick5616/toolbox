@@ -25,7 +25,7 @@ describe("stepStats", () => {
   it("counts done, running, waiting, needs you, failed and skipped per step", () => {
     const r = build();
     expect(stepStats(r, "s1")).toMatchObject({ done: 2, failed: 1, skipped: 1, running: 0, needsYou: 0, files: 3, error: "Stem model missing" });
-    expect(stepStats(r, "s2")).toMatchObject({ running: 1, needsYou: 1, failed: 1, pending: 1, done: 0, files: 0, error: "" });
+    expect(stepStats(r, "s2")).toMatchObject({ running: 1, needsYou: 1, failed: 0, blocked: 1, pending: 1, done: 0, files: 0, error: "" });
   });
 
   it("reads a plain wait as waiting, not needs you", () => {
@@ -36,7 +36,7 @@ describe("stepStats", () => {
   it("describes the counts", () => {
     const r = build();
     expect(statsText(stepStats(r, "s1"))).toBe("2 done · 1 failed · 1 skipped");
-    expect(statsText(stepStats(r, "s2"))).toBe("1 need you · 1 running · 1 failed");
+    expect(statsText(stepStats(r, "s2"))).toBe("1 need you · 1 running · 1 not run");
     expect(filesText(1)).toBe("1 file");
     expect(filesText(3)).toBe("3 files");
     expect(filesText(0)).toBe("");
@@ -59,7 +59,7 @@ describe("stepProgress", () => {
 });
 
 describe("runWireState", () => {
-  const z = { pending: 0, running: 0, waiting: 0, needsYou: 0, done: 0, failed: 0, skipped: 0, files: 0, error: "" };
+  const z = { pending: 0, running: 0, waiting: 0, needsYou: 0, done: 0, failed: 0, blocked: 0, stopped: 0, skipped: 0, files: 0, error: "" };
   it("flows into a working step, glows when done, fails, and dims before anything passed", () => {
     expect(runWireState(z, { ...z, running: 1 })).toBe("flow");
     expect(runWireState(z, { ...z, needsYou: 1 })).toBe("flow");
@@ -68,6 +68,8 @@ describe("runWireState", () => {
     expect(runWireState(z, { ...z, pending: 2 })).toBe("dim");
     expect(runWireState(undefined, { ...z, pending: 2 })).toBe("idle");
     expect(runWireState({ ...z, done: 1 }, { ...z, pending: 2 })).toBe("idle");
+    // A step that never ran because an earlier one failed isn't red.
+    expect(runWireState({ ...z, failed: 1 }, { ...z, blocked: 1 })).toBe("dim");
   });
 });
 

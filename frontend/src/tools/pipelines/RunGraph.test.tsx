@@ -79,7 +79,7 @@ describe("Runs graph", () => {
     expect(within(stems).getByText("Stem model missing")).toBeTruthy();
     expect(within(stems).getByText("1 file")).toBeTruthy();
     const trim = screen.getByRole("group", { name: "Video Trimmer node" });
-    expect(within(trim).getByText("1 need you · 1 failed")).toBeTruthy();
+    expect(within(trim).getByText("1 need you · 1 not run")).toBeTruthy();
   });
 
   it("switches to the list and remembers the choice", () => {

@@ -324,7 +324,7 @@ func TestRetryRun(t *testing.T) {
 	e := newEnv(t, 4, &fakeStep{id: "a", split: true}, &fakeStep{id: "b", split: true}, &fakeStep{id: "c", split: true})
 	e.start()
 	p := e.save(pl("Retry",
-		step("aaaaaaa1", "a", FromInput, fakeOpts{FailFlag: flag, Fail: "disk full"}),
+		failFast(step("aaaaaaa1", "a", FromInput, fakeOpts{FailFlag: flag, Fail: "disk full"})),
 		step("bbbbbbb2", "b", "aaaaaaa1", fakeOpts{})))
 	run := e.startRun(p, e.files("x.txt")...)
 	failed := e.waitStatus(run.ID, core.RunFailed)
@@ -346,7 +346,7 @@ func TestRetryRun(t *testing.T) {
 
 	// A prepare error has no job: Retry prepares it again.
 	p2 := e.save(pl("RetryPrep",
-		step("aaaaaaa1", "a", FromInput, fakeOpts{PrepFail: "cannot prepare", PrepFailFlag: prep}),
+		failFast(step("aaaaaaa1", "a", FromInput, fakeOpts{PrepFail: "cannot prepare", PrepFailFlag: prep})),
 		step("bbbbbbb2", "b", "aaaaaaa1", fakeOpts{})))
 	run2 := e.startRun(p2, e.files("y.txt")...)
 	failed2 := e.waitStatus(run2.ID, core.RunFailed)
@@ -367,7 +367,7 @@ func TestRetryFromJobTrayResumesItem(t *testing.T) {
 	e := newEnv(t, 4, &fakeStep{id: "a", split: true}, &fakeStep{id: "b", split: true})
 	e.start()
 	p := e.save(pl("Tray",
-		step("aaaaaaa1", "a", FromInput, fakeOpts{FailFlag: flag}),
+		failFast(step("aaaaaaa1", "a", FromInput, fakeOpts{FailFlag: flag})),
 		step("bbbbbbb2", "b", "aaaaaaa1", fakeOpts{})))
 	run := e.startRun(p, e.files("x.txt")...)
 	failed := e.waitStatus(run.ID, core.RunFailed)

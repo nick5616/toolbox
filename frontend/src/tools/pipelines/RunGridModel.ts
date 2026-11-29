@@ -1,7 +1,7 @@
 import { CellStatus, RunStatus, WaitKind, type PipelineStep } from "@/lib/api";
 import type { ChipStatus } from "@/components";
 import { clockText } from "./timeWait";
-import { isRunActive, type RunCellView, type RunItemView, type RunView } from "@/state/pipelines";
+import { isRunActive, waitsForYou, type RunCellView, type RunItemView, type RunView } from "@/state/pipelines";
 
 // Pure helpers for the Runs tab (SPEC.md §11.5).
 
@@ -101,16 +101,15 @@ export function cellLook(c: RunCellView): CellLook {
     case CellStatus.CellCancelled:
       return { icon: "circle-x", label: "Cancelled", tone: "muted" };
     case CellStatus.CellBlocked:
-      return { icon: "circle-minus", label: "Blocked", tone: "muted" };
+      return { icon: "circle-minus", label: "Not run", tone: "muted" };
     case CellStatus.CellSkipped:
       return { icon: "skip-forward", label: "Skipped", tone: "muted" };
     case CellStatus.CellMerged:
       return { icon: "merge", label: "Gathered", tone: "muted" };
     case CellStatus.CellWaiting:
       if (c.wait === WaitKind.WaitTime) return { icon: "timer", label: c.until > 0 ? `Until ${clockText(c.until)}` : "Waiting", tone: "warn" };
-      return c.wait === WaitKind.WaitManual || c.wait === WaitKind.WaitCheck
-        ? { icon: "hand", label: "Needs you", tone: "accent" }
-        : { icon: "circle-pause", label: "Waiting", tone: "warn" };
+      if (c.wait === WaitKind.WaitProblem) return { icon: "circle-alert", label: "Needs you", tone: "danger" };
+      return waitsForYou(c.wait) ? { icon: "hand", label: "Needs you", tone: "accent" } : { icon: "circle-pause", label: "Waiting", tone: "warn" };
     case CellStatus.CellRunning:
     case CellStatus.CellPreparing:
       return { icon: "loader-circle", label: c.status === CellStatus.CellRunning ? "Running" : "Preparing", tone: "accent", spin: true };

@@ -194,7 +194,11 @@ export function Sidebar() {
       receiving={it.id === "lan-share" && lanListening}
       focusing={it.id === FOCUS_MODULE_ID && focusOn}
       badge={extra?.badge}
-      onClick={() => navigate(it.id)}
+      onClick={() => {
+        // Pipelines with steps waiting for you opens on what's waiting.
+        if (it.id === PIPELINES_ITEM.id && (extra?.badge ?? 0) > 0) usePipelines.getState().setTab("needs");
+        navigate(it.id);
+      }}
     />
   );
 

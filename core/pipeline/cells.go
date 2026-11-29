@@ -37,10 +37,12 @@ func (l *loop) onJob(j core.Job) {
 	}
 
 	switch {
-	case sr.manual:
+	case sr.manual || (cell.Status == core.CellWaiting && cell.Wait == core.WaitManual):
 		if cell.Status == core.CellWaiting && cell.Wait == core.WaitManual {
 			l.maybeAutoContinue(rs, ref.item, ref.step)
 		}
+	case cell.Status == core.CellWaiting && cell.Wait == core.WaitProblem && (j.Status == core.JobQueued || j.Status == core.JobRunning):
+		l.resume(rs, ref, j) // a failed job retried from the tray
 	case cell.Status == core.CellRunning:
 		if j.Status.Finished() {
 			l.evaluate(rs, ref.item, ref.step)
@@ -107,6 +109,14 @@ func (l *loop) evaluate(rs *runState, ii, si int) {
 		msg := first.Error
 		if msg == "" {
 			msg = "The job failed"
+		}
+		if !rs.r.Steps[si].FailFast {
+			note := ""
+			if len(jobs) > 1 {
+				note = fmt.Sprintf("%d of %d jobs failed", failed, len(jobs))
+			}
+			l.askCell(rs, ii, si, first.ErrorCode, msg, first.ErrorHint, note)
+			return
 		}
 		c := cell
 		c.Status = core.CellFailed
@@ -224,7 +234,7 @@ func (l *loop) tryAdopt(j core.Job) {
 			for si := range rs.r.Items[ii].Cells {
 				c := &rs.r.Items[ii].Cells[si]
 				sr := rs.steps[si]
-				if c.Status != core.CellWaiting || c.Wait != core.WaitManual || !sr.manual || sr.typ.ModuleID != j.ModuleID {
+				if c.Status != core.CellWaiting || c.Wait != core.WaitManual || sr.typ.ModuleID != j.ModuleID {
 					continue
 				}
 				if j.CreatedAt < c.StartedAt-1000 || !sharesPath(c.Inputs, j.Inputs) {
@@ -407,9 +417,10 @@ func (l *loop) doSkip(runID string, item int, stepID string) error {
 		return err
 	}
 	c := &rs.r.Items[item].Cells[si]
-	if c.Status != core.CellWaiting || (c.Wait != core.WaitManual && c.Wait != core.WaitCheck) {
+	if c.Status != core.CellWaiting || !forYou(c.Wait) {
 		return core.Errorf(core.CodeConflict, "That step isn't waiting for you")
 	}
+	l.invalidatePrepare(rs, item, si)
 	files := cloneFiles(c.Inputs)
 	if rs.r.Steps[si].Keep {
 		for i := range files {
@@ -502,7 +513,9 @@ func (l *loop) doRetry(runID string) (core.PipelineRun, error) {
 			case core.CellBlocked:
 				c.Status, c.Message = core.CellPending, ""
 			case core.CellWaiting:
-				if c.Wait == core.WaitCondition || c.Wait == core.WaitTime {
+				if c.Wait == core.WaitProblem {
+					l.retryCell(rs, ii, si)
+				} else if retriedWait(c.Wait) {
 					rt := rs.cellRT(ii, si)
 					if !rt.preparing {
 						l.reprepare(rs, ii, si)
@@ -515,6 +528,66 @@ func (l *loop) doRetry(runID string) (core.PipelineRun, error) {
 	l.touch(rs)
 	l.settle()
 	return cloneRun(rs.r, 300), nil
+}
+
+// forYou reports the waits on the "needs you" list.
+func forYou(w core.WaitKind) bool {
+	return w == core.WaitManual || w == core.WaitCheck || w == core.WaitYou || w == core.WaitProblem
+}
+
+// doRetryStep tries a step that stopped for you (WaitProblem) again: its
+// failed jobs are retried, or it is prepared again if it failed before
+// making any.
+func (l *loop) doRetryStep(runID string, item int, stepID string) error {
+	rs, si, _, err := l.problemCell(runID, item, stepID)
+	if err != nil {
+		return err
+	}
+	rs.cancelled = false
+	l.retryCell(rs, item, si)
+	l.touch(rs)
+	l.settle()
+	return nil
+}
+
+// doItMyself turns a step that stopped for you into a manual one: its failed
+// jobs are let go, and a job you run on its files in the tool is adopted
+// (Continue then carries on with what you made). The error stays on the card.
+func (l *loop) doItMyself(runID string, item int, stepID string) error {
+	rs, _, c, err := l.problemCell(runID, item, stepID)
+	if err != nil {
+		return err
+	}
+	l.forgetJobs(rs, c)
+	c.Wait, c.StartedAt = core.WaitManual, l.r.nowMs()
+	l.touch(rs)
+	return nil
+}
+
+func (l *loop) problemCell(runID string, item int, stepID string) (*runState, int, *core.RunCell, error) {
+	rs, err := l.getRun(runID)
+	if err != nil {
+		return nil, 0, nil, err
+	}
+	si, err := l.findCell(rs, item, stepID)
+	if err != nil {
+		return nil, 0, nil, err
+	}
+	c := &rs.r.Items[item].Cells[si]
+	if c.Status != core.CellWaiting || c.Wait != core.WaitProblem {
+		return nil, 0, nil, core.Errorf(core.CodeConflict, "That step isn't waiting for you")
+	}
+	return rs, si, c, nil
+}
+
+// forgetJobs drops a cell's jobs from the run (the jobs themselves stay).
+func (l *loop) forgetJobs(rs *runState, c *core.RunCell) {
+	for _, id := range c.JobIDs {
+		delete(l.jobCell, id)
+		delete(l.jobs, id)
+		rs.jobCount--
+	}
+	c.JobIDs = []string{}
 }
 
 // retryCell retries a failed or cancelled cell's jobs, or makes it pending.
@@ -543,12 +616,8 @@ func (l *loop) retryCell(rs *runState, ii, si int) {
 		l.unblockAfter(rs, ii, si)
 		return
 	}
-	for _, id := range c.JobIDs {
-		delete(l.jobCell, id)
-		delete(l.jobs, id)
-		rs.jobCount--
-	}
-	c.JobIDs, c.Inputs, c.Files = []string{}, []core.RunFile{}, []core.RunFile{}
+	l.forgetJobs(rs, c)
+	c.Inputs, c.Files = []core.RunFile{}, []core.RunFile{}
 	c.Status = core.CellPending
 	l.invalidatePrepare(rs, ii, si)
 	l.unblockAfter(rs, ii, si)

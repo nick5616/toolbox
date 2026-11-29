@@ -23,7 +23,7 @@ import {
 } from "./params";
 
 const step = (binds?: PipelineStep["binds"]): PipelineStep =>
-  ({ id: "s", type: "x", label: "", optionsJson: "{}", from: "input", filter: { roles: [], kinds: [], exts: [], name: "" }, manual: false, autoContinue: true, keep: false, note: "", binds: binds ?? [] }) as PipelineStep;
+  ({ id: "s", type: "x", label: "", optionsJson: "{}", from: "input", filter: { roles: [], kinds: [], exts: [], name: "" }, manual: false, autoContinue: true, keep: false, note: "", failFast: false, binds: binds ?? [] }) as PipelineStep;
 
 describe("deriveParams", () => {
   it("makes a parameter of every scalar, with its type from the value", () => {

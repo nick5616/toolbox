@@ -233,7 +233,7 @@ describe("PipelineBanner", () => {
     render(<PipelineBanner view="trimmer" />);
     expect(screen.getByText("2 pipeline steps are waiting")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Show" }));
-    expect(usePipelines.getState().tab).toBe("runs");
+    expect(usePipelines.getState().tab).toBe("needs");
   });
 });
 
@@ -305,6 +305,22 @@ describe("needs-you toasts", () => {
     r.items![0]!.cells![1]!.wait = WaitKind.WaitCheck;
     act(() => usePipelines.getState().upsertRun(r));
     expect(useToastStore.getState().toasts[0]?.action?.label).toBe("Check files");
+  });
+
+  it("says once when several steps stop on a problem together, and nothing on the Needs you tab", () => {
+    renderHook(() => usePipelineNotices());
+    const r = waitingRun("p1");
+    r.items![0]!.cells![1]! = { ...r.items![0]!.cells![1]!, wait: WaitKind.WaitProblem, error: "Couldn't isolate a logo" };
+    r.items!.push({ ...r.items![0]!, index: 1, label: "b.mp4" });
+    act(() => usePipelines.getState().upsertRun(r));
+    expect(toastTitles()).toEqual(["2 steps need you"]);
+    act(() => useToastStore.getState().toasts[0]?.action?.onClick());
+    expect(usePipelines.getState().tab).toBe("needs");
+    expect(useUI.getState().view).toBe("pipelines");
+
+    useToastStore.setState({ toasts: [] });
+    act(() => usePipelines.getState().upsertRun(waitingRun("p2")));
+    expect(toastTitles()).toEqual([]);
   });
 
   it("stays silent for runs loaded at boot", () => {

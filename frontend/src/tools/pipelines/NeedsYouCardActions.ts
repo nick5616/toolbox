@@ -33,6 +33,22 @@ export function skipStep(w: WaitingCell): void {
   PipelinesService.SkipStep(w.run.id, w.item.index, w.step.id).catch(report);
 }
 
+/** Try a step that stopped for you again. */
+export function retryStep(w: WaitingCell): void {
+  PipelinesService.RetryStep(w.run.id, w.item.index, w.step.id).catch(report);
+}
+
+/** Do a step that stopped for you yourself: the run adopts the job you run in its tool. */
+export function doItMyself(w: WaitingCell): Promise<boolean> {
+  return PipelinesService.DoItMyself(w.run.id, w.item.index, w.step.id).then(
+    () => true,
+    (e: unknown) => {
+      report(e);
+      return false;
+    },
+  );
+}
+
 export function stopItem(w: WaitingCell): void {
   PipelinesService.StopItem(w.run.id, w.item.index).catch(report);
 }

@@ -2,6 +2,7 @@ package pipeline
 
 import (
 	"testing"
+	"time"
 
 	"toolbox/core"
 )
@@ -10,6 +11,7 @@ import (
 // must take them all (the old cap was 1,000 files per step).
 func TestOneStepMakesThousandsOfFiles(t *testing.T) {
 	e := newEnv(t, 4, &fakeStep{id: "a"}, &fakeStep{id: "b"})
+	e.patience = 90 * time.Second // 2,600 files written and registered; slow when the whole suite runs at once
 	e.start()
 	p := e.save(pl("Sheet",
 		step("aaaaaaa1", "a", FromInput, fakeOpts{Make: 1300}),

@@ -76,6 +76,7 @@ export function newStep(type: StepType, steps: readonly PipelineStep[], check: P
     autoContinue: autoContinueFor(type.id),
     keep: false,
     note: "",
+    failFast: false,
     binds: [],
   };
 }
@@ -152,6 +153,7 @@ export function blankPipeline(catalog: readonly StepType[], takenNames: readonly
         autoContinue: true,
         keep: true,
         note: "",
+        failFast: false,
         binds: [],
       };
   return {

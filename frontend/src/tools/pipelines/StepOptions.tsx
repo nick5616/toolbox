@@ -204,6 +204,18 @@ export function StepOptions({ step, steps, index, catalog, checkById, onChange, 
         <p className={styles.help}>Off: deleted when the run finishes without problems.</p>
       </div>
 
+      {!isCheck && !step.manual && !manualOnly && (
+        <div className={styles.keep}>
+          <Switch
+            checked={!step.failFast}
+            onChange={(pause) => onChange({ failFast: !pause })}
+            label="Pause and ask me if it needs help"
+            tip={`On: if ${toolName} hits a problem, the run holds this file on the Needs you tab, where you can try again, do it yourself in ${toolName}, or skip it. Off: the file fails and the run goes on without it`}
+          />
+          <p className={styles.help}>Off: a problem fails this file instead of waiting for you.</p>
+        </div>
+      )}
+
       <div className={styles.footer}>
         <Field label="Label" className={styles.grow}>
           {(c) => (

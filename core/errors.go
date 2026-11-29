@@ -34,6 +34,9 @@ type AppError struct {
 	// Until is set only by ErrWaitingUntil: the moment (Unix ms) a waiting
 	// pipeline step should be prepared again (Phase 18).
 	Until int64 `json:"-"`
+	// ForYou is set only by ErrWaitingForYou: the step waits for the person,
+	// not for a condition.
+	ForYou bool `json:"-"`
 }
 
 func (e *AppError) Error() string {
@@ -85,6 +88,19 @@ func NotImplemented(what string) *AppError {
 // clear first (e.g. the Vault is locked). The pipeline runner retries it.
 func ErrWaiting(message, hint string) *AppError {
 	return &AppError{Code: CodeWaiting, Message: message, Hint: hint}
+}
+
+// ErrWaitingForYou is ErrWaiting for a step that waits on the person rather
+// than a condition (Picks: "Pick 20 in Picks"). The runner retries it like
+// ErrWaiting and lists it with the other steps that need you.
+func ErrWaitingForYou(message, hint string) *AppError {
+	return &AppError{Code: CodeWaiting, Message: message, Hint: hint, ForYou: true}
+}
+
+// WaitingForYou reports whether err is an ErrWaitingForYou.
+func WaitingForYou(err error) bool {
+	var ae *AppError
+	return errors.As(err, &ae) && ae.Code == CodeWaiting && ae.ForYou
 }
 
 // ErrWaitingUntil is ErrWaiting with a deadline: "not yet, and nothing

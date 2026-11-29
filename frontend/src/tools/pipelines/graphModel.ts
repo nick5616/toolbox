@@ -1,7 +1,7 @@
-import { CellStatus, WaitKind, type OutputKind, type Pipeline, type PipelineCheck, type PipelineParam, type PipelineStep, type StepCheck, type StepProduct, type StepType } from "@/lib/api";
+import { CellStatus, type OutputKind, type Pipeline, type PipelineCheck, type PipelineParam, type PipelineStep, type StepCheck, type StepProduct, type StepType } from "@/lib/api";
 import { canRead, filterProducts, FROM_INPUT, FROM_NONE, kindOfPath } from "@/pipelines/compat";
 import { canWire, displayValue, type ValueType } from "@/pipelines/params";
-import type { RunView } from "@/state/pipelines";
+import { waitsForYou, type RunView } from "@/state/pipelines";
 import { acceptsNoun, CHECK_TYPE, emptyFilter, newStep, NO_FILES_TYPES, stepsOf } from "./editorModel";
 import { bindValue, builtinSources, nodeName, resolveSource, runParamSources, stepParams, stepVarSources, valueWireVerdict, type StepParam } from "./wiring";
 
@@ -634,10 +634,14 @@ export interface StepRunCounts {
   needsYou: number;
   done: number;
   failed: number;
+  /** Never ran because an earlier step didn't finish. */
+  blocked: number;
+  /** Stopped by you. */
+  stopped: number;
 }
 
 export function emptyCounts(): StepRunCounts {
-  return { pending: 0, running: 0, waiting: 0, needsYou: 0, done: 0, failed: 0 };
+  return { pending: 0, running: 0, waiting: 0, needsYou: 0, done: 0, failed: 0, blocked: 0, stopped: 0 };
 }
 
 /** Counts a step's cells over the given (active) runs. */
@@ -654,7 +658,7 @@ export function stepRunCounts(runs: readonly RunView[], stepId: string): StepRun
             c.running++;
             break;
           case CellStatus.CellWaiting:
-            if (cell.wait === WaitKind.WaitManual || cell.wait === WaitKind.WaitCheck) c.needsYou++;
+            if (waitsForYou(cell.wait)) c.needsYou++;
             else c.waiting++;
             break;
           case CellStatus.CellDone:
@@ -662,9 +666,13 @@ export function stepRunCounts(runs: readonly RunView[], stepId: string): StepRun
             c.done++;
             break;
           case CellStatus.CellFailed:
-          case CellStatus.CellCancelled:
-          case CellStatus.CellBlocked:
             c.failed++;
+            break;
+          case CellStatus.CellCancelled:
+            c.stopped++;
+            break;
+          case CellStatus.CellBlocked:
+            c.blocked++;
             break;
           case CellStatus.CellPending:
             c.pending++;
@@ -697,6 +705,8 @@ export function countsText(c: StepRunCounts): string {
   if (c.pending > 0) parts.push(`${c.pending} pending`);
   if (c.done > 0) parts.push(`${c.done} done`);
   if (c.failed > 0) parts.push(`${c.failed} failed`);
+  if (c.stopped > 0) parts.push(`${c.stopped} stopped`);
+  if (c.blocked > 0) parts.push(`${c.blocked} not run`);
   return parts.join(" · ");
 }
 

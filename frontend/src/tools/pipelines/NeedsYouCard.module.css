@@ -100,3 +100,45 @@
   flex-wrap: wrap;
   gap: var(--space-2);
 }
+
+.cardProblem {
+  border-color: var(--danger);
+  background: var(--bg-panel);
+}
+
+.cardProblem .icon {
+  color: var(--danger);
+}
+
+.showRun {
+  margin-left: auto;
+  flex: none;
+}
+
+.problem,
+.ask {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--r-sm);
+  font-size: var(--text-sm);
+}
+
+.problem {
+  background: var(--danger-soft);
+}
+
+.problemLead {
+  color: var(--fg-muted);
+  font-size: var(--text-xs);
+}
+
+.problemText {
+  color: var(--fg);
+  font-weight: 600;
+}
+
+.problemHint {
+  color: var(--fg-muted);
+}

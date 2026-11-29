@@ -136,7 +136,7 @@ func (l *loop) recompute(rs *runState) {
 			if !isFinal(c.Status) {
 				allFinal = false
 			}
-			if c.Status == core.CellWaiting && (c.Wait == core.WaitManual || c.Wait == core.WaitCheck) {
+			if c.Status == core.CellWaiting && forYou(c.Wait) {
 				needs++
 				if c.Wait == core.WaitManual {
 					manual++
@@ -415,7 +415,7 @@ func (l *loop) register(pr core.PipelineRun) *runState {
 			switch {
 			case c.Status == core.CellPreparing, c.Status == core.CellRunning && len(c.JobIDs) == 0:
 				c.Status, c.Inputs = core.CellPending, []core.RunFile{}
-			case c.Status == core.CellWaiting && c.Wait == core.WaitCondition:
+			case c.Status == core.CellWaiting && (c.Wait == core.WaitCondition || c.Wait == core.WaitYou):
 				rs.cellRT(ii, si).retryAt = time.Now()
 			case c.Status == core.CellWaiting && c.Wait == core.WaitTime:
 				rs.cellRT(ii, si).retryAt = l.retryAtFor(c.Until)

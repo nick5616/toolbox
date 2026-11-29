@@ -362,6 +362,36 @@ func (l *loop) failCell(rs *runState, ii, si int, err error) {
 	l.touch(rs)
 }
 
+// retriedWait reports the waits whose step is prepared again until it clears.
+func retriedWait(w core.WaitKind) bool {
+	return w == core.WaitCondition || w == core.WaitTime || w == core.WaitYou
+}
+
+// failOrAsk fails a cell, or pauses it for the person when its step asks to
+// (FailFast off, the default): a tool's error then waits on the "needs you"
+// list with Try again, Do it myself, Skip step and Stop this file, and the
+// steps after it stay pending. Cancellations always fail.
+func (l *loop) failOrAsk(rs *runState, ii, si int, err error) {
+	ae := core.AsAppError(err)
+	if rs.r.Steps[si].FailFast || ae.Code == core.CodeCancelled {
+		l.failCell(rs, ii, si, err)
+		return
+	}
+	if ae.Err != nil {
+		slog.Warn("pipelines: cell needs you", "run", rs.r.ID, "step", si, "err", ae)
+	}
+	l.askCell(rs, ii, si, ae.Code, ae.Message, ae.Hint, "")
+}
+
+// askCell puts a cell on WaitProblem with what went wrong.
+func (l *loop) askCell(rs *runState, ii, si int, code core.ErrorCode, msg, hint, note string) {
+	c := &rs.r.Items[ii].Cells[si]
+	c.Status, c.Wait, c.Until = core.CellWaiting, core.WaitProblem, 0
+	c.ErrorCode, c.Error, c.ErrorHint, c.Message = code, msg, hint, note
+	c.FinishedAt = 0
+	l.touch(rs)
+}
+
 func (l *loop) blockAfter(rs *runState, ii, si int) {
 	item := &rs.r.Items[ii]
 	for k := si + 1; k < len(item.Cells); k++ {
@@ -524,7 +554,7 @@ func (l *loop) spawnPrepare(rs *runState, ii, si int) {
 // reprepare retries a condition or time wait.
 func (l *loop) reprepare(rs *runState, ii, si int) {
 	c := &rs.r.Items[ii].Cells[si]
-	if c.Status != core.CellWaiting || (c.Wait != core.WaitCondition && c.Wait != core.WaitTime) {
+	if c.Status != core.CellWaiting || !retriedWait(c.Wait) {
 		return
 	}
 	l.spawnPrepare(rs, ii, si)
@@ -560,13 +590,16 @@ func (l *loop) onPrepared(runID string, ii, si, gen int, jobs []core.StepJob, er
 		rt.cancel = nil
 	}
 	c := &rs.r.Items[ii].Cells[si]
-	if c.Status != core.CellPreparing && !(c.Status == core.CellWaiting && (c.Wait == core.WaitCondition || c.Wait == core.WaitTime)) {
+	if c.Status != core.CellPreparing && !(c.Status == core.CellWaiting && retriedWait(c.Wait)) {
 		return
 	}
 	if err != nil {
 		if core.IsCode(err, core.CodeWaiting) {
 			ae := core.AsAppError(err)
 			c.Status, c.Wait, c.Message, c.ErrorHint = core.CellWaiting, core.WaitCondition, ae.Message, ae.Hint
+			if core.WaitingForYou(err) {
+				c.Wait = core.WaitYou
+			}
 			c.Until = 0
 			rt.retryAt = time.Now().Add(l.r.waitRetry)
 			if until, ok := core.WaitingUntil(err); ok {
@@ -576,7 +609,7 @@ func (l *loop) onPrepared(runID string, ii, si, gen int, jobs []core.StepJob, er
 			l.touch(rs)
 			return
 		}
-		l.failCell(rs, ii, si, err)
+		l.failOrAsk(rs, ii, si, err)
 		return
 	}
 	l.submit(rs, ii, si, jobs)

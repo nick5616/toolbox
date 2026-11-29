@@ -210,7 +210,7 @@ func TestTogetherLeavesFailedItemsOutAndLateRetrySkips(t *testing.T) {
 	e.start()
 	p := e.save(pl("Left",
 		step("aaaaaaa1", "a", FromInput, fakeOpts{}),
-		step("bbbbbbb2", "a", "aaaaaaa1", fakeOpts{FailOn: "bad", FailFlag: flag}),
+		failFast(step("bbbbbbb2", "a", "aaaaaaa1", fakeOpts{FailOn: "bad", FailFlag: flag})),
 		step("zzzzzzz3", "z", "bbbbbbb2", fakeOpts{Together: true})))
 	run := e.startRun(p, e.files("good1.txt", "bad.txt", "good2.txt")...)
 	partial := e.waitStatus(run.ID, core.RunPartial)

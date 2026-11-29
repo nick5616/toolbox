@@ -57,6 +57,8 @@ type env struct {
 	conc  int
 	dbDir string
 	tools func(string) (string, error)
+	// patience is how long waitRun waits (0 = 15 s); big runs set more.
+	patience time.Duration
 }
 
 func must(t *testing.T, err error) {
@@ -134,6 +136,13 @@ func step(id, typ, from string, o fakeOpts) core.PipelineStep {
 	return core.PipelineStep{ID: id, Type: typ, From: from, OptionsJSON: opts(o), Keep: true}
 }
 
+// failFast makes a step fail its file instead of stopping for the person
+// (tests of failure handling).
+func failFast(s core.PipelineStep) core.PipelineStep {
+	s.FailFast = true
+	return s
+}
+
 func pl(name string, steps ...core.PipelineStep) core.Pipeline {
 	return core.Pipeline{Name: name, Steps: steps}
 }
@@ -155,7 +164,11 @@ func (e *env) startRun(p core.Pipeline, inputs ...string) core.PipelineRun {
 // waitRun polls until pred holds.
 func (e *env) waitRun(id string, what string, pred func(core.PipelineRun) bool) core.PipelineRun {
 	e.t.Helper()
-	deadline := time.Now().Add(15 * time.Second)
+	patience := e.patience
+	if patience == 0 {
+		patience = 15 * time.Second
+	}
+	deadline := time.Now().Add(patience)
 	var last core.PipelineRun
 	for time.Now().Before(deadline) {
 		run, err := e.r.Run(id)

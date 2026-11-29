@@ -130,7 +130,7 @@ func (m *Module) PrepareStep(ctx context.Context, req core.StepRequest) ([]core.
 				return nil, err
 			}
 		default:
-			return nil, core.ErrWaiting(fmt.Sprintf("Pick %d in Picks", doc.Target), "Open Picks, choose, then press Done")
+			return nil, core.ErrWaitingForYou(fmt.Sprintf("Pick %d in Picks", doc.Target), "Open Picks, choose, then press Done")
 		}
 	}
 	if len(doc.Picked()) == 0 {

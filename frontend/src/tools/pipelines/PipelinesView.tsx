@@ -15,6 +15,7 @@ import { PipelineList, usePipelineListEffects } from "./PipelineList";
 import { usePopOutState } from "./popoutState";
 import { RunSheet } from "./RunSheet";
 import { RunsPanel } from "./RunsPanel";
+import { NeedsYouPanel } from "./NeedsYouPanel";
 import { useNewPipeline } from "./useNewPipeline";
 import styles from "./PipelinesView.module.css";
 
@@ -64,6 +65,8 @@ export default function PipelinesView(_props: ToolViewProps) {
               <PipelineEditor onNew={newPipeline.open} />
             </div>
           )
+        ) : tab === "needs" ? (
+          <NeedsYouPanel />
         ) : (
           <RunsPanel />
         )}

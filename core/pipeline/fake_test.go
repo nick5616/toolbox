@@ -21,6 +21,7 @@ type fakeOpts struct {
 	Vars     map[string]string `json:"vars"`     // variables set by StepOutputs (values take {vars} at Prepare)
 	Wait     string            `json:"wait"`     // PrepareStep returns ErrWaiting(Wait) while WaitFlag file exists
 	WaitFlag string            `json:"waitFlag"` //
+	ForYou   bool              `json:"forYou"`   // the wait is ErrWaitingForYou
 	Together bool              `json:"together"` // one job over every item
 	Secret   bool              `json:"secret"`   // asks for secret "pw"; Prepare fails without it
 	Ext      string            `json:"ext"`      // made files' extension (default ".txt")
@@ -211,6 +212,9 @@ func (f *fakeStep) PrepareStep(ctx context.Context, req core.StepRequest) ([]cor
 	}
 	if o.Wait != "" && o.WaitFlag != "" {
 		if _, err := os.Stat(o.WaitFlag); err == nil {
+			if o.ForYou {
+				return nil, core.ErrWaitingForYou(o.Wait, "")
+			}
 			return nil, core.ErrWaiting(o.Wait, "")
 		}
 	}

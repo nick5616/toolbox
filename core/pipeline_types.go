@@ -37,6 +37,9 @@ type PipelineStep struct {
 	AutoContinue bool       `json:"autoContinue"` // manual: continue when an adopted job finishes with files
 	Keep         bool       `json:"keep"`         // keep this step's files in the Library after the run
 	Note         string     `json:"note"`         // manual/check: shown on the "needs you" card (≤ 200)
+	// FailFast: when this step fails, fail the file at once. Off (the
+	// default) pauses the step for you instead (WaitProblem).
+	FailFast bool `json:"failFast"`
 	// Binds wire option fields to variables (Phase 16): before the step is
 	// prepared, the runner writes each variable's value into its field. An
 	// empty or missing variable keeps the field's own value.
@@ -264,6 +267,12 @@ const (
 	WaitCheck     WaitKind = "check"     // look at the files
 	WaitCondition WaitKind = "condition" // e.g. "Unlock the Vault to continue"; retried every 5 s
 	WaitTime      WaitKind = "time"      // waiting for a moment (RunCell.Until); Continue now skips it (Phase 18)
+	WaitYou       WaitKind = "you"       // the tool waits for you to do something in it (Picks: pick, then Done); retried every 5 s
+	// WaitProblem: the step failed and, because its FailFast is off, waits
+	// for you instead of failing the run. Error/ErrorCode/ErrorHint say what
+	// went wrong; the steps after it stay pending. Try again (RetryStep), do
+	// it yourself in the tool (DoItMyself, then WaitManual), skip it or stop the file.
+	WaitProblem WaitKind = "problem"
 )
 
 type PipelineRun struct {

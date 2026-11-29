@@ -1622,6 +1622,12 @@ export interface PipelineStep {
     "note": string;
 
     /**
+     * FailFast: when this step fails, fail the file at once. Off (the
+     * default) pauses the step for you instead (WaitProblem).
+     */
+    "failFast": boolean;
+
+    /**
      * Binds wire option fields to variables (Phase 16): before the step is
      * prepared, the runner writes each variable's value into its field. An
      * empty or missing variable keeps the field's own value.
@@ -2624,6 +2630,19 @@ export enum WaitKind {
      * waiting for a moment (RunCell.Until); Continue now skips it (Phase 18)
      */
     WaitTime = "time",
+
+    /**
+     * the tool waits for you to do something in it (Picks: pick, then Done); retried every 5 s
+     */
+    WaitYou = "you",
+
+    /**
+     * WaitProblem: the step failed and, because its FailFast is off, waits
+     * for you instead of failing the run. Error/ErrorCode/ErrorHint say what
+     * went wrong; the steps after it stay pending. Try again (RetryStep), do
+     * it yourself in the tool (DoItMyself, then WaitManual), skip it or stop the file.
+     */
+    WaitProblem = "problem",
 };
 
 /**

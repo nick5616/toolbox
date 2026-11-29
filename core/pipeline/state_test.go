@@ -29,7 +29,7 @@ func TestRestartInterruptedAndQueuedJobs(t *testing.T) {
 	newGate("restart1")
 	e := newEnv(t, 1, &fakeStep{id: "a", split: true})
 	e.start()
-	p := e.save(pl("Restart", step("aaaaaaa1", "a", FromInput, fakeOpts{Hold: "restart1"})))
+	p := e.save(pl("Restart", failFast(step("aaaaaaa1", "a", FromInput, fakeOpts{Hold: "restart1"}))))
 	run := e.startRun(p, e.files("1.txt", "2.txt", "3.txt")...)
 	until(t, "two cells running", func() bool {
 		cur, _ := e.r.Run(run.ID)
@@ -201,7 +201,7 @@ func TestCleanUpManualPartialRunAndRetryRefused(t *testing.T) {
 	e, in := cleanupEnv(t)
 	s1 := step("aaaaaaa1", "a", FromInput, fakeOpts{})
 	s1.Keep = false
-	p := e.save(pl("Partial", s1, step("bbbbbbb2", "b", "aaaaaaa1", fakeOpts{FailFlag: flag})))
+	p := e.save(pl("Partial", s1, failFast(step("bbbbbbb2", "b", "aaaaaaa1", fakeOpts{FailFlag: flag}))))
 	run := e.startRun(p, in...)
 	failed := e.waitStatus(run.ID, core.RunFailed)
 	f := cellOf(failed, 0, 0).Files[0]
@@ -256,7 +256,7 @@ func TestRemoveRun(t *testing.T) {
 	// Remove with deleteTemporary deletes in-between files of a finished run.
 	t1 := step("aaaaaaa1", "a", FromInput, fakeOpts{})
 	t1.Keep = false
-	p2 := e.save(pl("Remove2", t1, step("bbbbbbb2", "b", "aaaaaaa1", fakeOpts{Fail: "x"})))
+	p2 := e.save(pl("Remove2", t1, failFast(step("bbbbbbb2", "b", "aaaaaaa1", fakeOpts{Fail: "x"}))))
 	run2 := e.startRun(p2, e.files("w.txt")...)
 	failed := e.waitStatus(run2.ID, core.RunFailed)
 	f := cellOf(failed, 0, 0).Files[0]

@@ -57,6 +57,7 @@ export const step = (id: string, type: string, o: Partial<PipelineStep> = {}): P
   autoContinue: true,
   keep: false,
   note: "",
+  failFast: false,
   binds: [],
   ...o,
 });

@@ -61,6 +61,16 @@ func (s *Service) Retry(runID string) (core.PipelineRun, error) { return s.r.Ret
 // Continue carries a waiting manual or check cell on.
 func (s *Service) Continue(req core.ContinueRequest) error { return s.r.Continue(req) }
 
+// RetryStep tries a step that stopped for you again.
+func (s *Service) RetryStep(runID string, item int, stepID string) error {
+	return s.r.RetryStep(runID, item, stepID)
+}
+
+// DoItMyself turns a step that stopped for you into one you do in its tool.
+func (s *Service) DoItMyself(runID string, item int, stepID string) error {
+	return s.r.DoItMyself(runID, item, stepID)
+}
+
 // SkipStep carries a waiting cell's inputs on unchanged.
 func (s *Service) SkipStep(runID string, item int, stepID string) error {
 	return s.r.SkipStep(runID, item, stepID)

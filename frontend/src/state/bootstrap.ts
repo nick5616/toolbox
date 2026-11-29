@@ -17,7 +17,7 @@ import { flushProgress, queueProgress, useJobs } from "./jobs";
 import { subscribeLanShare } from "./lanshare";
 import { useLibrary } from "./library";
 import { useModules } from "./modules";
-import { usePipelines } from "./pipelines";
+import { usePipelines, waitingCells } from "./pipelines";
 import { useSettings } from "./settings";
 import { useUI } from "./ui";
 import { subscribeWorkspace, workspaceReady } from "./workspace";
@@ -50,7 +50,8 @@ export function subscribeAll(): void {
           on("app:navigate", (n) => {
             if (n.target === "palette") useUI.getState().setPaletteOpen(true);
             else if (n.target === "pipelines-runs") {
-              usePipelines.getState().setTab("runs");
+              // The tray's "… needs you" item: what's waiting first, else the runs.
+              usePipelines.getState().setTab(waitingCells(usePipelines.getState().runs).length > 0 ? "needs" : "runs");
               useUI.getState().navigate("pipelines");
             } else useUI.getState().navigate(n.target);
           }),
