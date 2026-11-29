@@ -747,7 +747,7 @@ const BASE: Readonly<Record<string, ParamOverrides>> = {
     "/loops": { label: "Loops", min: 1, max: 20, tip: "MP4 only: repeat the animation" },
     "/pingPong": { label: "Ping-pong", tip: "Play forward, then backward" },
     "/sort": { label: "Order pictures by", type: "choice", choices: ch(["name", "Name"], ["taken", "Date taken"], ["input", "The order they arrive"]) },
-    "/overlay": { label: "Drawn overlay (flipbook ID)", tip: "A flipbook project whose drawing is laid over the pictures; empty for none" },
+    "/overlay": { label: "Drawn overlay", tip: "A flipbook whose drawing is laid over the pictures: its project ID, or empty for none. Pick it by name in the step editor" },
     "/paper": { label: "Paper colour", tip: "Fills the space around a picture that doesn't fill the frame" },
     "/name": { label: "File name" },
   },

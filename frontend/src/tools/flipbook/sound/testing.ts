@@ -3,8 +3,8 @@
  * `MediaDevices` (never a real camera or microphone), a camera and recorder
  * built on it that follow the engine contracts, and a document factory.
  */
-import type { Camera, IntervalTimer, Recorder } from "@/flipbook/api";
-import { CameraError, DOC_VERSION, type FlipDoc, type FlipFrame } from "@/flipbook/types";
+import type { IntervalTimer, Recorder } from "@/flipbook/api";
+import { CameraError, DOC_VERSION, type Camera, type FlipDoc, type FlipFrame } from "@/flipbook/types";
 
 export class FakeTrack {
   stopped = false;

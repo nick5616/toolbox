@@ -19,6 +19,7 @@ import { useFlipDoc } from "./docAccess";
 import { engine, toBase64 } from "./engine";
 import {
   MAX_GAIN,
+  asSound,
   MAX_SOUNDS,
   MAX_SOUND_MS,
   MIN_GAIN,
@@ -121,7 +122,7 @@ export function SoundDrawer({ projectId, onClose }: SoundDrawerProps) {
       if (!sound) {
         if (d.sounds.length >= MAX_SOUNDS) return limitToast();
         const wav = engine.encodeWav(engine.renderKit(kit.id), 48000, 1);
-        sound = await FlipbookService.SaveSound(projectId, kit.name, "kit", kit.id, "", toBase64(wav));
+        sound = asSound(await FlipbookService.SaveSound(projectId, kit.name, "kit", kit.id, "", toBase64(wav)));
       }
       placeAt(sound.id, lane, targetFrame, sound);
     } catch (e) {
@@ -182,7 +183,7 @@ export function SoundDrawer({ projectId, onClose }: SoundDrawerProps) {
         }
         if ((docRef.current?.sounds.length ?? 0) >= MAX_SOUNDS) return limitToast();
         const wav = engine.encodeWav(samples, 48000, 1);
-        const sound = await FlipbookService.SaveSound(projectId, baseName(path), "imported", "", path, toBase64(wav));
+        const sound = asSound(await FlipbookService.SaveSound(projectId, baseName(path), "imported", "", path, toBase64(wav)));
         apply((d) => ({ ...d, sounds: [...d.sounds, sound] }), "Import sound");
       }
     } catch (e) {
@@ -276,7 +277,7 @@ export function SoundDrawer({ projectId, onClose }: SoundDrawerProps) {
       if (!d) return;
       const k = d.sounds.filter((s) => s.kind === "recorded").length + 1;
       if (d.sounds.length >= MAX_SOUNDS) return limitToast();
-      const sound = await FlipbookService.SaveSound(projectId, `Recording ${k}`, "recorded", "", "", toBase64(wav));
+      const sound = asSound(await FlipbookService.SaveSound(projectId, `Recording ${k}`, "recorded", "", "", toBase64(wav)));
       const s = sessionRef.current;
       const frame = docRef.current?.frames[s.startFrame];
       const res = s.over && frame && docRef.current ? placeCue(docRef.current, { lane: s.lane, frameId: frame.id, soundId: sound.id, sound }) : null;

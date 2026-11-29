@@ -169,3 +169,9 @@ export function clock(ms: number): string {
   const s = Math.max(0, Math.round(ms / 1000));
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
 }
+
+/** A sound as the service returns it (its `kind` is a plain string on the wire) typed as the document's. */
+export function asSound(s: { id: string; name: string; kind: string; kitId?: string; source?: string; durationMs: number }): FlipSound {
+  const kind = s.kind === "kit" || s.kind === "recorded" ? s.kind : "imported";
+  return { ...s, kind };
+}

@@ -122,7 +122,7 @@ export function needsFFmpeg(doc: FlipDoc, c: Pick<ExportChoice, "format" | "from
 }
 
 /** Why the options can't run, or "". */
-export function problem(doc: FlipDoc, c: ExportChoice): string {
+export function problem(doc: FlipDoc): string {
   if (doc.frames.length === 0) return "This flipbook has no frames";
   if (doc.frames.length > MAX_FRAMES) return `A flipbook holds up to ${MAX_FRAMES} frames`;
   return "";

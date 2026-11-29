@@ -118,7 +118,7 @@ export function ExportSheet({ projectId, onClose }: ExportSheetProps) {
   const { first, last } = rangeOf(doc, choice);
   const needsFF = needsFFmpeg(doc, choice);
   const blocked = needsFF && ffmissing;
-  const bad = problem(doc, choice);
+  const bad = problem(doc);
   const reason = bad || (blocked ? "Install FFmpeg first" : "");
   const active = job ? isActive(job) : false;
   const mp4 = choice.format === "mp4";
