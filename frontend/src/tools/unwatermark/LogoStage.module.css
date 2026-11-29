@@ -1,0 +1,88 @@
+.root {
+  position: relative;
+  height: clamp(260px, 50vh, 520px);
+  background: var(--bg-inset);
+  border-radius: var(--r-md);
+  overflow: hidden;
+}
+
+.scroll {
+  height: 100%;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+}
+
+.frame {
+  position: relative;
+  touch-action: none;
+  user-select: none;
+}
+
+.img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+.logoBox {
+  position: absolute;
+  border: 2px solid var(--accent);
+  border-radius: 2px;
+  box-sizing: border-box;
+  pointer-events: none;
+}
+
+.rubber {
+  position: absolute;
+  border: 2px dashed var(--accent);
+  background: var(--accent-soft);
+  pointer-events: none;
+}
+
+.paint {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+.busy {
+  position: absolute;
+  top: var(--space-3);
+  left: var(--space-3);
+}
+
+.tools {
+  position: absolute;
+  left: var(--space-3);
+  right: var(--space-3);
+  bottom: var(--space-3);
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-1) var(--space-2);
+  background: var(--bg-raised);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--r-md);
+  overflow: hidden;
+}
+
+.toolLabel {
+  font-size: var(--text-sm);
+  color: var(--fg-muted);
+}
+
+.hint {
+  position: absolute;
+  left: var(--space-3);
+  bottom: var(--space-3);
+  margin: 0;
+  padding: var(--space-1) var(--space-2);
+  font-size: var(--text-sm);
+  color: var(--fg);
+  background: var(--bg-raised);
+  border-radius: var(--r-sm);
+}
