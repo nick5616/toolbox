@@ -1,0 +1,160 @@
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+const api = vi.hoisted(() => ({
+  Sessions: vi.fn(),
+  Load: vi.fn(),
+  Save: vi.fn(),
+  Create: vi.fn(),
+  DefaultExport: vi.fn(),
+  Export: vi.fn(),
+  ListText: vi.fn(),
+  Rename: vi.fn(),
+  Delete: vi.fn(),
+  ImageThumb: vi.fn(),
+  URLFor: vi.fn(),
+  PickWith: vi.fn(),
+  Stat: vi.fn(),
+}));
+
+vi.mock("@/lib/api", async (orig) => {
+  const actual = await orig<typeof import("@/lib/api")>();
+  return {
+    ...actual,
+    PicksService: { Sessions: api.Sessions, Load: api.Load, Save: api.Save, Create: api.Create, DefaultExport: api.DefaultExport, Export: api.Export, ListText: api.ListText, Rename: api.Rename, Delete: api.Delete },
+    FilesService: { ImageThumb: api.ImageThumb, PickWith: api.PickWith, Stat: api.Stat },
+    MediaService: { URLFor: api.URLFor },
+  };
+});
+
+import { ClickInHost } from "@/components";
+import { flatDoc, makeDoc } from "./fixtures";
+import { PICKED } from "./logic";
+import { SetsPanel, PicksListPanel } from "./panels";
+import PicksView from "./PicksView";
+import { usePicks } from "./store";
+
+const thumbs = () => document.querySelectorAll("[data-thumb]").length;
+
+function mount() {
+  return render(
+    <ClickInHost>
+      <PicksView moduleId="picks" />
+    </ClickInHost>,
+  );
+}
+
+beforeEach(() => {
+  Object.values(api).forEach((m) => m.mockReset());
+  api.Sessions.mockResolvedValue([]);
+  api.Save.mockResolvedValue({});
+  api.DefaultExport.mockResolvedValue({ projectId: "", list: true, sheet: true, copies: false, folder: "" });
+  api.ImageThumb.mockResolvedValue("data:image/jpeg;base64,AAAA");
+  api.URLFor.mockImplementation(async (p: string) => `/media/t/${p}`);
+  api.Stat.mockImplementation(async (paths: string[]) => paths.map((path) => ({ path, exists: true, isDir: false })));
+  usePicks.getState().closeSession();
+});
+afterEach(() => usePicks.getState().closeSession());
+
+describe("PicksView", () => {
+  it("starts with the new-session form and the sessions list", async () => {
+    api.Sessions.mockResolvedValue([{ id: "p1", name: "Spring shoot", items: 120, updatedAt: Date.now(), kind: "picks", flags: [], thumb: "", missing: 0 }]);
+    mount();
+    expect(await screen.findByText("Spring shoot")).toBeTruthy();
+    expect(screen.getByTestId("new-session")).toBeTruthy();
+    expect(screen.getByText("How many edits does your package include?")).toBeTruthy();
+    const start = screen.getByRole("button", { name: "Start" });
+    expect(start.getAttribute("aria-disabled")).toBe("true"); // no pictures yet
+  });
+
+  it("opens a session and shows the counter, the bar and the grouping line while analysing", async () => {
+    const doc = makeDoc({ analyzed: 0, target: 20 });
+    api.Load.mockResolvedValue(doc);
+    mount();
+    act(() => usePicks.getState().openDoc("p1", doc));
+    expect(await screen.findByText("Grouping…")).toBeTruthy();
+    expect(screen.getByTestId("counter").textContent).toBe("0 / 20 picked");
+    expect(screen.getByRole("button", { name: /Suggest a start/ })).toBeTruthy();
+    expect(screen.getByRole("button", { name: /^Pick(?!s)/})).toBeTruthy();
+  });
+
+  it("window keys drive the store and the counter, and Narrow appears over the target", async () => {
+    const doc = makeDoc({ target: 2 });
+    mount();
+    act(() => usePicks.getState().openDoc("p1", doc));
+    fireEvent.keyDown(window, { key: "p" });
+    fireEvent.keyDown(window, { key: "ArrowRight" });
+    fireEvent.keyDown(window, { key: "p" });
+    expect(screen.getByTestId("counter").textContent).toBe("2 / 2 picked");
+    expect(screen.queryByRole("button", { name: /Narrow to/ })).toBeNull();
+    fireEvent.keyDown(window, { key: "ArrowRight" });
+    fireEvent.keyDown(window, { key: "p" });
+    expect(screen.getByTestId("counter").textContent).toBe("3 / 2 picked");
+    const narrow = screen.getByRole("button", { name: /Narrow to 2/ });
+    await userEvent.click(narrow);
+    expect(await screen.findByText("Which one?")).toBeTruthy();
+    // typing into the note field doesn't trigger shortcuts
+    act(() => usePicks.getState().stopNarrow());
+    fireEvent.keyDown(window, { key: "n" });
+    const field = await screen.findByLabelText("Note");
+    await userEvent.type(field, "xp");
+    expect(usePicks.getState().doc?.items[usePicks.getState().cursor]?.note).toBe("xp");
+    expect(usePicks.getState().doc?.items[usePicks.getState().cursor]?.state).toBe(PICKED); // still the earlier pick
+  });
+
+  it("renders only a bounded number of thumbnails for 1,300 pictures", async () => {
+    const doc = makeDoc({ setups: 1, bursts: 325, per: 4, target: 20 });
+    expect(doc.items).toHaveLength(1300);
+    mount();
+    act(() => usePicks.getState().openDoc("p1", doc));
+    await screen.findByTestId("loupe");
+    expect(thumbs()).toBeLessThanOrEqual(4); // the burst's filmstrip
+    act(() => usePicks.getState().setMode("grid"));
+    await screen.findByTestId("grid");
+    expect(thumbs()).toBeGreaterThan(5);
+    expect(thumbs()).toBeLessThan(100);
+  });
+
+  it("the Sets and Picks panels stay small on a big session", () => {
+    const doc = flatDoc(1300);
+    act(() => usePicks.getState().openDoc("p1", doc));
+    const { unmount } = render(<SetsPanel />);
+    expect(screen.getByText("Setup 1 · 1300 pictures · 0 picked")).toBeTruthy();
+    expect(thumbs()).toBeLessThanOrEqual(5);
+    unmount();
+    act(() => usePicks.getState().markAt(3, PICKED));
+    render(<PicksListPanel />);
+    expect(screen.getByText("1 / 20 picked")).toBeTruthy();
+  });
+
+  it("clicking a setup row opens the loupe on its first undecided picture", async () => {
+    const doc = makeDoc({ setups: 3, bursts: 2, per: 2 });
+    doc.items[6] = { ...doc.items[6]!, state: PICKED };
+    act(() => usePicks.getState().openDoc("p1", doc));
+    act(() => usePicks.getState().setMode("grid"));
+    render(<SetsPanel />);
+    await userEvent.click(screen.getByRole("button", { name: /Setup 2/ }));
+    expect(usePicks.getState().mode).toBe("loupe");
+    expect(usePicks.getState().cursor).toBe(4);
+  });
+});
+
+describe("export panel", () => {
+  it("copies the list through the service and sends with the chosen options", async () => {
+    const doc = makeDoc({ target: 2 });
+    api.ListText.mockResolvedValue("DSC00000.ARW\n");
+    api.Export.mockResolvedValue({ id: "j9", moduleId: "picks", status: "queued", inputs: [], outputs: null, progress: 0, message: "" });
+    const { ExportPanel } = await import("./panels");
+    act(() => {
+      usePicks.getState().openDoc("p1", doc);
+      usePicks.getState().markAt(0, PICKED);
+    });
+    render(<ExportPanel />);
+    await userEvent.click(screen.getByRole("switch", { name: /Copy the pictures/ }));
+    await userEvent.click(screen.getByRole("button", { name: /Send to the photographer/ }));
+    await waitFor(() => expect(api.Export).toHaveBeenCalled());
+    expect(api.Export).toHaveBeenCalledWith({ projectId: "p1", list: true, sheet: true, copies: true, folder: "" });
+    expect(usePicks.getState().exportJobId).toBe("j9");
+  });
+});
