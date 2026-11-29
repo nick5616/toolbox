@@ -23,6 +23,7 @@ import "./grade";
 import "./proofsSplit";
 import "./proofsUnwatermark";
 import "./proofsPicks";
+import "./flipbook";
 import { registerSteps as registerTts } from "./registry";
 import { ttsSteps } from "./tts";
 

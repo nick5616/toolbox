@@ -41,7 +41,7 @@ export function defineWorkspace<S, V extends Record<string, unknown>>(spec: Work
   const bridgeName = spec.bridgeName ?? `ws:${spec.moduleId}`;
   const bridge: BridgeSpec<S, V> = { name: bridgeName, ...spec.bridge };
   const panelPart = `${spec.moduleId}.panel`;
-  const previewPart = spec.preview ? `${spec.moduleId}.preview` : "";
+  const previewPart = spec.preview ? `${spec.moduleId}.${spec.preview.name ?? "preview"}` : "";
   const byId = new Map<string, ToolPanel>(spec.panels.map((p) => [p.id, p]));
   let replica = false;
 

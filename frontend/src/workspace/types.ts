@@ -37,6 +37,8 @@ export interface ToolPanel {
 }
 
 export interface WorkspacePreview {
+  /** The part's name after "<moduleId>." ([a-z0-9-], default "preview"; Flipbook's is "stage"). */
+  name?: string;
   title?: string;
   icon?: string;
   tip?: string;

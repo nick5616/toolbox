@@ -37,6 +37,19 @@ func TestDescribeStep(t *testing.T) {
 	}
 }
 
+// The pipeline editor's catalogue fixture (frontend/src/pipelines/catalogFixture.ts
+// STEP_DEFAULTS.flipbook) and DEFAULT_FLIPBOOK_STEP carry this exact JSON.
+func TestDefaultStepJSONMatchesFrontendFixture(t *testing.T) {
+	raw, err := json.Marshal(DefaultStepOptions())
+	if err != nil {
+		t.Fatal(err)
+	}
+	const want = `{"size":"hd","fit":"cover","fps":12,"hold":1,"format":"mp4","scale":0,"pad":"","loops":1,"pingPong":false,"sort":"name","overlay":"","paper":"#f6f1e3","name":"Stop-motion {date}"}`
+	if string(raw) != want {
+		t.Errorf("default step JSON changed:\n got %s\nwant %s\n(update catalogFixture.ts and steps/flipbook.tsx too)", raw, want)
+	}
+}
+
 func TestStepOptionsValidate(t *testing.T) {
 	if err := DefaultStepOptions().Validate(); err != nil {
 		t.Fatal(err)

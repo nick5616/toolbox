@@ -21,7 +21,7 @@ describe("originality", () => {
 
   it("names nothing it must not", () => {
     const hits = Object.entries(files)
-      .filter(([path]) => !path.endsWith("originality.test.ts"))
+      .filter(([path, src]) => !path.endsWith("originality.test.ts") && typeof src === "string")
       .flatMap(([path, src]) => {
         const m = FORBIDDEN.exec(src);
         return m ? [`${path}: ${m[0]}`] : [];

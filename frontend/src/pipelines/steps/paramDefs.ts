@@ -730,6 +730,28 @@ const BASE: Readonly<Record<string, ParamOverrides>> = {
     "/copies": { label: "Copy the picked pictures" },
   },
 
+  // ── flipbook.tsx (Phase 22) ──
+  flipbook: {
+    "/size": {
+      label: "Size",
+      type: "choice",
+      choices: ch(["pocket", "Pocket 320×240"], ["classic", "Classic 640×480"], ["wide", "Wide 640×360"], ["square", "Square 480×480"], ["tall", "Tall 360×640"], ["hd", "HD 1280×720"], ["fhd", "Full HD 1920×1080"], ["source", "Like the first picture"]),
+      primary: true,
+    },
+    "/fit": { label: "Fit pictures", type: "choice", choices: ch(["cover", "Fill the frame"], ["contain", "Show it all"]) },
+    "/fps": { label: "Speed (frames per second)", min: 1, max: 30, tip: "One of 1, 2, 3, 4, 6, 8, 12, 15, 24 or 30", primary: true },
+    "/hold": { label: "Ticks per picture", min: 1, max: 60, tip: "How long each picture stays, in steps of the speed" },
+    "/format": { label: "Make", type: "choice", choices: ch(["mp4", "MP4 video"], ["gif", "Looping GIF"]), primary: true },
+    "/scale": { label: "Scale (0 = automatic)", min: 0, max: 8 },
+    "/pad": { label: "Pad to", type: "choice", choices: ch(["", "Don't pad"], ["16:9", "16:9"], ["9:16", "9:16"], ["1:1", "1:1"]), tip: "MP4 only: pad the picture to this shape with the paper colour" },
+    "/loops": { label: "Loops", min: 1, max: 20, tip: "MP4 only: repeat the animation" },
+    "/pingPong": { label: "Ping-pong", tip: "Play forward, then backward" },
+    "/sort": { label: "Order pictures by", type: "choice", choices: ch(["name", "Name"], ["taken", "Date taken"], ["input", "The order they arrive"]) },
+    "/overlay": { label: "Drawn overlay (flipbook ID)", tip: "A flipbook project whose drawing is laid over the pictures; empty for none" },
+    "/paper": { label: "Paper colour", tip: "Fills the space around a picture that doesn't fill the frame" },
+    "/name": { label: "File name" },
+  },
+
   // ── organize.tsx ──
   organize: {
     "/groupBy": {
