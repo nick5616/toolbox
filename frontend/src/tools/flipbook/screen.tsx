@@ -2,7 +2,7 @@
  * The two screens' shared pieces: the compositor-backed canvas hook and the
  * bezel that centres a screen in its area at the flipbook's aspect ratio.
  */
-import { useEffect, useRef, useState, type ReactNode, type RefObject } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from "react";
 import type { Compositor } from "@/flipbook/types";
 import { useElementSize } from "@/lib/useElementSize";
 import { cx } from "@/components/cx";
@@ -13,7 +13,8 @@ import styles from "./screen.module.css";
 export const SCREEN_PAD = 2 * (10 + 6);
 
 export interface CompositorCanvas {
-  canvasRef: RefObject<HTMLCanvasElement | null>;
+  /** Attach to the <canvas>: a callback ref (with `.current`), so a canvas that mounts late still gets its compositor. */
+  canvasRef: ((el: HTMLCanvasElement | null) => void) & { current: HTMLCanvasElement | null };
   comp: RefObject<Compositor | null>;
   /** Changes whenever the compositor is (re)made or its palette changed: redraw when it does. */
   ready: number;
@@ -23,7 +24,15 @@ export interface CompositorCanvas {
 
 /** A canvas with a compositor at the flipbook's size, palette kept current. */
 export function useCompositorCanvas(w: number, h: number, paper: string, inks: readonly string[]): CompositorCanvas {
-  const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const [el, setEl] = useState<HTMLCanvasElement | null>(null);
+  const canvasRef = useMemo(() => {
+    const fn = ((c: HTMLCanvasElement | null) => {
+      fn.current = c;
+      setEl(c);
+    }) as CompositorCanvas["canvasRef"];
+    fn.current = null;
+    return fn;
+  }, []);
   const comp = useRef<Compositor | null>(null);
   const [ready, setReady] = useState(0);
   const [gl, setGl] = useState(false);
@@ -31,7 +40,7 @@ export function useCompositorCanvas(w: number, h: number, paper: string, inks: r
   palette.current = { paper, inks };
 
   useEffect(() => {
-    const c = canvasRef.current;
+    const c = el;
     if (!c || w <= 0 || h <= 0) return;
     let made: ReturnType<typeof engine.createCompositor> | null = null;
     try {
@@ -47,7 +56,7 @@ export function useCompositorCanvas(w: number, h: number, paper: string, inks: r
       made?.compositor.dispose();
       comp.current = null;
     };
-  }, [w, h]);
+  }, [el, w, h]);
 
   // Keyed by value: a caller that builds a fresh `[]` every render must not loop.
   const paletteKey = `${paper}|${inks.join(",")}`;

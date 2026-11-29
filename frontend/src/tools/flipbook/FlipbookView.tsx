@@ -31,7 +31,10 @@ export default function FlipbookView(_props: ToolViewProps) {
   const embedded = useIsEmbedded();
   const studioFlag = useUI((s) => s.studio);
   const studio = studioFlag && !embedded;
-  const compact = useMediaQuery("(max-width: 1099px)") || useMediaQuery("(max-height: 659px)");
+  // Both hooks always run (a short-circuit would change the hook order when the width crosses).
+  const narrowW = useMediaQuery("(max-width: 1099px)");
+  const shortH = useMediaQuery("(max-height: 659px)");
+  const compact = narrowW || shortH;
   const [busy, setBusy] = useState("");
   const [intent, setIntent] = useState<"new" | "">("");
   const [confirm, setConfirm] = useState<string[] | null>(null);

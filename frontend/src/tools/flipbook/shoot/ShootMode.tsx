@@ -290,6 +290,13 @@ export function ShootMode({ projectId, onCapture, onExit }: ShootModeProps) {
   const exitRef = useRef(exit);
   exitRef.current = exit;
 
+  // Entering Shoot mode moves focus here, so Enter captures right away (the
+  // button that opened Shoot mode would otherwise take the Enter).
+  const rootRef = useRef<HTMLDivElement | null>(null);
+  useEffect(() => {
+    rootRef.current?.focus({ preventScroll: true });
+  }, []);
+
   // Enter captures, Esc leaves (a popover takes Esc first).
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -314,7 +321,7 @@ export function ShootMode({ projectId, onCapture, onExit }: ShootModeProps) {
   const aspect = `${doc.width} / ${doc.height}`;
 
   return (
-    <div className={styles.root} role="region" aria-label="Shoot" data-testid="shoot-mode">
+    <div ref={rootRef} tabIndex={-1} className={styles.root} role="region" aria-label="Shoot" data-testid="shoot-mode">
       <div className={styles.stage}>
         <div className={styles.frame} style={{ aspectRatio: aspect }}>
           <video ref={videoRef} className={styles.video} style={prefs.mirror ? { transform: "scaleX(-1)" } : undefined} muted playsInline autoPlay aria-label="Live camera" data-testid="shoot-video" />
