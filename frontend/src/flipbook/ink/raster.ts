@@ -41,6 +41,31 @@ export function tipMask(size: number, shape: "round" | "square"): Uint8Array {
   return m;
 }
 
+const spanCache = new Map<string, Uint8Array>();
+
+/** Per row of a tip, the covered columns [start, end) as start,end pairs (every tip row is one run). */
+function tipSpans(size: number, shape: "round" | "square"): Uint8Array {
+  const key = `${shape}${size}`;
+  const hit = spanCache.get(key);
+  if (hit) return hit;
+  const m = tipMask(size, shape);
+  const out = new Uint8Array(size * 2);
+  for (let j = 0; j < size; j++) {
+    let s = size;
+    let e = 0;
+    for (let i = 0; i < size; i++) {
+      if (m[j * size + i]) {
+        if (i < s) s = i;
+        e = i + 1;
+      }
+    }
+    out[j * 2] = s;
+    out[j * 2 + 1] = Math.max(e, s);
+  }
+  spanCache.set(key, out);
+  return out;
+}
+
 /** The size a pen draws at: pressure scales between 1 and the tip size. */
 export function effectiveSize(tip: Tip, pressure: number | undefined): number {
   const max = Math.max(1, Math.floor(tip.size));
@@ -56,15 +81,18 @@ function stampAt(bmp: InkBitmap, ox: number, oy: number, d: number, tip: Tip, va
   const x1 = Math.min(bmp.w, ox + d);
   const y1 = Math.min(bmp.h, oy + d);
   if (x1 <= x0 || y1 <= y0) return NONE;
-  const mask = tipMask(d, tip.shape);
+  const spans = tipSpans(d, tip.shape);
   const solid = tip.pattern === "solid";
   for (let y = y0; y < y1; y++) {
-    const mrow = (y - oy) * d - ox;
+    const r = (y - oy) * 2;
+    const xs = Math.max(x0, ox + (spans[r] as number));
+    const xe = Math.min(x1, ox + (spans[r + 1] as number));
+    if (xe <= xs) continue;
     const brow = y * bmp.w;
-    for (let x = x0; x < x1; x++) {
-      if (mask[mrow + x] === 0) continue;
-      if (!solid && !patternOn(tip.pattern, x, y)) continue;
-      bmp.data[brow + x] = value;
+    if (solid) {
+      bmp.data.fill(value, brow + xs, brow + xe);
+    } else {
+      for (let x = xs; x < xe; x++) if (patternOn(tip.pattern, x, y)) bmp.data[brow + x] = value;
     }
   }
   return { x: x0, y: y0, w: x1 - x0, h: y1 - y0 };

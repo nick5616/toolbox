@@ -123,7 +123,7 @@ export interface StrokeRecorder {
  */
 export function createStrokeRecorder(bmp: InkBitmap): StrokeRecorder {
   let box: Rect | null = null;
-  let before = new Uint8Array(0);
+  let before: Uint8Array = new Uint8Array(0);
   return {
     prepare(rect) {
       const r = clipRect(rect, bmp.w, bmp.h);
