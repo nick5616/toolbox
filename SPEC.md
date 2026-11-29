@@ -1,6 +1,6 @@
 # Toolbox — Phase 22 Spec: Flipbook, a two-screen stop-motion studio
 
-Status: **Approved 2026-11-28**, built after Phase 23 (Proofs to picks). Its migration is the next free one after Phase 23's `0012` (`0013`), wherever this text says `0012`.
+Status: **Built 2026-11-28**, after Phase 23 (Proofs to picks); see DECISIONS for what was checked in the app. Its migration is the next free one after Phase 23's `0012` (`0013`), wherever this text says `0012`.
 
 Phase 21 (Workspaces, editor parity, calm visuals, Color Grader and the demo) is archived in `docs/specs/phase-21.md`. Every earlier rule still holds unless §0 changes it:
 - **every tool stands on its own** (CLAUDE.md, 2026-11-06);
