@@ -1,0 +1,217 @@
+/* Shoot mode (Phase 22). Tokens only; the live picture is the one place a
+   non-token colour is fine (it's the camera). */
+.root {
+  position: relative;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: var(--fb-gap);
+  padding: var(--fb-gap);
+  color: var(--fb-ink);
+  background: var(--fb-desk);
+  background-image: var(--fb-grain);
+  container-type: inline-size;
+}
+
+.stage {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.frame {
+  position: relative;
+  max-width: 100%;
+  max-height: 100%;
+  height: 100%;
+  border: var(--fb-bezel-width) solid var(--fb-bezel);
+  border-radius: var(--fb-radius-l);
+  box-shadow: var(--fb-screen-shadow);
+  overflow: hidden;
+  background: var(--fb-panel);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.video {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.ghost {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  pointer-events: none;
+  image-rendering: pixelated;
+}
+
+.grid {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background-image: linear-gradient(to right, transparent calc(33.333% - 1px), var(--fb-outline) calc(33.333% - 1px), var(--fb-outline) 33.333%, transparent 33.333%, transparent calc(66.666% - 1px), var(--fb-outline) calc(66.666% - 1px), var(--fb-outline) 66.666%, transparent 66.666%),
+    linear-gradient(to bottom, transparent calc(33.333% - 1px), var(--fb-outline) calc(33.333% - 1px), var(--fb-outline) 33.333%, transparent 33.333%, transparent calc(66.666% - 1px), var(--fb-outline) calc(66.666% - 1px), var(--fb-outline) 66.666%, transparent 66.666%);
+  opacity: 0.55;
+}
+
+.flash {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: var(--fb-panel-raised);
+  animation: flash 160ms var(--fb-ease-out) forwards;
+}
+
+@keyframes flash {
+  from {
+    opacity: 0.85;
+  }
+  to {
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .flash {
+    animation: none;
+    opacity: 0;
+  }
+}
+
+.note {
+  position: relative;
+  padding: var(--fb-gap-l);
+  max-width: 40ch;
+  text-align: center;
+  font-size: var(--fb-text-m);
+  color: var(--fb-ink-dim);
+}
+
+.paused {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 0;
+  cursor: pointer;
+  font: inherit;
+  font-size: var(--fb-text-l);
+  font-weight: 700;
+  color: var(--fb-ink);
+  background: var(--fb-scrim);
+}
+
+.paused:focus-visible {
+  outline: var(--fb-outline-w) solid var(--fb-focus);
+  outline-offset: -4px;
+}
+
+.badge {
+  position: absolute;
+  top: var(--fb-gap);
+  left: var(--fb-gap);
+}
+
+.ring {
+  position: absolute;
+  right: var(--fb-gap);
+  top: var(--fb-gap);
+  width: 56px;
+  height: 56px;
+  display: grid;
+  place-items: center;
+}
+
+.ring svg {
+  position: absolute;
+  inset: 0;
+}
+
+.ringTrack {
+  fill: var(--fb-panel-raised);
+  stroke: var(--fb-track);
+  stroke-width: 5;
+}
+
+.ringFill {
+  fill: none;
+  stroke: var(--fb-accent);
+  stroke-width: 5;
+  stroke-linecap: round;
+}
+
+.ringText {
+  position: relative;
+  font-size: var(--fb-text-l);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.bar {
+  display: flex;
+  justify-content: center;
+}
+
+.select {
+  height: var(--fb-hit);
+  max-width: 180px;
+  padding: 0 var(--fb-gap);
+  font: inherit;
+  font-size: var(--fb-text-m);
+  color: var(--fb-ink);
+  background: var(--fb-field);
+  border: var(--fb-outline-w) solid var(--fb-outline);
+  border-radius: var(--fb-radius-s);
+}
+
+.select:focus-visible,
+.field input:focus-visible {
+  outline: var(--fb-outline-w) solid var(--fb-focus);
+  outline-offset: 1px;
+}
+
+.pop {
+  display: flex;
+  flex-direction: column;
+  gap: var(--fb-gap-l);
+  align-items: flex-start;
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: var(--fb-text-s);
+  color: var(--fb-ink-dim);
+}
+
+.field input {
+  width: 8ch;
+  height: var(--fb-hit-compact);
+  padding: 0 var(--fb-gap);
+  font: inherit;
+  font-size: var(--fb-text-m);
+  color: var(--fb-ink);
+  background: var(--fb-field);
+  border: var(--fb-outline-w) solid var(--fb-outline);
+  border-radius: var(--fb-radius-s);
+}
+
+.sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
