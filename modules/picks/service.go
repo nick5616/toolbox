@@ -50,6 +50,7 @@ func (m *Module) create(ctx context.Context, name string, inputs []string, targe
 		return core.ProjectInfo{}, err
 	}
 	if jobs != nil {
+		m.claimAnalysis(info.ID)
 		if _, err := submitAnalyze(ctx, jobs, info.ID, false); err != nil {
 			return info, err
 		}
@@ -79,7 +80,27 @@ func (s *Service) Load(id string) (Doc, error) {
 		return Doc{}, err
 	}
 	d.Normalize()
+	// A session that was never analysed (the app quit mid-analysis, or the
+	// session was made outside the app) gets its analysis once per run.
+	if d.Analyzed == 0 && s.jobs != nil && s.m.claimAnalysis(id) {
+		_, _ = submitAnalyze(context.Background(), s.jobs, id, false)
+	}
 	return d, nil
+}
+
+// claimAnalysis reports whether this run hasn't submitted id's analysis yet,
+// and marks it submitted.
+func (m *Module) claimAnalysis(id string) bool {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if m.analysed == nil {
+		m.analysed = map[string]bool{}
+	}
+	if m.analysed[id] {
+		return false
+	}
+	m.analysed[id] = true
+	return true
 }
 
 // Save stores the user's changes. Analysis fields (quality, faces, sizes,

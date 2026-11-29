@@ -15,6 +15,11 @@ func focusOnly(tpl core.PipelineTemplate) bool {
 	return tpl.ID == TplMusicSession || tpl.ID == TplPomodoro || tpl.ID == TplDeepWork
 }
 
+// builtInOnly: templates whose steps are all built-in tools need no pack.
+func builtInOnly(tpl core.PipelineTemplate) bool {
+	return tpl.ID == TplProofsToPicks
+}
+
 func focusOpts(t *testing.T, s core.PipelineStep) focusmod.StepOptions {
 	t.Helper()
 	var o focusmod.StepOptions

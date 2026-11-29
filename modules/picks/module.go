@@ -45,6 +45,9 @@ type Module struct {
 	mu sync.Mutex
 	// jobs lets pipeline steps submit the analysis (set by NewService).
 	jobs *core.Jobs
+	// analysed holds sessions whose analysis this run already submitted
+	// (guarded by mu).
+	analysed map[string]bool
 	// links caches which session belongs to which pipeline cell.
 	links sync.Map
 }

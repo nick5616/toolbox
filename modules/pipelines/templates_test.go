@@ -6,6 +6,8 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+	"toolbox/modules/picks"
+	"toolbox/modules/sheetsplit"
 
 	"toolbox/core"
 	"toolbox/core/packs"
@@ -44,38 +46,40 @@ import (
 
 // strictDecoders decode a tool step's options the way its module will.
 var strictDecoders = map[string]func(json.RawMessage) error{
-	stDownloader:   decodes[downloader.Options],
-	stTrimmer:      decodes[trimmer.StepOptions],
-	stSubtitles:    decodes[subtitles.StepOptions],
-	stAudioCleanup: decodes[audiocleanup.StepOptions],
-	stTranscribe:   decodes[transcribe.Options],
-	stStems:        decodes[stems.Options],
-	stBPMKey:       decodes[bpmkey.Options],
-	stMIDI:         decodes[midi.Options],
-	stLyricVideo:   decodes[lyricvideo.StepOptions],
-	stBGRemover:    decodes[bgremove.Options],
-	stUpscaler:     decodes[upscale.Options],
-	stConverter:    decodes[converter.Options],
-	stPDF:          decodes[pdf.StepOptions],
-	stOCR:          decodes[ocr.Options],
-	stVault:        decodes[vault.StepOptions],
-	stRedact:       decodes[redact.StepOptions],
-	stVisualizer:   decodes[visualizer.StepOptions],
-	stDocuments:    decodes[documents.Options],
-	stArchiver:     decodes[archiver.Options],
-	stTTS:          decodes[tts.StepOptions],
-	stScenes:       decodes[scenes.StepOptions],
-	stGIF:          decodes[gif.StepOptions],
-	stSilence:      decodes[silence.StepOptions],
-	stImageBatch:   decodes[imagebatch.StepOptions],
-	stLanShare:     decodes[lanshare.StepOptions],
-	stOrganize:     decodes[organize.Options],
-	stClipboard:    decodes[clipboard.StepOptions],
-	stVideoStudio:  decodes[editstudio.AssembleRequest],
-	stEditStudio:   decodes[editstudio.BeatRequest],
-	stPostBuilder:  decodes[posts.StepOptions],
-	stPhotoCompose: decodes[composer.StepOptions],
-	stFocus:        decodes[focusmod.StepOptions],
+	stDownloader:        decodes[downloader.Options],
+	stTrimmer:           decodes[trimmer.StepOptions],
+	stSubtitles:         decodes[subtitles.StepOptions],
+	stAudioCleanup:      decodes[audiocleanup.StepOptions],
+	stTranscribe:        decodes[transcribe.Options],
+	stStems:             decodes[stems.Options],
+	stBPMKey:            decodes[bpmkey.Options],
+	stMIDI:              decodes[midi.Options],
+	stLyricVideo:        decodes[lyricvideo.StepOptions],
+	stBGRemover:         decodes[bgremove.Options],
+	stUpscaler:          decodes[upscale.Options],
+	stConverter:         decodes[converter.Options],
+	stPDF:               decodes[pdf.StepOptions],
+	stOCR:               decodes[ocr.Options],
+	stVault:             decodes[vault.StepOptions],
+	stRedact:            decodes[redact.StepOptions],
+	stVisualizer:        decodes[visualizer.StepOptions],
+	stDocuments:         decodes[documents.Options],
+	stArchiver:          decodes[archiver.Options],
+	stTTS:               decodes[tts.StepOptions],
+	stScenes:            decodes[scenes.StepOptions],
+	stGIF:               decodes[gif.StepOptions],
+	stSilence:           decodes[silence.StepOptions],
+	stImageBatch:        decodes[imagebatch.StepOptions],
+	stLanShare:          decodes[lanshare.StepOptions],
+	stOrganize:          decodes[organize.Options],
+	stClipboard:         decodes[clipboard.StepOptions],
+	sheetsplit.ModuleID: decodes[sheetsplit.StepOptions],
+	picks.ModuleID:      decodes[picks.StepOptions],
+	stVideoStudio:       decodes[editstudio.AssembleRequest],
+	stEditStudio:        decodes[editstudio.BeatRequest],
+	stPostBuilder:       decodes[posts.StepOptions],
+	stPhotoCompose:      decodes[composer.StepOptions],
+	stFocus:             decodes[focusmod.StepOptions],
 }
 
 func decodes[T any](raw json.RawMessage) error {
@@ -135,7 +139,7 @@ func TestTemplatesShape(t *testing.T) {
 		TplForeignVideo, TplReceipts, TplLecture, TplBeforeSharing, TplMusicVideo, TplReadingList,
 		TplReadItToMe, TplAudiobook, TplTightLecture, TplPodcastPolish, TplCameraRoll, TplShopShots, TplStoryboard,
 		TplMeetingMinutes, TplLinkToNotes, TplHighlightReel, TplReactionGIF, TplNarratedSlideshow, TplSongEverything, TplVerticalCut, TplSendToMyComputer,
-		TplMusicSession, TplPomodoro, TplDeepWork, TplSampleAndMake}
+		TplMusicSession, TplPomodoro, TplDeepWork, TplSampleAndMake, TplProofsToPicks}
 	tpls := Templates()
 	if len(tpls) != len(want) {
 		t.Fatalf("%d templates, want %d", len(tpls), len(want))
@@ -149,7 +153,7 @@ func TestTemplatesShape(t *testing.T) {
 			if tpl.ID != want[i] || tpl.Pipeline.TemplateID != tpl.ID {
 				t.Fatalf("id = %q / %q", tpl.ID, tpl.Pipeline.TemplateID)
 			}
-			if tpl.Blurb == "" || tpl.Icon == "" || tpl.Pipeline.Name == "" || tpl.Packs == nil || (len(tpl.Packs) == 0 && !focusOnly(tpl)) {
+			if tpl.Blurb == "" || tpl.Icon == "" || tpl.Pipeline.Name == "" || tpl.Packs == nil || (len(tpl.Packs) == 0 && !focusOnly(tpl) && !builtInOnly(tpl)) {
 				t.Fatalf("incomplete: %+v", tpl)
 			}
 			for _, p := range tpl.Packs {

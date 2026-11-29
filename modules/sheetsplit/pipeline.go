@@ -114,7 +114,9 @@ func (m *Module) DescribeStep(options json.RawMessage) (core.StepInfo, error) {
 			{Name: "count", Label: "Pictures", Type: core.ValueNumber},
 			{Name: "sheet", Label: "Sheet name"},
 		},
-		Templates: []string{"/pattern"},
+		// The pattern has its own tokens ({sheet} {page} …), filled per
+		// picture; PrepareStep still fills pipeline variables in it.
+		Templates: []string{},
 		Warnings:  []string{},
 		Secrets:   []core.StepSecret{},
 		Summary:   stepSummary(o),
