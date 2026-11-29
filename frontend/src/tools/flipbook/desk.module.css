@@ -1,0 +1,84 @@
+/* The Desk. Nothing animates on the canvas (SPEC §3.1). Tokens only. */
+.area {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  display: grid;
+  place-items: center;
+}
+
+.shift {
+  display: grid;
+  place-items: center;
+}
+
+.picture {
+  position: relative;
+  overflow: hidden;
+  border-radius: calc(var(--fb-radius-l) - var(--fb-bezel-width));
+  touch-action: none;
+  outline: none;
+}
+.picture:focus-visible {
+  outline: 3px solid var(--fb-focus);
+  outline-offset: 3px;
+}
+
+.overlay {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+/* a static double line (light over dark) so it reads on any paper: no marching ants */
+.ants {
+  fill: none;
+  stroke: var(--fb-accent);
+  stroke-width: 2;
+  stroke-dasharray: 4 3;
+  vector-effect: non-scaling-stroke;
+}
+
+.hint {
+  position: absolute;
+  top: var(--fb-gap-l);
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 6px 14px;
+  font-weight: 600;
+  color: var(--fb-ink);
+  background: var(--fb-panel-raised);
+  border: var(--fb-outline-w) solid var(--fb-outline);
+  border-radius: var(--fb-radius-pill);
+  box-shadow: var(--fb-shadow);
+  pointer-events: none;
+}
+
+.selBar {
+  position: absolute;
+  top: var(--fb-gap);
+  left: 50%;
+  transform: translateX(-50%);
+  max-width: calc(100% - 16px);
+  overflow: hidden;
+}
+
+.zoom {
+  position: absolute;
+  left: var(--fb-gap);
+  bottom: var(--fb-gap);
+  display: flex;
+  align-items: center;
+  gap: var(--fb-gap);
+}
+
+.note {
+  padding: 4px 8px;
+  font-size: var(--fb-text-s);
+  color: var(--fb-warn);
+  background: var(--fb-panel-raised);
+  border-radius: var(--fb-radius-s);
+}

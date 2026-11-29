@@ -1,38 +1,66 @@
-/* Flipbook's placeholder screens (Wave 0); F4 replaces them. Tokens only. */
-.root {
+/* The tool root and the Stage part's frame. Tokens only (ui/tokens.css). */
+.host {
+  position: relative;
   height: 100%;
+  min-height: 0;
   display: flex;
   flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: var(--fb-gap-l);
-  padding: var(--fb-gap-l);
   color: var(--fb-ink);
   background: var(--fb-desk);
   background-image: var(--fb-grain);
-  text-align: center;
 }
 
-.title {
-  margin: 0;
-  font-size: var(--fb-text-l);
-  font-weight: 700;
-}
-
-.hint {
-  margin: 0;
-  max-width: 44ch;
+.busy {
+  position: absolute;
+  z-index: 50;
+  right: var(--fb-gap-l);
+  bottom: var(--fb-gap-l);
+  padding: 6px 12px;
   font-size: var(--fb-text-m);
-  color: var(--fb-ink-dim);
+  font-weight: 600;
+  color: var(--fb-ink);
+  background: var(--fb-panel-raised);
+  border: var(--fb-outline-w) solid var(--fb-outline);
+  border-radius: var(--fb-radius-pill);
+  box-shadow: var(--fb-shadow);
 }
 
 .stage {
+  position: relative;
   height: 100%;
-  display: grid;
-  place-items: center;
+  min-height: 0;
+  display: flex;
   color: var(--fb-ink);
-  background: var(--fb-bezel);
-  border-radius: var(--fb-radius-l);
+  background: var(--fb-desk);
+  background-image: var(--fb-grain);
+}
+
+.stageArea {
+  flex: 1;
+}
+
+/* the popped-out Stage's minimal overlay: frame, time, speed; fades after 2 s */
+.stageOverlay {
+  position: absolute;
+  left: 50%;
+  bottom: var(--fb-gap-l);
+  transform: translateX(-50%);
+  display: flex;
+  gap: var(--fb-gap-l);
+  padding: 6px 14px;
+  font-size: var(--fb-text-l);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: var(--fb-ink);
+  background: var(--fb-panel-raised);
+  border-radius: var(--fb-radius-pill);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity var(--fb-pop) var(--fb-ease-out);
+}
+
+.stageOverlayOn {
+  opacity: 0.92;
 }
 
 .counter {

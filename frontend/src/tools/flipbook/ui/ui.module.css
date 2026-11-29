@@ -229,3 +229,173 @@
     transition: none;
   }
 }
+
+/* ---- menu ---- */
+.menuRoot {
+  position: relative;
+  display: inline-flex;
+}
+.menu {
+  position: absolute;
+  z-index: 30;
+  top: calc(100% + 6px);
+  right: 0;
+  min-width: 190px;
+  padding: 4px;
+  display: flex;
+  flex-direction: column;
+  color: var(--fb-ink);
+  background: var(--fb-panel-raised);
+  border: var(--fb-outline-w) solid var(--fb-outline);
+  border-radius: var(--fb-radius-m);
+  box-shadow: var(--fb-shadow);
+  animation: spring var(--fb-pop) var(--fb-ease-spring);
+}
+.menuStart {
+  right: auto;
+  left: 0;
+}
+.menuItem {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 30px;
+  padding: 0 10px;
+  font: inherit;
+  font-size: var(--fb-text-m);
+  color: inherit;
+  text-align: left;
+  background: transparent;
+  border: 0;
+  border-radius: var(--fb-radius-s);
+  cursor: pointer;
+}
+.menuItem:hover,
+.menuItem:focus-visible {
+  background: var(--fb-hover);
+  outline: none;
+}
+.menuItem:focus-visible {
+  box-shadow: 0 0 0 2px var(--fb-focus) inset;
+}
+.menuItem[aria-disabled="true"] {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+.menuDanger {
+  color: var(--fb-danger);
+}
+.menuLabel {
+  flex: 1;
+  white-space: nowrap;
+}
+.menuGap {
+  width: 14px;
+}
+.menuKbd {
+  font: inherit;
+  font-size: var(--fb-text-s);
+  color: var(--fb-ink-faint);
+}
+.menuSep {
+  height: 1px;
+  margin: 4px 6px;
+  background: var(--fb-line);
+}
+
+/* ---- dialog ---- */
+.scrim {
+  position: absolute;
+  inset: 0;
+  z-index: 40;
+  display: grid;
+  place-items: center;
+  padding: var(--fb-gap-l);
+  background: var(--fb-scrim);
+}
+.dialog {
+  max-width: 100%;
+  max-height: 100%;
+  display: flex;
+  flex-direction: column;
+  color: var(--fb-ink);
+  background: var(--fb-panel-raised);
+  border: var(--fb-outline-w) solid var(--fb-outline);
+  border-radius: var(--fb-radius-l);
+  box-shadow: var(--fb-shadow);
+  animation: spring var(--fb-pop) var(--fb-ease-spring);
+}
+.dialogTitle {
+  margin: 0;
+  padding: 14px 18px 4px;
+  font-size: var(--fb-text-l);
+}
+.dialogBody {
+  padding: 8px 18px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: var(--fb-gap-l);
+  overflow: auto;
+  font-size: var(--fb-text-m);
+}
+.dialogActions {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--fb-gap);
+  padding: 10px 18px 14px;
+}
+
+/* ---- text field ---- */
+.field {
+  height: 30px;
+  padding: 0 10px;
+  font: inherit;
+  font-size: var(--fb-text-m);
+  color: var(--fb-ink);
+  background: var(--fb-field);
+  border: 0;
+  border-radius: var(--fb-radius-s);
+}
+.field:focus-visible {
+  outline: 2px solid var(--fb-focus);
+}
+.fieldRow {
+  display: flex;
+  align-items: center;
+  gap: var(--fb-gap-l);
+}
+.fieldLabel {
+  min-width: 84px;
+  color: var(--fb-ink-dim);
+}
+
+/* ---- the shell kit's result rows, restyled through Flipbook's tokens ---- */
+.kitSkin {
+  --fg: var(--fb-ink);
+  --fg-muted: var(--fb-ink-dim);
+  --fg-subtle: var(--fb-ink-faint);
+  --fg-faint: var(--fb-ink-faint);
+  --bg-hover: var(--fb-hover);
+  --bg-active: var(--fb-active);
+  --bg-panel: transparent;
+  --bg-raised: var(--fb-field);
+  --bg-inset: var(--fb-field);
+  --bg-app: var(--fb-panel-raised);
+  --line: var(--fb-line);
+  --line-strong: var(--fb-line);
+  --accent: var(--fb-accent);
+  --accent-fg: var(--fb-on-accent);
+  --accent-soft: var(--fb-selected);
+  --danger: var(--fb-danger);
+  --focus-ring: var(--fb-focus);
+  border-radius: var(--fb-radius-m);
+  background: var(--fb-panel);
+  padding: 8px 10px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .menu,
+  .dialog {
+    animation: none;
+  }
+}

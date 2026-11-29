@@ -7,6 +7,7 @@
 import { forwardRef, type ButtonHTMLAttributes, type ReactNode } from "react";
 import { cx } from "@/components/cx";
 import { Icon } from "@/components/Icon";
+import { FlipIcon, type GlyphName } from "./icons";
 import styles from "./ui.module.css";
 
 export interface ButtonProps extends Omit<ButtonHTMLAttributes<HTMLButtonElement>, "disabled" | "aria-label"> {
@@ -26,14 +27,16 @@ export interface ButtonProps extends Omit<ButtonHTMLAttributes<HTMLButtonElement
   reason?: string;
   /** A small dot in the current ink (something is set on this control). */
   dot?: boolean;
+  /** One of Flipbook's own hand-inked icons (ui/icons); wins over `icon`. */
+  glyph?: GlyphName;
   iconSize?: number;
 }
 
 export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button(
-  { tip, icon, kbd, children, variant = "default", pressed, disabled, reason, dot, iconSize = 18, className, onClick, type = "button", ...rest },
+  { tip, icon, glyph, kbd, children, variant = "default", pressed, disabled, reason, dot, iconSize = 18, className, onClick, type = "button", ...rest },
   ref,
 ) {
-  const iconOnly = icon !== undefined && children === undefined;
+  const iconOnly = (icon !== undefined || glyph !== undefined) && children === undefined;
   return (
     <button
       ref={ref}
@@ -53,7 +56,7 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button
       }}
       {...rest}
     >
-      {icon ? <Icon name={icon} size={iconSize} /> : null}
+      {glyph ? <FlipIcon name={glyph} size={iconSize + 2} /> : icon ? <Icon name={icon} size={iconSize} /> : null}
       {children}
       {dot ? <span className={styles.dot} aria-hidden="true" /> : null}
     </button>

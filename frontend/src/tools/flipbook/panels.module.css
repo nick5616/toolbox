@@ -1,0 +1,147 @@
+/* The panels' popovers. */
+.bar,
+.barCompact {
+  align-self: center;
+}
+.barCompact {
+  padding: 3px;
+}
+
+.stack {
+  display: flex;
+  flex-direction: column;
+  gap: var(--fb-gap-l);
+}
+
+.note {
+  margin: 0;
+  font-size: var(--fb-text-s);
+  color: var(--fb-ink-dim);
+}
+
+.h {
+  margin: 0;
+  font-size: var(--fb-text-s);
+  font-weight: 700;
+  color: var(--fb-ink-dim);
+}
+
+.row {
+  display: flex;
+  gap: var(--fb-gap);
+  flex-wrap: wrap;
+}
+
+.swatches {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.hidden {
+  position: absolute;
+  width: 0;
+  height: 0;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.palette {
+  justify-content: flex-start;
+}
+.strip {
+  display: inline-flex;
+  border-radius: var(--fb-radius-s);
+  overflow: hidden;
+}
+.strip i {
+  display: block;
+  width: 10px;
+  height: 18px;
+}
+
+.custom {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: var(--fb-text-s);
+}
+.custom input {
+  width: 32px;
+  height: 28px;
+  padding: 0;
+  border: var(--fb-outline-w) solid var(--fb-outline);
+  border-radius: var(--fb-radius-s);
+  background: transparent;
+}
+
+.layer {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.name {
+  flex: 1;
+  min-width: 0;
+  height: 30px;
+  padding: 0 8px;
+  font: inherit;
+  color: var(--fb-ink);
+  background: var(--fb-field);
+  border: 0;
+  border-radius: var(--fb-radius-s);
+}
+
+.stamps {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 6px;
+}
+.stampCell {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+.stamp {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  color: var(--fb-ink);
+  background: var(--fb-field);
+  border: var(--fb-outline-w) solid var(--fb-line);
+  border-radius: var(--fb-radius-s);
+  cursor: pointer;
+}
+.stamp[aria-pressed="true"] {
+  border-color: var(--fb-current);
+  box-shadow: 0 0 0 2px var(--fb-current);
+}
+.stamp:focus-visible {
+  outline: 2px solid var(--fb-focus);
+  outline-offset: 2px;
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: var(--fb-text-s);
+  color: var(--fb-ink-dim);
+}
+.field select {
+  height: 30px;
+  font: inherit;
+  font-size: var(--fb-text-m);
+  color: var(--fb-ink);
+  background: var(--fb-field);
+  border: 0;
+  border-radius: var(--fb-radius-s);
+  padding: 0 8px;
+}
