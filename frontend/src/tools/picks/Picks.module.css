@@ -253,6 +253,12 @@
   border-top: 1px solid var(--line);
 }
 
+/* The one-line bar measures its own width to decide what fits: give it the row. */
+.barRow > * {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
 .counter {
   flex: none;
   font-weight: 600;
