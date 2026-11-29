@@ -5,7 +5,9 @@
  * local store backs it (`setFlipDoc` seeds it, for the shell and tests).
  */
 import { create } from "zustand";
-import type { FlipDoc, FlipView } from "@/flipbook/types";
+import type { DocSnapshot, FlipDoc, FlipView } from "@/flipbook/types";
+import { editDoc } from "../actions";
+import { useFlipbook } from "../store";
 
 export interface FlipDocAccess {
   doc: FlipDoc | null;
@@ -36,11 +38,28 @@ export function setFlipDoc(doc: FlipDoc | null, currentFrame = 0): void {
   useLocalFlipDoc.getState().set(doc, currentFrame);
 }
 
+/**
+ * The studio's document when a flipbook is open (F4's store, edits go through
+ * its history and autosave), else the local store (tests, previews).
+ */
 export function useFlipDoc(): FlipDocAccess {
+  const studioId = useFlipbook((s) => s.id);
+  const studioDoc = useFlipbook((s) => s.doc);
+  const studioFrame = useFlipbook((s) => s.frameIndex);
   const doc = useLocalFlipDoc((s) => s.doc);
   const currentFrame = useLocalFlipDoc((s) => s.currentFrame);
   const edit = useLocalFlipDoc((s) => s.edit);
+  if (studioId && studioDoc) return { doc: studioDoc, edit: studioEdit, currentFrame: studioFrame };
   return { doc, edit, currentFrame };
+}
+
+/** Sound/Shoot/Export edits touch the sounds, cues, music and view: one undo step. */
+function studioEdit(next: FlipDoc): void {
+  editDoc((cur) => {
+    const p: Partial<DocSnapshot> & { view?: string } = { sounds: next.sounds, cues: next.cues, music: next.music ?? null };
+    if (next.view !== cur.view) p.view = next.view;
+    return p;
+  });
 }
 
 // ── helpers over the opaque `doc.view` JSON (the frontend's own settings) ───

@@ -6,6 +6,7 @@
  * secondary controls go into "More…" (bars never wrap).
  */
 import { useEffect, useRef, useState } from "react";
+import { useDeviceLive } from "./shoot/liveStore";
 import { SPEED_STEPS } from "@/flipbook/types";
 import { cx } from "@/components/cx";
 import { useElementSize } from "@/lib/useElementSize";
@@ -96,8 +97,8 @@ export function Hinge({ vertical, layout, onLayout, compact }: HingeProps) {
   const onionOn = useFlipbook((s) => s.onionOn);
   const soundOpen = useFlipbook((s) => s.soundOpen);
   const shootOpen = useFlipbook((s) => s.shootOpen);
-  const camera = useFlipbook((s) => s.cameraLive);
-  const mic = useFlipbook((s) => s.micLive);
+  const camera = useDeviceLive((s) => s.camera);
+  const mic = useDeviceLive((s) => s.mic);
   const [el, setEl] = useState<HTMLDivElement | null>(null);
   const size = useElementSize(el);
   const collapsed = vertical ? size.height > 0 && size.height < 560 : size.width > 0 && size.width < 860;
