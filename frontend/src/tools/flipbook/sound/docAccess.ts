@@ -30,7 +30,8 @@ export const useLocalFlipDoc = create<LocalStore>((set) => ({
   currentFrame: 0,
   edits: [],
   set: (doc, currentFrame = 0) => set({ doc, currentFrame, edits: [] }),
-  edit: (next, label) => set((s) => ({ doc: next, edits: [...s.edits, { label }] })),
+  edit: (next, label) =>
+    set((s) => ({ doc: next, edits: [...s.edits, { label }] })),
 }));
 
 /** Seeds the local store. */
@@ -49,14 +50,19 @@ export function useFlipDoc(): FlipDocAccess {
   const doc = useLocalFlipDoc((s) => s.doc);
   const currentFrame = useLocalFlipDoc((s) => s.currentFrame);
   const edit = useLocalFlipDoc((s) => s.edit);
-  if (studioId && studioDoc) return { doc: studioDoc, edit: studioEdit, currentFrame: studioFrame };
+  if (studioId && studioDoc)
+    return { doc: studioDoc, edit: studioEdit, currentFrame: studioFrame };
   return { doc, edit, currentFrame };
 }
 
 /** Sound/Shoot/Export edits touch the sounds, cues, music and view: one undo step. */
 function studioEdit(next: FlipDoc): void {
   editDoc((cur) => {
-    const p: Partial<DocSnapshot> & { view?: string } = { sounds: next.sounds, cues: next.cues, music: next.music ?? null };
+    const p: Partial<DocSnapshot> & { view?: string } = {
+      sounds: next.sounds,
+      cues: next.cues,
+      music: next.music ?? null,
+    };
     if (next.view !== cur.view) p.view = next.view;
     return p;
   });
@@ -65,16 +71,23 @@ function studioEdit(next: FlipDoc): void {
 // ── helpers over the opaque `doc.view` JSON (the frontend's own settings) ───
 
 /** `doc.view` as an object (empty when blank or broken). Unknown keys are kept. */
-export function parseView(doc: FlipDoc): Partial<FlipView> & Record<string, unknown> {
+export function parseView(
+  doc: FlipDoc,
+): Partial<FlipView> & Record<string, unknown> {
   if (!doc.view) return {};
   try {
     const v: unknown = JSON.parse(doc.view);
-    return v && typeof v === "object" && !Array.isArray(v) ? (v as Record<string, unknown>) : {};
+    return v && typeof v === "object" && !Array.isArray(v)
+      ? (v as Record<string, unknown>)
+      : {};
   } catch {
     return {};
   }
 }
 
-export function withView(doc: FlipDoc, patch: Record<string, unknown>): FlipDoc {
+export function withView(
+  doc: FlipDoc,
+  patch: Record<string, unknown>,
+): FlipDoc {
   return { ...doc, view: JSON.stringify({ ...parseView(doc), ...patch }) };
 }

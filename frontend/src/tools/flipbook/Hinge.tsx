@@ -80,10 +80,18 @@ export function FrameCounter() {
   );
 }
 
-const LAYOUTS: { id: HingeProps["layout"]; glyph: "layout-side" | "layout-stacked" | "layout-desk" | "layout-window"; tip: string }[] = [
+const LAYOUTS: {
+  id: HingeProps["layout"];
+  glyph: "layout-side" | "layout-stacked" | "layout-desk" | "layout-window";
+  tip: string;
+}[] = [
   { id: "side", glyph: "layout-side", tip: "Side by side" },
   { id: "stacked", glyph: "layout-stacked", tip: "Stacked" },
-  { id: "desk", glyph: "layout-desk", tip: "Desk only (hold V to peek at the Stage)" },
+  {
+    id: "desk",
+    glyph: "layout-desk",
+    tip: "Desk only (hold V to peek at the Stage)",
+  },
   { id: "popout", glyph: "layout-window", tip: "Stage in a window" },
 ];
 
@@ -101,13 +109,25 @@ export function Hinge({ vertical, layout, onLayout, compact }: HingeProps) {
   const mic = useDeviceLive((s) => s.mic);
   const [el, setEl] = useState<HTMLDivElement | null>(null);
   const size = useElementSize(el);
-  const collapsed = vertical ? size.height > 0 && size.height < 560 : size.width > 0 && size.width < 860;
+  const collapsed = vertical
+    ? size.height > 0 && size.height < 560
+    : size.width > 0 && size.width < 860;
   const set = useFlipbook.getState().patch;
 
   const transport = (
     <div className={styles.group} role="group" aria-label="Transport">
-      <Button icon="skip-back" tip="First frame" kbd="Home" onClick={() => goTo(0)} />
-      <Button icon="step-back" tip="Previous frame" kbd="←" onClick={() => goTo(frame - 1)} />
+      <Button
+        icon="skip-back"
+        tip="First frame"
+        kbd="Home"
+        onClick={() => goTo(0)}
+      />
+      <Button
+        icon="step-back"
+        tip="Previous frame"
+        kbd="←"
+        onClick={() => goTo(frame - 1)}
+      />
       <Button
         icon={playing ? "square" : "play"}
         tip={playing ? "Stop" : "Play from this frame"}
@@ -116,25 +136,57 @@ export function Hinge({ vertical, layout, onLayout, compact }: HingeProps) {
         pressed={playing}
         onClick={() => useFlipbook.getState().setPlaying(!playing)}
       />
-      <Button icon="step-forward" tip="Next frame" kbd="→" onClick={() => goTo(frame + 1)} />
-      <Button icon="skip-forward" tip="Last frame" kbd="End" onClick={() => goTo(total - 1)} />
+      <Button
+        icon="step-forward"
+        tip="Next frame"
+        kbd="→"
+        onClick={() => goTo(frame + 1)}
+      />
+      <Button
+        icon="skip-forward"
+        tip="Last frame"
+        kbd="End"
+        onClick={() => goTo(total - 1)}
+      />
     </div>
   );
 
   const holdGroup = (
     <div className={styles.group} role="group" aria-label="Hold">
-      <Button icon="minus" tip="Hold this frame for one tick less" kbd="-" disabled={hold <= 1} reason="1 tick is the least" onClick={() => void nudgeHold(-1)} />
-      <span className={styles.hold} data-tip="How many ticks this frame lasts" aria-label={`Hold ${hold} ticks`}>
+      <Button
+        icon="minus"
+        tip="Hold this frame for one tick less"
+        kbd="-"
+        disabled={hold <= 1}
+        reason="1 tick is the least"
+        onClick={() => void nudgeHold(-1)}
+      />
+      <span
+        className={styles.hold}
+        data-tip="How many ticks this frame lasts"
+        aria-label={`Hold ${hold} ticks`}
+      >
         ×{hold}
       </span>
-      <Button icon="plus" tip="Hold this frame for one tick more" kbd="+" disabled={hold >= 60} reason="60 ticks is the most" onClick={() => void nudgeHold(1)} />
+      <Button
+        icon="plus"
+        tip="Hold this frame for one tick more"
+        kbd="+"
+        disabled={hold >= 60}
+        reason="60 ticks is the most"
+        onClick={() => void nudgeHold(1)}
+      />
     </div>
   );
 
   const speed = (
     <label className={styles.speed} data-tip="Speed: frames per second">
       <span className={styles.srOnly}>Speed in frames per second</span>
-      <select value={fps} onChange={(e) => setFps(Number(e.target.value))} aria-label="Speed in frames per second">
+      <select
+        value={fps}
+        onChange={(e) => setFps(Number(e.target.value))}
+        aria-label="Speed in frames per second"
+      >
         {SPEED_STEPS.map((f) => (
           <option key={f} value={f}>
             {f} fps
@@ -146,41 +198,137 @@ export function Hinge({ vertical, layout, onLayout, compact }: HingeProps) {
 
   const toggles = (
     <div className={styles.group} role="group" aria-label="Show and tools">
-      <Button icon="repeat" tip="Loop" pressed={loop} onClick={() => setLoop(!loop)} />
-      <Button glyph="onion" tip="Onion skin" kbd="O" pressed={onionOn} onClick={() => set({ onionOn: !onionOn })} />
-      <Button glyph="note" tip="Sound drawer" kbd="M" pressed={soundOpen} onClick={() => set({ soundOpen: !soundOpen })} />
-      <Button glyph="camera" tip="Shoot stop-motion" kbd="C" pressed={shootOpen} onClick={() => set({ shootOpen: !shootOpen })} />
+      <Button
+        icon="repeat"
+        tip="Loop"
+        pressed={loop}
+        onClick={() => setLoop(!loop)}
+      />
+      <Button
+        glyph="onion"
+        tip="Onion skin"
+        kbd="O"
+        pressed={onionOn}
+        onClick={() => set({ onionOn: !onionOn })}
+      />
+      <Button
+        glyph="note"
+        tip="Sound drawer"
+        kbd="M"
+        pressed={soundOpen}
+        onClick={() => set({ soundOpen: !soundOpen })}
+      />
+      <Button
+        glyph="camera"
+        tip="Shoot stop-motion"
+        kbd="C"
+        pressed={shootOpen}
+        onClick={() => set({ shootOpen: !shootOpen })}
+      />
     </div>
   );
 
   const layouts = (
     <div className={styles.group} role="group" aria-label="Layout">
       {LAYOUTS.map((l) => (
-        <Button key={l.id} glyph={l.glyph} tip={l.tip} pressed={layout === l.id} onClick={() => onLayout(l.id)} />
+        <Button
+          key={l.id}
+          glyph={l.glyph}
+          tip={l.tip}
+          pressed={layout === l.id}
+          onClick={() => onLayout(l.id)}
+        />
       ))}
-      <Button glyph="swap" tip="Swap the screens" kbd="W" onClick={() => setView({ swapped: !useFlipbook.getState().view.swapped })} />
+      <Button
+        glyph="swap"
+        tip="Swap the screens"
+        kbd="W"
+        onClick={() =>
+          setView({ swapped: !useFlipbook.getState().view.swapped })
+        }
+      />
     </div>
   );
 
   const more: (MenuItemDef | "sep")[] = [
-    { id: "loop", label: loop ? "Loop: on" : "Loop: off", icon: "repeat", onSelect: () => setLoop(!loop) },
-    { id: "onion", label: onionOn ? "Onion skin: on" : "Onion skin: off", kbd: "O", onSelect: () => set({ onionOn: !onionOn }) },
-    { id: "sound", label: soundOpen ? "Close the Sound drawer" : "Sound drawer", kbd: "M", icon: "music", onSelect: () => set({ soundOpen: !soundOpen }) },
-    { id: "shoot", label: shootOpen ? "Leave Shoot mode" : "Shoot stop-motion", kbd: "C", icon: "camera", onSelect: () => set({ shootOpen: !shootOpen }) },
-    { id: "holdp", label: `Hold longer (×${hold})`, icon: "plus", disabled: hold >= 60, reason: "60 ticks is the most", onSelect: () => void nudgeHold(1) },
-    { id: "holdm", label: "Hold shorter", icon: "minus", disabled: hold <= 1, reason: "1 tick is the least", onSelect: () => void nudgeHold(-1) },
+    {
+      id: "loop",
+      label: loop ? "Loop: on" : "Loop: off",
+      icon: "repeat",
+      onSelect: () => setLoop(!loop),
+    },
+    {
+      id: "onion",
+      label: onionOn ? "Onion skin: on" : "Onion skin: off",
+      kbd: "O",
+      onSelect: () => set({ onionOn: !onionOn }),
+    },
+    {
+      id: "sound",
+      label: soundOpen ? "Close the Sound drawer" : "Sound drawer",
+      kbd: "M",
+      icon: "music",
+      onSelect: () => set({ soundOpen: !soundOpen }),
+    },
+    {
+      id: "shoot",
+      label: shootOpen ? "Leave Shoot mode" : "Shoot stop-motion",
+      kbd: "C",
+      icon: "camera",
+      onSelect: () => set({ shootOpen: !shootOpen }),
+    },
+    {
+      id: "holdp",
+      label: `Hold longer (×${hold})`,
+      icon: "plus",
+      disabled: hold >= 60,
+      reason: "60 ticks is the most",
+      onSelect: () => void nudgeHold(1),
+    },
+    {
+      id: "holdm",
+      label: "Hold shorter",
+      icon: "minus",
+      disabled: hold <= 1,
+      reason: "1 tick is the least",
+      onSelect: () => void nudgeHold(-1),
+    },
     "sep",
-    ...SPEED_STEPS.map((f): MenuItemDef => ({ id: `fps${f}`, label: `${f} fps${f === fps ? " (now)" : ""}`, onSelect: () => setFps(f) })),
+    ...SPEED_STEPS.map((f): MenuItemDef => ({
+      id: `fps${f}`,
+      label: `${f} fps${f === fps ? " (now)" : ""}`,
+      onSelect: () => setFps(f),
+    })),
     "sep",
-    ...LAYOUTS.map((l): MenuItemDef => ({ id: `l-${l.id}`, label: l.tip.split(" (")[0] ?? l.tip, onSelect: () => onLayout(l.id) })),
+    ...LAYOUTS.map((l): MenuItemDef => ({
+      id: `l-${l.id}`,
+      label: l.tip.split(" (")[0] ?? l.tip,
+      onSelect: () => onLayout(l.id),
+    })),
   ];
 
   return (
-    <div ref={setEl} className={cx(styles.hinge, vertical && styles.vertical, compact && styles.compact)} data-testid="hinge" data-collapsed={collapsed || undefined} role="toolbar" aria-label="Hinge: transport, speed and layout">
+    <div
+      ref={setEl}
+      className={cx(
+        styles.hinge,
+        vertical && styles.vertical,
+        compact && styles.compact,
+      )}
+      data-testid="hinge"
+      data-collapsed={collapsed || undefined}
+      role="toolbar"
+      aria-label="Hinge: transport, speed and layout"
+    >
       {transport}
       <FrameCounter />
       {collapsed ? (
-        <Menu tip="More: hold, speed, loop, onion skin, sound, shoot and layout" label={vertical ? undefined : "More…"} items={more} align={vertical ? "start" : "end"} />
+        <Menu
+          tip="More: hold, speed, loop, onion skin, sound, shoot and layout"
+          label={vertical ? undefined : "More…"}
+          items={more}
+          align={vertical ? "start" : "end"}
+        />
       ) : (
         <>
           {holdGroup}

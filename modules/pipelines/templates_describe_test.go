@@ -4,6 +4,8 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"toolbox/modules/compress"
+	"toolbox/modules/flipbook"
 	"toolbox/modules/picks"
 	"toolbox/modules/sheetsplit"
 
@@ -72,6 +74,8 @@ func realRunner(t *testing.T) *pipeline.Runner {
 		func() error { return imagebatch.Register(reg) },
 		func() error { return sheetsplit.Register(reg, sheetsplit.New(sheetsplit.Deps{})) },
 		func() error { return picks.Register(reg, picks.New(picks.Deps{})) },
+		func() error { return flipbook.Register(reg, flipbook.New(flipbook.Deps{})) },
+		func() error { return compress.Register(reg, nil) },
 		func() error { m, r := lanshare.New(nil); return lanshare.Register(reg, m, r) },
 		func() error { _, err := subtitles.Register(reg, nil, nil, nil, ""); return err },
 		func() error { _, err := audiocleanup.Register(reg, nil, nil, "", ""); return err },
