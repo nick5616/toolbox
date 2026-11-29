@@ -20,7 +20,9 @@ import { ANALYSIS_POLL_MAX, ANALYSIS_POLL_MS, IMAGE_EXTS, closeToSessions, flush
 import { Bottom } from "./Bar";
 import { MODULE_ID, counter } from "./logic";
 import { usePicks } from "./store";
+import { ShootPanel } from "./ShootPanel";
 import { StageSwitch } from "./StageSwitch";
+import { StoryBar } from "./Story";
 import { Start, addDraftPictures } from "./Start";
 import { picksWorkspace as ws } from "./workspace";
 import styles from "./Picks.module.css";
@@ -110,6 +112,7 @@ export default function PicksView({ moduleId }: ToolViewProps) {
   const setups = usePicks((s) => s.doc?.setups.length ?? 0);
   const note = usePicks((s) => s.doc?.note ?? "");
   const label = usePicks((s) => (s.doc ? counter(s.doc).label : ""));
+  const shootOpen = usePicks((s) => s.shootOpen);
 
   useEffect(() => startAutosave(), []);
   useBeforePopOut(moduleId, flushSave);
@@ -143,6 +146,7 @@ export default function PicksView({ moduleId }: ToolViewProps) {
       </span>
       {open && <SaveState />}
       <Spacer />
+      {open && <IconButton icon="panel-right" label={shootOpen ? "Hide the whole shoot" : "Show the whole shoot beside the picture"} kbd="S" size="sm" pressed={shootOpen} onClick={() => usePicks.getState().toggleShoot()} />}
       {open && narrow && <PanelsMenu summaries={summaries} />}
       {open && (
         <MenuButton
@@ -171,9 +175,13 @@ export default function PicksView({ moduleId }: ToolViewProps) {
           open ? (
             <div className={styles.stage}>
               {!grouped && <div className={styles.grouping}>Grouping…</div>}
-              <WorkspacePreviewFrame ws={ws}>
-                <StageSwitch />
-              </WorkspacePreviewFrame>
+              <StoryBar />
+              <div className={styles.stageRow}>
+                <WorkspacePreviewFrame ws={ws}>
+                  <StageSwitch />
+                </WorkspacePreviewFrame>
+                {shootOpen && <ShootPanel />}
+              </div>
             </div>
           ) : (
             <Start />

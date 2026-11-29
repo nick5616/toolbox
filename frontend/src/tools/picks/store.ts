@@ -37,6 +37,17 @@ export { MODULE_ID } from "./logic";
 
 export type Mode = "start" | "loupe" | "grid" | "compare" | "narrow";
 export const MAX_COMPARE = 4;
+/** Where "show the whole shoot" is remembered. */
+const SHOOT_KEY = "picks.shootPanel";
+
+function readShootPref(): boolean {
+  try {
+    return localStorage.getItem(SHOOT_KEY) !== "0";
+  } catch {
+    return true;
+  }
+}
+
 /** Decisions Ctrl+Z can take back. */
 export const MAX_UNDO = 200;
 
@@ -78,6 +89,9 @@ export interface PicksState {
   suggestEmpty: boolean;
   /** Picks and rejects Ctrl+Z can take back (newest last). Host only. */
   undoMarks: MarkUndo[];
+  /** The whole shoot shows beside the loupe (S; remembered). */
+  shootOpen: boolean;
+  toggleShoot: () => void;
 
   openDoc: (id: string, doc: Doc) => void;
   closeSession: () => void;
@@ -198,6 +212,16 @@ export const usePicks = create<PicksState>((set, get) => {
 
   return {
     ...initial,
+    shootOpen: readShootPref(),
+    toggleShoot: () => {
+      const on = !get().shootOpen;
+      set({ shootOpen: on });
+      try {
+        localStorage.setItem(SHOOT_KEY, on ? "1" : "0");
+      } catch {
+        // not remembered
+      }
+    },
 
     openDoc: (id, doc) =>
       set({ ...initial, id, doc, mode: "loupe", cursor: clampIndex(doc, doc.items.findIndex((it) => it.state === NONE) >= 0 ? doc.items.findIndex((it) => it.state === NONE) : 0) }),
@@ -412,6 +436,9 @@ export const usePicks = create<PicksState>((set, get) => {
           return true;
         case "g":
           s.setMode(s.mode === "grid" ? "loupe" : "grid");
+          return true;
+        case "s":
+          s.toggleShoot();
           return true;
         case " ":
           if (compare) return false;

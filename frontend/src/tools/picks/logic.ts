@@ -381,3 +381,113 @@ export function baseName(path: string): string {
   const i = Math.max(path.lastIndexOf("/"), path.lastIndexOf("\\"));
   return i >= 0 ? path.slice(i + 1) : path;
 }
+
+// ---- the story of the shoot (Story bar, Shoot panel) ----
+
+export interface Story {
+  /** Position of the current setup among the setups (0-based), its count and size. */
+  setupAt: number;
+  setups: number;
+  setupName: string;
+  /** 1-based position of the picture in its setup. */
+  inSetup: number;
+  setupSize: number;
+  pickedHere: number;
+  picked: number;
+  target: number;
+  /** Setups with at least one pick, and without. */
+  setupsPicked: number;
+  setupsBare: number;
+  decided: number;
+  total: number;
+  grouped: boolean;
+}
+
+/** Where the loupe is in the whole shoot, and what has been chosen so far. */
+export function storyOf(doc: Doc, cursor: number): Story {
+  const rows = setupRows(doc);
+  const grouped = doc.setups.length > 0;
+  const sid = doc.items[cursor]?.setup ?? -1;
+  let at = grouped ? rows.findIndex((r) => r.id === sid) : 0;
+  if (at < 0) at = 0;
+  const row = rows[at];
+  const items = row?.items ?? [];
+  let decided = 0;
+  for (const it of doc.items) if (!isUndecided(it)) decided++;
+  const setupsPicked = rows.filter((r) => r.picked > 0).length;
+  return {
+    setupAt: at,
+    setups: rows.length,
+    setupName: row?.name ?? "",
+    inSetup: Math.max(0, items.indexOf(cursor)) + 1,
+    setupSize: items.length,
+    pickedHere: row?.picked ?? 0,
+    picked: pickedCount(doc),
+    target: doc.target,
+    setupsPicked,
+    setupsBare: rows.length - setupsPicked,
+    decided,
+    total: doc.items.length,
+    grouped,
+  };
+}
+
+const num = (n: number) => n.toLocaleString("en-US");
+
+/** The story as two short lines: where you are, and how the edit is going. */
+export function storyText(s: Story): { here: string; overall: string } {
+  const here = s.grouped
+    ? `Setup ${s.setupAt + 1} of ${s.setups}${/^Setup \d+$/.test(s.setupName) ? "" : ` (${s.setupName})`} · picture ${num(s.inSetup)} of ${num(s.setupSize)} · ${s.pickedHere === 0 ? "nothing picked here yet" : `${s.pickedHere} picked here`}`
+    : `Picture ${num(s.inSetup)} of ${num(s.total)}`;
+  const progress =
+    s.picked > s.target
+      ? `${s.picked} picked, ${s.picked - s.target} over ${s.target}`
+      : s.picked === s.target
+        ? `${s.picked} of ${s.target} picked: ready to send`
+        : `${s.picked} of ${s.target} picked`;
+  const spread = s.grouped && s.picked > 0 ? ` from ${s.setupsPicked} of ${s.setups} setups` : "";
+  const overall = `${progress}${spread} · ${num(s.decided)} of ${num(s.total)} decided`;
+  return { here, overall };
+}
+
+export interface Segment {
+  row: SetupRow;
+  x: number;
+  w: number;
+}
+
+/** The setups laid along a timeline `width` px wide, each as wide as its share of the pictures. */
+export function timelineSegments(doc: Doc, width: number, gap = 3): Segment[] {
+  const rows = setupRows(doc).filter((r) => r.items.length > 0);
+  const total = rows.reduce((n, r) => n + r.items.length, 0);
+  if (rows.length === 0 || total === 0 || width <= 0) return [];
+  const avail = Math.max(1, width - gap * (rows.length - 1));
+  const raw = rows.map((r) => Math.max(2, (avail * r.items.length) / total));
+  const scale = Math.min(1, avail / raw.reduce((a, b) => a + b, 0));
+  let x = 0;
+  return rows.map((row, k) => {
+    const w = (raw[k] as number) * scale;
+    const seg = { row, x, w };
+    x += w + gap;
+    return seg;
+  });
+}
+
+/** The picture under x on the timeline (the nearest setup in a gap), or -1. */
+export function pictureAtX(segs: readonly Segment[], x: number): number {
+  if (segs.length === 0) return -1;
+  let seg = segs[0] as Segment;
+  for (const s of segs) if (x >= s.x) seg = s;
+  const n = seg.row.items.length;
+  const k = Math.max(0, Math.min(n - 1, Math.floor(((x - seg.x) / Math.max(1e-6, seg.w)) * n)));
+  return seg.row.items[k] ?? -1;
+}
+
+/** The x centre of picture i on the timeline, or -1. */
+export function xOfPicture(segs: readonly Segment[], i: number): number {
+  for (const s of segs) {
+    const k = s.row.items.indexOf(i);
+    if (k >= 0) return s.x + ((k + 0.5) / s.row.items.length) * s.w;
+  }
+  return -1;
+}

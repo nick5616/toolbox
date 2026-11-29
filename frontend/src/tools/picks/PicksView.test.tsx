@@ -110,11 +110,30 @@ describe("PicksView", () => {
     mount();
     act(() => usePicks.getState().openDoc("p1", doc));
     await screen.findByTestId("loupe");
-    expect(thumbs()).toBeLessThanOrEqual(4); // the burst's filmstrip
+    const inside = (id: string) => screen.getByTestId(id).querySelectorAll("[data-thumb]").length;
+    expect(inside("filmstrip")).toBeLessThanOrEqual(4); // the burst
+    // The whole shoot beside the loupe mounts only the rows on screen.
+    expect(inside("shoot-panel")).toBeGreaterThan(5);
+    expect(inside("shoot-panel")).toBeLessThan(150);
     act(() => usePicks.getState().setMode("grid"));
     await screen.findByTestId("grid");
-    expect(thumbs()).toBeGreaterThan(5);
-    expect(thumbs()).toBeLessThan(100);
+    expect(inside("grid")).toBeGreaterThan(5);
+    expect(inside("grid")).toBeLessThan(100);
+  });
+
+  it("tells the story of the shoot and S hides the whole shoot", async () => {
+    const doc = makeDoc({ setups: 3, bursts: 2, per: 2, target: 2 });
+    mount();
+    act(() => usePicks.getState().openDoc("p1", doc));
+    expect((await screen.findByTestId("story")).textContent).toContain("Setup 1 of 3 · picture 1 of 4 · nothing picked here yet");
+    fireEvent.keyDown(window, { key: "p" });
+    expect(screen.getByTestId("story").textContent).toContain("1 picked here");
+    expect(screen.getByTestId("story").textContent).toContain("1 of 2 picked from 1 of 3 setups · 1 of 12 decided");
+    expect(screen.getByTestId("shoot-panel").textContent).toContain("Your picks · 1 of 2");
+    fireEvent.keyDown(window, { key: "s" });
+    expect(screen.queryByTestId("shoot-panel")).toBeNull();
+    fireEvent.keyDown(window, { key: "s" });
+    expect(screen.getByTestId("shoot-panel")).toBeTruthy();
   });
 
   it("the Sets and Picks panels stay small on a big session", () => {

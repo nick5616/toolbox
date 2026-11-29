@@ -19,6 +19,11 @@ import {
   mergeAnalysis,
   nextBurst,
   nextPair,
+  pictureAtX,
+  storyOf,
+  storyText,
+  timelineSegments,
+  xOfPicture,
   pickedCount,
   prevBurst,
   setItemNote,
@@ -203,5 +208,39 @@ describe("zoom", () => {
   it("clamps", () => {
     expect(clampView({ zoom: 99, cx: -1, cy: 2 })).toEqual({ zoom: 8, cx: 0, cy: 1 });
     expect(clampView({ zoom: 0.2, cx: 0.5, cy: 0.5 }).zoom).toBe(1);
+  });
+});
+
+describe("the story of the shoot", () => {
+  it("says where the loupe is and how the edit is going", () => {
+    let doc = makeDoc({ setups: 3, bursts: 2, per: 3, target: 3 });
+    doc = mark(mark(doc, 1, PICKED), 7, PICKED);
+    doc = mark(doc, 2, REJECTED);
+    const s = storyOf(doc, 8);
+    expect(s).toMatchObject({ setupAt: 1, setups: 3, inSetup: 3, setupSize: 6, pickedHere: 1, picked: 2, setupsPicked: 2, setupsBare: 1, decided: 3, total: 18 });
+    expect(storyText(s)).toEqual({ here: "Setup 2 of 3 · picture 3 of 6 · 1 picked here", overall: "2 of 3 picked from 2 of 3 setups · 3 of 18 decided" });
+    doc = mark(mark(doc, 12, PICKED), 13, PICKED);
+    expect(storyText(storyOf(doc, 0)).overall).toBe("4 picked, 1 over 3 from 3 of 3 setups · 5 of 18 decided");
+  });
+
+  it("before grouping it counts pictures in the whole shoot", () => {
+    const doc = makeDoc({ setups: 1, bursts: 4, per: 1, analyzed: 0 });
+    expect(storyText(storyOf(doc, 2)).here).toBe("Picture 3 of 4");
+  });
+
+  it("lays the setups along the timeline by size and finds the picture under a point", () => {
+    const doc = makeDoc({ setups: 2, bursts: 1, per: 10 }); // 10 + 10
+    const segs = timelineSegments(doc, 203, 3);
+    expect(segs.map((s) => [s.x, s.w])).toEqual([
+      [0, 100],
+      [103, 100],
+    ]);
+    expect(pictureAtX(segs, 0)).toBe(0);
+    expect(pictureAtX(segs, 99)).toBe(9);
+    expect(pictureAtX(segs, 101)).toBe(9); // in the gap: the setup before
+    expect(pictureAtX(segs, 103)).toBe(10);
+    expect(pictureAtX(segs, 500)).toBe(19);
+    expect(xOfPicture(segs, 10)).toBe(108);
+    expect(xOfPicture(segs, 99)).toBe(-1);
   });
 });
