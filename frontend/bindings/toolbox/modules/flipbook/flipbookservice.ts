@@ -20,6 +20,21 @@ import * as core$0 from "../../core/models.js";
 import * as $models from "./models.js";
 
 /**
+ * BadInks lists drawings that couldn't be read and were set aside as
+ * .ink.bad ("<frame>/<layer>"), for the "Some drawings couldn't be read" banner.
+ */
+export function BadInks(id: string): $CancellablePromise<string[] | null> {
+    return $Call.ByID(1645325182, id);
+}
+
+/**
+ * ClearBadInks deletes the set-aside drawings (the banner's "Clear them").
+ */
+export function ClearBadInks(id: string): $CancellablePromise<void> {
+    return $Call.ByID(2800115301, id);
+}
+
+/**
  * Close compacts the project's files (deletes what the document no longer references).
  */
 export function Close(id: string): $CancellablePromise<void> {
@@ -91,21 +106,31 @@ export function ImportResult(jobID: string): $CancellablePromise<$models.ImportR
 }
 
 /**
- * ImportVideo starts the "From a video" job.
+ * ImportVideo starts the "From a video" job. A range that would make more
+ * frames than fit is refused here, naming the longest range that does.
  */
 export function ImportVideo(id: string, path: string, o: $models.ImportVideoOptions): $CancellablePromise<core$0.Job> {
     return $Call.ByID(98130796, id, path, o);
 }
 
 /**
- * Inks returns .ink files as base64, keyed "<frame>/<layer>" (at most 256 keys per call).
+ * Inks returns .ink files as base64, keyed "<frame>/<layer>" (at most 256 keys
+ * per call). A layer with no file is left out (it is empty).
  */
 export function Inks(id: string, keys: string[] | null): $CancellablePromise<{ [_ in string]?: string } | null> {
     return $Call.ByID(2099557925, id, keys);
 }
 
 /**
- * Load returns a flipbook's document. (Wave 1 adds Compact.)
+ * LargeProjectBytes is the size at which the UI warns that a flipbook is large.
+ */
+export function LargeProjectBytes(): $CancellablePromise<number> {
+    return $Call.ByID(2378713495);
+}
+
+/**
+ * Load returns a flipbook's document, after compacting its files (anything the
+ * saved document no longer references and that isn't brand new is deleted).
  */
 export function Load(id: string): $CancellablePromise<$models.FlipDoc> {
     return $Call.ByID(1583170388, id);
@@ -134,6 +159,14 @@ export function PhotoURL(id: string, photoID: string): $CancellablePromise<strin
 }
 
 /**
+ * ProjectBytes is the size of the flipbook's folder, for the large-project
+ * warning at 1.5 GB (LargeProjectBytes).
+ */
+export function ProjectBytes(id: string): $CancellablePromise<number> {
+    return $Call.ByID(3909706028, id);
+}
+
+/**
  * Projects lists the flipbooks, most recently changed first.
  */
 export function Projects(): $CancellablePromise<core$0.ProjectInfo[] | null> {
@@ -155,7 +188,8 @@ export function SaveDoc(id: string, name: string, doc: $models.FlipDoc): $Cancel
 }
 
 /**
- * SaveInks writes .ink files ("" deletes), at most 8 MiB per call.
+ * SaveInks writes .ink files ("" deletes), at most 8 MiB per call. Save these
+ * before the document that references them.
  */
 export function SaveInks(id: string, inks: { [_ in string]?: string } | null): $CancellablePromise<void> {
     return $Call.ByID(3046502724, id, inks);
@@ -183,7 +217,7 @@ export function SaveStamp(st: $models.UserStamp): $CancellablePromise<$models.Us
 }
 
 /**
- * SaveThumbs writes thumb.jpg and reel.jpg from data URLs.
+ * SaveThumbs writes thumb.jpg and reel.jpg from data URLs ("" leaves a file alone).
  */
 export function SaveThumbs(id: string, thumbJPEG: string, reelJPEG: string): $CancellablePromise<void> {
     return $Call.ByID(3940734112, id, thumbJPEG, reelJPEG);

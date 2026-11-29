@@ -491,7 +491,7 @@ func run() error {
 		return err
 	}
 	// --- Phase 22: Flipbook ---
-	flipbookMod := newFlipbookModule(db, projectsDir)
+	flipbookMod := newFlipbookModule(db, projectsDir, mediaAPI.URLFor, depSvc)
 	if err := flipbook.Register(reg, flipbookMod); err != nil {
 		return err
 	}

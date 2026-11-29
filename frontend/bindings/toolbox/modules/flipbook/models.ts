@@ -399,7 +399,7 @@ export interface StepOptions {
  * UserStamp is a stamp the user made from a selection (SPEC §2.3): kept in
  * <support>/flipbook/stamps.json across flipbooks (at most 200, each at most
  * 256 x 256). It keeps its ink indexes (0-16), so it takes the current
- * flipbook's colours. Wave 1 (F3) implements the storage.
+ * flipbook's colours. Stored by Module.saveStamp and friends.
  */
 export interface UserStamp {
     "id": string;

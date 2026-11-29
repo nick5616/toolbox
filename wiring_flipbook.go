@@ -12,14 +12,24 @@ import (
 	"github.com/wailsapp/wails/v3/pkg/application"
 
 	"toolbox/core"
+	"toolbox/core/deps"
 	"toolbox/modules/flipbook"
 )
 
-func newFlipbookModule(db core.ProjectStore, projectsDir string) *flipbook.Module {
+func newFlipbookModule(db core.ProjectStore, projectsDir string, mediaURL func(string) (string, error), depSvc *deps.Service) *flipbook.Module {
 	return flipbook.New(flipbook.Deps{
 		Store: db, ProjectsDir: filepath.Clean(projectsDir),
 		// Only fixed OS privacy-settings URIs ever reach this (PrivacyURI).
-		OpenURI: func(uri string) error { return application.Get().Browser.OpenURL(uri) },
+		OpenURI:  func(uri string) error { return application.Get().Browser.OpenURL(uri) },
+		MediaURL: mediaURL,
+		// Called on user actions (export, video import), never at boot: the
+		// known state decides "missing" without a version check.
+		Tool: func(id string) (string, error) {
+			if depSvc == nil || !depReady(depSvc, id) {
+				return "", core.ErrDependencyMissing(id, "Install the Media pack from Settings")
+			}
+			return depSvc.Resolve(id)
+		},
 	})
 }
 
