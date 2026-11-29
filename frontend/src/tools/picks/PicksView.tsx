@@ -1,6 +1,186 @@
-import type { ToolViewProps } from "@/tools";
+/**
+ * Picks (Phase 23 SPEC §1.3): go through a shoot by setup, pick, compare,
+ * narrow to exactly N, add edit notes, and send the list to the photographer.
+ * A workspace tool: the loupe / compare / narrow / grid stage in the middle,
+ * the counter and keys in a one-line bar with the burst's filmstrip above it,
+ * and a rail of click-ins (Sets, Picks, Notes, Export) on the left. Under
+ * 1080 px the rail folds into a Panels menu in the header.
+ */
+import { useEffect } from "react";
+import { Button, ClickInHost, IconButton, MenuButton, useClickIn } from "@/components";
+import { useCommands } from "@/lib/commands";
+import { useToolHandoff } from "@/lib/embed";
+import { useMediaQuery } from "@/lib/media";
+import { openLibrary } from "@/lib/openLibrary";
+import { useBeforePopOut } from "@/lib/popout";
+import type { ToolViewProps } from "@/lib/toolActions";
+import { pickFromLibrary } from "@/blocks/library-picker";
+import { Spacer, StudioLayout, WorkspacePanel, WorkspacePreviewFrame, WorkspaceRail, panelDrawerId } from "@/workspace";
+import { ANALYSIS_POLL_MAX, ANALYSIS_POLL_MS, IMAGE_EXTS, closeToSessions, flushSave, pickPictures, regroup, reloadAnalysis, startAutosave } from "./actions";
+import { Bottom } from "./Bar";
+import { MODULE_ID, counter } from "./logic";
+import { usePicks } from "./store";
+import { StageSwitch } from "./StageSwitch";
+import { Start, addDraftPictures } from "./Start";
+import { picksWorkspace as ws } from "./workspace";
+import styles from "./Picks.module.css";
 
-// Wave 0 stub (Phase 23): U2 replaces it with the real view.
-export default function PicksView(_props: ToolViewProps) {
-  return <div style={{ padding: "var(--space-4)" }}>Picks is being built.</div>;
+const PANELS = ["sets", "picks", "notes", "export"] as const;
+export const RAIL_QUERY = "(max-width: 1079px)";
+
+/** Keys of the loupe, compare and narrow screens (the store holds the map). */
+function useKeys(): void {
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const t = e.target as HTMLElement | null;
+      if (t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.tagName === "SELECT" || t.isContentEditable)) return;
+      if (e.altKey || e.metaKey) return;
+      if (usePicks.getState().handleKey(e.key, { ctrl: e.ctrlKey, shift: e.shiftKey })) e.preventDefault();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
+}
+
+/** Follows the grouping: while the document says it isn't analysed, ask for the groups every few seconds. */
+function useAnalysisFollow(): void {
+  const id = usePicks((s) => s.id);
+  const waiting = usePicks((s) => (s.doc ? s.doc.analyzed === 0 : false));
+  useEffect(() => {
+    if (!id || !waiting) return;
+    let tries = 0;
+    const t = setInterval(() => {
+      tries++;
+      void reloadAnalysis().then((done) => {
+        if (done || tries >= ANALYSIS_POLL_MAX) clearInterval(t);
+      });
+    }, ANALYSIS_POLL_MS);
+    return () => clearInterval(t);
+  }, [id, waiting]);
+}
+
+function PanelsMenu({ summaries }: { summaries: Record<string, string> }) {
+  const { open } = useClickIn();
+  return (
+    <>
+      <MenuButton
+        label="Panels"
+        icon="panel-left"
+        variant="ghost"
+        data-tip="Sets, Picks, Notes and Export"
+        items={() => PANELS.map((id) => ({ id, label: ws.getPanel(id)?.title ?? id, icon: ws.getPanel(id)?.icon, tip: summaries[id], onSelect: () => open(panelDrawerId(id)) }))}
+      />
+      {/* The drawers stay mounted; the menu opens them. */}
+      <span hidden>
+        {PANELS.map((id) => (
+          <WorkspacePanel key={id} ws={ws} panel={id} variant="icon" showSummary={false} />
+        ))}
+      </span>
+    </>
+  );
+}
+
+function SendButton() {
+  const { open } = useClickIn();
+  const n = usePicks((s) => (s.doc ? counter(s.doc).picked : 0));
+  return (
+    <Button variant="primary" size="sm" icon="send" data-testid="picks-send" aria-disabled={n === 0 || undefined} data-tip={n === 0 ? "Pick some pictures first" : "Send the list, a picks sheet and the pictures to the photographer"} onClick={() => n > 0 && open(panelDrawerId("export"))}>
+      Send to the photographer
+    </Button>
+  );
+}
+
+function SaveState() {
+  const dirty = usePicks((s) => s.dirty);
+  return (
+    <span className={styles.saveState} role="status">
+      {dirty ? "Saving…" : "Saved"}
+    </span>
+  );
+}
+
+export default function PicksView({ moduleId }: ToolViewProps) {
+  ws.useHost();
+  useKeys();
+  useAnalysisFollow();
+  const narrow = useMediaQuery(RAIL_QUERY);
+  const open = usePicks((s) => s.doc !== null);
+  const name = usePicks((s) => s.doc?.name ?? "");
+  const grouped = usePicks((s) => (s.doc ? s.doc.analyzed > 0 : true));
+  const setups = usePicks((s) => s.doc?.setups.length ?? 0);
+  const note = usePicks((s) => s.doc?.note ?? "");
+  const label = usePicks((s) => (s.doc ? counter(s.doc).label : ""));
+
+  useEffect(() => startAutosave(), []);
+  useBeforePopOut(moduleId, flushSave);
+  useToolHandoff(moduleId, (h) => {
+    void (async () => {
+      if (usePicks.getState().doc) await closeToSessions();
+      addDraftPictures(h.inputs);
+    })();
+  });
+
+  useCommands(
+    [
+      { id: "tool.addFiles", title: "Add pictures…", section: "Actions", shortcut: "Mod+O", icon: "plus", run: () => void pickPictures().then(addDraftPictures) },
+      {
+        id: "picks.addFromLibrary",
+        title: "Add pictures from Library…",
+        section: "Actions",
+        icon: "folder-open",
+        run: () => void pickFromLibrary({ exts: IMAGE_EXTS, multiple: true }).then(addDraftPictures),
+      },
+    ],
+    [],
+  );
+
+  const summaries = { sets: setups > 0 ? `${setups} setups` : "Not grouped yet", picks: label, notes: note ? "Has a note" : "No note yet", export: "Send to the photographer" };
+
+  const header = (
+    <>
+      <span className={styles.headTitle} data-tip={name || "Picks"}>
+        {open ? name : "Picks"}
+      </span>
+      {open && <SaveState />}
+      <Spacer />
+      {open && narrow && <PanelsMenu summaries={summaries} />}
+      {open && (
+        <MenuButton
+          label="More"
+          icon="ellipsis"
+          variant="ghost"
+          data-tip="Other sessions, regroup, or show the exports in the Library"
+          items={() => [
+            { id: "sessions", label: "All sessions…", icon: "images", onSelect: () => void closeToSessions() },
+            { id: "regroup", label: "Group the pictures again", icon: "refresh-cw", onSelect: () => void regroup() },
+            { id: "lib", label: "Show Picks' files in Library", icon: "folder-open", onSelect: () => openLibrary({ moduleId: MODULE_ID }) },
+          ]}
+        />
+      )}
+      {open && <SendButton />}
+      {!open && <IconButton icon="folder-open" label="Show Picks' files in Library" size="sm" onClick={() => openLibrary({ moduleId: MODULE_ID })} />}
+    </>
+  );
+
+  return (
+    <ClickInHost className={styles.view}>
+      <StudioLayout
+        header={header}
+        rail={open && !narrow ? <WorkspaceRail ws={ws} panels={PANELS} summaries={summaries} /> : undefined}
+        stage={
+          open ? (
+            <div className={styles.stage}>
+              {!grouped && <div className={styles.grouping}>Grouping…</div>}
+              <WorkspacePreviewFrame ws={ws}>
+                <StageSwitch />
+              </WorkspacePreviewFrame>
+            </div>
+          ) : (
+            <Start />
+          )
+        }
+        bottom={open ? <Bottom /> : undefined}
+      />
+    </ClickInHost>
+  );
 }

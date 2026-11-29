@@ -1,0 +1,223 @@
+/**
+ * What Picks does through services: sessions, loading, the debounced save,
+ * the analysis follow-up, Suggest, Regroup and Export. Only the window that
+ * hosts the store runs these (replicas never save or submit jobs; the panels
+ * that call them are not poppable).
+ *
+ * Analysis follow-up: while `doc.analyzed === 0` the hosting view polls `Load`
+ * every ANALYSIS_POLL_MS (up to ANALYSIS_POLL_MAX tries) and merges the groups
+ * and quality in without touching the user's decisions. Polling rather than
+ * following the quiet `picks-analyze` job keeps this independent of which job
+ * the backend submits (Create, Regroup).
+ */
+import { toast } from "@/components";
+import { FilesService, PicksService, type PicksExportOptions, type ProjectInfo } from "@/lib/api";
+import { copyText } from "@/lib/copy";
+import { toAppError } from "@/lib/errors";
+import { saveTextAs } from "@/lib/saveText";
+import { useJobs } from "@/state/jobs";
+import { DEFAULT_TARGET, normalizeDoc, toWire } from "./logic";
+import { usePicks } from "./store";
+
+export const SAVE_DEBOUNCE_MS = 600;
+export const ANALYSIS_POLL_MS = 3000;
+export const ANALYSIS_POLL_MAX = 200;
+
+export const IMAGE_EXTS = [".jpg", ".jpeg", ".png", ".webp", ".gif", ".tif", ".tiff", ".heic", ".heif", ".bmp"];
+
+const st = () => usePicks.getState();
+
+// ---- sessions ----
+
+export async function listSessions(): Promise<ProjectInfo[]> {
+  return (await PicksService.Sessions()) ?? [];
+}
+
+/** Loads a session into the store (flushes the open one first). */
+export async function openSession(id: string): Promise<boolean> {
+  await flushSave();
+  try {
+    const doc = normalizeDoc(await PicksService.Load(id));
+    st().openDoc(id, doc);
+    return true;
+  } catch (e) {
+    toast({ title: toAppError(e).message, description: toAppError(e).hint, tone: "danger" });
+    return false;
+  }
+}
+
+export async function createSession(name: string, inputs: string[], target: number): Promise<boolean> {
+  try {
+    const info = await PicksService.Create(name.trim(), inputs, target || DEFAULT_TARGET);
+    return await openSession(info.id);
+  } catch (e) {
+    toast({ title: toAppError(e).message, description: toAppError(e).hint, tone: "danger" });
+    return false;
+  }
+}
+
+export async function renameSession(id: string, name: string): Promise<void> {
+  try {
+    await PicksService.Rename(id, name);
+  } catch (e) {
+    toast({ title: toAppError(e).message, tone: "danger" });
+  }
+}
+
+export async function deleteSession(id: string): Promise<void> {
+  try {
+    await PicksService.Delete(id);
+  } catch (e) {
+    toast({ title: toAppError(e).message, tone: "danger" });
+  }
+}
+
+export async function closeToSessions(): Promise<void> {
+  await flushSave();
+  st().closeSession();
+}
+
+// ---- adding pictures ----
+
+/** Keeps pictures (by extension) and tells how many were skipped. */
+export function pictureInputs(paths: readonly string[]): { ok: string[]; skipped: number } {
+  const ok = paths.filter((p) => IMAGE_EXTS.some((e) => p.toLowerCase().endsWith(e)));
+  return { ok: [...new Set(ok)], skipped: paths.length - ok.length };
+}
+
+export async function pickPictures(): Promise<string[]> {
+  try {
+    return (await FilesService.PickWith("Choose the pictures to go through", IMAGE_EXTS, true)) ?? [];
+  } catch (e) {
+    toast({ title: toAppError(e).message, tone: "danger" });
+    return [];
+  }
+}
+
+// ---- saving ----
+
+let timer: ReturnType<typeof setTimeout> | null = null;
+let inflight: Promise<void> = Promise.resolve();
+
+/** Saves now when there is something unsaved. Replicas never reach this (no view mounts the autosave there). */
+export function saveNow(): Promise<void> {
+  if (timer) {
+    clearTimeout(timer);
+    timer = null;
+  }
+  inflight = inflight.then(async () => {
+    const { id, doc, dirty } = st();
+    if (!doc || !id || !dirty) return;
+    usePicks.setState({ dirty: false }); // edits during the call set it again
+    try {
+      await PicksService.Save(id, toWire(doc));
+    } catch (e) {
+      usePicks.setState({ dirty: true });
+      toast({ title: "Couldn't save the session", description: toAppError(e).message, tone: "danger" });
+    }
+  });
+  return inflight;
+}
+
+/** Saves what is pending and waits for any save in flight. */
+export function flushSave(): Promise<void> {
+  return saveNow();
+}
+
+/**
+ * Debounced autosave: every edit schedules a save SAVE_DEBOUNCE_MS later.
+ * Returns the stop function (which flushes).
+ */
+export function startAutosave(): () => void {
+  const unsub = usePicks.subscribe((s, prev) => {
+    if (!s.dirty || s.doc === prev.doc) return;
+    if (timer) clearTimeout(timer);
+    timer = setTimeout(() => void saveNow(), SAVE_DEBOUNCE_MS);
+  });
+  return () => {
+    unsub();
+    void saveNow();
+  };
+}
+
+// ---- analysis ----
+
+/** Reads the session again and merges the analysis in. Resolves true when grouping is done. */
+export async function reloadAnalysis(): Promise<boolean> {
+  const { id } = st();
+  if (!id) return true;
+  try {
+    const server = normalizeDoc(await PicksService.Load(id));
+    if (st().id !== id) return true;
+    st().adoptAnalysis(server);
+    return server.analyzed > 0;
+  } catch {
+    return false;
+  }
+}
+
+export async function regroup(): Promise<void> {
+  const { id } = st();
+  if (!id) return;
+  await flushSave();
+  try {
+    const job = await PicksService.Regroup(id);
+    useJobs.getState().upsert(job);
+    usePicks.setState((s) => (s.doc ? { doc: { ...s.doc, analyzed: 0 } } : s));
+  } catch (e) {
+    toast({ title: toAppError(e).message, description: toAppError(e).hint, tone: "danger" });
+  }
+}
+
+// ---- suggestions ----
+
+export async function suggest(): Promise<void> {
+  const { id } = st();
+  if (!id) return;
+  await flushSave();
+  try {
+    const server = normalizeDoc(await PicksService.Suggest(id));
+    st().adoptSuggestions(server);
+  } catch (e) {
+    toast({ title: toAppError(e).message, description: toAppError(e).hint, tone: "danger" });
+  }
+}
+
+// ---- export ----
+
+export async function exportPicks(opts: Omit<PicksExportOptions, "projectId">): Promise<string> {
+  const { id } = st();
+  if (!id) return "";
+  await flushSave();
+  try {
+    const job = await PicksService.Export({ ...opts, projectId: id });
+    useJobs.getState().upsert(job);
+    st().setExportJob(job.id);
+    return job.id;
+  } catch (e) {
+    toast({ title: toAppError(e).message, description: toAppError(e).hint, tone: "danger" });
+    return "";
+  }
+}
+
+async function listText(): Promise<string | null> {
+  const { id } = st();
+  if (!id) return null;
+  await flushSave();
+  try {
+    return await PicksService.ListText(id);
+  } catch (e) {
+    toast({ title: toAppError(e).message, tone: "danger" });
+    return null;
+  }
+}
+
+export async function copyList(): Promise<void> {
+  const text = await listText();
+  if (text !== null) await copyText(text, { what: "the list" });
+}
+
+export async function saveListAs(): Promise<void> {
+  const text = await listText();
+  if (text !== null) await saveTextAs(text, `${st().doc?.name || "picks"}.txt`);
+}

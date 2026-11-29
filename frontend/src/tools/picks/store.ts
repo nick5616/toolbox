@@ -1,0 +1,398 @@
+/**
+ * The Picks store (Phase 23): the open session's document, where the loupe is,
+ * compare and narrow state, and the keyboard map. Panels and the stage read it
+ * (Phase 11 workspace pattern); the window with the tool hosts it and part
+ * windows hold replicas whose listed actions run on the host. Saving lives in
+ * `save.ts` and never runs in a replica.
+ */
+import { create } from "zustand";
+import { engine } from "./adapter";
+import {
+  FIT,
+  NONE,
+  PICKED,
+  REJECTED,
+  acceptAllSuggestions,
+  applySuggestions,
+  burstMembers,
+  clampIndex,
+  clampView,
+  clearSuggestions,
+  compareChoose,
+  mark,
+  mergeAnalysis,
+  nextBurst,
+  pickedCount,
+  prevBurst,
+  setItemNote,
+  setSessionNote,
+  setStars,
+  type Doc,
+  type Pair,
+  type View,
+} from "./logic";
+
+export { MODULE_ID } from "./logic";
+
+export type Mode = "start" | "loupe" | "grid" | "compare" | "narrow";
+export const MAX_COMPARE = 4;
+
+export interface PicksState {
+  /** The open session's project id ("" = none: the Start screen). */
+  id: string;
+  doc: Doc | null;
+  /** Edits not saved yet. */
+  dirty: boolean;
+  mode: Mode;
+  /** The picture in the loupe (item index). */
+  cursor: number;
+  /** Compare: the item indexes shown and which one the keys act on. */
+  compareSet: number[];
+  compareFocus: number;
+  /** Shared zoom and pan (loupe and compare). */
+  view: View;
+  /** Each pane shows its picture's face instead of the shared view. */
+  zoomFace: boolean;
+  /** The inline note field is open. */
+  noting: boolean;
+  /** Narrow: the current question. */
+  pair: Pair | null;
+  /** Narrow rounds asked since it started (for "Question 3 of 11"). */
+  narrowAsked: number;
+  narrowTotal: number;
+  /** The last export job (Export panel). */
+  exportJobId: string;
+  /** Last `Suggest` found nothing new. */
+  suggestEmpty: boolean;
+
+  openDoc: (id: string, doc: Doc) => void;
+  closeSession: () => void;
+  /** Replaces the document with an edit (marks it unsaved). */
+  edit: (next: Doc) => void;
+  /** The server's analysis arrived: keep the user's decisions, take the groups. Not an edit. */
+  adoptAnalysis: (server: Doc) => void;
+  /** The server's suggestions arrived (an edit). */
+  adoptSuggestions: (server: Doc) => void;
+  markSaved: () => void;
+  markDirty: () => void;
+  setExportJob: (id: string) => void;
+
+  setMode: (m: Mode) => void;
+  setCursor: (i: number) => void;
+  step: (d: number) => void;
+  burst: (d: number) => void;
+  goSetup: (setupId: number) => void;
+  markAt: (i: number, state: Doc["items"][number]["state"]) => void;
+  starsAt: (i: number, n: number) => void;
+  noteAt: (i: number, note: string) => void;
+  sessionNote: (note: string) => void;
+  setNoting: (on: boolean) => void;
+  setTarget: (n: number) => void;
+  acceptAll: () => void;
+  dismissSuggestions: () => void;
+  setSuggestEmpty: (b: boolean) => void;
+
+  setView: (v: Partial<View>) => void;
+  resetView: () => void;
+  toggleFace: () => void;
+
+  startCompare: (members?: number[]) => void;
+  compareMove: (d: number) => void;
+  pickInCompare: () => void;
+  startNarrow: () => Promise<void>;
+  narrowChoose: (side: "a" | "b") => Promise<void>;
+  narrowUndo: () => Promise<void>;
+  stopNarrow: () => void;
+  /** Handles one key of the keyboard map; true when it was used. */
+  handleKey: (key: string, mods?: { ctrl?: boolean; shift?: boolean }) => boolean;
+}
+
+const initial = {
+  id: "",
+  doc: null as Doc | null,
+  dirty: false,
+  mode: "start" as Mode,
+  cursor: 0,
+  compareSet: [] as number[],
+  compareFocus: 0,
+  view: FIT,
+  zoomFace: false,
+  noting: false,
+  pair: null as Pair | null,
+  narrowAsked: 0,
+  narrowTotal: 0,
+  exportJobId: "",
+  suggestEmpty: false,
+};
+
+/** A window of up to MAX_COMPARE pictures around `i` taken from its burst (or the next picture when it is alone). */
+function defaultCompare(doc: Doc, i: number): number[] {
+  const burst = burstMembers(doc, i);
+  if (burst.length >= 2) {
+    const at = burst.indexOf(i);
+    const start = Math.max(0, Math.min(at - 1, burst.length - MAX_COMPARE));
+    return burst.slice(start, start + MAX_COMPARE);
+  }
+  const j = i + 1 < doc.items.length ? i + 1 : i - 1;
+  return j >= 0 && j !== i ? [Math.min(i, j), Math.max(i, j)] : [i];
+}
+
+export const usePicks = create<PicksState>((set, get) => {
+  /** Applies an edit to the open document. */
+  const edit = (next: Doc) => {
+    const { doc } = get();
+    if (!doc || next === doc) return;
+    set({ doc: next, dirty: true });
+  };
+  const withDoc = (f: (doc: Doc) => Doc) => {
+    const { doc } = get();
+    if (doc) edit(f(doc));
+  };
+
+  return {
+    ...initial,
+
+    openDoc: (id, doc) =>
+      set({ ...initial, id, doc, mode: "loupe", cursor: clampIndex(doc, doc.items.findIndex((it) => it.state === NONE) >= 0 ? doc.items.findIndex((it) => it.state === NONE) : 0) }),
+    closeSession: () => set({ ...initial }),
+    edit,
+    adoptAnalysis: (server) => {
+      const { doc } = get();
+      if (doc) set({ doc: mergeAnalysis(doc, server) });
+    },
+    adoptSuggestions: (server) => {
+      const { doc } = get();
+      if (!doc) return;
+      const next = applySuggestions(doc, server);
+      if (next === doc) set({ suggestEmpty: true });
+      else {
+        set({ suggestEmpty: false });
+        edit(next);
+      }
+    },
+    markSaved: () => set({ dirty: false }),
+    markDirty: () => set({ dirty: true }),
+    setExportJob: (id) => set({ exportJobId: id }),
+
+    setMode: (mode) => set({ mode, noting: false }),
+    setCursor: (i) => {
+      const { doc } = get();
+      if (doc) set({ cursor: clampIndex(doc, i), noting: false });
+    },
+    step: (d) => {
+      const { doc, cursor } = get();
+      if (doc) set({ cursor: clampIndex(doc, cursor + d), noting: false });
+    },
+    burst: (d) => {
+      const { doc, cursor } = get();
+      if (doc) set({ cursor: d > 0 ? nextBurst(doc, cursor) : prevBurst(doc, cursor), noting: false });
+    },
+    goSetup: (setupId) => {
+      const { doc } = get();
+      if (!doc) return;
+      const rows = setupId < 0 ? doc.items.map((_, i) => i) : (doc.setups.find((s) => s.id === setupId)?.items ?? []);
+      const first = rows.find((i) => doc.items[i]?.state === NONE) ?? rows[0];
+      set({ cursor: first ?? 0, mode: "loupe", noting: false });
+    },
+    markAt: (i, state) => withDoc((doc) => mark(doc, i, state)),
+    starsAt: (i, n) => withDoc((doc) => setStars(doc, i, n)),
+    noteAt: (i, note) => withDoc((doc) => setItemNote(doc, i, note)),
+    sessionNote: (note) => withDoc((doc) => setSessionNote(doc, note)),
+    setNoting: (noting) => set({ noting }),
+    setTarget: (n) => withDoc((doc) => (n >= 1 && n <= 500 && n !== doc.target ? { ...doc, target: Math.round(n) } : doc)),
+    acceptAll: () => withDoc(acceptAllSuggestions),
+    dismissSuggestions: () => withDoc(clearSuggestions),
+    setSuggestEmpty: (suggestEmpty) => set({ suggestEmpty }),
+
+    setView: (v) => set((s) => ({ view: clampView({ ...s.view, ...v }) })),
+    resetView: () => set({ view: FIT, zoomFace: false }),
+    toggleFace: () => set((s) => ({ zoomFace: !s.zoomFace })),
+
+    startCompare: (members) => {
+      const { doc, cursor } = get();
+      if (!doc || doc.items.length === 0) return;
+      const set0 = (members && members.length > 0 ? members : defaultCompare(doc, cursor)).slice(0, MAX_COMPARE);
+      const focus = Math.max(0, set0.indexOf(cursor));
+      set({ mode: "compare", compareSet: set0, compareFocus: focus, cursor: set0[focus] ?? cursor, noting: false });
+    },
+    compareMove: (d) =>
+      set((s) => {
+        const focus = Math.max(0, Math.min(s.compareSet.length - 1, s.compareFocus + d));
+        return { compareFocus: focus, cursor: s.compareSet[focus] ?? s.cursor };
+      }),
+    pickInCompare: () => {
+      const { compareSet, compareFocus } = get();
+      const winner = compareSet[compareFocus];
+      if (winner !== undefined) withDoc((doc) => compareChoose(doc, compareSet, winner));
+    },
+
+    startNarrow: async () => {
+      const { doc, id } = get();
+      if (!doc) return;
+      const pair = await engine().nextPair(id, doc);
+      if (!pair.ok) return;
+      set({ mode: "narrow", pair, narrowAsked: 0, narrowTotal: pickedCount(doc) - doc.target, noting: false, zoomFace: false, view: FIT });
+    },
+    narrowChoose: async (side) => {
+      const { doc, pair, id } = get();
+      if (!doc || !pair?.ok) return;
+      const next = await engine().choose(id, doc, pair.a, pair.b, side === "a" ? pair.a : pair.b);
+      if (get().doc !== doc) return; // the document changed while the engine answered
+      edit(next);
+      const after = get().doc as Doc;
+      const nextQ = await engine().nextPair(id, after);
+      if (nextQ.ok) set({ pair: nextQ, narrowAsked: get().narrowAsked + 1 });
+      else set({ mode: "loupe", pair: null, narrowAsked: get().narrowAsked + 1 });
+    },
+    narrowUndo: async () => {
+      const { doc, id } = get();
+      if (!doc || doc.rounds.length === 0) return;
+      const next = await engine().undo(id, doc);
+      if (get().doc !== doc) return;
+      edit(next);
+      const pair = await engine().nextPair(id, get().doc as Doc);
+      set({ mode: "narrow", pair: pair.ok ? pair : null, narrowAsked: Math.max(0, get().narrowAsked - 1) });
+    },
+    stopNarrow: () => set({ mode: "loupe", pair: null }),
+
+    handleKey: (key, mods = {}) => {
+      const s = get();
+      const doc = s.doc;
+      if (!doc || s.mode === "start") return false;
+      const k = key.length === 1 ? key.toLowerCase() : key;
+      if (mods.ctrl) {
+        if (k === "z" && s.mode === "narrow") {
+          void s.narrowUndo();
+          return true;
+        }
+        return false;
+      }
+
+      if (s.mode === "narrow") {
+        switch (k) {
+          case "ArrowLeft":
+            void s.narrowChoose("a");
+            return true;
+          case "ArrowRight":
+            void s.narrowChoose("b");
+            return true;
+          case "u":
+          case "Backspace":
+            void s.narrowUndo();
+            return true;
+          case "z":
+            s.toggleFace();
+            return true;
+          case "Escape":
+            s.stopNarrow();
+            return true;
+          default:
+            return false;
+        }
+      }
+
+      const compare = s.mode === "compare";
+      const target = compare ? (s.compareSet[s.compareFocus] ?? s.cursor) : s.cursor;
+      switch (k) {
+        case "ArrowLeft":
+          if (compare) s.compareMove(-1);
+          else s.step(-1);
+          return true;
+        case "ArrowRight":
+          if (compare) s.compareMove(1);
+          else s.step(1);
+          return true;
+        case "ArrowUp":
+          if (compare) return false;
+          s.burst(-1);
+          return true;
+        case "ArrowDown":
+          if (compare) return false;
+          s.burst(1);
+          return true;
+        case "p":
+          if (compare) s.pickInCompare();
+          else s.markAt(target, PICKED);
+          return true;
+        case "x":
+          s.markAt(target, REJECTED);
+          return true;
+        case "u":
+          s.markAt(target, NONE);
+          return true;
+        case "0":
+        case "1":
+        case "2":
+        case "3":
+        case "4":
+        case "5":
+          s.starsAt(target, Number(k));
+          return true;
+        case "c":
+          if (compare) s.setMode("loupe");
+          else s.startCompare();
+          return true;
+        case "n":
+          s.setNoting(true);
+          return true;
+        case "z":
+          s.toggleFace();
+          return true;
+        case "g":
+          s.setMode(s.mode === "grid" ? "loupe" : "grid");
+          return true;
+        case " ":
+          if (compare) return false;
+          s.markAt(s.cursor, PICKED);
+          s.burst(1);
+          return true;
+        case "Escape":
+          if (s.noting) s.setNoting(false);
+          else if (s.mode !== "loupe") s.setMode("loupe");
+          else return false;
+          return true;
+        default:
+          return false;
+      }
+    },
+  };
+});
+
+// ---- bridge (workspace) ----
+
+export interface PicksBridgeValues extends Record<string, unknown> {
+  id: string;
+  doc: Doc | null;
+  mode: Mode;
+  cursor: number;
+  compareSet: number[];
+  compareFocus: number;
+  view: View;
+  zoomFace: boolean;
+  noting: boolean;
+  pair: Pair | null;
+  narrowAsked: number;
+  narrowTotal: number;
+  suggestEmpty: boolean;
+}
+
+export function pickPicksValues(s: PicksState): PicksBridgeValues {
+  return {
+    id: s.id,
+    doc: s.doc,
+    mode: s.mode,
+    cursor: s.cursor,
+    compareSet: s.compareSet,
+    compareFocus: s.compareFocus,
+    view: s.view,
+    zoomFace: s.zoomFace,
+    noting: s.noting,
+    pair: s.pair,
+    narrowAsked: s.narrowAsked,
+    narrowTotal: s.narrowTotal,
+    suggestEmpty: s.suggestEmpty,
+  };
+}
+
+/** What a part window may do on the host. Panels that pick files or start jobs aren't poppable. */
+export const BRIDGED_ACTIONS = ["setCursor", "goSetup", "markAt", "noteAt", "sessionNote", "starsAt", "setMode", "setNoting"] as const;
