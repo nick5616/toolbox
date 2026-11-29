@@ -10,7 +10,7 @@ export interface PatternFieldProps {
   /** Sample values for the live example (defaults to a made-up sheet). */
   sample?: Partial<typeof SAMPLE>;
   "aria-label"?: string;
-  /** Pipeline steps: any {variable} is allowed. */
+  /** Pipeline steps: every {variable} is allowed. */
   lenient?: boolean;
 }
 

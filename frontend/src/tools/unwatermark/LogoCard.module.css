@@ -1,0 +1,72 @@
+.card {
+  position: absolute;
+  top: var(--space-3);
+  right: var(--space-3);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  width: 232px;
+  max-height: calc(100% - var(--space-6, 24px));
+  padding: var(--space-3);
+  overflow: auto;
+  background: var(--bg-raised);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--r-lg);
+}
+
+.head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.title {
+  font-size: var(--text-sm);
+  font-weight: 600;
+  color: var(--fg);
+}
+
+/* The checkerboard shows how see-through the logo is. */
+.checker {
+  display: grid;
+  place-items: center;
+  height: 88px;
+  background: repeating-conic-gradient(var(--bg-hover) 0% 25%, var(--bg-inset) 0% 50%) 50% / 12px 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-md);
+  overflow: hidden;
+}
+
+.logo {
+  max-width: 100%;
+  max-height: 100%;
+  object-fit: contain;
+}
+
+.none {
+  font-size: var(--text-sm);
+  color: var(--fg-subtle);
+}
+
+.line {
+  margin: 0;
+  font-size: var(--text-xs);
+  color: var(--fg-subtle);
+}
+
+.warn {
+  color: var(--warn);
+}
+
+.buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+}
+
+.save {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+}
