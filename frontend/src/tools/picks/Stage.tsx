@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import { Button, EmptyState, TextField } from "@/components";
+import { loadThumb } from "@/lib/thumbs";
 import { useElementSize } from "@/lib/useElementSize";
-import { MAX_NOTE, baseName, burstMembers, setupOf, pickedCount, roundsLeft, type Doc } from "./logic";
+import { MAX_NOTE, baseName, burstMembers, nextUndecided, setupOf, pickedCount, roundsLeft, type Doc } from "./logic";
 import { usePicks } from "./store";
 import { Thumb } from "./Thumb";
 import { ZoomPane } from "./ZoomPane";
@@ -42,10 +43,23 @@ export function NoteField({ index }: { index: number }) {
   );
 }
 
+/** Warms the loupe's quick picture of where P or X goes next, so moving on shows it at once. */
+function usePreloadNext(): void {
+  const nextPath = usePicks((s) => {
+    if (!s.doc) return "";
+    const j = nextUndecided(s.doc, s.cursor);
+    return s.doc.items[j >= 0 ? j : s.cursor + 1]?.path ?? "";
+  });
+  useEffect(() => {
+    if (nextPath) void loadThumb(nextPath, 1024).catch(() => undefined);
+  }, [nextPath]);
+}
+
 export function Loupe() {
   const item = usePicks((s) => s.doc?.items[s.cursor]);
   const cursor = usePicks((s) => s.cursor);
   const noting = usePicks((s) => s.noting);
+  usePreloadNext();
   if (!item) return <EmptyState icon="images" title="Nothing here" body="This session has no pictures." />;
   return (
     <div className={styles.stageBody} data-testid="loupe">

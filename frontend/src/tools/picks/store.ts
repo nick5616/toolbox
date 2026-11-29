@@ -22,6 +22,7 @@ import {
   mark,
   mergeAnalysis,
   nextBurst,
+  nextUndecided,
   pickedCount,
   prevBurst,
   setItemNote,
@@ -36,6 +37,17 @@ export { MODULE_ID } from "./logic";
 
 export type Mode = "start" | "loupe" | "grid" | "compare" | "narrow";
 export const MAX_COMPARE = 4;
+/** Decisions Ctrl+Z can take back. */
+export const MAX_UNDO = 200;
+
+/** One decision as Ctrl+Z restores it: the states it changed, and where the loupe was. */
+export interface MarkUndo {
+  changes: { i: number; path: string; state: Doc["items"][number]["state"] }[];
+  cursor: number;
+  mode: Mode;
+  compareSet: number[];
+  compareFocus: number;
+}
 
 export interface PicksState {
   /** The open session's project id ("" = none: the Start screen). */
@@ -64,6 +76,8 @@ export interface PicksState {
   exportJobId: string;
   /** Last `Suggest` found nothing new. */
   suggestEmpty: boolean;
+  /** Picks and rejects Ctrl+Z can take back (newest last). Host only. */
+  undoMarks: MarkUndo[];
 
   openDoc: (id: string, doc: Doc) => void;
   closeSession: () => void;
@@ -83,6 +97,13 @@ export interface PicksState {
   burst: (d: number) => void;
   goSetup: (setupId: number) => void;
   markAt: (i: number, state: Doc["items"][number]["state"]) => void;
+  /**
+   * Picks or rejects picture `i` and, with `advance`, moves to the next
+   * undecided picture (the loupe and the grid). Ctrl+Z takes it back.
+   */
+  decide: (i: number, state: Doc["items"][number]["state"], advance?: boolean) => void;
+  /** Takes back the last decision (its states and where the loupe was). */
+  undoMark: () => boolean;
   starsAt: (i: number, n: number) => void;
   noteAt: (i: number, note: string) => void;
   sessionNote: (note: string) => void;
@@ -123,6 +144,7 @@ const initial = {
   narrowTotal: 0,
   exportJobId: "",
   suggestEmpty: false,
+  undoMarks: [] as MarkUndo[],
 };
 
 /** A window of up to MAX_COMPARE pictures around `i` taken from its burst (or the next picture when it is alone). */
@@ -147,6 +169,31 @@ export const usePicks = create<PicksState>((set, get) => {
   const withDoc = (f: (doc: Doc) => Doc) => {
     const { doc } = get();
     if (doc) edit(f(doc));
+  };
+  /** Remembers the current states of `indexes` (and the view) for Ctrl+Z. */
+  const remember = (indexes: readonly number[]) => {
+    const s = get();
+    const doc = s.doc;
+    if (!doc) return;
+    const changes = indexes.flatMap((i) => {
+      const it = doc.items[i];
+      return it ? [{ i, path: it.path, state: it.state }] : [];
+    });
+    const entry: MarkUndo = { changes, cursor: s.cursor, mode: s.mode, compareSet: s.compareSet, compareFocus: s.compareFocus };
+    set({ undoMarks: [...s.undoMarks.slice(-(MAX_UNDO - 1)), entry] });
+  };
+  /** After a compare is settled: compare the next undecided burst, or show the next undecided picture. */
+  const afterCompare = (doc: Doc, members: readonly number[]) => {
+    const last = Math.max(...members);
+    const next = nextUndecided(doc, last);
+    if (next < 0) {
+      set({ mode: "loupe", cursor: members[0] ?? 0, noting: false });
+      return;
+    }
+    if (burstMembers(doc, next).length >= 2) {
+      set({ cursor: next });
+      get().startCompare();
+    } else set({ mode: "loupe", cursor: next, noting: false });
   };
 
   return {
@@ -195,6 +242,26 @@ export const usePicks = create<PicksState>((set, get) => {
       set({ cursor: first ?? 0, mode: "loupe", noting: false });
     },
     markAt: (i, state) => withDoc((doc) => mark(doc, i, state)),
+    decide: (i, state, advance = true) => {
+      const { doc } = get();
+      if (!doc || !doc.items[i]) return;
+      remember([i]);
+      edit(mark(doc, i, state));
+      const { mode } = get();
+      if (!advance || (mode !== "loupe" && mode !== "grid")) return;
+      const next = nextUndecided(get().doc as Doc, i);
+      if (next >= 0) set({ cursor: next, noting: false });
+    },
+    undoMark: () => {
+      const { doc, undoMarks } = get();
+      const last = undoMarks[undoMarks.length - 1];
+      if (!doc || !last) return false;
+      let next = doc;
+      for (const c of last.changes) if (next.items[c.i]?.path === c.path) next = mark(next, c.i, c.state);
+      set({ undoMarks: undoMarks.slice(0, -1), cursor: clampIndex(next, last.cursor), mode: last.mode, compareSet: last.compareSet, compareFocus: last.compareFocus, noting: false });
+      edit(next);
+      return true;
+    },
     starsAt: (i, n) => withDoc((doc) => setStars(doc, i, n)),
     noteAt: (i, note) => withDoc((doc) => setItemNote(doc, i, note)),
     sessionNote: (note) => withDoc((doc) => setSessionNote(doc, note)),
@@ -221,9 +288,13 @@ export const usePicks = create<PicksState>((set, get) => {
         return { compareFocus: focus, cursor: s.compareSet[focus] ?? s.cursor };
       }),
     pickInCompare: () => {
-      const { compareSet, compareFocus } = get();
+      const { compareSet, compareFocus, doc } = get();
       const winner = compareSet[compareFocus];
-      if (winner !== undefined) withDoc((doc) => compareChoose(doc, compareSet, winner));
+      if (winner === undefined || !doc) return;
+      const members = compareSet.slice();
+      remember(members);
+      edit(compareChoose(doc, members, winner));
+      afterCompare(get().doc as Doc, members);
     },
 
     startNarrow: async () => {
@@ -265,6 +336,7 @@ export const usePicks = create<PicksState>((set, get) => {
           void s.narrowUndo();
           return true;
         }
+        if (k === "z") return s.undoMark();
         return false;
       }
 
@@ -312,10 +384,10 @@ export const usePicks = create<PicksState>((set, get) => {
           return true;
         case "p":
           if (compare) s.pickInCompare();
-          else s.markAt(target, PICKED);
+          else s.decide(target, PICKED, !mods.shift);
           return true;
         case "x":
-          s.markAt(target, REJECTED);
+          s.decide(target, REJECTED, !compare && !mods.shift);
           return true;
         case "u":
           s.markAt(target, NONE);
@@ -343,7 +415,7 @@ export const usePicks = create<PicksState>((set, get) => {
           return true;
         case " ":
           if (compare) return false;
-          s.markAt(s.cursor, PICKED);
+          s.decide(s.cursor, PICKED, false);
           s.burst(1);
           return true;
         case "Escape":
@@ -395,4 +467,4 @@ export function pickPicksValues(s: PicksState): PicksBridgeValues {
 }
 
 /** What a part window may do on the host. Panels that pick files or start jobs aren't poppable. */
-export const BRIDGED_ACTIONS = ["setCursor", "goSetup", "markAt", "noteAt", "sessionNote", "starsAt", "setMode", "setNoting"] as const;
+export const BRIDGED_ACTIONS = ["setCursor", "goSetup", "markAt", "decide", "undoMark", "noteAt", "sessionNote", "starsAt", "setMode", "setNoting"] as const;

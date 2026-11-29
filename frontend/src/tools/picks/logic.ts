@@ -151,6 +151,33 @@ export function applySuggestions(local: Doc, server: Doc): Doc {
   return changed ? { ...local, items } : local;
 }
 
+// ---- the next picture to decide ----
+
+/** Not picked, rejected or "not this one" yet (a suggestion still waits for P). */
+export function isUndecided(it: Item | undefined): boolean {
+  return !!it && (it.state === NONE || it.state === SUGGESTED);
+}
+
+/** How many pictures still wait for a decision. */
+export function undecidedCount(doc: Doc): number {
+  let n = 0;
+  for (const it of doc.items) if (isUndecided(it)) n++;
+  return n;
+}
+
+/**
+ * The next undecided picture after `from` in shooting order, wrapping round to
+ * the start; -1 when every other picture is decided.
+ */
+export function nextUndecided(doc: Doc, from: number): number {
+  const n = doc.items.length;
+  for (let k = 1; k < n; k++) {
+    const j = (from + k) % n;
+    if (isUndecided(doc.items[j])) return j;
+  }
+  return -1;
+}
+
 // ---- walking: bursts and setups ----
 
 function burstKey(doc: Doc, i: number): string {

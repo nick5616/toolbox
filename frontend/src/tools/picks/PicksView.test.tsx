@@ -30,7 +30,7 @@ vi.mock("@/lib/api", async (orig) => {
 
 import { ClickInHost } from "@/components";
 import { flatDoc, makeDoc } from "./fixtures";
-import { PICKED } from "./logic";
+import { NONE, PICKED } from "./logic";
 import { SetsPanel, PicksListPanel } from "./panels";
 import PicksView from "./PicksView";
 import { usePicks } from "./store";
@@ -84,11 +84,10 @@ describe("PicksView", () => {
     mount();
     act(() => usePicks.getState().openDoc("p1", doc));
     fireEvent.keyDown(window, { key: "p" });
-    fireEvent.keyDown(window, { key: "ArrowRight" });
+    expect(usePicks.getState().cursor).toBe(1); // P moves on to the next picture
     fireEvent.keyDown(window, { key: "p" });
     expect(screen.getByTestId("counter").textContent).toBe("2 / 2 picked");
     expect(screen.queryByRole("button", { name: /Narrow to/ })).toBeNull();
-    fireEvent.keyDown(window, { key: "ArrowRight" });
     fireEvent.keyDown(window, { key: "p" });
     expect(screen.getByTestId("counter").textContent).toBe("3 / 2 picked");
     const narrow = screen.getByRole("button", { name: /Narrow to 2/ });
@@ -98,9 +97,11 @@ describe("PicksView", () => {
     act(() => usePicks.getState().stopNarrow());
     fireEvent.keyDown(window, { key: "n" });
     const field = await screen.findByLabelText("Note");
+    const before = usePicks.getState().cursor;
     await userEvent.type(field, "xp");
-    expect(usePicks.getState().doc?.items[usePicks.getState().cursor]?.note).toBe("xp");
-    expect(usePicks.getState().doc?.items[usePicks.getState().cursor]?.state).toBe(PICKED); // still the earlier pick
+    expect(usePicks.getState().cursor).toBe(before);
+    expect(usePicks.getState().doc?.items[before]?.note).toBe("xp");
+    expect(usePicks.getState().doc?.items[before]?.state).toBe(NONE); // X and P went into the note
   });
 
   it("renders only a bounded number of thumbnails for 1,300 pictures", async () => {

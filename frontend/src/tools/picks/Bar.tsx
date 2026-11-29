@@ -1,21 +1,27 @@
 import { Button, IconButton } from "@/components";
 import { OneLineBar } from "@/workspace";
 import { suggest } from "./actions";
-import { NONE, PICKED, REJECTED, counter, suggestedCount } from "./logic";
+import { NONE, PICKED, REJECTED, counter, suggestedCount, undecidedCount } from "./logic";
 import { usePicks } from "./store";
 import { Filmstrip } from "./Stage";
 import styles from "./Picks.module.css";
 
-const WIDTHS = { counter: 120, narrow: 150, suggest: 150, accept: 150, stars: 120, pick: 80, reject: 90, compare: 110, note: 90, grid: 40, unmark: 36, done: 110 };
+const WIDTHS = { counter: 200, narrow: 150, suggest: 150, accept: 150, stars: 120, pick: 80, reject: 90, compare: 110, note: 90, grid: 40, unmark: 36, done: 110 };
 
 /** "17 / 20 picked": always visible, coloured by where you are against the target. */
 export function Counter() {
   const doc = usePicks((s) => s.doc);
   if (!doc) return null;
   const c = counter(doc);
+  const left = undecidedCount(doc);
   return (
-    <span className={[styles.counter, c.action === "narrow" && styles.counterOver, c.action === "" && styles.counterDone].filter(Boolean).join(" ")} role="status" aria-label={c.label} data-testid="counter">
-      {c.label}
+    <span className={styles.counterWrap}>
+      <span className={[styles.counter, c.action === "narrow" && styles.counterOver, c.action === "" && styles.counterDone].filter(Boolean).join(" ")} role="status" aria-label={c.label} data-testid="counter">
+        {c.label}
+      </span>
+      <span className={styles.toDecide} data-testid="to-decide" data-tip="Pictures you haven't picked or rejected yet">
+        {left === 0 ? "all decided" : `${left.toLocaleString()} to go`}
+      </span>
     </span>
   );
 }
@@ -102,8 +108,8 @@ export function Bottom() {
       kbd="P"
       aria-pressed={pickedHere}
       aria-disabled={disabled || undefined}
-      data-tip={pickedHere ? "Picked: press U to unmark" : "Pick this picture"}
-      onClick={() => !disabled && (mode === "compare" ? s.pickInCompare() : s.markAt(target(), PICKED))}
+      data-tip={mode === "compare" ? "Pick this one; the others become \"not this one\" and the next burst comes up" : pickedHere ? "Picked. Pick again to move on, U to unmark" : "Pick and go to the next undecided picture (Shift+P picks and stays)"}
+      onClick={() => !disabled && (mode === "compare" ? s.pickInCompare() : s.decide(target(), PICKED))}
     >
       Pick
     </Button>,
@@ -115,8 +121,8 @@ export function Bottom() {
       kbd="X"
       aria-pressed={rejectedHere}
       aria-disabled={disabled || undefined}
-      data-tip={rejectedHere ? "Rejected: press U to unmark" : "Reject this picture"}
-      onClick={() => !disabled && s.markAt(target(), REJECTED)}
+      data-tip={mode === "compare" ? "Reject this one" : rejectedHere ? "Rejected. Reject again to move on, U to unmark" : "Reject and go to the next undecided picture (Shift+X rejects and stays)"}
+      onClick={() => !disabled && s.decide(target(), REJECTED, mode !== "compare")}
     >
       Reject
     </Button>,
@@ -124,7 +130,7 @@ export function Bottom() {
       key="unmark"
       size="sm"
       icon="rotate-ccw"
-      label="Unmark"
+      label="Unmark (Ctrl+Z takes back the last pick or reject)"
       kbd="U"
       disabled={disabled || cur?.state === NONE}
       onClick={() => s.markAt(target(), NONE)}
@@ -160,8 +166,10 @@ export function Bottom() {
               id: k,
               label: { narrow: "Narrow", suggest: "Suggest a start", accept: "Accept all", stars: "Stars", pick: "Pick", reject: "Reject", unmark: "Unmark", compare: "Compare", note: "Note", grid: "Grid" }[k] ?? k,
               onSelect: () => {
-                if (k === "pick") s.markAt(target(), PICKED);
-                else if (k === "reject") s.markAt(target(), REJECTED);
+                if (k === "pick") {
+                  if (usePicks.getState().mode === "compare") s.pickInCompare();
+                  else s.decide(target(), PICKED);
+                } else if (k === "reject") s.decide(target(), REJECTED, usePicks.getState().mode !== "compare");
                 else if (k === "unmark") s.markAt(target(), NONE);
                 else if (k === "compare") s.startCompare();
                 else if (k === "note") s.setNoting(true);

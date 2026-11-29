@@ -52,16 +52,47 @@ describe("keyboard map (loupe)", () => {
     expect(st().cursor).toBe(3);
   });
 
-  it("P picks, X rejects, U unmarks", () => {
+  it("P picks, X rejects (Shift keeps the loupe where it is), U unmarks", () => {
     open();
-    st().handleKey("p");
+    st().handleKey("P", { shift: true });
     expect(st().doc?.items[0]?.state).toBe(PICKED);
-    st().handleKey("x");
+    expect(st().cursor).toBe(0);
+    st().handleKey("X", { shift: true });
     expect(st().doc?.items[0]?.state).toBe(REJECTED);
     st().handleKey("u");
     expect(st().doc?.items[0]?.state).toBe(NONE);
-    st().handleKey("P"); // shift-p is still pick
+    expect(st().cursor).toBe(0);
+  });
+
+  it("P and X move on to the next undecided picture, skipping decided ones and wrapping round", () => {
+    open(flatDoc(5));
+    st().markAt(1, REJECTED);
+    st().markAt(2, PICKED);
+    st().handleKey("p");
     expect(st().doc?.items[0]?.state).toBe(PICKED);
+    expect(st().cursor).toBe(3);
+    st().handleKey("x");
+    expect(st().doc?.items[3]?.state).toBe(REJECTED);
+    expect(st().cursor).toBe(4);
+    st().markAt(0, NONE);
+    st().handleKey("p"); // the last undecided one is back at the start
+    expect(st().cursor).toBe(0);
+    st().handleKey("p"); // nothing left: stays
+    expect(st().cursor).toBe(0);
+  });
+
+  it("Ctrl+Z takes back the last pick or reject and goes back to that picture", () => {
+    open(flatDoc(4));
+    st().handleKey("p");
+    st().handleKey("x");
+    expect(st().cursor).toBe(2);
+    expect(st().handleKey("z", { ctrl: true })).toBe(true);
+    expect(st().doc?.items[1]?.state).toBe(NONE);
+    expect(st().cursor).toBe(1);
+    st().handleKey("z", { ctrl: true });
+    expect(st().doc?.items[0]?.state).toBe(NONE);
+    expect(st().cursor).toBe(0);
+    expect(st().handleKey("z", { ctrl: true })).toBe(false);
   });
 
   it("1-5 set stars and 0 clears", () => {
@@ -125,9 +156,24 @@ describe("compare", () => {
     st().handleKey("ArrowLeft");
     st().handleKey("p");
     expect(st().doc?.items.slice(0, 3).map((i) => i.state)).toEqual([NOT_THIS, PICKED, REJECTED]);
+    // The next burst comes up to compare.
+    expect(st().mode).toBe("compare");
+    expect(st().compareSet).toEqual([3, 4, 5]);
+    // Ctrl+Z brings the first compare back as it was.
+    st().handleKey("z", { ctrl: true });
+    expect(st().compareSet).toEqual([0, 1, 2]);
+    expect(st().doc?.items.slice(0, 3).map((i) => i.state)).toEqual([NONE, NONE, REJECTED]);
     st().handleKey("ArrowLeft");
+    st().handleKey("x");
     st().handleKey("u");
     expect(st().doc?.items[0]?.state).toBe(NONE);
+  });
+
+  it("settling the last burst goes back to the loupe on the next undecided picture", () => {
+    open(makeDoc({ setups: 1, bursts: 1, per: 3 }));
+    st().handleKey("c");
+    st().handleKey("p");
+    expect(st().mode).toBe("loupe");
   });
 
   it("a lone picture compares with its neighbour", () => {
@@ -212,7 +258,6 @@ describe("saving", () => {
     const stop = startAutosave();
     st().handleKey("p");
     await vi.advanceTimersByTimeAsync(SAVE_DEBOUNCE_MS - 100);
-    st().handleKey("ArrowRight");
     st().handleKey("p");
     await vi.advanceTimersByTimeAsync(SAVE_DEBOUNCE_MS - 100);
     expect(api.Save).not.toHaveBeenCalled();

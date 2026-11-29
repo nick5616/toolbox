@@ -73,7 +73,7 @@ export function PicksListPanel() {
   return (
     <div className={styles.panel} data-testid="picks-panel">
       <div className={styles.sectionTitle}>{c.label}</div>
-      {picks.length === 0 && <div className={styles.hint}>Nothing picked yet. Press P on a picture, or Space to pick and move on.</div>}
+      {picks.length === 0 && <div className={styles.hint}>Nothing picked yet. P picks and X rejects, then the next undecided picture comes up; Ctrl+Z takes one back.</div>}
       {picks.map((x) => row(x.it, x.i))}
       {suggested.length > 0 && (
         <>
