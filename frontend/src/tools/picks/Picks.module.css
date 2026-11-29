@@ -45,6 +45,14 @@
   flex: 1;
   min-width: 0;
   min-height: 0;
+  height: 100%;
+}
+
+/* The preview frame (and whatever wraps the stage body) takes the stage's
+   remaining height, so a tall picture fits instead of running under the bars. */
+.stage > :not(.grouping) {
+  flex: 1 1 0;
+  min-height: 0;
 }
 
 /* ---- zoom pane and loupe ---- */
