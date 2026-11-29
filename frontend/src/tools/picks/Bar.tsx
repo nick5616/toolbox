@@ -1,0 +1,181 @@
+import { Button, IconButton } from "@/components";
+import { OneLineBar } from "@/workspace";
+import { suggest } from "./actions";
+import { NONE, PICKED, REJECTED, counter, suggestedCount } from "./logic";
+import { usePicks } from "./store";
+import { Filmstrip } from "./Stage";
+import styles from "./Picks.module.css";
+
+const WIDTHS = { counter: 120, narrow: 150, suggest: 150, accept: 150, stars: 120, pick: 80, reject: 90, compare: 110, note: 90, grid: 40, unmark: 36, done: 110 };
+
+/** "17 / 20 picked": always visible, coloured by where you are against the target. */
+export function Counter() {
+  const doc = usePicks((s) => s.doc);
+  if (!doc) return null;
+  const c = counter(doc);
+  return (
+    <span className={[styles.counter, c.action === "narrow" && styles.counterOver, c.action === "" && styles.counterDone].filter(Boolean).join(" ")} role="status" aria-label={c.label} data-testid="counter">
+      {c.label}
+    </span>
+  );
+}
+
+function Stars() {
+  const stars = usePicks((s) => s.doc?.items[s.mode === "compare" ? (s.compareSet[s.compareFocus] ?? s.cursor) : s.cursor]?.stars ?? 0);
+  return (
+    <span className={styles.starRow} role="group" aria-label="Stars">
+      {[1, 2, 3, 4, 5].map((n) => (
+        <button
+          key={n}
+          type="button"
+          className={styles.starBtn}
+          data-on={n <= stars ? "" : undefined}
+          aria-label={`${n} ${n === 1 ? "star" : "stars"}`}
+          aria-pressed={n === stars}
+          data-tip={n === stars ? `${n} ${n === 1 ? "star" : "stars"}: click again to clear` : `${n} ${n === 1 ? "star" : "stars"}`}
+          data-tip-kbd={String(n)}
+          onClick={() => {
+            const s = usePicks.getState();
+            s.starsAt(s.mode === "compare" ? (s.compareSet[s.compareFocus] ?? s.cursor) : s.cursor, n === stars ? 0 : n);
+          }}
+        >
+          {n <= stars ? "★" : "☆"}
+        </button>
+      ))}
+    </span>
+  );
+}
+
+/** Counter, stars, Pick / Reject, Compare, Note: one line that never wraps, then the filmstrip of the burst. */
+export function Bottom() {
+  const doc = usePicks((s) => s.doc);
+  const mode = usePicks((s) => s.mode);
+  const suggestEmpty = usePicks((s) => s.suggestEmpty);
+  const ready = usePicks((s) => (s.doc?.analyzed ?? 0) > 0);
+  if (!doc) return null;
+  const c = counter(doc);
+  const sug = suggestedCount(doc);
+  const s = usePicks.getState();
+  const target = () => {
+    const st = usePicks.getState();
+    return st.mode === "compare" ? (st.compareSet[st.compareFocus] ?? st.cursor) : st.cursor;
+  };
+  const cur = mode === "narrow" ? undefined : doc.items[target()];
+  const pickedHere = cur?.state === PICKED;
+  const rejectedHere = cur?.state === REJECTED;
+  const noteSet = !!cur?.note;
+  const disabled = mode === "narrow" || mode === "start";
+
+  const items = [
+    <Counter key="counter" />,
+    c.action === "narrow" ? (
+      <Button key="narrow" size="sm" variant="secondary" icon="arrow-left-right" data-tip={`Answer "Which one?" until exactly ${c.target} are left`} onClick={() => void s.startNarrow()}>
+        Narrow to {c.target}
+      </Button>
+    ) : c.action === "suggest" && sug === 0 ? (
+      <Button
+        key="suggest"
+        size="sm"
+        variant="secondary"
+        icon="sparkles"
+        data-tip={ready ? (suggestEmpty ? "Nothing new to suggest" : "Propose one sharp, well exposed picture per group, spread across setups") : "Waiting for the pictures to be grouped"}
+        aria-disabled={!ready || undefined}
+        onClick={() => ready && void suggest()}
+      >
+        Suggest a start
+      </Button>
+    ) : sug > 0 ? (
+      <Button key="accept" size="sm" variant="secondary" icon="check-check" data-tip="Turn every suggestion into a pick (or press P on one picture to accept just that one)" onClick={() => s.acceptAll()}>
+        Accept all {sug}
+      </Button>
+    ) : (
+      <span key="done" className={styles.hint}>
+        Right on target
+      </span>
+    ),
+    <Stars key="stars" />,
+    <Button
+      key="pick"
+      size="sm"
+      variant={pickedHere ? "primary" : "secondary"}
+      icon="check"
+      kbd="P"
+      aria-pressed={pickedHere}
+      aria-disabled={disabled || undefined}
+      data-tip={pickedHere ? "Picked: press U to unmark" : "Pick this picture"}
+      onClick={() => !disabled && (mode === "compare" ? s.pickInCompare() : s.markAt(target(), PICKED))}
+    >
+      Pick
+    </Button>,
+    <Button
+      key="reject"
+      size="sm"
+      variant={rejectedHere ? "danger" : "secondary"}
+      icon="x"
+      kbd="X"
+      aria-pressed={rejectedHere}
+      aria-disabled={disabled || undefined}
+      data-tip={rejectedHere ? "Rejected: press U to unmark" : "Reject this picture"}
+      onClick={() => !disabled && s.markAt(target(), REJECTED)}
+    >
+      Reject
+    </Button>,
+    <IconButton
+      key="unmark"
+      size="sm"
+      icon="rotate-ccw"
+      label="Unmark"
+      kbd="U"
+      disabled={disabled || cur?.state === NONE}
+      onClick={() => s.markAt(target(), NONE)}
+    />,
+    <Button
+      key="compare"
+      size="sm"
+      variant="secondary"
+      icon="columns-2"
+      kbd="C"
+      aria-pressed={mode === "compare"}
+      aria-disabled={disabled || undefined}
+      data-tip={mode === "compare" ? "Back to one picture" : "Compare this burst side by side"}
+      onClick={() => !disabled && (mode === "compare" ? s.setMode("loupe") : s.startCompare())}
+    >
+      Compare
+    </Button>,
+    <Button key="note" size="sm" variant="secondary" icon="pencil" kbd="N" aria-disabled={disabled || undefined} data-tip={noteSet ? "Edit this picture's note" : "Add a note for the photographer"} onClick={() => !disabled && s.setNoting(true)}>
+      {noteSet ? "Note ✓" : "Note"}
+    </Button>,
+    <IconButton key="grid" size="sm" icon="grid-3x3" label={mode === "grid" ? "Back to the loupe" : "Grid of this setup"} kbd="G" pressed={mode === "grid"} onClick={() => s.setMode(mode === "grid" ? "loupe" : "grid")} />,
+  ];
+
+  return (
+    <div className={styles.bottom}>
+      {mode !== "narrow" && mode !== "grid" && <Filmstrip />}
+      <div className={styles.barRow}>
+        <OneLineBar
+          widths={WIDTHS}
+          aria-label="Picks"
+          overflow={(keys) =>
+            keys.map((k) => ({
+              id: k,
+              label: { narrow: "Narrow", suggest: "Suggest a start", accept: "Accept all", stars: "Stars", pick: "Pick", reject: "Reject", unmark: "Unmark", compare: "Compare", note: "Note", grid: "Grid" }[k] ?? k,
+              onSelect: () => {
+                if (k === "pick") s.markAt(target(), PICKED);
+                else if (k === "reject") s.markAt(target(), REJECTED);
+                else if (k === "unmark") s.markAt(target(), NONE);
+                else if (k === "compare") s.startCompare();
+                else if (k === "note") s.setNoting(true);
+                else if (k === "grid") s.setMode("grid");
+                else if (k === "narrow") void s.startNarrow();
+                else if (k === "suggest") void suggest();
+                else if (k === "accept") s.acceptAll();
+              },
+            }))
+          }
+        >
+          {items}
+        </OneLineBar>
+      </div>
+    </div>
+  );
+}
