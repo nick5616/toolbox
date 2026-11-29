@@ -38,17 +38,20 @@ import (
 	"toolbox/modules/organize"
 	"toolbox/modules/paint"
 	"toolbox/modules/pdf"
+	"toolbox/modules/picks"
 	"toolbox/modules/pipelines"
 	"toolbox/modules/placeholders"
 	"toolbox/modules/posts"
 	"toolbox/modules/redact"
 	"toolbox/modules/scenes"
+	"toolbox/modules/sheetsplit"
 	"toolbox/modules/silence"
 	"toolbox/modules/stems"
 	"toolbox/modules/subtitles"
 	"toolbox/modules/transcribe"
 	"toolbox/modules/trimmer"
 	"toolbox/modules/tts"
+	"toolbox/modules/unwatermark"
 	"toolbox/modules/upscale"
 	"toolbox/modules/vault"
 	"toolbox/modules/videoeditor"
@@ -82,6 +85,9 @@ func TestEveryToolIsAPipelineStep(t *testing.T) {
 		func() error { return scenes.Register(reg) },
 		func() error { return gif.Register(reg) },
 		func() error { return organize.Register(reg, organize.New(nil)) },
+		func() error { return sheetsplit.Register(reg, sheetsplit.New(sheetsplit.Deps{})) },
+		func() error { return unwatermark.Register(reg, unwatermark.New(unwatermark.Deps{Dir: t.TempDir()})) },
+		func() error { return picks.Register(reg, picks.New(picks.Deps{})) },
 		func() error {
 			rt, err := lan.New(lan.Config{Dir: t.TempDir()})
 			if err != nil {

@@ -479,6 +479,16 @@ A tool may have **its own design language** when its spec says so. **Paint+ is t
   - **Media:** from `demoAssets/` (git-ignored), mapped in `demo/roles.json`.
   - **Output:** footage goes to `workspaces/demo/Library/Demo Footage/`.
 
+## Proofs to picks (Phase 23)
+
+- **Three built-in tools:** Contact Sheet Splitter (`sheet-split`, `modules/sheetsplit`), Watermark Remover (`unwatermark`, `modules/unwatermark`, hidden quiet companion `unwatermark-estimate`), Picks (`picks`, `modules/picks`, hidden quiet companion `picks-analyze`; sessions are projectdocs kind `picks`, migration 0012).
+- **Private material:** the user's own contact sheet is never copied into the repo, a fixture, a test, a committed screenshot or the demo. Tests use `core/contactsheet/fixture` (synthetic sheets generated at test time: embedded JPEG per cell, captions as text, drawn column by column, a see-through logo layer). `go run ./core/contactsheet/fixture/gen <dir>` writes them for UI QA (into `.dev/`, never the repo).
+- **`sheet.json`** (`core/contactsheet`) sits next to split pictures; `contactsheet.Lookup`/`CameraName` give any tool the cell and camera name (`DSC09967.ARW`) of a split picture.
+- **PDF pictures** come from `pdfium.PageImages` (raw embedded streams; a `DCTDecode`-only stream is written unchanged) and captions from `pdfium.PageWords` (top-left origin, points). A small image drawn inside a bigger one, or a repeated alpha image, is a **layer** (a watermark in the PDF), never a picture.
+- **Watermark Remover** copies metadata unchanged, including copyright/creator fields; it removes only the visible mark. Un-blend is pure Go; only solid parts go to the engine's `eraser.inpaint` (through `Deps.Inpaint`). Saved logos live in `<support>/watermarks/<id>/`.
+- **Engine hooks** (OCR, inpaint, image vectors, faces) are functions in each module's `Deps`, built in `wiring_proofs.go`; the modules never import each other or other modules.
+- **Picks never edits pictures.** `PicksService.Save` merges: analysis fields from a newer analysis win over the UI's copy.
+
 ## Polish rules (every screen)
 
 Full list in docs/specs/phase-12.md §13.1. In short:

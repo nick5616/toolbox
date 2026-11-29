@@ -20,6 +20,9 @@ import "./open";
 import "./search";
 import "./captions";
 import "./grade";
+import "./proofsSplit";
+import "./proofsUnwatermark";
+import "./proofsPicks";
 import { registerSteps as registerTts } from "./registry";
 import { ttsSteps } from "./tts";
 

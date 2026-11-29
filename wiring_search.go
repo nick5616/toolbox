@@ -72,7 +72,7 @@ func newSearchIndex(db *store.DB, jobs *core.Jobs, engine sidecar.Caller, emitte
 		},
 		Projects: func(ctx context.Context) ([]mi.Project, error) {
 			var out []mi.Project
-			for _, kind := range []core.ProjectKind{core.ProjectPost, core.ProjectComposition, core.ProjectVideo, core.ProjectEdit, core.ProjectPaint} {
+			for _, kind := range []core.ProjectKind{core.ProjectPost, core.ProjectComposition, core.ProjectVideo, core.ProjectEdit, core.ProjectPaint, core.ProjectPicks} {
 				list, err := db.ListProjects(ctx, kind)
 				if err != nil {
 					return nil, err

@@ -26,10 +26,15 @@ import {
   OrganizeDupMode,
   OrganizeGroupBy,
   PdfAction,
+  PicksStepMode,
   RedactSensitivity,
   RedactStyle,
   SceneKeep,
   SceneOutput,
+  SheetCaptionPlace,
+  SheetNameMode,
+  SheetOutFormat,
+  SheetSplitMode,
   StemsFormat,
   StemsPreset,
   SubtitleStyle,
@@ -42,6 +47,7 @@ import {
   TtsSplit,
   UpscaleDevice,
   UpscaleFormat,
+  UnwatermarkMethod,
   UpscaleModel,
   VisualizerMode,
 } from "@/lib/api";
@@ -656,6 +662,72 @@ const BASE: Readonly<Record<string, ParamOverrides>> = {
     "/watermark/opacity": { label: "Watermark opacity", min: 0.05, max: 1, tip: "1 is solid" },
     "/watermark/size": { label: "Watermark size (%)", min: 2, max: 60, tip: "Percent of the picture" },
     "/name": { label: "File name" },
+  },
+
+  // ── proofsSplit.tsx (Phase 23) ──
+  "sheet-split": {
+    "/mode": {
+      label: "Find pictures",
+      type: "choice",
+      choices: ch(
+        [SheetSplitMode.ModeAuto, "Auto"],
+        [SheetSplitMode.ModePDFPictures, "PDF pictures"],
+        [SheetSplitMode.ModeFind, "Find on page"],
+        [SheetSplitMode.ModeGrid, "Grid"],
+      ),
+      primary: true,
+    },
+    "/name": { label: "Names", type: "choice", choices: ch([SheetNameMode.NameCaptions, "From captions"], [SheetNameMode.NamePattern, "Pattern"]), primary: true },
+    "/pattern": { label: "Name pattern", tip: "{sheet} {page} {row} {col} {n} {caption}" },
+    "/format": {
+      label: "Format",
+      type: "choice",
+      choices: ch([SheetOutFormat.FormatKeep, "Keep as embedded"], [SheetOutFormat.FormatJPEG, "JPEG"], [SheetOutFormat.FormatPNG, "PNG"]),
+    },
+    "/sensitivity": { label: "Find sensitivity", min: 0, max: 1 },
+    "/trim": { label: "Trim borders (px)", min: 0, max: 50 },
+    "/dpi": { label: "Render DPI", min: 72, max: 600 },
+    "/includeLayers": { label: "Include layers drawn over pictures" },
+    "/minSide": { label: "Skip pictures smaller than (px)", min: 0, max: 2000 },
+    "/captions": { label: "Read captions" },
+    "/grid/rows": { label: "Grid rows", min: 1, max: 40 },
+    "/grid/cols": { label: "Grid columns", min: 1, max: 40 },
+    "/grid/top": { label: "Top margin (%)", min: 0, max: 45 },
+    "/grid/right": { label: "Right margin (%)", min: 0, max: 45 },
+    "/grid/bottom": { label: "Bottom margin (%)", min: 0, max: 45 },
+    "/grid/left": { label: "Left margin (%)", min: 0, max: 45 },
+    "/grid/gapX": { label: "Gap between columns (%)", min: 0, max: 30 },
+    "/grid/gapY": { label: "Gap between rows (%)", min: 0, max: 30 },
+    "/grid/caption": {
+      label: "Captions sit",
+      type: "choice",
+      choices: ch([SheetCaptionPlace.CaptionBelow, "Below"], [SheetCaptionPlace.CaptionAbove, "Above"], [SheetCaptionPlace.CaptionNone, "None"]),
+    },
+    "/grid/captionSize": { label: "Caption band (%)", min: 0, max: 40 },
+    "/grid/exact": { label: "Exact grid (no edge fitting)" },
+  },
+
+  // ── proofsUnwatermark.tsx (Phase 23) ──
+  unwatermark: {
+    "/watermark": { label: "Logo", tip: "A saved logo, or learn it from these pictures", primary: true },
+    "/method": {
+      label: "Method",
+      type: "choice",
+      choices: ch([UnwatermarkMethod.MethodAuto, "Auto"], [UnwatermarkMethod.MethodUnblend, "Un-blend only"], [UnwatermarkMethod.MethodFill, "Fill"]),
+      primary: true,
+    },
+    "/strength": { label: "Strength", min: 0.8, max: 1.2 },
+    "/cleanEdges": { label: "Clean edges" },
+    "/needsLook": { label: "Needs a look below", min: 0, max: 1, tip: "Clean score under which a picture is listed for a check" },
+  },
+
+  // ── proofsPicks.tsx (Phase 23) ──
+  picks: {
+    "/mode": { label: "Choose", type: "choice", choices: ch([PicksStepMode.StepAsk, "I'll pick"], [PicksStepMode.StepSuggest, "Suggest"]), primary: true },
+    "/target": { label: "How many", min: 1, max: 500, primary: true },
+    "/name": { label: "Session name" },
+    "/sheet": { label: "Picks sheet PDF" },
+    "/copies": { label: "Copy the picked pictures" },
   },
 
   // ── organize.tsx ──

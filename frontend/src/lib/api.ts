@@ -580,3 +580,44 @@ export type {
   Suggestion as GradeSuggestion,
   VibeRequest as GradeVibeRequest,
 } from "@bindings/modules/grade/models";
+
+// ── Phase 23: Proofs to picks ──
+export { CaptionSource as SheetCaptionSource, SplitMode as SheetSplitMode } from "@bindings/core/contactsheet/models";
+export type { Rect as SheetRect } from "@bindings/core/contactsheet/models";
+export * as SheetSplitService from "@bindings/modules/sheetsplit/service";
+export { CaptionPlace as SheetCaptionPlace, NameMode as SheetNameMode, OutFormat as SheetOutFormat } from "@bindings/modules/sheetsplit/models";
+export type {
+  CellEdit as SheetCellEdit,
+  Grid as SheetGrid,
+  Options as SheetSplitOptions,
+  PagePlan as SheetPagePlan,
+  PlanCell as SheetPlanCell,
+  Result as SheetSplitResult,
+  SheetPlan,
+  StepOptions as SheetSplitStepOptions,
+} from "@bindings/modules/sheetsplit/models";
+export * as UnwatermarkService from "@bindings/modules/unwatermark/service";
+export { Anchor as WatermarkAnchor, Method as UnwatermarkMethod, ScaleRule as WatermarkScaleRule } from "@bindings/modules/unwatermark/models";
+export type {
+  EstimateOptions as UnwatermarkEstimateOptions,
+  EstimateResult as UnwatermarkEstimateResult,
+  FileResult as UnwatermarkFileResult,
+  Options as UnwatermarkOptions,
+  PreviewResult as UnwatermarkPreviewResult,
+  Result as UnwatermarkResult,
+  StepOptions as UnwatermarkStepOptions,
+  Watermark,
+  WatermarkRef,
+} from "@bindings/modules/unwatermark/models";
+export * as PicksService from "@bindings/modules/picks/service";
+export { PickState, StepMode as PicksStepMode } from "@bindings/modules/picks/models";
+export type {
+  Doc as PicksDoc,
+  ExportOptions as PicksExportOptions,
+  ExportResult as PicksExportResult,
+  Group as PicksGroup,
+  Item as PicksItem,
+  PipelineLink as PicksPipelineLink,
+  Round as PicksRound,
+  StepOptions as PicksStepOptions,
+} from "@bindings/modules/picks/models";

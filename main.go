@@ -70,17 +70,20 @@ import (
 	"toolbox/modules/organize"
 	"toolbox/modules/paint"
 	"toolbox/modules/pdf"
+	"toolbox/modules/picks"
 	"toolbox/modules/pipelines"
 	"toolbox/modules/placeholders"
 	"toolbox/modules/posts"
 	"toolbox/modules/redact"
 	"toolbox/modules/scenes"
+	"toolbox/modules/sheetsplit"
 	"toolbox/modules/silence"
 	"toolbox/modules/stems"
 	"toolbox/modules/subtitles"
 	"toolbox/modules/transcribe"
 	"toolbox/modules/trimmer"
 	"toolbox/modules/tts"
+	"toolbox/modules/unwatermark"
 	"toolbox/modules/upscale"
 	"toolbox/modules/vault"
 	"toolbox/modules/videoeditor"
@@ -440,6 +443,12 @@ func run() error {
 	}
 	// --- end Part B ---
 
+	// --- Phase 23: Proofs to picks (architect) ---
+	proofs := newProofsModules(proofsConfig{DB: db, Paths: paths, ProjectsDir: projectsDir, PDF: pdfRenderer, Resolve: depSvc.Resolve})
+	if err := proofs.register(reg); err != nil {
+		return err
+	}
+
 	// --- Phase 9: Edit Studio (architect) ---
 	editMod := editstudio.New(editstudio.Config{
 		Store: db, ProjectsDir: projectsDir, CacheDir: filepath.Join(paths.CacheDir, "editstudio"),
@@ -671,6 +680,9 @@ func run() error {
 			application.NewServiceWithOptions(focusSvc, opts),
 			application.NewServiceWithOptions(tts.NewService(jobs, ttsMod), opts),
 			application.NewServiceWithOptions(imagebatch.NewService(jobs, depSvc.Resolve, paths.TmpDir), opts),
+			application.NewServiceWithOptions(sheetsplit.NewService(jobs, proofs.split), opts),
+			application.NewServiceWithOptions(unwatermark.NewService(jobs, proofs.unwm), opts),
+			application.NewServiceWithOptions(picks.NewService(jobs, proofs.picks), opts),
 			application.NewServiceWithOptions(subtitles.NewService(jobs, subtitlesMod), opts),
 			application.NewServiceWithOptions(audiocleanup.NewService(jobs, cleanupMod), opts),
 			application.NewServiceWithOptions(lyricvideo.NewService(jobs), opts),

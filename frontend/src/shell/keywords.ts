@@ -42,6 +42,9 @@ export const TOOL_KEYWORDS: Record<string, string[]> = {
   "video-editor": ["edit", "timeline", "slides", "sequence"],
   "lan-share": ["send", "share", "transfer", "airdrop", "localsend", "phone", "wifi", "receive", "nearby", "files"],
   "edit-studio": ["beat", "music video", "edit", "timeline", "cut to the beat", "montage"],
+  "sheet-split": ["contact sheet", "proof sheet", "proofs", "grid", "split", "extract", "crop", "thumbnails", "photographer"],
+  unwatermark: ["watermark", "logo", "remove", "proofs", "stamp", "clean", "inpaint"],
+  picks: ["choose", "select", "favourites", "favorites", "shortlist", "cull", "proofs", "photographer", "edits", "rate"],
 };
 
 /** Words for one tool (frontend map plus any the descriptor carries). */

@@ -14,6 +14,7 @@ const (
 	ProjectVideo       ProjectKind = "video"
 	ProjectEdit        ProjectKind = "edit"  // Edit Studio (Phase 9)
 	ProjectPaint       ProjectKind = "paint" // Paint+ (Phase 19)
+	ProjectPicks       ProjectKind = "picks" // Picks (Phase 23)
 )
 
 // MaxProjectBytes caps a project document's JSON.

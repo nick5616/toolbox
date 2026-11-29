@@ -1776,6 +1776,11 @@ export enum ProjectKind {
      * Paint+ (Phase 19)
      */
     ProjectPaint = "paint",
+
+    /**
+     * Picks (Phase 23)
+     */
+    ProjectPicks = "picks",
 };
 
 export interface RunBrief {
