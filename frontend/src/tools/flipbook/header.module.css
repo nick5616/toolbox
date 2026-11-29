@@ -1,0 +1,31 @@
+/* The header row lives in the shell's top bar (shell tokens) or Studio mode's strip. */
+.name {
+  flex: 0 1 220px;
+  min-width: 80px;
+  height: 28px;
+  padding: 0 8px;
+  font: inherit;
+  font-weight: 600;
+  color: var(--fg);
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: var(--r-sm);
+}
+.name:hover {
+  border-color: var(--line);
+}
+.name:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  background: var(--bg-raised);
+}
+
+.status {
+  font-size: var(--text-sm);
+  color: var(--fg-muted);
+  white-space: nowrap;
+}
+.bad {
+  font-size: var(--text-sm);
+  color: var(--danger);
+  white-space: nowrap;
+}

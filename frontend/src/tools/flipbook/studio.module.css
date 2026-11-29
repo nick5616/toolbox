@@ -1,0 +1,159 @@
+/* The studio's layouts (SPEC §3.2). Tokens only. */
+.root {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  color: var(--fb-ink);
+  background: var(--fb-desk);
+  background-image: var(--fb-grain);
+  font-size: var(--fb-text-m);
+}
+
+.srOnly {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.banner {
+  display: flex;
+  align-items: center;
+  gap: var(--fb-gap-l);
+  padding: 6px var(--fb-gap-l);
+  color: var(--fb-warn);
+  background: var(--fb-panel);
+  border-bottom: 1px solid var(--fb-line);
+}
+
+/* ---- the work area: stage | hinge | desk ---- */
+.work {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  gap: var(--fb-gap);
+  padding: var(--fb-gap);
+}
+
+.work[data-layout="side"] {
+  flex-direction: row;
+}
+.work[data-layout="side"][data-swapped] {
+  flex-direction: row-reverse;
+}
+.work[data-layout="side"] .stage {
+  flex: 0 0 40%;
+  max-width: 40%;
+}
+.work[data-layout="stacked"] {
+  flex-direction: column;
+}
+.work[data-layout="stacked"][data-swapped] {
+  flex-direction: column-reverse;
+}
+.work[data-layout="stacked"] .stage {
+  flex: 0 0 38%;
+}
+.work[data-layout="desk"] {
+  flex-direction: column;
+}
+
+.stage {
+  position: relative;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+}
+.stage > * {
+  flex: 1;
+}
+
+.desk {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--fb-gap);
+}
+
+.deskRow {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  gap: var(--fb-gap);
+  align-items: stretch;
+}
+
+/* hold V in Desk-only to peek at the Stage */
+.peek {
+  position: absolute;
+  inset: var(--fb-gap);
+  z-index: 15;
+  display: flex;
+  background: var(--fb-desk);
+  border-radius: var(--fb-radius-l);
+}
+.peek > * {
+  flex: 1;
+}
+
+/* ---- the Sound drawer above the reel ---- */
+.drawer {
+  flex: none;
+  max-height: 40%;
+  overflow: auto;
+  background: var(--fb-panel);
+  border-top: 1px solid var(--fb-line);
+}
+.drawerOverlay {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 12;
+  max-height: 60%;
+  box-shadow: var(--fb-shadow);
+}
+
+/* ---- Studio mode: the header lives in a hover strip ---- */
+.strip {
+  position: absolute;
+  z-index: 25;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 10px;
+}
+.stripBar {
+  display: flex;
+  align-items: center;
+  gap: var(--fb-gap);
+  height: 44px;
+  padding: 0 var(--fb-gap-l);
+  background: var(--fb-panel-raised);
+  border-bottom: var(--fb-outline-w) solid var(--fb-outline);
+  transform: translateY(-100%);
+  transition: transform var(--fb-pop) var(--fb-ease-out);
+}
+.strip:hover .stripBar,
+.strip:focus-within .stripBar {
+  transform: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .stripBar {
+    transition: none;
+  }
+}
+
+.compact .work {
+  padding: 4px;
+  gap: 4px;
+}

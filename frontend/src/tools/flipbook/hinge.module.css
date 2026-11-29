@@ -1,0 +1,127 @@
+/* The hinge: vertical in Side by side, a bar otherwise. The frame counter is the hero. */
+.hinge {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: var(--fb-gap);
+  padding: 6px 10px;
+  color: var(--fb-hinge-ink);
+  background: var(--fb-hinge);
+  border-radius: var(--fb-radius-m);
+  border: var(--fb-outline-w) solid var(--fb-outline);
+  min-width: 0;
+  min-height: 0;
+  justify-content: center;
+}
+
+.vertical {
+  flex-direction: column;
+  align-self: stretch;
+  padding: 10px 6px;
+  width: 64px;
+  overflow: hidden;
+}
+
+.group {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.vertical .group {
+  flex-direction: column;
+}
+
+.counter {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 4px;
+  font-size: var(--fb-counter-size);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: var(--fb-counter-ink);
+}
+.vertical .counter {
+  flex-direction: column;
+  align-items: center;
+  gap: 0;
+  font-size: 18px;
+}
+.counterBtn {
+  padding: 2px 8px;
+  font: inherit;
+  font-size: var(--fb-counter-size);
+  font-weight: 700;
+  color: inherit;
+  background: transparent;
+  border: var(--fb-outline-w) dashed transparent;
+  border-radius: var(--fb-radius-s);
+  cursor: text;
+}
+.vertical .counterBtn {
+  font-size: 18px;
+}
+.counterBtn:hover {
+  border-color: var(--fb-line);
+}
+.counterBtn:focus-visible {
+  outline: 2px solid var(--fb-focus);
+  outline-offset: 2px;
+}
+.counterInput {
+  width: 3.4ch;
+  font: inherit;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  color: inherit;
+  background: var(--fb-field);
+  border: var(--fb-outline-w) solid var(--fb-outline);
+  border-radius: var(--fb-radius-s);
+}
+.vertical .counterInput {
+  width: 100%;
+  text-align: center;
+}
+.now {
+  line-height: 1;
+}
+.total {
+  font-size: var(--fb-text-m);
+  font-weight: 600;
+  color: var(--fb-ink-dim);
+}
+
+.hold {
+  min-width: 2.4ch;
+  text-align: center;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.speed select {
+  height: var(--fb-hit);
+  padding: 0 6px;
+  font: inherit;
+  font-size: var(--fb-text-m);
+  font-weight: 600;
+  color: var(--fb-ink);
+  background: var(--fb-panel-raised);
+  border: var(--fb-outline-w) solid var(--fb-outline);
+  border-radius: var(--fb-radius-s);
+}
+.vertical .speed select {
+  width: 100%;
+  padding: 0 2px;
+}
+
+.srOnly {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+.compact .group {
+  gap: 2px;
+}

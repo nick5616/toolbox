@@ -1,0 +1,104 @@
+/* The Desk's trays. Rails never scroll: the right tray compacts below 1100 x 660. */
+.tools,
+.inkTray {
+  flex: none;
+  align-self: center;
+  max-height: 100%;
+  overflow: hidden;
+}
+
+.col,
+.colWide {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--fb-gap);
+}
+.colWide {
+  width: 148px;
+  align-items: stretch;
+}
+
+.inks {
+  display: grid;
+  grid-template-columns: repeat(4, var(--fb-hit));
+  gap: 4px;
+  justify-content: center;
+}
+.colWide .inks {
+  grid-template-columns: repeat(4, 1fr);
+}
+.inks > button {
+  width: 100%;
+  min-width: 0;
+}
+
+.hiddenColor {
+  position: absolute;
+  width: 0;
+  height: 0;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.sizes {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 4px;
+}
+.sizeBtn {
+  min-width: 0;
+  padding: 0;
+  width: 100%;
+  height: 30px;
+}
+.dotPreview {
+  display: block;
+  background: currentColor;
+  border-radius: var(--fb-radius-pill);
+}
+.squareDot {
+  border-radius: 0;
+}
+
+.tones {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 4px;
+}
+.toneBtn {
+  min-width: 0;
+  padding: 0;
+  width: 100%;
+  height: 30px;
+}
+
+.opts,
+.layers {
+  display: flex;
+  flex-direction: column;
+  gap: var(--fb-gap);
+}
+.row {
+  display: flex;
+  gap: 4px;
+}
+.row > * {
+  flex: 1;
+}
+
+.chip {
+  display: block;
+  width: 18px;
+  height: 18px;
+  border-radius: var(--fb-radius-s);
+  border: 1px solid var(--fb-outline);
+}
+
+.srOnly {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
