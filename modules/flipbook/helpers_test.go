@@ -17,6 +17,7 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"time"
 
 	"toolbox/core"
 )
@@ -299,3 +300,14 @@ func wavBytes(channels, ms int) []byte {
 }
 
 func bg() context.Context { return context.Background() }
+
+var colorRed = color.RGBA{200, 30, 30, 255}
+
+func mustLocal(t *testing.T, s string) int64 {
+	t.Helper()
+	tm, err := time.ParseInLocation("2006-01-02 15:04:05", s, time.Local)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return tm.UnixMilli()
+}
