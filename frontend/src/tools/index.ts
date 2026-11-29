@@ -55,6 +55,7 @@ const loaders: Record<string, ToolLoader> = {
   "edit-studio": () => import("./edit-studio/EditStudioView"),
   "post-builder": () => import("./post-builder/PostBuilderView"),
   paint: () => import("./paint/PaintView"),
+  flipbook: () => import("./flipbook/FlipbookView"),
 };
 
 /** Module id → its lazy view component (React.lazy over the loader above). */

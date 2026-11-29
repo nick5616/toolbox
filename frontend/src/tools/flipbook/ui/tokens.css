@@ -1,0 +1,194 @@
+/*
+ * Flipbook's design language (Phase 22 SPEC §0.1, §3.1): "a sketchbook on a
+ * desk". Bespoke tokens scoped to the tool's root: <div data-design="flipbook">.
+ * Colours in Flipbook's UI come only from this file. Ink and paper colours are
+ * document data (frontend/src/flipbook/palettes.ts), not UI colours, so they're
+ * exempt. Wave 0 froze the names; values are tuned in F4, and new tokens are
+ * added at the end of a block.
+ *
+ * Light is the sketchbook (warm paper panels on a kraft-grey desk); dark is a
+ * deep blue-graphite lightbox. Like Paint+, the app's data-theme wins and the
+ * system preference is the fallback.
+ */
+
+[data-design="flipbook"] {
+  /* surfaces: warm paper panels on a soft kraft-grey desk */
+  --fb-desk: #cbc6bd;
+  --fb-panel: #f7f3ea;
+  --fb-panel-raised: #fffdf8;
+  --fb-scrim: rgba(30, 28, 24, 0.32);
+  /* a faint paper grain, an inline SVG noise (never a file) */
+  --fb-grain: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 0.05 0'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>");
+
+  /* the screens: a thick rounded bezel in one solid colour, inset slightly */
+  --fb-bezel: #d9d1c0;
+  --fb-bezel-width: 10px;
+  --fb-screen-inset: 6px;
+  --fb-screen-shadow: 0 1px 0 rgba(255, 255, 255, 0.5) inset, 0 2px 8px rgba(40, 34, 24, 0.18);
+
+  /* the 2px "ink" outline every control carries */
+  --fb-outline: #2a2a2e;
+  --fb-outline-w: 2px;
+
+  /* text */
+  --fb-ink: #2a2a2e;
+  --fb-ink-dim: #5e5b57;
+  --fb-ink-faint: #948f86;
+
+  /* accent: the current ink; the selected tool glows in it (--fb-current is set inline) */
+  --fb-current: #2a2a2e;
+  --fb-accent: #2f5fd0;
+  --fb-on-accent: #ffffff;
+  --fb-focus: #2f5fd0;
+
+  /* onion skin tints on the Desk (before warm, after cool) */
+  --fb-onion-before: #e0883a;
+  --fb-onion-after: #3a88e0;
+
+  /* the hinge between the two screens */
+  --fb-hinge: #e8e1d2;
+  --fb-hinge-ink: #2a2a2e;
+  --fb-counter-ink: #2a2a2e;
+
+  /* the Camera on / Mic on badge */
+  --fb-badge-red: #d6342a;
+  --fb-on-badge: #ffffff;
+
+  /* status */
+  --fb-danger: #c8412f;
+  --fb-danger-bg: rgba(200, 65, 47, 0.12);
+  --fb-warn: #9a6d12;
+  --fb-ok: #1d7a49;
+
+  /* interaction states */
+  --fb-hover: rgba(42, 42, 46, 0.07);
+  --fb-active: rgba(42, 42, 46, 0.13);
+  --fb-selected: rgba(47, 95, 208, 0.16);
+  --fb-field: rgba(42, 42, 46, 0.06);
+  --fb-line: rgba(42, 42, 46, 0.14);
+  --fb-track: rgba(42, 42, 46, 0.16);
+  --fb-thumb: #fffdf8;
+  --fb-drop: rgba(47, 95, 208, 0.14);
+  --fb-shimmer-a: rgba(47, 95, 208, 0.08);
+  --fb-shimmer-b: rgba(47, 95, 208, 0.3);
+  --fb-shadow: 0 6px 20px rgba(40, 34, 24, 0.18), 0 1px 0 rgba(255, 255, 255, 0.6) inset;
+
+  /* radius scale; the bezel is --fb-radius-l */
+  --fb-radius-s: 8px;
+  --fb-radius-m: 12px;
+  --fb-radius-l: 16px;
+  --fb-radius-pill: 999px;
+
+  /* motion: the reel flips in --fb-turn, panels spring open in --fb-pop; never on the canvases */
+  --fb-ease-spring: cubic-bezier(0.2, 0.9, 0.25, 1.15);
+  --fb-ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --fb-turn: 120ms;
+  --fb-pop: 150ms;
+  --fb-fast: 90ms;
+
+  /* type and rhythm; counters and times use tabular numbers, set a little larger */
+  --fb-text-s: 12px;
+  --fb-text-m: 13px;
+  --fb-text-l: 15px;
+  --fb-counter-size: 22px;
+  --fb-gap: 6px;
+  --fb-gap-l: 12px;
+  --fb-hit: 36px; /* a tray control's hit area */
+  --fb-hit-compact: 28px; /* at 960 x 600 */
+  --fb-press-drop: 1px; /* a pressed control drops this far */
+}
+
+/* dark: a deep blue-graphite lightbox */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) [data-design="flipbook"] {
+    --fb-desk: #14171f;
+    --fb-panel: #1c2030;
+    --fb-panel-raised: #242a3d;
+    --fb-scrim: rgba(0, 0, 0, 0.5);
+    --fb-bezel: #0c0f16;
+    --fb-screen-shadow: 0 1px 0 rgba(255, 255, 255, 0.05) inset, 0 2px 10px rgba(0, 0, 0, 0.5);
+    --fb-outline: #8b93ad;
+    --fb-ink: #e9e8f0;
+    --fb-ink-dim: #a2a6bb;
+    --fb-ink-faint: #6b7088;
+    --fb-current: #e9e8f0;
+    --fb-accent: #8ab4ff;
+    --fb-on-accent: #0d1424;
+    --fb-focus: #8ab4ff;
+    --fb-onion-before: #f0a050;
+    --fb-onion-after: #5aa0f5;
+    --fb-hinge: #262c40;
+    --fb-hinge-ink: #e9e8f0;
+    --fb-counter-ink: #e9e8f0;
+    --fb-badge-red: #ff5a4d;
+    --fb-on-badge: #1a0705;
+    --fb-danger: #ff7a6b;
+    --fb-danger-bg: rgba(255, 122, 107, 0.14);
+    --fb-warn: #f2c46d;
+    --fb-ok: #7fd6a4;
+    --fb-hover: rgba(255, 255, 255, 0.08);
+    --fb-active: rgba(255, 255, 255, 0.14);
+    --fb-selected: rgba(138, 180, 255, 0.22);
+    --fb-field: rgba(255, 255, 255, 0.07);
+    --fb-line: rgba(255, 255, 255, 0.1);
+    --fb-track: rgba(255, 255, 255, 0.16);
+    --fb-thumb: #f3f3f8;
+    --fb-drop: rgba(138, 180, 255, 0.16);
+    --fb-shimmer-a: rgba(138, 180, 255, 0.1);
+    --fb-shimmer-b: rgba(138, 180, 255, 0.4);
+    --fb-shadow: 0 8px 28px rgba(0, 0, 0, 0.45), 0 1px 0 rgba(255, 255, 255, 0.05) inset;
+  }
+}
+
+:root[data-theme="dark"] [data-design="flipbook"] {
+  --fb-desk: #14171f;
+  --fb-panel: #1c2030;
+  --fb-panel-raised: #242a3d;
+  --fb-scrim: rgba(0, 0, 0, 0.5);
+  --fb-bezel: #0c0f16;
+  --fb-screen-shadow: 0 1px 0 rgba(255, 255, 255, 0.05) inset, 0 2px 10px rgba(0, 0, 0, 0.5);
+  --fb-outline: #8b93ad;
+  --fb-ink: #e9e8f0;
+  --fb-ink-dim: #a2a6bb;
+  --fb-ink-faint: #6b7088;
+  --fb-current: #e9e8f0;
+  --fb-accent: #8ab4ff;
+  --fb-on-accent: #0d1424;
+  --fb-focus: #8ab4ff;
+  --fb-onion-before: #f0a050;
+  --fb-onion-after: #5aa0f5;
+  --fb-hinge: #262c40;
+  --fb-hinge-ink: #e9e8f0;
+  --fb-counter-ink: #e9e8f0;
+  --fb-badge-red: #ff5a4d;
+  --fb-on-badge: #1a0705;
+  --fb-danger: #ff7a6b;
+  --fb-danger-bg: rgba(255, 122, 107, 0.14);
+  --fb-warn: #f2c46d;
+  --fb-ok: #7fd6a4;
+  --fb-hover: rgba(255, 255, 255, 0.08);
+  --fb-active: rgba(255, 255, 255, 0.14);
+  --fb-selected: rgba(138, 180, 255, 0.22);
+  --fb-field: rgba(255, 255, 255, 0.07);
+  --fb-line: rgba(255, 255, 255, 0.1);
+  --fb-track: rgba(255, 255, 255, 0.16);
+  --fb-thumb: #f3f3f8;
+  --fb-drop: rgba(138, 180, 255, 0.16);
+  --fb-shimmer-a: rgba(138, 180, 255, 0.1);
+  --fb-shimmer-b: rgba(138, 180, 255, 0.4);
+  --fb-shadow: 0 8px 28px rgba(0, 0, 0, 0.45), 0 1px 0 rgba(255, 255, 255, 0.05) inset;
+}
+
+/* no motion at all under prefers-reduced-motion (also the reel's page turn and panel springs) */
+@media (prefers-reduced-motion: reduce) {
+  [data-design="flipbook"] {
+    --fb-turn: 0ms;
+    --fb-pop: 0ms;
+    --fb-fast: 0ms;
+  }
+}
+
+/* the compact layout (960 x 600) lowers the hit area; the shell sets data-compact */
+[data-design="flipbook"][data-compact="true"] {
+  --fb-hit: var(--fb-hit-compact);
+}

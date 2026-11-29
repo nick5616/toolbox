@@ -24,7 +24,7 @@ const EDITOR_ALLOWED = new Set(["@/tools/_kit", "@/tools/_kit/accepts"]);
 
 const ROOTS = [/^tools\/index\.ts$/, /^parts\/index\.ts$/, /^shell\//, /^views\//, /^pipelines\//, /^App\.tsx$/, /^main\.tsx$/, /architecture\.test\.ts$/];
 
-const SHARED = [/^blocks\//, /^components\//, /^editor\//, /^lib\//, /^state\//, /^viz\//, /^workspace\//, /^parts\//, /^paint\//];
+const SHARED = [/^blocks\//, /^components\//, /^editor\//, /^lib\//, /^state\//, /^viz\//, /^workspace\//, /^parts\//, /^paint\//, /^flipbook\//];
 
 const SPECIFIER = /(?:\bfrom|\bimport\(|\bvi\.mock\(|\bvi\.importActual(?:<[^>]*>)?\()\s*["']([^"']+)["']/g;
 
@@ -96,5 +96,7 @@ describe("app architecture", () => {
     expect(violations("components/X.tsx", `vi.mock("@/tools/stems/StemsView", () => ({}))`)).toHaveLength(1);
     expect(violations("shell/Shell.tsx", `import { toolViews } from "@/tools";`)).toEqual([]);
     expect(violations("editor/X.tsx", `import { DepsGate } from "@/tools/_kit";`)).toEqual([]);
+    expect(violations("flipbook/ink/X.ts", `import { s } from "@/tools/flipbook/store";`)).toHaveLength(1);
+    expect(violations("flipbook/X.ts", `import { t } from "./types";`)).toEqual([]);
   });
 });

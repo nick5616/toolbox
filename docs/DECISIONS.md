@@ -942,3 +942,28 @@ Newest last. Format: date — decision — why.
   - **Dev QA note:** `wails3 dev` can't rebuild while another Toolbox runs from `bin/toolbox.exe` (Windows locks the file). QA used a dev binary built next to it (`.dev/p23-bin/`) against its own Vite server.
   - **Open:** Find-on-page previews of scanned sheets take several seconds (OCR of every caption band); the Remover's estimate on images of mixed sizes uses only the median shape; a scanned sheet's OCR on the AI engine is the slowest step.
 
+- **2026-11-28: Phase 22 (Flipbook) Wave 0 (foundation).**
+  - **Open questions §13 chosen as the defaults, all approved:**
+    - **Q1** the name is "Flipbook" (module `flipbook`);
+    - **Q2** crisp indexed pixels, 16 ink slots, 3 layers, no opacity;
+    - **Q3** camera and microphone allowed in Flipbook only (CLAUDE.md App rules);
+    - **Q4** the bespoke "sketchbook on a desk" design;
+    - **Q5** automatic layout (Side by side on landscape areas, Stacked on portrait ones);
+    - **Q6** 999 frames, up to 1920 × 1080, sounds ≤ 60 s, music ≤ 10 min;
+    - **Q7** tool sounds off by default;
+    - **Q8** video import defaults to a tracing guide;
+    - **Q9** the pipeline step works on photos plus an optional drawn overlay.
+  - **Migration is `0013_project_kind_flipbook.sql`**, not 0012 (Phase 23's picks kind took 0012). The CHECK keeps every existing kind: `post, composition, video, edit, paint, picks, flipbook`.
+  - **`NewDoc(preset, fps, paper)` takes named presets only** (and returns an error); `NewDocSized(w, h, fps, paper)` is the custom size. `FlipbookService.Create` picks between them. New flipbooks start with **Loop on**.
+  - **`FlipDoc` TS mirror is hand-written** in `frontend/src/flipbook/types.ts` until the architect regenerates the bindings; Go's `[16]string` and `[3]FlipLayer` are plain arrays there with the invariants documented. The pipeline step's options type is hand-written in `pipelines/steps/flipbook.tsx` for the same reason.
+  - **The Stage part is `flipbook.stage`**, which needed a small addition to the workspace kit: `WorkspacePreview.name` (default `"preview"`). Panels stay `flipbook.panel`.
+  - **IDs:** frames, sounds, cues and photos use 8-character `[a-z0-9]` IDs (`flipbook.NewID`).
+  - **`JobOptions` takes import files as the job's inputs** (photos: 1 or more, video: exactly 1, package: exactly 1 `.flipbook`), the export has none. Imports are the interactive jobs (`core.InteractiveJobs`), exports aren't. `ImportResult` also carries `Project` (set by package imports).
+  - **`OpenPrivacySettings`** is real; main.go injects the opener (`application.Get().Browser.OpenURL`), the module only ever passes the four fixed URIs from `PrivacyURI(goos, kind)`.
+  - **The palette tints and shades** (Pencil box slots 9–16): slots 9–12 are tints (45 % toward white) of slots 1–4, slots 13–16 are shades (35 % toward black) of slots 5–8. The Go `PencilBox` and TS `PENCIL_BOX` are compared through `core/testdata/flipbook-palette.json`.
+  - **Tone patterns:** the four tones are the 8 × 8 Bayer thresholds below 8, 16, 32 and 48; the others are hand-made masks (hlines, vlines, diag, diag2, dots, grid, brick). Frozen in `ink/patterns.ts`.
+  - **Spike (b), `CompressionStream("deflate")` ↔ Go `compress/zlib`: proven.** jsdom (vitest) has `CompressionStream`, `DecompressionStream` and `Response`, so the codec needs no fallback. TS decodes the `.ink` bytes Go wrote (`flipbook-ink.json`), Go decodes bytes produced by the TS primitive (`flipbook-ink-ts.json`, written by `frontend/scripts/flipbook-ts-ink.mjs`), and both refuse the same ten invalid files. `OffscreenCanvas` and `createImageBitmap` don't exist in jsdom, so `readThumb` and bitmap photos can only be tested with a fake.
+  - **Spike (d), FFmpeg 9.0.2 `ffconcat` frame timing: `-fps_mode cfr -r <rate>` alone is not exact.** The PNG demuxer's timebase is 1/25 s and the concat demuxer rounds every file's start into it, so a frame can land one output frame early or late (3 of 30 random hold patterns at 30 fps; a 1 2 1 3 pattern at 8 fps gave runs `2 6 4 14` instead of `3 6 3 9`, partly from the repeated last file). What is exact in 30 of 30 random cases across all ten speeds (output rates 24 and 30; verified by run lengths of distinct frames in `framemd5`): `option framerate 1000` after every `file` line, the last file repeated once, then `-vf fps=<rate>:round=near -fps_mode cfr -t <total seconds>`. Without the `option` line the same filter was exact except at 30 fps. §6 should use this recipe (F3).
+  - **Spikes (a), (c) and (e) need the running app** (`getUserMedia` under `Permissions: Allow` with fake media, `texSubImage2D` R8 throughput at 1920 × 1080, WebView2's `MediaRecorder` mime types) and are left for the architect.
+  - **Not done in Wave 0 (by rule):** bindings aren't regenerated and `lib/api.ts` doesn't re-export the Flipbook types (architect only). The ROADMAP wasn't touched.
+  - **Pre-existing at 1198cc6 (not from this work):** `GradeView.test.tsx` "writes a .cube only when the baker exists" fails when the frontend runs from a worktree path (it also fails for a clean `git archive` of 1198cc6 under the scratch dir) but passes in the main checkout.

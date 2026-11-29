@@ -132,6 +132,25 @@ Everything from Phases 3–6 that can only be checked on the Mac (Apple Silicon)
 50. Export at 1080 and again at 60 fps (Project → fps 60, wait for re-preparing).
     Expect: both videos play in QuickTime; cuts and flashes land on the beat; note each export's speed (shown in the job).
 
+## 11. Flipbook: camera and microphone (Phase 22)
+
+Needs the Phase 22 build. Use a real camera and microphone here (only on the Mac; development uses fake devices).
+
+51. Open **Flipbook**, start **Shoot stop-motion** and press the camera button.
+    Expect: macOS asks "Toolbox would like to access the camera" with the text "Flipbook uses the camera only while you're in Shoot mode."; after Allow the live picture shows and a red **Camera on** badge sits on the hinge and in the tool header.
+52. Leave Shoot mode (Esc), then switch to another app and back.
+    Expect: the badge is gone as soon as you leave Shoot mode, and the camera light goes off. Re-enter Shoot mode, minimise the window: the light goes off; restore it: "Camera paused — click to resume".
+53. Shoot 3 frames with Enter, then 5 more with the interval timer (every 2 s).
+    Expect: frames appear in the reel, the ghost of the previous frame lies over the live picture, and the picture is upright and not mirrored unless Mirror is on.
+54. System Settings → Privacy & Security → Camera: turn Toolbox off, then try Shoot mode.
+    Expect: "Toolbox isn't allowed to use the camera." with **Open camera settings**, which opens that System Settings page; turn it on again and Try again works.
+55. Open the Sound drawer and press the mic button to record a sound.
+    Expect: macOS asks for the microphone with "Flipbook uses the microphone only while you record a sound."; a red **Mic on** badge shows only while recording; the recording lands in the bin and plays back. Repeat step 54 for the microphone (**Open microphone settings**).
+56. Quit Toolbox while the camera is live.
+    Expect: the camera light goes off with the app. Terminal: `lsof | grep -i AppleCamera` shows nothing for Toolbox afterwards.
+57. Confirm nothing else uses them: start Toolbox with Flipbook never opened and check Activity Monitor / the menu bar's privacy dots over a few minutes.
+    Expect: no camera or microphone indicator from Toolbox at any time outside steps 51–56.
+
 ## Logs to send back
 
 - `~/Library/Application Support/Toolbox/logs/toolbox.log` (and `toolbox.log.1` if present).

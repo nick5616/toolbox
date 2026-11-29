@@ -1,0 +1,21 @@
+{
+ "comment": "Go's PencilBox (NewDoc default inks); frontend/src/flipbook/palettes.ts must match slot for slot.",
+ "pencilBox": [
+  "#2a2a2e",
+  "#e5533d",
+  "#2f5fd0",
+  "#4c9a52",
+  "#f2b233",
+  "#8a4fa3",
+  "#59b7e6",
+  "#ffffff",
+  "#8a8a8c",
+  "#f1a094",
+  "#8da7e5",
+  "#9dc7a0",
+  "#9d7421",
+  "#5a336a",
+  "#3a7796",
+  "#a6a6a6"
+ ]
+}

@@ -33,6 +33,7 @@ Personal, local-only desktop app (Wails v3 + Go + React/TS) that wraps open-sour
 - Never `git push`, never change git remotes, never rewrite main's history (no force, no rebase of main).
 - No `sudo`. No `rm -rf` on any path outside the repo. Never touch ~/.ssh, keychains, shell profiles, or other projects.
 - Never commit secrets, tokens, or personal files.
+- **Never open the real camera or microphone while developing.** Tests use a fake `MediaDevices`; real-app checks of Flipbook's Shoot mode and recording use Chromium's fake devices (`TOOLBOX_FAKE_MEDIA=1`, which only a sandboxed run honours). The demo never enters Shoot mode.
 - **Never start a real Focus session while developing.** The Focus engine is in dry run (it decides and logs but never closes or terminates anything) whenever `TOOLBOX_FOCUS_DRYRUN=1`, or `TOOLBOX_SUPPORT_DIR` is set and `TOOLBOX_FOCUS_DRYRUN` isn't `0`. `wails3 task dev:sandbox` and `.dev/p10-qa/dev.sh` set it. Tests use a fake platform; the one real-platform test (`TOOLBOX_FOCUS_E2E=1`) is scoped to processes it spawned.
 
 ### App rules
@@ -48,6 +49,11 @@ Personal, local-only desktop app (Wails v3 + Go + React/TS) that wraps open-sour
   - never in a dry run.
 
   Programs already open when a session starts are only asked to close (WM_CLOSE / the app's own quit); force-closing them needs a click. If the focus engine errors, it stops enforcing (fail-open) and says so.
+- **Camera and microphone: Flipbook only** (`modules/flipbook`, `frontend/src/flipbook/camera`; approved 2026-11-28). They turn on **only while the user is in Shoot mode (camera) or recording a sound (microphone)**; nothing starts them at launch, in the background, from a pipeline or in another window.
+  - **Always visible:** while a stream is live, a red "Camera on" or "Mic on" badge shows on the hinge and in the tool header.
+  - **Automatic stop:** the stream stops (`track.stop()` on every track) when the user leaves Shoot mode or the tool, when the window is hidden or minimised, and after 5 minutes with no capture.
+  - **Nothing is kept unless the user presses:** only captured frames and recorded sounds are saved, inside the flipbook's project folder. No buffer, no preview cache, nothing sent anywhere.
+  - **Permission:** the browser permission is granted to the **main window only** (`allowCameraAndMic` in `wiring_flipbook.go`: Wails `Permissions{Camera, Microphone: Allow}`); pop-outs and the popup keep the defaults, and a test enforces it. The OS permission (Windows privacy settings, macOS TCC) still applies. `NSCameraUsageDescription` and `NSMicrophoneUsageDescription` are in both `Info.plist` files.
 - **Every program Toolbox launches for the user goes through `core/proc.Launch`** (detached, visible, not tree-killed on cancel). It is the only exception to `core/proc`'s tree-kill rule.
 
 ---
@@ -364,9 +370,9 @@ How: use the kit's `FileActions` (inside `ResultRow` / `ResultTable` / `ResultCa
 
 ## Bespoke tools (approved 2026-11-06)
 
-A tool may have **its own design language** when its spec says so. **Paint+ is the only one so far.**
+A tool may have **its own design language** when its spec says so. **Paint+ and Flipbook are the only ones so far** (Flipbook approved 2026-11-28: the "sketchbook on a desk" look, `tools/flipbook/ui/tokens.css`).
 - **What it may do:**
-  - own tokens scoped to its root (`[data-design="<id>"]`, e.g. `tools/paint/ui/tokens.css`);
+  - own tokens scoped to its root (`[data-design="<id>"]`, e.g. `tools/paint/ui/tokens.css`, `tools/flipbook/ui/tokens.css`);
   - own components (`tools/<id>/ui/**`);
   - own layout and motion;
   - a **Studio mode** that hides the shell's sidebar and top bar.
@@ -492,6 +498,18 @@ A tool may have **its own design language** when its spec says so. **Paint+ is t
 - **Never decode every image of a PDF page:** list with `pdfium.PageImages`, then `DecodeImages` only what you write (proof sheets carry huge overlay layers).
 - **Template "Proofs to picks":** Splitter → Picks (Ask, `{edits}`) → Copy to clipboard (`{list}`).
 - **Dev QA while a Toolbox runs from `bin/`:** `wails3 dev` can't replace a running `bin/toolbox.exe`; build a dev binary elsewhere (`go build -o .dev/<dir>/toolbox-dev.exe .`) and run it with the sandbox env vars plus `FRONTEND_DEVSERVER_URL=http://localhost:9245` against `npm run dev -- --port 9245`. Never stop the user's own Toolbox.
+
+## Flipbook (Phase 22)
+
+- **Flipbook** (`modules/flipbook`, `frontend/src/flipbook/` engine, `frontend/src/tools/flipbook/` UI): a two-screen stop-motion studio. The Stage is the truth (what it shows is what exports contain), the Desk is where you draw, the hinge holds the transport. Projects are projectdocs kind `flipbook` (migration 0013); the `flipbook` job module runs imports, exports and the pipeline step ("Make a stop-motion"). Originality: no name, look or file format of the product it takes ideas from; Go and vitest originality tests enforce it.
+- **Ink model:** crisp indexed pixels, 16 ink slots (inks are references: recolouring changes every frame), three layers (`c` bottom, `b`, `a` top), no opacity or blending. **Composite rule** (Go `Composite` in `ink.go`, TS `composite/cpu.ts`): backdrop = the frame's photo pixel else its paper, then each visible layer bottom to top replaces the pixel with `Inks[index-1]` where the index is non-zero. Stage, thumbnails and every export use it; onion skin and guides are Desk-only. The GL compositor must match the CPU one.
+- **`.ink` files** (`frames/<frameId>/<layerId>.ink`): `INK1`, w u16, h u16, flags 0, zlib stream of w×h bytes 0..16. TS uses `CompressionStream("deflate")` (it is zlib format), Go `compress/zlib`; both decode with limits (never inflate past w×h).
+- **Shared vectors** in `core/testdata/flipbook-{ink,composite,timing,palette}.json` (Go writes them: `go test ./modules/flipbook/ -run TestWriteVectors -update`; `flipbook-ink-ts.json` comes from `node frontend/scripts/flipbook-ts-ink.mjs`). Go and vitest read the same files. Timing (`timing.go` / `timing.ts`): tick = 1000/FPS ms, MP4 rate = smallest multiple of FPS ≥ 24, GIF delays by cumulative rounding with a 2 cs floor.
+- **Save order:** inks first, then the document (a document never references a missing file); `SaveDoc` never deletes files (undo can bring a frame back), `Compact` on close and load does. Project docs are small (≤ 4 MiB): frames carry IDs, holds and flags only.
+- **FFmpeg frame timing (spike d):** a concat list needs `option framerate 1000` after every `file` line, a repeated last `file`, and the filter `fps=<rate>:round=near` with `-fps_mode cfr -t <total>`; plain `-r` and the default PNG timebase (1/25 s) mis-time frames. Run FFmpeg with cwd = TempDir.
+- **Tokens only:** the UI's colours come from `[data-design="flipbook"]` tokens (`--fb-*`). Ink and paper colours are document data and exempt. Engine code (`src/flipbook/`) has no React and never imports `src/tools/`.
+- **Camera and microphone:** see App rules. Only Flipbook, only in Shoot mode / while recording, a red badge, automatic stops, and tests use a fake `MediaDevices`.
+- **The Stage window** is the part `flipbook.stage` (`WorkspacePreview.name`); a replica never saves and loads inks and photos itself.
 
 ## Polish rules (every screen)
 
