@@ -214,3 +214,9 @@ func (s *FlipbookService) OpenPrivacySettings(kind string) error {
 	}
 	return s.m.d.OpenURI(uri)
 }
+
+// StepShape returns the pipeline step options (bindings only).
+func (s *FlipbookService) StepShape() StepOptions { return DefaultStepOptions() }
+
+// Defaults returns the export defaults (bindings and the Export sheet).
+func (s *FlipbookService) DefaultExport() ExportOptions { return DefaultExportOptions() }

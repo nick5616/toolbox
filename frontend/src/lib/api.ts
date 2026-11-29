@@ -622,3 +622,22 @@ export type {
   Round as PicksRound,
   StepOptions as PicksStepOptions,
 } from "@bindings/modules/picks/models";
+
+// ── Phase 22: Flipbook ──
+export * as FlipbookService from "@bindings/modules/flipbook/flipbookservice";
+export type {
+  ExportOptions as FlipExportOptions,
+  FlipCue,
+  FlipDoc,
+  FlipFrame,
+  FlipLayer,
+  FlipMusic,
+  FlipSound,
+  ImportPhotoOptions as FlipImportPhotoOptions,
+  ImportResult as FlipImportResult,
+  ImportVideoOptions as FlipImportVideoOptions,
+  ImportedFrame as FlipImportedFrame,
+  SkippedFile as FlipSkippedFile,
+  StepOptions as FlipStepOptions,
+  UserStamp as FlipUserStamp,
+} from "@bindings/modules/flipbook/models";

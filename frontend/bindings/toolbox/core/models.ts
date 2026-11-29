@@ -1781,6 +1781,11 @@ export enum ProjectKind {
      * Picks (Phase 23)
      */
     ProjectPicks = "picks",
+
+    /**
+     * Flipbook (Phase 22)
+     */
+    ProjectFlipbook = "flipbook",
 };
 
 export interface RunBrief {
