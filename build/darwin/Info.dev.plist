@@ -23,6 +23,10 @@
             <string>12.0.0</string>
         <key>NSLocalNetworkUsageDescription</key>
         <string>Toolbox finds your other devices on this network and sends files to them when you use Local File Transfer.</string>
+        <key>NSCameraUsageDescription</key>
+        <string>Flipbook uses the camera only while you're in Shoot mode.</string>
+        <key>NSMicrophoneUsageDescription</key>
+        <string>Flipbook uses the microphone only while you record a sound.</string>
         <key>NSHighResolutionCapable</key>
             <string>true</string>
         <key>NSHumanReadableCopyright</key>
