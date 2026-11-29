@@ -67,4 +67,3 @@ func (m *Module) DescribeStep(options json.RawMessage) (core.StepInfo, error) {
 		Summary:   summary,
 	}, nil
 }
-

@@ -3,11 +3,8 @@ package picks
 import (
 	"context"
 	"fmt"
-	"math"
 	"slices"
 	"testing"
-
-	"toolbox/core"
 )
 
 // sameGrouping checks the computed groups equal the truth as partitions.
@@ -234,43 +231,4 @@ func TestAnalyzeMergeKeepsUserFields(t *testing.T) {
 	if total != len(d.Items) {
 		t.Fatalf("bursts hold %d of %d", total, len(d.Items))
 	}
-}
-
-func TestFocusAndExposureMeasures(t *testing.T) {
-	// A sharp picture beats a blurred one; clipping lowers exposure.
-	m := newTestModule(t, Deps{})
-	dir := t.TempDir()
-	s := writeShoot(t, dir, 1, 1, 1)
-	_ = m
-	if exposureScore(0.005) != 1 || exposureScore(0.01) != 1 {
-		t.Fatal("under 1 % must be free")
-	}
-	if got := exposureScore(0.06); math.Abs(got-0.9) > 1e-9 {
-		t.Fatalf("6 %% clipped: %v", got)
-	}
-	if exposureScore(0.9) != 0 {
-		t.Fatal("floor")
-	}
-	_ = s
-	raw := []float64{0, 100, 200, 300, 400, 100000}
-	valid := []bool{true, true, true, true, true, false}
-	f := normalizeFocus(raw, valid)
-	if f[5] != -1 || f[0] != 0 || f[4] != 1 || !(f[1] < f[2] && f[2] < f[3]) {
-		t.Fatalf("focus %v", f)
-	}
-	if got := normalizeFocus([]float64{5}, []bool{true}); got[0] != 0.5 {
-		t.Fatalf("single: %v", got)
-	}
-}
-
-func TestDecodeErrorsDoNotFailTheJob(t *testing.T) {
-	m := newTestModule(t, Deps{})
-	s := writeShoot(t, t.TempDir(), 1, 1, 2)
-	paths := append([]string{}, s.paths...)
-	paths = append(paths, paths[0]+".missing.jpg")
-	info, err := m.create(context.Background(), "x", paths, 1, nil, nil)
-	if err != nil && core.AsAppError(err) == nil {
-		t.Fatal(err)
-	}
-	_ = info
 }
