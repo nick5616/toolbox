@@ -112,6 +112,19 @@ export function drawSegment(bmp: InkBitmap, from: Point, to: Point, tip: Tip, in
   return segment(bmp, from, to, tip, ink, mode, true);
 }
 
+/**
+ * A rect (unclipped) that surely contains everything `drawSegment` / `drawLine`
+ * from → to can touch: call it before drawing to save the "before" pixels.
+ */
+export function segmentBounds(from: Point, to: Point, tip: Tip): Rect {
+  const d = Math.max(1, Math.floor(tip.size));
+  const x0 = Math.floor(Math.min(from.x, to.x) - d / 2 + 0.5) - 1;
+  const y0 = Math.floor(Math.min(from.y, to.y) - d / 2 + 0.5) - 1;
+  const x1 = Math.ceil(Math.max(from.x, to.x) + d / 2 + 0.5) + 1;
+  const y1 = Math.ceil(Math.max(from.y, to.y) + d / 2 + 0.5) + 1;
+  return { x: x0, y: y0, w: x1 - x0, h: y1 - y0 };
+}
+
 /** The line tool: like a segment at full size (pressure ignored). */
 export function drawLine(bmp: InkBitmap, from: Point, to: Point, tip: Tip, ink: InkIndex, mode: InkMode = "pen"): Rect {
   return segment(bmp, from, to, tip, ink, mode, false);
