@@ -43,6 +43,10 @@ type Module struct {
 	// mu serialises read-modify-write of documents (the analysis job and the
 	// UI's saves merge, never overwrite each other's fields).
 	mu sync.Mutex
+	// jobs lets pipeline steps submit the analysis (set by NewService).
+	jobs *core.Jobs
+	// links caches which session belongs to which pipeline cell.
+	links sync.Map
 }
 
 // New builds the module.
@@ -103,7 +107,11 @@ func (m *Module) Validate(_ []string, options json.RawMessage) error {
 
 // Run implements core.Module: the export.
 func (m *Module) Run(ctx context.Context, job *core.JobContext) error {
-	return core.NotImplemented("Picks export")
+	o, err := core.DecodeOptions[ExportOptions](job)
+	if err != nil {
+		return err
+	}
+	return m.export(ctx, job, o)
 }
 
 // analyzeModule computes quality and groups for a session (hidden, quiet).
@@ -129,5 +137,9 @@ func (a *analyzeModule) Validate(_ []string, options json.RawMessage) error {
 }
 
 func (a *analyzeModule) Run(ctx context.Context, job *core.JobContext) error {
-	return core.NotImplemented("Picks analysis")
+	o, err := core.DecodeOptions[AnalyzeOptions](job)
+	if err != nil {
+		return err
+	}
+	return a.m.analyze(ctx, job, o)
 }

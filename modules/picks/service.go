@@ -16,7 +16,10 @@ type Service struct {
 }
 
 // NewService builds the service.
-func NewService(jobs *core.Jobs, m *Module) *Service { return &Service{jobs: jobs, m: m} }
+func NewService(jobs *core.Jobs, m *Module) *Service {
+	m.jobs = jobs
+	return &Service{jobs: jobs, m: m}
+}
 
 // Sessions lists the picks sessions, most recent first.
 func (s *Service) Sessions() ([]core.ProjectInfo, error) { return s.m.docs.List(context.Background()) }
@@ -84,12 +87,17 @@ func (s *Service) Load(id string) (Doc, error) {
 // analysed more recently than doc (the analysis job may finish while the
 // user works).
 func (s *Service) Save(id string, doc Doc) (core.ProjectInfo, error) {
-	return core.ProjectInfo{}, core.NotImplemented("Save")
+	return s.m.save(context.Background(), id, doc)
 }
 
 // Rename renames a session.
 func (s *Service) Rename(id, name string) (core.ProjectInfo, error) {
-	return core.ProjectInfo{}, core.NotImplemented("Rename")
+	name = projectdocs.CleanName(name)
+	_, info, err := s.m.update(context.Background(), id, func(d *Doc) error {
+		d.Name = name
+		return nil
+	})
+	return info, err
 }
 
 // Delete deletes a session (never the pictures).
@@ -103,7 +111,49 @@ func (s *Service) Regroup(id string) (core.Job, error) {
 // Suggest marks a suggested start (StateSuggested) and returns the document;
 // picks and rejects are never changed.
 func (s *Service) Suggest(id string) (Doc, error) {
-	return Doc{}, core.NotImplemented("Suggest")
+	d, _, err := s.m.update(context.Background(), id, func(d *Doc) error {
+		suggest(d)
+		return nil
+	})
+	return d, err
+}
+
+// PairResult is the next narrow question (OK false: nothing to ask, the
+// session has Target pictures or fewer picked).
+type PairResult struct {
+	A      int  `json:"a"` // item indexes, a first in shooting order
+	B      int  `json:"b"`
+	OK     bool `json:"ok"`
+	Picked int  `json:"picked"`
+	Target int  `json:"target"`
+}
+
+// NextPair returns the next "Which one?" question.
+func (s *Service) NextPair(id string) (PairResult, error) {
+	d, err := s.Load(id)
+	if err != nil {
+		return PairResult{}, err
+	}
+	a, b, ok := NextPair(d)
+	return PairResult{A: a, B: b, OK: ok, Picked: len(d.Picked()), Target: d.Target}, nil
+}
+
+// Choose answers a narrow question: winner (a or b) stays, the other becomes
+// not-this. It returns the updated document.
+func (s *Service) Choose(id string, a, b, winner int) (Doc, error) {
+	d, _, err := s.m.update(context.Background(), id, func(d *Doc) error { return ApplyRound(d, a, b, winner) })
+	return d, err
+}
+
+// Undo takes back the last narrow answer and returns the document.
+func (s *Service) Undo(id string) (Doc, error) {
+	d, _, err := s.m.update(context.Background(), id, func(d *Doc) error {
+		if !UndoRound(d) {
+			return core.ValidationError("Nothing to undo", nil)
+		}
+		return nil
+	})
+	return d, err
 }
 
 // Export starts an export job.
@@ -124,7 +174,11 @@ func (s *Service) Export(opts ExportOptions) (core.Job, error) {
 
 // ListText is picks.txt's content for Copy.
 func (s *Service) ListText(id string) (string, error) {
-	return "", core.NotImplemented("ListText")
+	d, err := s.Load(id)
+	if err != nil {
+		return "", err
+	}
+	return listText(d), nil
 }
 
 // DefaultExport returns the export defaults.
