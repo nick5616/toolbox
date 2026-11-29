@@ -4,6 +4,8 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"os"
+	"path/filepath"
 	"sort"
 	"sync"
 	"testing"
@@ -169,5 +171,37 @@ func TestOpenPrivacySettings(t *testing.T) {
 	s, _ = newTestService(t, open, "linux")
 	if err := s.OpenPrivacySettings("camera"); err == nil {
 		t.Error("linux: want an error")
+	}
+}
+
+func TestServiceFailsEarlyWithoutFFmpeg(t *testing.T) {
+	st := &memStore{}
+	m := New(Deps{Store: st, ProjectsDir: t.TempDir(), Tool: func(id string) (string, error) { return "", core.ErrDependencyMissing(id, "") }})
+	s := NewService(nil, m)
+	id, err := s.Create("Book", "pocket", 0, 0, 8, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	// MP4 needs FFmpeg: refused before anything is queued (there is no job manager here).
+	if _, err := s.Export(id, DefaultExportOptions()); !isCode(err, core.CodeDependencyMissing) {
+		t.Errorf("mp4: %v", err)
+	}
+	// An ink-only GIF needs none: it gets as far as queueing.
+	g := DefaultExportOptions()
+	g.Format = FormatGIF
+	if _, err := s.Export(id, g); isCode(err, core.CodeDependencyMissing) {
+		t.Errorf("gif: %v", err)
+	}
+	video := filepath.Join(t.TempDir(), "v.mp4")
+	_ = os.WriteFile(video, []byte("x"), 0o644)
+	if _, err := s.ImportVideo(id, video, ImportVideoOptions{EndMs: 1000, Every: 1, As: AsGuide}); !isCode(err, core.CodeDependencyMissing) {
+		t.Errorf("video import: %v", err)
+	}
+	if _, err := s.ImportResult("nope"); err == nil {
+		t.Error("unknown import result")
+	}
+	m.keepResult("j9", ImportResult{Project: "p"})
+	if r, err := s.ImportResult("j9"); err != nil || r.Project != "p" {
+		t.Errorf("kept result: %+v %v", r, err)
 	}
 }

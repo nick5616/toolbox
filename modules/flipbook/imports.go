@@ -656,9 +656,6 @@ func (m *Module) runImportPackage(ctx context.Context, job *core.JobContext, jo 
 		}
 		job.Progress(0.8*float64(i+1)/float64(len(doc.Frames)), "Unpacking")
 	}
-	if doc.Cover != "" {
-		// cover is validated to exist
-	}
 	sounds := doc.Sounds[:0]
 	gone := map[string]bool{}
 	for _, s := range doc.Sounds {
