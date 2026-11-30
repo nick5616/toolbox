@@ -31,14 +31,14 @@ const sheetThumbDim = 600
 func oneLine(s string) string { return strings.Join(strings.Fields(s), " ") }
 
 // listText is picks.txt: the session note on top (when there is one), then
-// one line per pick in session order, "DSC09967.ARW — note".
+// one line per pick ("DSC09967.ARW — note"), best first when ranked.
 func listText(d Doc) string {
 	var b strings.Builder
 	if n := strings.TrimSpace(d.Note); n != "" {
 		b.WriteString(n)
 		b.WriteString("\n\n")
 	}
-	for _, i := range d.Picked() {
+	for _, i := range d.PickedInOrder() {
 		it := d.Items[i]
 		b.WriteString(it.Camera)
 		if note := oneLine(it.Note); note != "" {
@@ -55,7 +55,7 @@ func listCSV(d Doc) string {
 	var b bytes.Buffer
 	w := csv.NewWriter(&b)
 	_ = w.Write([]string{"n", "camera", "file", "setup", "stars", "note"})
-	for n, i := range d.Picked() {
+	for n, i := range d.PickedInOrder() {
 		it := d.Items[i]
 		setup := ""
 		if it.Setup >= 0 && it.Setup < len(d.Setups) {
@@ -143,7 +143,7 @@ func (m *Module) export(ctx context.Context, job *core.JobContext, o ExportOptio
 		return err
 	}
 	doc.Normalize()
-	picked := doc.Picked()
+	picked := doc.PickedInOrder()
 	if len(picked) == 0 {
 		return core.ValidationError("Nothing is picked yet. Pick some pictures, then export.", nil)
 	}

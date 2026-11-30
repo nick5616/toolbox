@@ -19,6 +19,7 @@ export type {
     Item,
     PairResult,
     PipelineLink,
+    Ranking,
     Rect,
     Round,
     StepOptions

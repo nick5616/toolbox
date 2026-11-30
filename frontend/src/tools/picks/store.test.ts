@@ -320,3 +320,91 @@ describe("saving", () => {
     expect(await reloadAnalysis()).toBe(false);
   });
 });
+
+describe("This or this? (rank)", () => {
+  /** Answers every question so that lower item numbers are better. */
+  function answerAll() {
+    for (let guard = 0; guard < 10000 && st().rankQ; guard++) {
+      const q = st().rankQ;
+      if (!q) break;
+      st().handleKey(q.item < q.against ? "ArrowLeft" : "ArrowRight");
+    }
+  }
+
+  it("R without a ranking shows the choice; choosing starts asking, with the loupe on the picture being placed", () => {
+    open(flatDoc(12, 3));
+    expect(st().handleKey("r")).toBe(true);
+    expect(st().mode).toBe("rank");
+    expect(st().doc?.rank).toBeFalsy();
+    expect(st().rankQ).toBeNull();
+    st().startRank(0);
+    const q = st().rankQ;
+    expect(q).not.toBeNull();
+    expect(st().cursor).toBe(q?.item);
+    expect(st().dirty).toBe(true);
+  });
+
+  it("ranks every picture, saves the answers and picks the top N (Ctrl+Z takes it back)", () => {
+    const doc = flatDoc(12, 3);
+    open(doc);
+    st().startRank(0);
+    answerAll();
+    expect(st().rankDone).toBe(true);
+    const rank = st().doc?.rank;
+    expect(rank?.ranked).toEqual(Array.from({ length: 12 }, (_, i) => i));
+    expect(rank?.answers.length).toBeGreaterThan(0);
+    st().pickTopRanked(3);
+    expect(pickedCount(st().doc!)).toBe(3);
+    expect(st().doc?.items.slice(0, 3).every((it) => it.state === PICKED)).toBe(true);
+    st().stopRank();
+    expect(st().handleKey("z", { ctrl: true })).toBe(true);
+    expect(pickedCount(st().doc!)).toBe(0);
+  });
+
+  it("U takes back an answer and asks the same question again; Esc stops and R carries on", () => {
+    open(flatDoc(8, 3));
+    st().startRank(0);
+    st().handleKey("ArrowRight");
+    const q = st().rankQ;
+    st().handleKey("ArrowLeft");
+    expect(st().handleKey("u")).toBe(true);
+    expect(st().rankQ).toEqual(q);
+    const answers = st().doc?.rank?.answers;
+    st().handleKey("Escape");
+    expect(st().mode).toBe("loupe");
+    st().handleKey("r");
+    expect(st().mode).toBe("rank");
+    expect(st().rankQ).toEqual(q);
+    expect(st().doc?.rank?.answers).toBe(answers);
+  });
+
+  it("about the same puts the picture straight below the one it was shown with", () => {
+    open(flatDoc(5, 2));
+    st().startRank(0);
+    const q = st().rankQ!;
+    st().handleKey("ArrowDown");
+    const ranked = st().doc!.rank!.ranked;
+    expect(ranked.indexOf(q.item)).toBe(ranked.indexOf(q.against) + 1);
+  });
+
+  it("resumes from a saved document by replaying its answers", () => {
+    const doc = flatDoc(10, 3);
+    open(doc);
+    st().startRank(0);
+    for (let k = 0; k < 6; k++) st().handleKey("ArrowLeft");
+    const saved = JSON.parse(JSON.stringify(st().doc)) as typeof doc;
+    const q = st().rankQ;
+    st().closeSession();
+    open(saved);
+    st().startRank();
+    expect(st().rankQ).toEqual(q);
+  });
+
+  it("start over throws the ranking away", () => {
+    open(flatDoc(6, 2));
+    st().startRank(0);
+    st().resetRank();
+    expect(st().doc?.rank).toBeNull();
+    expect(st().mode).toBe("loupe");
+  });
+});

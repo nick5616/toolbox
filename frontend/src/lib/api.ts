@@ -619,6 +619,7 @@ export type {
   Item as PicksItem,
   PairResult as PicksPairResult,
   PipelineLink as PicksPipelineLink,
+  Ranking as PicksRanking,
   Round as PicksRound,
   StepOptions as PicksStepOptions,
 } from "@bindings/modules/picks/models";

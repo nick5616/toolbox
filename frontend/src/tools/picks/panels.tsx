@@ -1,11 +1,14 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Banner, Button, Field, Stepper, Switch, TextArea, TextField } from "@/components";
 import { PicksService, type PicksExportOptions } from "@/lib/api";
+import { useElementSize } from "@/lib/useElementSize";
 import { isActive, useJob } from "@/state/jobs";
 import { ResultRow } from "../_kit/ResultRow";
 import { copyList, exportPicks, regroup, saveListAs } from "./actions";
 import { MAX_NOTE, PICKED, SUGGESTED, baseName, counter, pickedCount, setupLabel, setupRows } from "./logic";
-import { usePicks } from "./store";
+import { questionsLeft } from "./rank";
+import { RankChooser } from "./ThisOrThis";
+import { rankRun, usePicks } from "./store";
 import { Thumb } from "./Thumb";
 import styles from "./Picks.module.css";
 
@@ -89,6 +92,120 @@ export function PicksListPanel() {
           </div>
         </>
       )}
+    </div>
+  );
+}
+
+// ---- Ranking ----
+
+const RANK_ROW = 40;
+
+/** "This or this?": start or carry on ranking, pick the top N, and the ranking itself (best first). */
+export function RankingPanel() {
+  const doc = usePicks((s) => s.doc);
+  const cursor = usePicks((s) => s.cursor);
+  const [el, setEl] = useState<HTMLDivElement | null>(null);
+  const size = useElementSize(el);
+  const [top, setTop] = useState(0);
+  const [sure, setSure] = useState(false);
+  const sureTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useEffect(
+    () => () => {
+      if (sureTimer.current) clearTimeout(sureTimer.current);
+    },
+    [],
+  );
+  if (!doc) return null;
+  const s = usePicks.getState();
+  const rank = doc.rank;
+  const total = doc.items.length;
+  if (!rank) {
+    return (
+      <div className={styles.panel} data-testid="ranking-panel">
+        <div className={styles.hint}>
+          Rank the pictures by answering "This or this?". Each new picture meets only a few of the others ({Math.max(1, Math.round(Math.log2(total + 1)))} or so), fewer when your picks, rejects and stars already say
+          where it goes. Stop whenever you like; every answer is kept.
+        </div>
+        <RankChooser compact />
+      </div>
+    );
+  }
+  const ranked = rank.ranked;
+  const left = questionsLeft(rankRun(rank), rank.order.length);
+  const done = left === 0;
+  const height = size.height || 400;
+  const first = Math.max(0, Math.floor(top / RANK_ROW) - 2);
+  const last = Math.min(ranked.length - 1, Math.ceil((top + height) / RANK_ROW) + 2);
+  const rows = [];
+  for (let k = first; k <= last; k++) {
+    const i = ranked[k] as number;
+    const it = doc.items[i];
+    if (!it) continue;
+    rows.push(
+      <button
+        key={i}
+        type="button"
+        className={`${styles.row} ${styles.rankRow}`}
+        style={{ top: k * RANK_ROW, height: RANK_ROW }}
+        data-current={i === cursor ? "" : undefined}
+        aria-label={`#${k + 1} ${it.camera || baseName(it.path)}`}
+        onClick={() => usePicks.setState({ cursor: i, mode: "loupe", noting: false })}
+      >
+        <span className={styles.rankNum}>#{(k + 1).toLocaleString("en-US")}</span>
+        <Thumb item={it} size={32} />
+        <span className={styles.rowName}>{it.camera || baseName(it.path)}</span>
+        {it.stars > 0 && <span className={styles.stars}>{"★".repeat(it.stars)}</span>}
+      </button>,
+    );
+  }
+  const n = (x: number) => x.toLocaleString("en-US");
+  return (
+    <div className={styles.panel} data-testid="ranking-panel">
+      <div className={styles.sectionTitle}>
+        {done ? `All ${n(ranked.length)} ranked` : `${n(ranked.length)} of ${n(total)} ranked · about ${n(left)} questions left`}
+        {rank.exact > 0 && rank.exact < total ? ` · top ${n(rank.exact)} exact` : ""}
+      </div>
+      <div className={styles.actions}>
+        {!done && (
+          <Button size="sm" variant="primary" icon="list-ordered" kbd="R" onClick={() => s.startRank()}>
+            {rank.answers.length > 0 ? "Keep ranking" : "Start ranking"}
+          </Button>
+        )}
+        <Button
+          size="sm"
+          variant={done ? "primary" : "secondary"}
+          icon="check-check"
+          aria-disabled={ranked.length === 0 || undefined}
+          data-tip={
+            done
+              ? `Your top ${doc.target} become your picks; picks below them become "not this one"`
+              : `The top ${doc.target} of the ${n(ranked.length)} ranked so far become picks; pictures not ranked yet stay as they are`
+          }
+          onClick={() => ranked.length > 0 && s.pickTopRanked(doc.target)}
+        >
+          Pick the top {doc.target}
+        </Button>
+        <Button
+          size="sm"
+          variant="ghost"
+          data-tip={sure ? "Click again to throw every answer away" : "Throw the ranking away and start again"}
+          onClick={() => {
+            if (sure) {
+              setSure(false);
+              s.resetRank();
+              return;
+            }
+            setSure(true);
+            if (sureTimer.current) clearTimeout(sureTimer.current);
+            sureTimer.current = setTimeout(() => setSure(false), 4000);
+          }}
+        >
+          {sure ? "Sure? Start over" : "Start over"}
+        </Button>
+      </div>
+      <div className={styles.rankList} ref={setEl} onScroll={(e) => setTop(e.currentTarget.scrollTop)} data-testid="ranking-list">
+        <div style={{ position: "relative", height: ranked.length * RANK_ROW }}>{rows}</div>
+      </div>
     </div>
   );
 }

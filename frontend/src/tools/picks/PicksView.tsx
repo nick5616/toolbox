@@ -27,7 +27,7 @@ import { Start, addDraftPictures } from "./Start";
 import { picksWorkspace as ws } from "./workspace";
 import styles from "./Picks.module.css";
 
-const PANELS = ["sets", "picks", "notes", "export"] as const;
+const PANELS = ["sets", "picks", "ranking", "notes", "export"] as const;
 export const RAIL_QUERY = "(max-width: 1079px)";
 
 /** Keys of the loupe, compare and narrow screens (the store holds the map). */
@@ -69,7 +69,7 @@ function PanelsMenu({ summaries }: { summaries: Record<string, string> }) {
         label="Panels"
         icon="panel-left"
         variant="ghost"
-        data-tip="Sets, Picks, Notes and Export"
+        data-tip="Sets, Picks, Ranking, Notes and Export"
         items={() => PANELS.map((id) => ({ id, label: ws.getPanel(id)?.title ?? id, icon: ws.getPanel(id)?.icon, tip: summaries[id], onSelect: () => open(panelDrawerId(id)) }))}
       />
       {/* The drawers stay mounted; the menu opens them. */}
@@ -113,6 +113,10 @@ export default function PicksView({ moduleId }: ToolViewProps) {
   const note = usePicks((s) => s.doc?.note ?? "");
   const label = usePicks((s) => (s.doc ? counter(s.doc).label : ""));
   const shootOpen = usePicks((s) => s.shootOpen);
+  const rankSummary = usePicks((s) => {
+    const r = s.doc?.rank;
+    return r ? `${r.ranked.length} of ${r.order.length} ranked` : "Not ranked yet";
+  });
 
   useEffect(() => startAutosave(), []);
   useBeforePopOut(moduleId, flushSave);
@@ -137,7 +141,7 @@ export default function PicksView({ moduleId }: ToolViewProps) {
     [],
   );
 
-  const summaries = { sets: setups > 0 ? `${setups} setups` : "Not grouped yet", picks: label, notes: note ? "Has a note" : "No note yet", export: "Send to the photographer" };
+  const summaries = { sets: setups > 0 ? `${setups} setups` : "Not grouped yet", picks: label, ranking: rankSummary, notes: note ? "Has a note" : "No note yet", export: "Send to the photographer" };
 
   const header = (
     <>

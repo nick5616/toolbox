@@ -8,6 +8,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useThumbState } from "@/lib/thumbs";
 import { useElementSize } from "@/lib/useElementSize";
 import { NOT_THIS, PICKED, REJECTED, SUGGESTED, baseName, pictureAtX, storyOf, storyText, timelineSegments, xOfPicture, type Doc, type Segment } from "./logic";
+import { rankOf } from "./rank";
 import { usePicks } from "./store";
 import styles from "./Picks.module.css";
 
@@ -134,7 +135,7 @@ export function Timeline() {
         }}
         onPointerLeave={() => setHover(null)}
         onClick={(e) => {
-          if (mode === "narrow") return;
+          if (mode === "narrow" || mode === "rank") return;
           const i = pictureAtX(segs, localX(e));
           if (i < 0) return;
           usePicks.setState({ cursor: i, mode: mode === "compare" ? "loupe" : mode, noting: false });
@@ -150,11 +151,17 @@ export function StoryBar() {
   const doc = usePicks((s) => s.doc);
   const cursor = usePicks((s) => s.cursor);
   const text = useMemo(() => (doc ? storyText(storyOf(doc, cursor)) : null), [doc, cursor]);
+  const rank = usePicks((s) => rankOf(s.doc?.rank, s.cursor));
+  const ranked = usePicks((s) => s.doc?.rank?.ranked.length ?? 0);
+  const ranking = usePicks((s) => s.mode === "rank");
   if (!doc || !text) return null;
   return (
     <div className={styles.story} data-testid="story">
       <div className={styles.storyLine}>
-        <span className={styles.storyHere}>{text.here}</span>
+        <span className={styles.storyHere}>
+          {text.here}
+          {rank > 0 && !ranking && <span data-testid="story-rank">{` · ranked #${rank.toLocaleString("en-US")} of ${ranked.toLocaleString("en-US")}`}</span>}
+        </span>
         <span className={styles.storyOverall}>{text.overall}</span>
       </div>
       <Timeline />

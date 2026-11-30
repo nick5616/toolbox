@@ -5,6 +5,7 @@
  * analysis into a local document. No React, no services.
  */
 import { PickState, type PicksDoc, type PicksGroup, type PicksItem, type PicksRound } from "@/lib/api";
+import { normalizeRank, type Rank } from "./rank";
 
 export const MODULE_ID = "picks";
 export const MAX_NOTE = 500;
@@ -15,7 +16,9 @@ export type Item = Omit<PicksItem, "faces"> & { faces: FaceRect[] };
 /** A group (setup or burst) with its items never null. */
 export type Group = Omit<PicksGroup, "items"> & { items: number[] };
 /** A document whose lists are never null (`normalizeDoc`); `toWire` goes back. */
-export type Doc = Omit<PicksDoc, "items" | "setups" | "bursts" | "rounds" | "signals"> & {
+export type Doc = Omit<PicksDoc, "items" | "setups" | "bursts" | "rounds" | "signals" | "rank"> & {
+  /** The "This or this?" ranking (null or absent = not started). */
+  rank?: Rank | null;
   items: Item[];
   setups: Group[];
   bursts: Group[];
@@ -368,6 +371,7 @@ export function normalizeDoc(d: PicksDoc): Doc {
     bursts: (d.bursts ?? []).map((g) => ({ ...g, items: g.items ?? [] })),
     rounds: d.rounds ?? [],
     signals: d.signals ?? [],
+    rank: normalizeRank(d.rank),
   };
 }
 

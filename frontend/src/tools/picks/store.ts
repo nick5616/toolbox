@@ -7,6 +7,7 @@
  */
 import { create } from "zustand";
 import { engine } from "./adapter";
+import { answer as rankAnswerRun, isDone, pickTop, questionOf, replay, startRanking, type Answer, type Question, type Rank, type Run } from "./rank";
 import {
   FIT,
   NONE,
@@ -35,7 +36,7 @@ import {
 
 export { MODULE_ID } from "./logic";
 
-export type Mode = "start" | "loupe" | "grid" | "compare" | "narrow";
+export type Mode = "start" | "loupe" | "grid" | "compare" | "narrow" | "rank";
 export const MAX_COMPARE = 4;
 /** Where "show the whole shoot" is remembered. */
 const SHOOT_KEY = "picks.shootPanel";
@@ -92,6 +93,10 @@ export interface PicksState {
   /** The whole shoot shows beside the loupe (S; remembered). */
   shootOpen: boolean;
   toggleShoot: () => void;
+  /** Rank: the current "This or this?" question (null when every picture is ranked). */
+  rankQ: Question | null;
+  /** Rank: every picture of the ranking is placed. */
+  rankDone: boolean;
 
   openDoc: (id: string, doc: Doc) => void;
   closeSession: () => void;
@@ -138,6 +143,21 @@ export interface PicksState {
   narrowChoose: (side: "a" | "b") => Promise<void>;
   narrowUndo: () => Promise<void>;
   stopNarrow: () => void;
+  /**
+   * Opens "This or this?": resumes the ranking, or starts one with `exact`
+   * (0 = every place exact; n = only the top n). Without a ranking and
+   * without `exact` it shows the choice.
+   */
+  startRank: (exact?: number) => void;
+  /** Answers the current question: the new picture is better, worse, or about the same. */
+  rankAnswer: (a: Answer) => void;
+  /** Takes back the last answer. */
+  rankUndo: () => void;
+  stopRank: () => void;
+  /** Picks the top `n` of the ranking (Ctrl+Z takes it back). */
+  pickTopRanked: (n: number) => void;
+  /** Throws the ranking away. */
+  resetRank: () => void;
   /** Handles one key of the keyboard map; true when it was used. */
   handleKey: (key: string, mods?: { ctrl?: boolean; shift?: boolean }) => boolean;
 }
@@ -159,7 +179,17 @@ const initial = {
   exportJobId: "",
   suggestEmpty: false,
   undoMarks: [] as MarkUndo[],
+  rankQ: null as Question | null,
+  rankDone: false,
 };
+
+/** The replayed search of the ranking last seen (replaying 10,000 answers takes a few ms, so keep it). */
+let rankCache: { rank: Rank; run: Run } | null = null;
+
+export function rankRun(rank: Rank): Run {
+  if (rankCache?.rank !== rank) rankCache = { rank, run: replay(rank) };
+  return rankCache.run;
+}
 
 /** A window of up to MAX_COMPARE pictures around `i` taken from its burst (or the next picture when it is alone). */
 function defaultCompare(doc: Doc, i: number): number[] {
@@ -208,6 +238,13 @@ export const usePicks = create<PicksState>((set, get) => {
       set({ cursor: next });
       get().startCompare();
     } else set({ mode: "loupe", cursor: next, noting: false });
+  };
+
+  /** Shows the ranking's current question; the loupe's cursor follows the picture being placed. */
+  const showRank = (rank: Rank, run: Run) => {
+    const doc = get().doc;
+    const q = questionOf(run, rank.order.length);
+    set({ rankQ: q, rankDone: isDone(run, rank), cursor: q && doc ? clampIndex(doc, q.item) : get().cursor, view: FIT, zoomFace: get().zoomFace });
   };
 
   return {
@@ -350,6 +387,61 @@ export const usePicks = create<PicksState>((set, get) => {
     },
     stopNarrow: () => set({ mode: "loupe", pair: null }),
 
+    startRank: (exact) => {
+      const { doc } = get();
+      if (!doc || doc.items.length === 0) return;
+      let rank = doc.rank;
+      if (!rank || rank.prior.length !== doc.items.length) {
+        if (exact === undefined) {
+          set({ mode: "rank", rankQ: null, rankDone: false, noting: false });
+          return;
+        }
+        rank = startRanking(doc.items, Date.now(), exact);
+        edit({ ...doc, rank });
+      }
+      showRank(rank, rankRun(rank));
+      set({ mode: "rank", noting: false, zoomFace: false, view: FIT });
+    },
+    rankAnswer: (a) => {
+      const { doc } = get();
+      const rank = doc?.rank;
+      if (!doc || !rank) return;
+      const run = rankRun(rank);
+      if (!run.search) return;
+      const next = rankAnswerRun(run, rank.order, a);
+      const nextRank: Rank = { ...rank, answers: rank.answers + a, ranked: next.ranked };
+      rankCache = { rank: nextRank, run: next };
+      edit({ ...doc, rank: nextRank });
+      showRank(nextRank, next);
+    },
+    rankUndo: () => {
+      const { doc } = get();
+      const rank = doc?.rank;
+      if (!doc || !rank || rank.answers.length === 0) return;
+      const answers = rank.answers.slice(0, -1);
+      const run = replay({ ...rank, answers });
+      const nextRank: Rank = { ...rank, answers, ranked: run.ranked };
+      rankCache = { rank: nextRank, run };
+      edit({ ...doc, rank: nextRank });
+      showRank(nextRank, run);
+    },
+    stopRank: () => set({ mode: "loupe", rankQ: null }),
+    pickTopRanked: (n) => {
+      const { doc } = get();
+      if (!doc) return;
+      const { doc: next, changed } = pickTop(doc, n);
+      if (changed.length === 0) return;
+      remember(changed);
+      edit(next);
+    },
+    resetRank: () => {
+      const { doc, mode } = get();
+      if (!doc?.rank) return;
+      rankCache = null;
+      edit({ ...doc, rank: null });
+      set({ rankQ: null, rankDone: false, mode: mode === "rank" ? "loupe" : mode });
+    },
+
     handleKey: (key, mods = {}) => {
       const s = get();
       const doc = s.doc;
@@ -360,8 +452,39 @@ export const usePicks = create<PicksState>((set, get) => {
           void s.narrowUndo();
           return true;
         }
+        if (k === "z" && s.mode === "rank") {
+          s.rankUndo();
+          return true;
+        }
         if (k === "z") return s.undoMark();
         return false;
+      }
+
+      if (s.mode === "rank") {
+        switch (k) {
+          case "ArrowLeft":
+            s.rankAnswer("b");
+            return true;
+          case "ArrowRight":
+            s.rankAnswer("w");
+            return true;
+          case "ArrowDown":
+          case "=":
+            s.rankAnswer("s");
+            return true;
+          case "u":
+          case "Backspace":
+            s.rankUndo();
+            return true;
+          case "z":
+            s.toggleFace();
+            return true;
+          case "Escape":
+            s.stopRank();
+            return true;
+          default:
+            return false;
+        }
       }
 
       if (s.mode === "narrow") {
@@ -440,6 +563,9 @@ export const usePicks = create<PicksState>((set, get) => {
         case "s":
           s.toggleShoot();
           return true;
+        case "r":
+          s.startRank();
+          return true;
         case " ":
           if (compare) return false;
           s.decide(s.cursor, PICKED, false);
@@ -473,6 +599,8 @@ export interface PicksBridgeValues extends Record<string, unknown> {
   narrowAsked: number;
   narrowTotal: number;
   suggestEmpty: boolean;
+  rankQ: Question | null;
+  rankDone: boolean;
 }
 
 export function pickPicksValues(s: PicksState): PicksBridgeValues {
@@ -490,6 +618,8 @@ export function pickPicksValues(s: PicksState): PicksBridgeValues {
     narrowAsked: s.narrowAsked,
     narrowTotal: s.narrowTotal,
     suggestEmpty: s.suggestEmpty,
+    rankQ: s.rankQ,
+    rankDone: s.rankDone,
   };
 }
 

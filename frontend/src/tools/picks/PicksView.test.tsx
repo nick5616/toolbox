@@ -31,7 +31,7 @@ vi.mock("@/lib/api", async (orig) => {
 import { ClickInHost } from "@/components";
 import { flatDoc, makeDoc } from "./fixtures";
 import { NONE, PICKED } from "./logic";
-import { SetsPanel, PicksListPanel } from "./panels";
+import { RankingPanel, SetsPanel, PicksListPanel } from "./panels";
 import PicksView from "./PicksView";
 import { usePicks } from "./store";
 
@@ -176,5 +176,33 @@ describe("export panel", () => {
     await waitFor(() => expect(api.Export).toHaveBeenCalled());
     expect(api.Export).toHaveBeenCalledWith({ projectId: "p1", list: true, sheet: true, copies: true, folder: "" });
     expect(usePicks.getState().exportJobId).toBe("j9");
+  });
+
+  it("ranks by This or this?: the choice, the pair with the ladder, and the Ranking panel", async () => {
+    const doc = flatDoc(140, 20);
+    mount();
+    act(() => usePicks.getState().openDoc("p1", doc));
+    act(() => {
+      usePicks.getState().handleKey("r");
+    });
+    const chooser = await screen.findByTestId("rank-chooser");
+    expect(chooser.textContent).toContain("Every picture, in exact order");
+    expect(chooser.textContent).toContain("The top 100 in exact order");
+    fireEvent.click(screen.getByTestId("rank-top"));
+    expect(await screen.findByTestId("rank")).toBeTruthy();
+    expect(screen.getByText("This or this?")).toBeTruthy();
+    expect(screen.getByTestId("rank-meta").textContent).toMatch(/^Placing picture 2 of 140/);
+    expect(screen.getByTestId("rank-ladder")).toBeTruthy();
+    expect(screen.getByTestId("rank-open").textContent).toBe("It goes somewhere from #1 to #2");
+    expect(screen.getAllByTestId("zoom-pane")).toHaveLength(2);
+    fireEvent.click(screen.getByRole("button", { name: /← This one/ }));
+    expect(screen.getByTestId("rank-meta").textContent).toMatch(/^Placing picture 3 of 140/);
+    expect(usePicks.getState().doc?.rank?.ranked).toEqual([1, 0]);
+
+    render(<RankingPanel />);
+    const panel = screen.getAllByTestId("ranking-panel").at(-1)!;
+    expect(panel.textContent).toContain("2 of 140 ranked");
+    expect(panel.textContent).toContain("top 100 exact");
+    expect(screen.getByRole("button", { name: "#1 DSC00001.ARW" })).toBeTruthy();
   });
 });

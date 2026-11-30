@@ -6,7 +6,7 @@
  * actions run on the host. Export is inline-only (it submits a job).
  */
 import { defineWorkspace } from "@/workspace";
-import { ExportPanel, NotesPanel, PicksListPanel, SetsPanel } from "./panels";
+import { ExportPanel, NotesPanel, PicksListPanel, RankingPanel, SetsPanel } from "./panels";
 import { StageSwitch } from "./StageSwitch";
 import { BRIDGED_ACTIONS, MODULE_ID, pickPicksValues, usePicks, type PicksBridgeValues, type PicksState } from "./store";
 
@@ -23,6 +23,7 @@ export const picksWorkspace = defineWorkspace<PicksState, PicksBridgeValues>({
   panels: [
     { id: "sets", title: "Sets", icon: "layout-grid", tip: "The setups of the shoot: open the first undecided picture of one", component: SetsPanel, drawerWidth: 360, width: 360, height: 640 },
     { id: "picks", title: "Picks", icon: "list-checks", tip: "What you've picked, with your notes", component: PicksListPanel, drawerWidth: 360, width: 360, height: 640 },
+    { id: "ranking", title: "Ranking", icon: "list-ordered", tip: 'Rank every picture by "This or this?" and pick the top of it', component: RankingPanel, drawerWidth: 360, width: 360, height: 640 },
     { id: "notes", title: "Notes", icon: "pencil", tip: "A note for the photographer and how many edits the package includes", component: NotesPanel, drawerWidth: 340, width: 340, height: 420 },
     { id: "export", title: "Export", icon: "send", tip: "Send the list, a picks sheet PDF and copies of the pictures to the photographer", component: ExportPanel, drawerWidth: 380, poppable: false },
   ],

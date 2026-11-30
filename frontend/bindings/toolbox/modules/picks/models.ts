@@ -62,6 +62,11 @@ export interface Doc {
      * Link ties the session to a waiting pipeline step ("" for none).
      */
     "link"?: PipelineLink | null;
+
+    /**
+     * Rank is the "This or this?" ranking of every picture (nil = not started).
+     */
+    "rank"?: Ranking | null;
 }
 
 /**
@@ -239,6 +244,55 @@ export interface PipelineLink {
     "runId": string;
     "stepId": string;
     "item": number;
+}
+
+/**
+ * Ranking is a ranking of the session's pictures built by asking the user
+ * "This or this?": each picture in Order is placed into Ranked by a search
+ * that starts where similar pictures ended up. The UI runs the search
+ * (frontend/src/tools/picks/rank.ts); Answers replays it exactly, so Undo is
+ * "drop the last letter". Go only checks it and reads Ranked (export order).
+ */
+export interface Ranking {
+    /**
+     * Version is RankVersion. A ranking of another version keeps Ranked but
+     * can't be replayed (the UI starts placing the next picture afresh).
+     */
+    "version": number;
+
+    /**
+     * Order is every picture in the order it joins the ranking (fixed at start:
+     * the likely best first, so the top settles first).
+     */
+    "order": number[] | null;
+
+    /**
+     * Prior is the first guess per picture (by item index, 0..10000), fixed at start.
+     */
+    "prior": number[] | null;
+
+    /**
+     * Answers holds one letter per answer, oldest first: "b" the picture being
+     * placed is better, "w" worse, "s" about the same.
+     */
+    "answers": string;
+
+    /**
+     * Exact is how many top places get an exact order (0 = every place).
+     * A picture that doesn't make the top Exact goes below it after one
+     * question, in the order it came.
+     */
+    "exact": number;
+
+    /**
+     * Ranked is the ranking so far, best first (item indexes).
+     */
+    "ranked": number[] | null;
+
+    /**
+     * Started is when the ranking began (Unix ms).
+     */
+    "started": number;
 }
 
 /**

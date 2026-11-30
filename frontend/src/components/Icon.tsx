@@ -180,6 +180,9 @@ import {
   Pointer,
   CheckCheck,
   ArrowDownUp,
+  ListOrdered,
+  Trophy,
+  Equal,
   PaintBucket,
   ListChecks,
   LayoutGrid,
@@ -413,6 +416,10 @@ const icons = {
   flag: Flag,
   unlink: Unlink,
   "move-horizontal": MoveHorizontal,
+  // Phase 23 (Picks: This or this?)
+  "list-ordered": ListOrdered,
+  trophy: Trophy,
+  equal: Equal,
 } satisfies Record<string, LucideIcon>;
 
 export type IconName = keyof typeof icons;

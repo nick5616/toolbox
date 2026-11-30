@@ -498,6 +498,7 @@ A tool may have **its own design language** when its spec says so. **Paint+ and 
 - **Picks grouping** (calibrated on a real 1,284-picture shoot): with SigLIP vectors, setups are cuts where the mean cosine across a 6-picture window has a local minimum under 0.905; bursts need dHash ≤ 10 or cosine ≥ 0.97 with dHash ≤ 16. Look-only grouping (no vectors) keeps dHash ≤ 12 and the colour layout.
 - **Never decode every image of a PDF page:** list with `pdfium.PageImages`, then `DecodeImages` only what you write (proof sheets carry huge overlay layers).
 - **Template "Proofs to picks":** Splitter → Picks (Ask, `{edits}`) → Copy to clipboard (`{list}`).
+- **"This or this?" ranking** (`tools/picks/rank.ts`, `Doc.Rank`): binary insertion with a gallop from where recent pictures landed; the document keeps the order, first guesses, `exact` and one letter per answer (`b`/`w`/`s`), and `replay` rebuilds the search, so Undo drops the last letter. Change the search only with a new `RANK_VERSION` (an old version keeps its `ranked` and carries on afresh). Go only validates it and orders exports by `ranked` (`Doc.PickedInOrder`).
 - **Dev QA while a Toolbox runs from `bin/`:** `wails3 dev` can't replace a running `bin/toolbox.exe`; build a dev binary elsewhere (`go build -o .dev/<dir>/toolbox-dev.exe .`) and run it with the sandbox env vars plus `FRONTEND_DEVSERVER_URL=http://localhost:9245` against `npm run dev -- --port 9245`. Never stop the user's own Toolbox.
 
 ## Flipbook (Phase 22)
