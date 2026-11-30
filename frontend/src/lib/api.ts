@@ -645,3 +645,16 @@ export type {
   StepOptions as FlipStepOptions,
   UserStamp as FlipUserStamp,
 } from "@bindings/modules/flipbook/models";
+
+// ── Phase 24: Outside tools ──
+export * as OutsideService from "@bindings/modules/outside/service";
+export type { AddRequest as OutsideAddRequest } from "@bindings/modules/outside/models";
+export type {
+  Candidate as OutsideCandidate,
+  CheckResult as OutsideCheckResult,
+  Column as OutsideColumn,
+  Result as OutsideResult,
+  Table as OutsideTable,
+  ToolInfo as OutsideToolInfo,
+} from "@bindings/core/outside/models";
+export type { ModulesChanged, OutsideChoice, OutsideInfo, OutsideOption } from "@bindings/core/models";

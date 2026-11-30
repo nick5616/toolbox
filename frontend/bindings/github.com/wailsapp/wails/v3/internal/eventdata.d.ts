@@ -53,6 +53,7 @@ declare module "@wailsio/runtime" {
             "lanshare:state": lan$0.State;
             "library:added": core$0.Output;
             "library:removed": core$0.OutputsRemoved;
+            "modules:changed": core$0.ModulesChanged;
             "packs:changed": core$0.PacksChanged;
             "pipelines:changed": core$0.PipelinesChanged;
             "pipelines:run": core$0.PipelineRun;

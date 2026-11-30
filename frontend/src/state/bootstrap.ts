@@ -43,6 +43,10 @@ export function subscribeAll(): void {
     on("library:added", (o) => useLibrary.getState().add(o)),
     on("library:removed", (p) => useLibrary.getState().removeLocal(p.ids ?? [])),
     on("deps:changed", (p) => useDeps.getState().setAll(p.deps ?? [], true)),
+    // Phase 24: outside tools added, removed or re-checked after start-up.
+    on("modules:changed", () => {
+      void ModulesService.List().then((list) => useModules.getState().setAll(list ?? []));
+    }),
     on("settings:changed", (s) => useSettings.getState().set(s)),
     on("app:files-dropped", routeFilesDropped),
     ...(isMain
@@ -86,7 +90,14 @@ let popupUnsubscribers: Array<() => void> = [];
  */
 export async function bootstrapPopup(): Promise<void> {
   for (const u of popupUnsubscribers) u();
-  popupUnsubscribers = [on("settings:changed", (s) => useSettings.getState().set(s)), ...subscribeDesktop(), subscribeWorkspace()];
+  popupUnsubscribers = [
+    on("settings:changed", (s) => useSettings.getState().set(s)),
+    on("modules:changed", () => {
+      void ModulesService.List().then((list) => useModules.getState().setAll(list ?? []));
+    }),
+    ...subscribeDesktop(),
+    subscribeWorkspace(),
+  ];
   const [settings, modules, clip, hotkeys] = await Promise.all([
     SettingsService.Get(),
     ModulesService.List(),

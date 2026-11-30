@@ -40,9 +40,16 @@ export function registerSteps(list: ReadonlyArray<StepUI<never>>): void {
   for (const ui of list) registry.set(ui.type, ui as unknown as StepUI);
 }
 
+let fallback: (type: string) => StepUI | undefined = () => undefined;
+
+/** Phase 24: the editor for step types with none of their own (outside tools' "ext-<id>" steps). */
+export function registerStepFallback(fn: (type: string) => StepUI | undefined): void {
+  fallback = fn;
+}
+
 /** The editor of a step type, if any. */
 export function stepUI(type: string): StepUI | undefined {
-  return registry.get(type);
+  return registry.get(type) ?? fallback(type);
 }
 
 /** Every registered type (tests). */

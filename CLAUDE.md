@@ -55,6 +55,7 @@ Personal, local-only desktop app (Wails v3 + Go + React/TS) that wraps open-sour
   - **Nothing is kept unless the user presses:** only captured frames and recorded sounds are saved, inside the flipbook's project folder. No buffer, no preview cache, nothing sent anywhere.
   - **Permission:** the browser permission is granted to the **main window only** (`allowCameraAndMic` in `wiring_flipbook.go`: Wails `Permissions{Camera, Microphone: Allow}`); pop-outs and the popup keep the defaults, and a test enforces it. The OS permission (Windows privacy settings, macOS TCC) still applies. `NSCameraUsageDescription` and `NSMicrophoneUsageDescription` are in both `Info.plist` files.
 - **Every program Toolbox launches for the user goes through `core/proc.Launch`** (detached, visible, not tree-killed on cancel). It is the only exception to `core/proc`'s tree-kill rule.
+- **Toolbox runs programs the user registers** (outside tools, `core/outside`, `modules/outside`; approved 2026-11-30). An outside tool runs only after the user adds it in Settings → Outside tools and approves the exact command shown (folder, argv, "runs as you"). The approval is a hash of the expanded run/launch commands and env (`outside.ApprovalHash`): any change (edited manifest, moved folder) disables the tool until approved again. Runs go through `core/proc` (hidden, tree-killed on cancel); launches through `core/proc.Launch`. Never a shell string, never a bare program name.
 
 ---
 
@@ -515,6 +516,15 @@ A tool may have **its own design language** when its spec says so. **Paint+ and 
 - **Tokens only:** the UI's colours come from `[data-design="flipbook"]` tokens (`--fb-*`). Ink and paper colours are document data and exempt. Engine code (`src/flipbook/`) has no React and never imports `src/tools/`.
 - **Camera and microphone:** see App rules. Only Flipbook, only in Shoot mode / while recording, a red badge, automatic stops, and tests use a fake `MediaDevices`.
 - **The Stage window** is the part `flipbook.stage` (`WorkspacePreview.name`); a replica never saves and loads inks and photos itself.
+
+## Outside tools (Phase 24)
+
+- **An outside tool** is a manifest (`toolbox-tool.json` v1, `core/outside/types.go`) registered in `<support>/outside-tools/tools.json`; its module ID is `ext-<id>` and `Descriptor.Outside` is set. Kinds: `launch` (open the program), `command` (argv per job from the manifest), `protocol` (TTP 1: one process per job, a `run` request on stdin, JSON-line events on stdout, `$cancel` then a 10 s grace before the tree-kill).
+- **Never at start-up:** outside modules are registered by `Manager.Load` in main.go's deferred chores (JSON only). Checks (`exists`/`runs`/`version`) run when the tool, its step editor or Settings opens and before each job, never at boot. `Registry.Live()` is called once built-ins are registered; later `Register/Replace/Unregister` emit `modules:changed` and the UI reloads its module list.
+- **Templates are argv arrays** (`{tool_dir}`, `{adapter_dir}`, `{data_dir}`, `{temp_dir}`, `{output_dir}`, `{input}`, `{inputs}` as a whole word, `{opt_<id>}`, pipeline `{vars}`); the program must expand to an absolute path.
+- **Files:** a tool writes only under `outputDir`, `tempDir` and `dataDir` (`<support>/outside-tools/<id>/data`); outputs reported outside `outputDir` are refused. Inputs are never modified. Its own install (venv, model caches, config) stays where it is and is never moved, copied or edited.
+- **The catalogue** (`outside/`, package `outsidefiles`) holds known tools' manifests (with `detect` files) and adapters, written to `<support>/outside-tools/<id>/adapter/`. CHAOS joins through `outside/chaos/chaos_adapter.py`, which drives CHAOS's `desktop_app.workers.pipeline.PipelineRunner` with a temp config (data and clips folders overridden); **nothing in the CHAOS repo is ever edited**, and its Python never writes bytecode there (`PYTHONDONTWRITEBYTECODE=1`).
+- **Frontend:** `getToolView` falls back to `tools/outside/OutsideToolView` and `stepUI` to `pipelines/steps/outside.tsx` for `ext-*` ids (`registerToolViewFallback`, `registerStepFallback`); options come from `descriptor.outside.options`.
 
 ## Polish rules (every screen)
 

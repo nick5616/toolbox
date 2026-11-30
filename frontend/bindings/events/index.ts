@@ -139,6 +139,11 @@ export const LibraryAdded = "library:added";
 export const LibraryRemoved = "library:removed";
 
 /**
+ * Name of the custom event "modules:changed".
+ */
+export const ModulesChanged = "modules:changed";
+
+/**
  * Name of the custom event "packs:changed".
  */
 export const PacksChanged = "packs:changed";

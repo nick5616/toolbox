@@ -569,6 +569,12 @@ export interface Descriptor {
      * or popped out into its own window. Never includes Base.
      */
     "parts": string[] | null;
+
+    /**
+     * Outside is set for outside tools (Phase 24): programs registered with
+     * a manifest. nil for every built-in module.
+     */
+    "outside"?: OutsideInfo | null;
 }
 
 /**
@@ -1094,6 +1100,14 @@ export enum ModuleStatus {
 };
 
 /**
+ * ModulesChanged is emitted ("modules:changed") when modules are registered
+ * or unregistered after start-up (outside tools added or removed).
+ */
+export interface ModulesChanged {
+    "ids": string[] | null;
+}
+
+/**
  * Navigate is the payload of app:navigate.
  */
 export interface Navigate {
@@ -1234,6 +1248,98 @@ export interface OutputQuery {
  */
 export interface OutputsRemoved {
     "ids": string[] | null;
+}
+
+/**
+ * OutsideChoice is one value of a choice option.
+ */
+export interface OutsideChoice {
+    "value": string;
+    "label": string;
+}
+
+/**
+ * OutsideInfo describes an outside tool (Phase 24): a program the user
+ * registered with a manifest (core/outside), run as module "ext-<tool>".
+ * The frontend picks the generic view and step editor from it.
+ */
+export interface OutsideInfo {
+    /**
+     * Tool is the manifest's id ("chaos"); the module ID is "ext-" + Tool.
+     */
+    "tool": string;
+
+    /**
+     * Kind is "launch", "command" or "protocol".
+     */
+    "kind": string;
+
+    /**
+     * Options are the manifest's options, in order.
+     */
+    "options": OutsideOption[] | null;
+
+    /**
+     * CanLaunch is true when the manifest has a launch command ("Open <name>").
+     */
+    "canLaunch": boolean;
+
+    /**
+     * Dir is the tool folder.
+     */
+    "dir": string;
+
+    /**
+     * Status is OutsideReady, OutsideUnchecked, OutsideNotSetUp,
+     * OutsideNeedsApproval or OutsideDisabled.
+     */
+    "status": string;
+
+    /**
+     * Message and Hint explain a status other than ready ("CHAOS isn't set
+     * up", "Run setup.bat in the CHAOS folder").
+     */
+    "message": string;
+    "hint": string;
+}
+
+/**
+ * OutsideOption is one option of an outside tool, typed for the wire.
+ */
+export interface OutsideOption {
+    "id": string;
+    "label": string;
+
+    /**
+     * Type is "number", "text", "bool", "choice", "file" or "folder".
+     */
+    "type": string;
+    "help": string;
+
+    /**
+     * The default, in the field its Type uses (number: DefaultNum; bool:
+     * DefaultBool; text, choice, file, folder: DefaultText).
+     */
+    "defaultNum": number;
+    "defaultText": string;
+    "defaultBool": boolean;
+
+    /**
+     * Min, Max and Step bound a number (nil = unbounded / any step).
+     */
+    "min": number | null;
+    "max": number | null;
+    "step": number | null;
+
+    /**
+     * Choices are a choice option's values with their labels.
+     */
+    "choices": OutsideChoice[] | null;
+
+    /**
+     * Primary options show inline; the rest go in the advanced slot.
+     */
+    "primary": boolean;
 }
 
 /**

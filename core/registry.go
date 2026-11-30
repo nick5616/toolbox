@@ -15,6 +15,9 @@ type Registry struct {
 	mu          sync.RWMutex
 	modules     map[string]Module
 	descriptors map[string]Descriptor
+	onChange    []func(ids []string)
+	// live is set by Live: from then on Register/Unregister call onChange.
+	live bool
 }
 
 // NewRegistry returns an empty registry.
@@ -31,7 +34,81 @@ func (r *Registry) Register(m Module) error {
 	r.mu.Lock()
 	r.modules[d.ID] = m
 	r.mu.Unlock()
+	r.changed(d.ID)
 	return nil
+}
+
+// Unregister removes an outside tool's module (Phase 24). Built-in modules
+// can't be removed.
+func (r *Registry) Unregister(id string) error {
+	r.mu.Lock()
+	d, ok := r.descriptors[id]
+	if !ok {
+		r.mu.Unlock()
+		return fmt.Errorf("unregister module %q: not registered", id)
+	}
+	if d.Outside == nil {
+		r.mu.Unlock()
+		return fmt.Errorf("unregister module %q: not an outside tool", id)
+	}
+	delete(r.descriptors, id)
+	delete(r.modules, id)
+	r.mu.Unlock()
+	r.changed(id)
+	return nil
+}
+
+// Replace swaps an outside tool's module for m (same ID), e.g. after its
+// checks or approval changed its descriptor.
+func (r *Registry) Replace(m Module) error {
+	d := m.Descriptor()
+	if d.Outside == nil {
+		return fmt.Errorf("replace module %q: not an outside tool", d.ID)
+	}
+	r.mu.Lock()
+	old, ok := r.descriptors[d.ID]
+	if ok && old.Outside == nil {
+		r.mu.Unlock()
+		return fmt.Errorf("replace module %q: not an outside tool", d.ID)
+	}
+	delete(r.descriptors, d.ID)
+	r.mu.Unlock()
+	if err := r.add(d); err != nil {
+		return err
+	}
+	r.mu.Lock()
+	r.modules[d.ID] = m
+	r.mu.Unlock()
+	r.changed(d.ID)
+	return nil
+}
+
+// OnChange adds fn, called (outside the lock) with the changed IDs whenever
+// a module is registered, replaced or unregistered after Live.
+func (r *Registry) OnChange(fn func(ids []string)) {
+	r.mu.Lock()
+	r.onChange = append(r.onChange, fn)
+	r.mu.Unlock()
+}
+
+// Live marks start-up registration as done: later changes call OnChange.
+func (r *Registry) Live() {
+	r.mu.Lock()
+	r.live = true
+	r.mu.Unlock()
+}
+
+func (r *Registry) changed(id string) {
+	r.mu.RLock()
+	fns := append([]func([]string){}, r.onChange...)
+	live := r.live
+	r.mu.RUnlock()
+	if !live {
+		return
+	}
+	for _, fn := range fns {
+		fn([]string{id})
+	}
 }
 
 // RegisterPlaceholder adds a "coming soon" module that can't run.

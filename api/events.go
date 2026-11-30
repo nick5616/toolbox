@@ -23,6 +23,7 @@ func init() {
 	application.RegisterEvent[core.Settings]("settings:changed")
 	application.RegisterEvent[core.FilesDropped]("app:files-dropped")
 	application.RegisterEvent[core.Navigate]("app:navigate")
+	application.RegisterEvent[core.ModulesChanged]("modules:changed")
 
 	application.RegisterEvent[core.ClipItem]("clipboard:added")
 	application.RegisterEvent[core.ClipsRemoved]("clipboard:removed")

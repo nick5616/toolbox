@@ -90,6 +90,10 @@ type Descriptor struct {
 	// display order. The tool header lists them; each can be opened inline
 	// or popped out into its own window. Never includes Base.
 	Parts []string `json:"parts"`
+
+	// Outside is set for outside tools (Phase 24): programs registered with
+	// a manifest. nil for every built-in module.
+	Outside *OutsideInfo `json:"outside,omitempty"`
 }
 
 // ErrJobLess is returned by Jobs.Submit (and by job-less modules' Validate)

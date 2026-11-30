@@ -12,6 +12,7 @@ const (
 	EventSettingsChanged = "settings:changed"  // Settings
 	EventFilesDropped    = "app:files-dropped" // FilesDropped
 	EventNavigate        = "app:navigate"      // Navigate
+	EventModulesChanged  = "modules:changed"   // ModulesChanged (Phase 24: outside tools added/removed)
 
 	// Phase 3
 	EventClipboardAdded   = "clipboard:added"    // ClipItem (new or bumped)

@@ -69,6 +69,7 @@ import (
 	"toolbox/modules/midi"
 	"toolbox/modules/ocr"
 	"toolbox/modules/organize"
+	outsidetool "toolbox/modules/outside"
 	"toolbox/modules/paint"
 	"toolbox/modules/pdf"
 	"toolbox/modules/picks"
@@ -581,6 +582,10 @@ func run() error {
 	if err := runner.Start(ctx); err != nil {
 		return err
 	}
+	// Phase 24: outside tools register in the chores below; from here on
+	// registry changes reach the UI (modules:changed).
+	outsideTools := newOutsideTools(reg, jobs, paths.SupportDir, emitter, focusEng)
+	reg.Live()
 	// Start-up chores wait until the window's page is running (or a few
 	// seconds), so they don't compete with WebView2 for CPU and disk: the
 	// dependency re-check (two at a time; unchanged tools reuse their cached
@@ -601,6 +606,9 @@ func run() error {
 			}
 		}
 		go depSvc.Refresh(ctx)
+		if err := outsideTools.Load(ctx); err != nil { // tools.json only, no subprocesses
+			slog.Warn("outside tools", "err", err)
+		}
 		// Phase 20: Smart search returns at once (it reconciles 60 s later, then
 		// runs idle-only batches), so it starts before the slow cache prunes.
 		if err := searchIdx.Start(ctx); err != nil {
@@ -690,6 +698,7 @@ func run() error {
 			application.NewServiceWithOptions(compress.NewService(jobs, depSvc.Resolve), opts),
 			application.NewServiceWithOptions(focusSvc, opts),
 			application.NewServiceWithOptions(tts.NewService(jobs, ttsMod), opts),
+			application.NewServiceWithOptions(outsidetool.NewService(outsideTools), opts),
 			application.NewServiceWithOptions(imagebatch.NewService(jobs, depSvc.Resolve, paths.TmpDir), opts),
 			application.NewServiceWithOptions(sheetsplit.NewService(jobs, proofs.split), opts),
 			application.NewServiceWithOptions(unwatermark.NewService(jobs, proofs.unwm), opts),

@@ -29,9 +29,19 @@ export function registerToolViews(v: Record<string, ToolView>): void {
   views = { ...views, ...v };
 }
 
+let fallback: (moduleId: string) => ToolView | undefined = () => undefined;
+
+/**
+ * Phase 24: the view for modules with no view of their own (outside tools,
+ * "ext-<id>", get the generic OutsideToolView). Called once by `tools/index.ts`.
+ */
+export function registerToolViewFallback(fn: (moduleId: string) => ToolView | undefined): void {
+  fallback = fn;
+}
+
 /** The view of a module, or undefined (no UI: the ComingSoon view). */
 export function getToolView(moduleId: string): ToolView | undefined {
-  return views[moduleId];
+  return views[moduleId] ?? fallback(moduleId);
 }
 
 let preload: (moduleId: string) => Promise<unknown> | undefined = () => undefined;

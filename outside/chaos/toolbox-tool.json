@@ -1,0 +1,38 @@
+{
+  "v": 1,
+  "id": "chaos",
+  "name": "CHAOS",
+  "tagline": "Counter-Strike highlights from your recordings",
+  "description": "Finds kills, headshots, smokes, laughs and banter in CS2 recordings and cuts them into ranked clips.",
+  "icon": "crosshair",
+  "category": "media",
+  "kind": "protocol",
+  "accepts": { "extensions": [".mp4", ".mkv", ".mov"], "maxInputs": 500, "perFile": false },
+  "outputSubdir": "CHAOS",
+  "concurrency": 1,
+  "run": ["{tool_dir}/venv/Scripts/python.exe", "-u", "{adapter_dir}/chaos_adapter.py"],
+  "cwd": "{tool_dir}",
+  "env": { "PYTHONIOENCODING": "utf-8", "PYTHONDONTWRITEBYTECODE": "1" },
+  "launch": ["{tool_dir}/venv/Scripts/pythonw.exe", "{tool_dir}/run_desktop_app.py", "--web"],
+  "options": [
+    { "id": "workers", "label": "Videos at once", "type": "number", "default": 1, "min": 1, "max": 8, "step": 1, "primary": true,
+      "help": "More is faster but each one needs about 1 GB of graphics memory" },
+    { "id": "subtitles", "label": "Subtitles", "type": "choice", "default": "off",
+      "choices": [["off", "None"], ["srt", "Subtitle file"], ["burn", "Burned in"]] },
+    { "id": "moments", "label": "Funny moments and banter", "type": "bool", "default": true },
+    { "id": "gaming", "label": "Gaming mode (low priority)", "type": "bool", "default": false }
+  ],
+  "checks": [
+    { "exists": "{tool_dir}/venv/Scripts/python.exe", "message": "CHAOS isn't set up", "hint": "Run setup.bat in the CHAOS folder" },
+    { "exists": "{tool_dir}/desktop_app/workers/pipeline.py", "message": "This CHAOS version isn't supported", "hint": "Update CHAOS" }
+  ],
+  "produces": [
+    { "role": "clip", "label": "Highlight clip", "kind": "video", "exts": [".mp4"], "many": true },
+    { "role": "subtitles", "label": "Subtitles", "kind": "text", "exts": [".srt"], "many": true }
+  ],
+  "vars": [
+    { "name": "clips", "type": "number", "label": "Clips made" },
+    { "name": "top_score", "type": "number", "label": "Best score" }
+  ],
+  "detect": ["desktop_app/workers/pipeline.py", "run_desktop_app.py"]
+}
