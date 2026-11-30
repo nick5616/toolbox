@@ -1,7 +1,272 @@
-"""Toolbox ↔ CHAOS adapter (TTP 1). Wave 0 stub: W4 writes the real adapter."""
+"""Toolbox <-> CHAOS adapter (TTP 1, see SPEC.md section 4 and 6.2).
+
+Run with CHAOS's own venv python and cwd = the CHAOS folder. stdout carries
+protocol lines only (one JSON object each); library prints go to stderr.
+"""
 import json
+import os
 import sys
+import threading
+
+_REAL_OUT = sys.stdout
+_LOCK = threading.Lock()
+MAX_ROWS = 5000
+CHANNELS = ("log_message", "error_occurred", "finished", "job_started",
+            "job_finished", "pipeline_count", "clips_found")
+
+
+def emit(obj):
+    line = json.dumps(obj, ensure_ascii=False)
+    with _LOCK:
+        _REAL_OUT.write(line + "\n")
+        _REAL_OUT.flush()
+
+
+def log(level, line):
+    emit({"event": "log", "level": level, "line": str(line)})
+
+
+def fail(code, message, hint=""):
+    ev = {"event": "error", "code": code, "message": message}
+    if hint:
+        ev["hint"] = hint
+    emit(ev)
+    return 1
+
+
+def build_config(base, params):
+    opts = params.get("options") or {}
+    cfg = json.loads(json.dumps(base or {}))
+    cfg["data_folder"] = params["dataDir"]
+    cfg["final_clips_folder"] = params["outputDir"]
+    try:
+        workers = max(1, int(opts.get("workers", 1)))
+    except (TypeError, ValueError):
+        workers = 1
+    sub = cfg.setdefault("subtitles", {})
+    mode = opts.get("subtitles", "off")
+    if mode == "srt":
+        sub.update(enabled=True, write_srt=True, burn_in=False)
+    elif mode == "burn":
+        sub.update(enabled=True, burn_in=True, write_srt=True)
+    else:
+        sub["enabled"] = False
+    mom = cfg.setdefault("moments", {})
+    if opts.get("moments", True):
+        if mom.get("mode", "off") == "off":
+            mom["mode"] = "conversations"
+    else:
+        mom["mode"] = "off"
+    return cfg, workers
+
+
+def scan(out_dir):
+    found = set()
+    if not os.path.isdir(out_dir):
+        return found
+    for n in os.listdir(out_dir):
+        p = os.path.join(out_dir, n)
+        if os.path.isfile(p) and n.lower().endswith((".mp4", ".srt")):
+            found.add(os.path.abspath(p))
+    for root, _dirs, files in os.walk(os.path.join(out_dir, "conversations")):
+        for n in files:
+            found.add(os.path.abspath(os.path.join(root, n)))
+    return found
+
+
+def load_base(cm_cls, tool_dir):
+    path = os.path.join(tool_dir, "config.yaml")
+    cm = cm_cls(path)
+    if os.path.exists(path):
+        return cm.load_config()  # read-only: it only writes when the file is missing
+    return dict(getattr(cm, "default_config", {}) or {})
+
+
+def main():
+    first = sys.stdin.readline()
+    try:
+        req = json.loads(first)
+        params = req["params"]
+        inputs = params["inputs"]
+        for k in ("outputDir", "tempDir", "dataDir"):
+            if not isinstance(params.get(k), str) or not params[k]:
+                raise ValueError("missing " + k)
+    except Exception as e:
+        return fail("validation", "The request to the CHAOS adapter was not understood", str(e))
+    if not isinstance(inputs, list) or not inputs or not all(
+            isinstance(i, str) and os.path.isfile(i) for i in inputs):
+        return fail("validation", "Pick at least one recording that exists")
+
+    tool_dir = os.getcwd()
+    sys.path.insert(0, tool_dir)
+    try:
+        import numba  # noqa: F401  (DLL load order on Windows)
+    except ImportError:
+        pass
+    try:
+        from desktop_app.workers import pipeline as pl
+        from desktop_app.gui.utils.config_manager import ConfigManager
+        Runner = pl.PipelineRunner
+    except Exception as e:
+        return fail("missing", "This CHAOS version isn't supported",
+                    "Update CHAOS (could not load its pipeline: %s)" % e)
+
+    out_dir, data_dir, temp_dir = params["outputDir"], params["dataDir"], params["tempDir"]
+    for d in (out_dir, data_dir, temp_dir):
+        os.makedirs(d, exist_ok=True)
+    opts = params.get("options") or {}
+    try:
+        base = load_base(ConfigManager, tool_dir)
+        cfg, workers = build_config(base, params)
+        cfg_path = os.path.join(temp_dir, "config.yaml")
+        with open(cfg_path, "w", encoding="utf-8") as f:
+            json.dump(cfg, f)
+        runner = Runner(["ingest", "analyze", "correlate", "clip", "summary"],
+                        config_path=cfg_path, file_list=list(inputs), requested_workers=workers)
+    except Exception as e:
+        return fail("failed", str(e), "Check CHAOS's config.yaml")
+    missing = [c for c in CHANNELS if not hasattr(runner, c)]
+    if missing:
+        return fail("missing", "This CHAOS version isn't supported",
+                    "CHAOS's runner has no: " + ", ".join(missing))
+
+    state = {"cancelled": False, "err": "", "counted": False, "success": None}
+    seen = scan(out_dir)
+    reported = set()
+    by_name = {os.path.splitext(os.path.basename(i))[0]: i for i in inputs}
+
+    def report(source=None):
+        for p in sorted(scan(out_dir) - seen - reported):
+            reported.add(p)
+            ev = {"event": "output", "path": p,
+                  "role": "subtitles" if p.lower().endswith(".srt") else "clip"}
+            if source:
+                ev["from"] = [source]
+            emit(ev)
+
+    def joined(a):
+        return " ".join(str(x) for x in a)
+
+    def on_count(done, total):
+        state["counted"] = True
+        if done >= total:
+            emit({"event": "progress", "pct": 1.0, "msg": "Finishing"})
+        else:
+            emit({"event": "progress", "pct": done / total if total else -1,
+                  "msg": "Analysing %d of %d" % (min(done + 1, total), total)})
+
+    def on_job_finished(name, ok=True, *rest):
+        log("info" if ok else "warning", "%s %s" % ("Finished" if ok else "Failed:", name))
+        report(by_name.get(os.path.splitext(os.path.basename(str(name)))[0]))
+
+    def on_error(*a):
+        state["err"] = joined(a)
+        log("error", state["err"])
+
+    def on_progress(pct, msg=""):
+        if state["counted"]:
+            return
+        try:
+            p = float(pct)
+            p = p / 100.0 if p > 1 else p
+        except (TypeError, ValueError):
+            p = -1
+        emit({"event": "progress", "pct": p, "msg": str(msg)})
+
+    runner.pipeline_count.connect(on_count)
+    runner.job_started.connect(lambda *a: log("info", "Started " + joined(a[:1])))
+    if hasattr(runner, "job_updated"):
+        runner.job_updated.connect(lambda *a: log("info", joined(a)))
+    runner.job_finished.connect(on_job_finished)
+    runner.log_message.connect(lambda *a: log("info", joined(a)))
+    runner.error_occurred.connect(on_error)
+    runner.clips_found.connect(lambda name, n=None, *r: log("info", "%s: %s clips found" % (name, n)))
+    if hasattr(runner, "progress_updated"):
+        runner.progress_updated.connect(on_progress)
+    runner.finished.connect(lambda ok=True, *r: state.update(success=bool(ok)))
+
+    def reader():
+        for line in sys.stdin:
+            try:
+                m = json.loads(line)
+            except ValueError:
+                continue
+            if isinstance(m, dict) and m.get("method") == "$cancel":
+                state["cancelled"] = True
+                try:
+                    runner.stop()
+                except Exception as e:
+                    log("warning", "stop failed: %s" % e)
+    threading.Thread(target=reader, daemon=True).start()
+
+    emit({"event": "title", "text": "CHAOS — %d recording%s" % (len(inputs), "" if len(inputs) == 1 else "s")})
+    try:
+        if opts.get("gaming") and hasattr(runner, "set_gaming_mode"):
+            runner.set_gaming_mode(True)
+        runner.run()
+    except Exception as e:
+        return fail("failed", str(e), "See the log for details")
+    report()
+
+    if not state["success"]:
+        if state["cancelled"]:
+            return 1
+        return fail("failed", state["err"] or "CHAOS didn't finish", "Open the job log for details")
+
+    highlights = []
+    try:
+        with open(os.path.join(data_dir, "ordered_highlights.json"), encoding="utf-8") as f:
+            highlights = json.load(f)
+        if isinstance(highlights, dict):
+            highlights = highlights.get("highlights", [])
+    except (OSError, ValueError):
+        highlights = []
+    if not isinstance(highlights, list):
+        highlights = []
+    rows, best = [], 0.0
+    for h in highlights:
+        if not isinstance(h, dict):
+            continue
+        try:
+            score = float(h.get("score") or 0)
+        except (TypeError, ValueError):
+            score = 0.0
+        best = max(best, score)
+        tags = h.get("tags") or []
+        if isinstance(tags, str):
+            tags = [tags]
+        clip = ""
+        fn = h.get("clip_filename")
+        if fn:
+            c = os.path.abspath(os.path.join(out_dir, fn))
+            if os.path.isfile(c):
+                clip = c
+        rows.append({"score": round(score, 1), "kind": str(h.get("kind") or ""),
+                     "tags": ", ".join(str(t) for t in tags),
+                     "source": os.path.basename(str(h.get("source_video") or "").replace("\\", "/")),
+                     "clip": clip})
+    n = len(rows)
+    emit({"event": "result", "data": {
+        "summary": "%d highlights from %d recordings" % (n, len(inputs)),
+        "vars": {"clips": str(n), "top_score": str(round(best, 1)) if best else "0"},
+        "table": {"columns": [
+            {"id": "score", "label": "Score", "type": "number"},
+            {"id": "kind", "label": "Kind"},
+            {"id": "tags", "label": "Tags"},
+            {"id": "source", "label": "Recording"},
+            {"id": "clip", "label": "Clip", "type": "file"}],
+            "rows": rows[:MAX_ROWS]}}})
+    return 0
+
 
 if __name__ == "__main__":
-    sys.stdout.write(json.dumps({"event": "error", "code": "failed", "message": "The CHAOS adapter isn't built yet"}) + "\n")
-    sys.exit(1)
+    sys.stdout = sys.stderr
+    try:
+        code = main()
+    except BaseException as e:  # noqa: BLE001
+        code = fail("failed", str(e), "")
+    try:
+        _REAL_OUT.flush()
+        sys.stderr.flush()
+    finally:
+        os._exit(code or 0)
