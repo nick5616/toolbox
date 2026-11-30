@@ -79,7 +79,14 @@ export const useJobs = create<JobsState>((set, get) => ({
   logsLoaded: {},
 
   setAll: (jobs) => set({ byId: Object.fromEntries(jobs.map((j) => [j.id, normalizeJob(j)])) }),
-  upsert: (job) => set((s) => ({ byId: { ...s.byId, [job.id]: normalizeJob(job) } })),
+  upsert: (job) =>
+    set((s) => {
+      // A job that finishes fast can report "done" before the Submit that queued it returns: the stale "queued"
+      // copy must not bring it back to life (a retry is a newer attempt and does).
+      const prev = s.byId[job.id];
+      if (prev && !isActive(prev) && isActive(job) && (job.attempt ?? 0) <= (prev.attempt ?? 0)) return s;
+      return { byId: { ...s.byId, [job.id]: normalizeJob(job) } };
+    }),
   applyProgress: (p) =>
     set((s) => {
       const j = s.byId[p.id];

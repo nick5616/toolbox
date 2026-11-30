@@ -82,3 +82,14 @@ describe("progress batching", () => {
     expect(useJobs.getState().byId["b"]).toBe(b);
   });
 });
+
+describe("upsert", () => {
+  it("never brings a finished job back to queued with a stale copy, but takes a retry", () => {
+    const base = { id: "fast", moduleId: "grade-spots", inputs: [], outputs: [], attempt: 0 } as unknown as Job;
+    useJobs.getState().upsert({ ...base, status: JobStatus.JobDone });
+    useJobs.getState().upsert({ ...base, status: JobStatus.JobQueued }); // the Submit answer arriving late
+    expect(useJobs.getState().byId.fast?.status).toBe(JobStatus.JobDone);
+    useJobs.getState().upsert({ ...base, status: JobStatus.JobQueued, attempt: 1 }); // Retry
+    expect(useJobs.getState().byId.fast?.status).toBe(JobStatus.JobQueued);
+  });
+});
