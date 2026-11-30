@@ -48,9 +48,14 @@ import (
 
 // realRunner registers the modules the templates use the way main.go does and
 // returns the Runner that describes pipelines against them.
-func realRunner(t *testing.T) *pipeline.Runner {
+func realRunner(t *testing.T, extra ...core.Module) *pipeline.Runner {
 	t.Helper()
 	reg := core.NewRegistry()
+	for _, m := range extra {
+		if err := reg.Register(m); err != nil {
+			t.Fatal(err)
+		}
+	}
 	for _, register := range []func() error{
 		func() error { return downloader.Register(reg, t.TempDir()) },
 		func() error { return stems.Register(reg, nil) },

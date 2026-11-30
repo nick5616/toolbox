@@ -111,6 +111,7 @@ export const DEFAULT_ASSEMBLE_STEP: EditAssembleRequest = {
   stillMs: 3000,
   fit: "fill",
   name: "",
+  order: "",
 };
 
 export function parseAssembleStep(json: string): EditAssembleRequest {
@@ -131,6 +132,7 @@ export function parseAssembleStep(json: string): EditAssembleRequest {
     stillMs: intIn(r.stillMs || d.stillMs, d.stillMs, 500, 60_000),
     fit: oneOf(r.fit, ["fill", "fit", "fit-blur"] as const, d.fit),
     name: str(r.name, d.name),
+    order: str(r.order, ""),
   };
 }
 
@@ -208,6 +210,13 @@ function AssembleEditor({ value, onChange, vars }: StepEditorProps<EditAssembleR
       )}
       <TemplateField label="Music (optional)" value={value.music} vars={vars} placeholder="An audio file, or the step's audio input" onChange={(music) => set({ music })} />
       <TemplateField label="File name (optional)" value={value.name} vars={vars} placeholder="The edit's or first clip's name" onChange={(name) => set({ name })} />
+      <TemplateField
+        label="Clips to use, in order (optional)"
+        value={value.order ?? ""}
+        vars={vars}
+        placeholder="File names, e.g. a list Local Chat made; empty = every clip as it came"
+        onChange={(order) => set({ order })}
+      />
     </div>
   );
 }

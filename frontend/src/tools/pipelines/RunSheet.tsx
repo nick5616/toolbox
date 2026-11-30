@@ -72,6 +72,16 @@ export function RunSheet({ pipelineId }: RunSheetProps) {
     if (picked && picked.length > 0) setInputs(mergeInputs(inputs, picked));
   };
 
+  const chooseFolder = async () => {
+    try {
+      const dir = await FilesService.PickFolder(`Run ${name} on a folder`);
+      if (dir) addPicked([dir]);
+    } catch (e) {
+      const err = toAppError(e);
+      setError({ message: err.message, hint: err.hint ?? "" });
+    }
+  };
+
   const choose = async () => {
     try {
       addPicked(await FilesService.PickWith(`Run ${name}`, accepts.extensions ?? [], true));
@@ -142,6 +152,9 @@ export function RunSheet({ pipelineId }: RunSheetProps) {
           <div className={styles.dropButtons}>
             <Button size="sm" icon="folder-open" data-tip="Pick the files to run this pipeline on" onClick={() => void choose()}>
               Choose files
+            </Button>
+            <Button size="sm" icon="folder" data-tip="Run on every file in a folder this pipeline reads" onClick={() => void chooseFolder()}>
+              Choose a folder
             </Button>
             <FromLibraryButton title={`Choose files to run ${name} on, from Library`} exts={accepts.extensions ?? []} have={inputs} onPick={addPicked} />
           </div>

@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"os"
+	"path/filepath"
 	"strings"
 	"time"
 
@@ -22,13 +23,27 @@ func (r *Runner) StartRun(req core.RunRequest, trigger string) (core.PipelineRun
 	}
 	var inputs []string
 	seen := map[string]bool{}
+	add := func(in string) {
+		if in != "" && !seen[in] {
+			seen[in] = true
+			inputs = append(inputs, in)
+		}
+	}
 	for _, in := range req.Inputs {
 		in = strings.TrimSpace(in)
-		if in == "" || seen[in] {
+		// A folder stands for the files at its top level (Phase 24: "a
+		// folder of recordings"), sorted, hidden and temporary ones left out.
+		if info, err := os.Stat(in); err == nil && info.IsDir() {
+			files, err := listWatchFiles(in)
+			if err != nil {
+				return core.PipelineRun{}, core.Errorf(core.CodeNotFound, "Can't read the folder %s", filepath.Base(in)).WithCause(err)
+			}
+			for _, f := range files {
+				add(f.path)
+			}
 			continue
 		}
-		seen[in] = true
-		inputs = append(inputs, in)
+		add(in)
 	}
 	noFiles := !takesFiles(p.Steps)
 	if noFiles && len(inputs) > 0 {

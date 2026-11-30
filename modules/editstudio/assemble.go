@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"strings"
 	"unicode/utf8"
@@ -33,6 +34,10 @@ type AssembleRequest struct {
 	StillMs      int    `json:"stillMs"`      // how long a photo shows; 0 = 3000
 	Fit          string `json:"fit"`          // new edits: "fill" | "fit" | "fit-blur"
 	Name         string `json:"name"`         // output file name; takes {vars}; "" = the template's name, or the first clip's
+	// Order picks the clips and their order (Phase 24): file names separated
+	// by commas or new lines (with or without the extension), e.g. a list
+	// Local Chat made; takes {vars}. "" = every clip in the order they came.
+	Order string `json:"order"`
 }
 
 // Defaults of the Assemble step.
@@ -101,8 +106,53 @@ func validateAssemble(r AssembleRequest) error {
 		return vErr("stillMs", "A photo shows for 0.5–60 seconds")
 	case r.Fit != "fill" && r.Fit != "fit" && r.Fit != "fit-blur":
 		return vErr("fit", "Pick fill, fit or fit with a blurred background")
+	case utf8.RuneCountInString(r.Order) > 20_000:
+		return vErr("order", "The clip list is too long")
 	}
 	return nil
+}
+
+// listMark is a bullet or "3." / "3)" numbering in front of a listed name
+// (not the digits clip names start with, as in "1_9.5_kill.mp4").
+var listMark = regexp.MustCompile(`^(?:[-*•]|\d+[.)])\s+`)
+
+// orderClips keeps the files an order names, in its order: names are split
+// on commas, semicolons and new lines, matched to file names with or without
+// the extension (case and surrounding quotes, bullets and numbering ignored),
+// each file once. When the order names none of the files, every file stays
+// as it came (a list a model wrote may not match at all).
+func orderClips(files []core.RunFile, order string) []core.RunFile {
+	if strings.TrimSpace(order) == "" {
+		return files
+	}
+	norm := func(s string) string {
+		s = listMark.ReplaceAllString(strings.ToLower(strings.TrimSpace(s)), "")
+		return strings.Trim(s, "\"'`“”‘’ \t")
+	}
+	byName := map[string]int{}
+	for i, f := range files {
+		base := strings.ToLower(filepath.Base(f.Path))
+		if _, ok := byName[base]; !ok {
+			byName[base] = i
+		}
+		stem := strings.TrimSuffix(base, strings.ToLower(filepath.Ext(base)))
+		if _, ok := byName[stem]; !ok {
+			byName[stem] = i
+		}
+	}
+	used := map[int]bool{}
+	var out []core.RunFile
+	for _, part := range strings.FieldsFunc(order, func(r rune) bool { return r == ',' || r == ';' || r == '\n' || r == '\r' }) {
+		name := norm(part)
+		if i, ok := byName[name]; ok && !used[i] {
+			used[i] = true
+			out = append(out, files[i])
+		}
+	}
+	if len(out) == 0 {
+		return files
+	}
+	return out
 }
 
 // MaxClipText is the longest text clip (frontend MAX_CLIP_TEXT).

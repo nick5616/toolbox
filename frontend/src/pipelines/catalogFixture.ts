@@ -148,7 +148,7 @@ export const STEP_DEFAULTS: Record<string, string> = {
   "tts": "{\"voice\":\"af_heart\",\"speed\":1,\"split\":\"none\",\"format\":\"mp3\"}",
   "upscaler": "{\"model\":\"photo\",\"scale\":4,\"format\":\"same\",\"device\":\"auto\"}",
   "vault": "{\"folder\":\"\"}",
-  "video-studio": "{\"templateId\":\"\",\"templateName\":\"\",\"transition\":\"cut\",\"transitionMs\":500,\"title\":\"\",\"titleMs\":3000,\"music\":\"\",\"aspect\":\"9:16\",\"fps\":30,\"height\":1080,\"stillMs\":3000,\"fit\":\"fill\",\"name\":\"\"}",
+  "video-studio": "{\"templateId\":\"\",\"templateName\":\"\",\"transition\":\"cut\",\"transitionMs\":500,\"title\":\"\",\"titleMs\":3000,\"music\":\"\",\"aspect\":\"9:16\",\"fps\":30,\"height\":1080,\"stillMs\":3000,\"fit\":\"fill\",\"name\":\"\",\"order\":\"\"}",
   "visualizer": "{\"presetId\":\"\",\"designName\":\"\",\"showJson\":\"\",\"mode\":\"full\",\"aspect\":\"16:9\",\"height\":1080,\"fps\":30,\"audio\":\"original\",\"background\":\"none\",\"stems\":true,\"saveStems\":false,\"words\":\"none\",\"language\":\"\",\"mood\":true}",
 };
 

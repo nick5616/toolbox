@@ -20,7 +20,7 @@ const (
 func outsideTemplates() []core.PipelineTemplate {
 	t := sessionToHighlights()
 	t.Group = core.TemplateGroupCool
-	return []core.PipelineTemplate{t}
+	return []core.PipelineTemplate{t, chaosReelsAndFilm()}
 }
 
 // sessionToHighlights: a recording lands in the captures folder → CHAOS cuts
@@ -33,7 +33,7 @@ func sessionToHighlights() core.PipelineTemplate {
 		[]string{},
 		tstep{id: "chaos", typ: chaosModuleID, opts: map[string]any{"workers": 1, "subtitles": "off", "moments": true, "gaming": false}, keep: true},
 		tstep{id: "fit", typ: compress.ModuleID, opts: fit, filter: roles("clip"), keep: true},
-		tstep{id: "say", typ: clipboard.ModuleID, from: "chaos", opts: clipboard.StepOptions{Text: "{clips} highlights, best {top_score}"}, filter: roles("clip")},
+		tstep{id: "say", typ: clipboard.ModuleID, from: "chaos", opts: clipboard.StepOptions{Text: "{clips} highlights, best {top_score}"}, filter: roles("highlights")},
 	)
 }
 

@@ -190,7 +190,7 @@ func TestChaosCatalogEntryIsAModuleAndStep(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if info.Summary != "Videos at once: 1" || len(info.Produces) != 2 || info.Together || info.NoFiles {
+	if info.Summary != "Videos at once: 1" || len(info.Produces) != 3 || !info.Together || info.NoFiles {
 		t.Errorf("%+v", info)
 	}
 	if d := mod.Descriptor(); d.ID != "ext-chaos" || d.Outside == nil || d.Outside.Tool != "chaos" || d.Category != core.CategoryMedia {

@@ -242,7 +242,7 @@ func TestAssembleDescribe(t *testing.T) {
 		t.Fatal(err)
 	}
 	if !info.Together || info.Summary != "Assemble · 9:16 · 1080p30" || len(info.Produces) != 1 || info.Produces[0].Role != "video" ||
-		!equalStrings(info.Templates, []string{"/title", "/music", "/name"}) {
+		!equalStrings(info.Templates, []string{"/title", "/music", "/name", "/order"}) {
 		t.Errorf("info %+v", info)
 	}
 	exts := strings.Join(info.Accepts.Extensions, " ")

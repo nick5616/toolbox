@@ -28,7 +28,8 @@
   ],
   "produces": [
     { "role": "clip", "label": "Highlight clip", "kind": "video", "exts": [".mp4"], "many": true },
-    { "role": "subtitles", "label": "Subtitles", "kind": "text", "exts": [".srt"], "many": true }
+    { "role": "subtitles", "label": "Subtitles", "kind": "text", "exts": [".srt"], "many": true },
+    { "role": "highlights", "label": "Highlights list", "kind": "document", "exts": [".txt"] }
   ],
   "vars": [
     { "name": "clips", "type": "number", "label": "Clips made" },

@@ -100,7 +100,7 @@ func (v *VideoModule) DescribeStep(options json.RawMessage) (core.StepInfo, erro
 	info := core.StepInfo{
 		Accepts:  core.Accepts{Extensions: mediaExts()},
 		Produces: stepProducts(), Vars: []core.StepVar{}, Together: true,
-		Templates: []string{"/title", "/music", "/name"}, Warnings: []string{}, Secrets: []core.StepSecret{},
+		Templates: []string{"/title", "/music", "/name", "/order"}, Warnings: []string{}, Secrets: []core.StepSecret{},
 	}
 	switch {
 	case r.TemplateID != "":
@@ -148,6 +148,10 @@ func (v *VideoModule) PrepareStep(_ context.Context, req core.StepRequest) ([]co
 	r.Title = expand(r.Title, maps)
 	r.Music = expand(r.Music, maps)
 	r.Name = expand(r.Name, maps)
+	if r.Order != "" {
+		files = orderClips(files, expand(r.Order, maps))
+		r.Order = ""
+	}
 	paths := make([]string, len(files))
 	for i, f := range files {
 		paths[i] = f.Path

@@ -539,6 +539,7 @@ const BASE: Readonly<Record<string, ParamOverrides>> = {
     "/stillMs": { label: "Photos show for (ms)", min: 500, max: 60000 },
     "/fit": { label: "Fit", type: "choice", choices: ch(["fill", "Fill the frame"], ["fit", "Fit inside"], ["fit-blur", "Fit on a blurred background"]) },
     "/name": { label: "File name (optional)" },
+    "/order": { label: "Clips to use, in order (optional)", tip: "File names separated by commas or new lines; empty = every clip as it came" },
   },
   "edit-studio": {
     "/recipeId": { label: "Cutting style", type: "choice", choices: RECIPES, primary: true },

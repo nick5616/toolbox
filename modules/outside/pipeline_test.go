@@ -49,7 +49,7 @@ func TestDescribeStep(t *testing.T) {
 	if info.Summary != "Videos at once: 2 · Mode: Alpha · Fast: on" {
 		t.Errorf("summary %q", info.Summary)
 	}
-	if len(info.Produces) != 2 || info.Produces[0].Role != "clip" || info.NoFiles || info.Together {
+	if len(info.Produces) != 2 || info.Produces[0].Role != "clip" || info.NoFiles || !info.Together {
 		t.Errorf("%+v", info)
 	}
 	names := []string{}

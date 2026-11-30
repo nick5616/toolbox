@@ -3,6 +3,8 @@ package pipeline
 import (
 	"context"
 	"fmt"
+	"os"
+	"path/filepath"
 	"regexp"
 	"strings"
 	"testing"
@@ -248,4 +250,24 @@ func TestPreflightLeavesOutUnusableInputsAndKeepsSecretsInMemory(t *testing.T) {
 			t.Fatal("secret in job options")
 		}
 	}
+}
+
+// Phase 24: a folder dropped on a run stands for the files at its top level.
+func TestARunTakesAFolderOfFiles(t *testing.T) {
+	e := newEnv(t, 4, &fakeStep{id: "wavonly", split: true, accepts: []string{".wav"}})
+	e.start()
+	p := e.save(pl("Folder", step("aaaaaaa1", "wavonly", FromInput, fakeOpts{})))
+	dir := filepath.Join(e.in, "takes")
+	must(t, os.MkdirAll(filepath.Join(dir, "nested"), 0o755))
+	for _, n := range []string{"b.wav", "a.wav", "notes.txt", ".hidden.wav", "c.wav.part", "nested/deep.wav"} {
+		must(t, os.WriteFile(filepath.Join(dir, n), []byte(n), 0o644))
+	}
+	run, err := e.r.StartRun(core.RunRequest{PipelineID: p.ID, Inputs: []string{dir}}, "")
+	must(t, err)
+	var got []string
+	for _, it := range run.Items {
+		got = append(got, filepath.Base(it.Input))
+	}
+	eq(t, "items", strings.Join(got, ","), "a.wav,b.wav")
+	e.waitStatus(run.ID, core.RunDone)
 }

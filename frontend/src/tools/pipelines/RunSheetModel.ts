@@ -12,7 +12,15 @@ export function inputAccepted(accepts: Accepts, input: string): boolean {
   if (isLink(input)) return accepts.urls;
   if (accepts.any) return true;
   const exts = accepts.extensions ?? [];
-  return exts.length > 0 && acceptsPath(exts, input);
+  // A path without an extension is taken as a folder: the run uses the files
+  // at its top level that the pipeline reads (the runner expands it).
+  return exts.length > 0 && (acceptsPath(exts, input) || isFolderLike(input));
+}
+
+/** True for a path whose last part has no extension ("D:/Captures/CS2"). */
+export function isFolderLike(input: string): boolean {
+  const last = input.trim().replace(/[\\/]+$/, "").split(/[\\/]/).pop() ?? "";
+  return last !== "" && !last.includes(".");
 }
 
 /** True when the pipeline takes at least one file path. */

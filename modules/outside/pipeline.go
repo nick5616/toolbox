@@ -54,10 +54,13 @@ func (mod *Module) DescribeStep(options json.RawMessage) (core.StepInfo, error) 
 		}
 	}
 	return core.StepInfo{
-		Accepts:   mod.desc.Accepts,
-		Produces:  produces,
-		Vars:      vars,
-		NoFiles:   len(mod.m.Accepts.Extensions) == 0,
+		Accepts:  mod.desc.Accepts,
+		Produces: produces,
+		Vars:     vars,
+		NoFiles:  len(mod.m.Accepts.Extensions) == 0,
+		// A tool that takes its files together gets every file of the run at
+		// once (CHAOS over a folder of recordings), not one job per file.
+		Together:  !mod.m.Accepts.PerFile && len(mod.m.Accepts.Extensions) > 0,
 		Secrets:   []core.StepSecret{},
 		Templates: templates,
 		Warnings:  warnings,
@@ -159,6 +162,13 @@ func (mod *Module) PrepareStep(ctx context.Context, req core.StepRequest) ([]cor
 	}
 	item := req.Item
 	files := item.Files
+	if len(req.Items) > 0 { // a together step: every merged item's files
+		item = req.Items[0]
+		files = nil
+		for _, it := range req.Items {
+			files = append(files, it.Files...)
+		}
+	}
 	if len(files) == 0 && len(mod.m.Accepts.Extensions) > 0 {
 		return nil, core.ValidationError("There's no file for "+mod.m.Name, nil)
 	}

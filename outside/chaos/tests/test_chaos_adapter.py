@@ -257,6 +257,12 @@ def test_events_outputs_and_result(tmp_path):
     assert any(l["line"].startswith("Finished rec0") for l in logs)
 
     outs = of(events, "output")
+    listing = [o for o in outs if o["role"] == "highlights"]
+    assert len(listing) == 1
+    text = open(listing[0]["path"], encoding="utf-8").read()
+    assert "clip: 1_9.5_rec0.mp4" in text and "missing.mp4" not in text
+    assert os.path.dirname(listing[0]["path"]) == str(job.out)
+    outs = [o for o in outs if o["role"] != "highlights"]
     paths = [o["path"] for o in outs]
     assert len(paths) == len(set(paths))
     assert len(outs) == 5  # 2 clips, 2 srt, 1 conversations clip
@@ -298,6 +304,7 @@ def test_no_highlights(tmp_path):
     assert data["summary"] == "0 highlights from 1 recordings"
     assert data["vars"] == {"clips": "0", "top_score": "0"}
     assert data["table"]["rows"] == []
+    assert not [o for o in of(events, "output") if o["role"] == "highlights"]
 
 
 def test_failure(tmp_path):

@@ -162,6 +162,13 @@ export interface AssembleRequest {
      * output file name; takes {vars}; "" = the template's name, or the first clip's
      */
     "name": string;
+
+    /**
+     * Order picks the clips and their order (Phase 24): file names separated
+     * by commas or new lines (with or without the extension), e.g. a list
+     * Local Chat made; takes {vars}. "" = every clip in the order they came.
+     */
+    "order": string;
 }
 
 /**

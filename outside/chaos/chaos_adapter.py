@@ -102,6 +102,62 @@ def scan(out_dir):
     return found
 
 
+def speech_of(h, limit=3):
+    """Up to `limit` lines said during a highlight, from its events (when CHAOS heard any)."""
+    out = []
+    for e in h.get("events_in_window") or []:
+        if not isinstance(e, dict):
+            continue
+        d = e.get("details")
+        text = ""
+        if isinstance(d, dict):
+            text = d.get("text") or d.get("transcript") or ""
+        elif isinstance(d, str) and e.get("type", "").startswith(("voice", "speech", "chat")):
+            text = d
+        text = " ".join(str(text).split())
+        if text:
+            out.append(text[:160])
+        if len(out) >= limit:
+            break
+    return out
+
+
+def write_listing(out_dir, listed):
+    """A plain-text list of the highlights for the next steps (Local Chat reads it): one block per clip."""
+    if not listed:
+        return ""
+    import time
+    name = "CHAOS highlights %s" % time.strftime("%Y-%m-%d %H-%M")
+    path = os.path.join(out_dir, name + ".txt")
+    k = 2
+    while os.path.exists(path):
+        path = os.path.join(out_dir, "%s (%d).txt" % (name, k))
+        k += 1
+    lines = ["CHAOS highlights: one block per clip, best score first.", ""]
+    for h, clip, score, tags in listed:
+        try:
+            length = float(h.get("clip_end")) - float(h.get("clip_start"))
+        except (TypeError, ValueError):
+            length = 0.0
+        lines.append("clip: %s" % os.path.basename(clip))
+        lines.append("  score %.1f · %s · %s" % (score, h.get("kind") or "highlight", ", ".join(str(t) for t in tags) or "no tags"))
+        src = os.path.basename(str(h.get("source_video") or "").replace("\\", "/"))
+        if src:
+            at = h.get("clip_start")
+            lines.append("  from %s%s%s" % (src, " at %ds" % int(float(at)) if isinstance(at, (int, float)) else "",
+                                            " · %.0f s long" % length if length > 0 else ""))
+        for said in speech_of(h):
+            lines.append('  said: "%s"' % said)
+        lines.append("")
+    try:
+        with open(path, "w", encoding="utf-8") as f:
+            f.write("\n".join(lines))
+    except OSError as e:
+        log("warning", "Couldn't write the highlights list: %s" % e)
+        return ""
+    return os.path.abspath(path)
+
+
 def load_base(cm_cls, tool_dir):
     path = os.path.join(tool_dir, "config.yaml")
     cm = cm_cls(path)
@@ -271,7 +327,7 @@ def main():
         highlights = []
     if not isinstance(highlights, list):
         highlights = []
-    rows, best = [], 0.0
+    rows, best, listed = [], 0.0, []
     for h in highlights:
         if not isinstance(h, dict):
             continue
@@ -293,7 +349,12 @@ def main():
                      "tags": ", ".join(str(t) for t in tags),
                      "source": os.path.basename(str(h.get("source_video") or "").replace("\\", "/")),
                      "clip": clip})
+        if clip:
+            listed.append((h, clip, score, tags))
     n = len(rows)
+    listing = write_listing(out_dir, listed)
+    if listing:
+        emit({"event": "output", "path": listing, "role": "highlights"})
     emit({"event": "result", "data": {
         "summary": "%d highlights from %d recordings" % (n, len(inputs)),
         "vars": {"clips": str(n), "top_score": str(round(best, 1)) if best else "0"},
