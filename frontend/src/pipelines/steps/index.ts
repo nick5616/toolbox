@@ -25,9 +25,12 @@ import "./proofsSplit";
 import "./proofsUnwatermark";
 import "./proofsPicks";
 import "./flipbook";
-import { registerSteps as registerTts } from "./registry";
+import { registerSteps as registerTts, registerStepFallback, type StepUI } from "./registry";
 import { ttsSteps } from "./tts";
+import { outsideStepUI } from "./outside";
 
 registerTts(ttsSteps);
+// Phase 24: outside tools' "ext-<id>" steps get an editor built from their manifest.
+registerStepFallback((type) => (type.startsWith("ext-") ? (outsideStepUI(type) as unknown as StepUI) : undefined));
 
 export { registeredStepTypes, registerSteps, stepUI, parseObject, type StepEditorProps, type StepUI } from "./registry";

@@ -22,6 +22,7 @@ import { useSettings } from "@/state/settings";
 import { SettingsChat } from "./SettingsChat";
 import { SettingsClipboard } from "./SettingsClipboard";
 import { SettingsGeneral } from "./SettingsGeneral";
+import { SettingsOutsideTools } from "./SettingsOutsideTools";
 import { ManagedDepActions, SettingsPacks, isManagedDep } from "./SettingsPacks";
 import { SettingsSearch } from "./SettingsSearch";
 import { SettingsVault } from "./SettingsVault";
@@ -454,6 +455,8 @@ export function SettingsView() {
         <SettingsSearch />
 
         <SettingsWorkspaces />
+
+        <SettingsOutsideTools />
         </div>
         </div>
 

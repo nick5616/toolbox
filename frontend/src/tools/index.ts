@@ -1,5 +1,5 @@
 import { lazy, type ComponentType, type LazyExoticComponent } from "react";
-import { registerToolActions, registerToolPreload, registerToolViews, type ToolViewProps } from "@/lib/toolActions";
+import { registerToolActions, registerToolPreload, registerToolViewFallback, registerToolViews, type ToolViewProps } from "@/lib/toolActions";
 
 export type { ToolViewProps };
 
@@ -67,7 +67,12 @@ export const toolViews: Record<string, LazyExoticComponent<ComponentType<ToolVie
 // The composition root (Phase 11, SPEC §3.4): code outside a tool reaches tool
 // views and cross-tool actions through lib/toolActions, never by importing them.
 registerToolViews(toolViews);
-registerToolPreload((id) => loaders[id]?.());
+registerToolPreload((id) => loaders[id]?.() ?? (id.startsWith("ext-") ? loadOutside() : undefined));
+
+// Phase 24: outside tools ("ext-<id>") have no view of their own; they get the generic one.
+const loadOutside: ToolLoader = () => import("./outside/OutsideToolView");
+const OutsideView = lazy(loadOutside);
+registerToolViewFallback((id) => (id.startsWith("ext-") ? OutsideView : undefined));
 registerToolActions({
   addToPost: (path) => import("./post-builder/AddToPostDialog").then((m) => m.openAddToPostDialog(path)),
 });

@@ -1,6 +1,9 @@
 import { renderHook } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
-import { isReady, useModules } from "@/state/modules";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { defaultsOf } from "@/blocks/outside-options";
+import { SAMPLE_OPTIONS, sampleModule } from "@/blocks/outside-options/fixture";
+import { Category, type StepType } from "@/lib/api";
+import { isReady, normalizeModule, useModules } from "@/state/modules";
 import { useNavGroups } from "@/shell/nav";
 import { CHECK_TYPE } from "@/tools/pipelines/editorModel";
 import { storeContents } from "@/tools/pipelines/toolStoreModel";
@@ -63,5 +66,47 @@ describe("every tool in the sidebar is a pipeline step", () => {
   it("keeps the old Local Chat id editable", () => {
     expect(registeredStepTypes()).toContain("pipelines.chat");
     expect(registeredStepTypes()).toContain("llm-chat");
+  });
+});
+
+// Phase 24: outside tools ("ext-<id>") have no StepUI of their own; the fallback builds one from the
+// manifest's options. A sample tool with `outside` set must be a sidebar tool with a step and an editor.
+describe("an outside tool is a pipeline step too (Phase 24)", () => {
+  const sample = sampleModule();
+  const sampleType: StepType = {
+    id: "ext-sample",
+    moduleId: "ext-sample",
+    name: "Sample",
+    icon: "crosshair",
+    category: Category.CategoryMedia,
+    description: "A sample outside tool",
+    auto: true,
+    manual: false,
+    builtin: false,
+    accepts: sample.accepts,
+    defaultsJson: JSON.stringify(defaultsOf(SAMPLE_OPTIONS)),
+  };
+
+  beforeAll(() => useModules.getState().setAll([...GO_MODULES, sample]));
+  afterAll(() => useModules.getState().setAll(GO_MODULES));
+
+  it("shows in the sidebar", () => {
+    const { result } = renderHook(() => useNavGroups());
+    expect(result.current.tools.map((t) => t.id)).toContain("ext-sample");
+  });
+
+  it("has a step editor, is in the palette and has parameters", () => {
+    expect(stepUI("ext-sample"), "no StepUI for ext-sample").toBeDefined();
+    const { groups, unavailable } = storeContents([...GO_STEP_TYPES, sampleType], [...GO_MODULES, normalizeModule(sample)], "");
+    expect(groups.flatMap((g) => g.tools.map((t) => t.id))).toContain("ext-sample");
+    expect(unavailable).toEqual([]);
+    expect(paramsOf("ext-sample", sampleType.defaultsJson).length).toBeGreaterThanOrEqual(1);
+  });
+
+  it("a tool with an icon we don't have shows the generic box", () => {
+    useModules.getState().setAll([{ ...sample, id: "ext-odd", icon: "no-such-icon" }]);
+    expect(useModules.getState().byId["ext-odd"]?.icon).toBe("box");
+    useModules.getState().setAll([...GO_MODULES, sample]);
+    expect(useModules.getState().byId["ext-sample"]?.icon).toBe("crosshair");
   });
 });
