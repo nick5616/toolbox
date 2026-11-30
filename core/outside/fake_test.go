@@ -130,6 +130,10 @@ func fakeTool(mode string) {
 		readRequest()
 		emit(map[string]any{"event": "result", "data": map[string]any{"summary": "ok"}})
 		os.Exit(1)
+	case "p_result_linger":
+		readRequest()
+		emit(map[string]any{"event": "result", "data": map[string]any{"summary": "done but lingering"}})
+		time.Sleep(30 * time.Second)
 	case "p_ignore_cancel":
 		readRequest()
 		fmt.Println("ready")

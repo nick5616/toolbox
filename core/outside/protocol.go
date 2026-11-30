@@ -98,7 +98,12 @@ type protoRun struct {
 	result  *Result
 	errEv   *core.AppError
 	outputs []ResultOutput
+	// done is closed by the first result or error event.
+	done     chan struct{}
+	doneOnce sync.Once
 }
+
+func (r *protoRun) finished() { r.doneOnce.Do(func() { close(r.done) }) }
 
 func (r *protoRun) log(stream core.LogStream, line string) {
 	r.tail.add(line)
@@ -116,6 +121,7 @@ func (r *protoRun) fail(e *core.AppError) {
 	if r.errEv == nil {
 		r.errEv = e
 	}
+	r.finished()
 }
 
 func (r *protoRun) onStdout(line string) {
@@ -255,6 +261,7 @@ func (r *protoRun) setResult(data json.RawMessage) {
 		}
 	}
 	r.result = &res
+	r.finished()
 }
 
 // RunProtocol runs a protocol-kind tool once (one job): starts Expand(m.Run)
@@ -273,7 +280,7 @@ func RunProtocol(ctx context.Context, m Manifest, v Vars, job Job) (Result, erro
 	if err != nil {
 		return Result{}, err
 	}
-	r := &protoRun{m: m, v: v, job: job}
+	r := &protoRun{m: m, v: v, job: job, done: make(chan struct{})}
 
 	// The process outlives a job cancel until it had its grace.
 	pctx, kill := context.WithCancel(context.WithoutCancel(ctx))
@@ -300,8 +307,27 @@ func RunProtocol(ctx context.Context, m Manifest, v Vars, job Job) (Result, erro
 		Inputs: inputs, Options: opts, OutputDir: v.OutputDir, TempDir: v.TempDir, DataDir: v.DataDir, Vars: vars}})
 	_, _ = p.Stdin().Write(append(line, '\n'))
 
+	// After its result (or error) a tool gets its stdin closed and the grace
+	// to exit; one that lingers (worker pools, DLL teardown) is then
+	// stopped, and its result stands.
+	lingered := false
 	select {
 	case <-p.Done():
+	case <-r.done:
+		p.CloseStdin()
+		timer := time.NewTimer(cancelGrace)
+		select {
+		case <-p.Done():
+		case <-ctx.Done():
+			_ = p.Kill()
+			<-p.Done()
+		case <-timer.C:
+			r.log(core.StreamStderr, fmt.Sprintf("warning: %s didn't exit after it finished; stopped it", m.Name))
+			lingered = true
+			_ = p.Kill()
+			<-p.Done()
+		}
+		timer.Stop()
 	case <-ctx.Done():
 		_, _ = p.Stdin().Write([]byte(`{"method":"$cancel"}` + "\n"))
 		timer := time.NewTimer(cancelGrace)
@@ -326,7 +352,7 @@ func RunProtocol(ctx context.Context, m Manifest, v Vars, job Job) (Result, erro
 	if r.result == nil {
 		return Result{}, core.Errorf(core.CodeToolFailed, "%s stopped without a result", m.Name).WithHint(r.tail.text())
 	}
-	if res.ExitCode != 0 {
+	if res.ExitCode != 0 && !lingered {
 		return Result{}, core.Errorf(core.CodeToolFailed, "%s exited with code %d", m.Name, res.ExitCode).WithHint(r.tail.text())
 	}
 	out := *r.result

@@ -206,3 +206,20 @@ func TestProtocolCancelKillsAfterGrace(t *testing.T) {
 		t.Fatalf("the tool should have seen $cancel: %v", job.logs)
 	}
 }
+
+// A tool that sends its result but doesn't exit (worker pools, DLL teardown)
+// is stopped after the grace, and its result stands.
+func TestProtocolResultThenLinger(t *testing.T) {
+	old := cancelGrace
+	cancelGrace = 500 * time.Millisecond
+	defer func() { cancelGrace = old }()
+	job := &fakeJob{}
+	start := time.Now()
+	res, err := RunProtocol(context.Background(), fakeManifest(t, KindProtocol, "p_result_linger"), fakeVars(t), job)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if res.Summary != "done but lingering" || time.Since(start) > 15*time.Second {
+		t.Fatalf("result %+v after %v", res, time.Since(start))
+	}
+}

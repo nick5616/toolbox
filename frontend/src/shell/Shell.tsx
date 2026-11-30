@@ -10,6 +10,8 @@ import { useToolPoppedOut } from "@/state/windows";
 import { useModules } from "@/state/modules";
 import { useSidebarCollapsed, useUI } from "@/state/ui";
 import { shellOverlays, toolViews } from "@/tools";
+// Outside tools ("ext-*") have no view of their own: the registered fallback.
+import { getToolView } from "@/lib/toolActions";
 import { ComingSoonView } from "@/views/ComingSoonView";
 import { ToolsFolderBanner } from "@/views/setup/ToolsFolderBanner";
 import { BatchResultsDialog } from "./BatchResultsDialog";
@@ -62,7 +64,7 @@ const STUDIO_TOOL = "paint";
 function ToolSlot({ view }: { view: string }) {
   const out = useToolPoppedOut(view);
   if (out) return <PoppedOutPlaceholder windowKey={out} />;
-  const Tool = toolViews[view];
+  const Tool = toolViews[view] ?? getToolView(view);
   return (
     <ErrorBoundary label="This tool" resetKey={view}>
       <Suspense fallback={null}>{Tool ? <Tool moduleId={view} /> : null}</Suspense>
@@ -74,7 +76,7 @@ function ViewRouter({ view }: { view: string }) {
   if (view === "library") return <Suspense fallback={null}><LibraryView /></Suspense>;
   if (view === "settings") return <Suspense fallback={null}><SettingsView /></Suspense>;
   if (view === "gallery" && import.meta.env.DEV) return <Gallery />;
-  const Tool = toolViews[view];
+  const Tool = toolViews[view] ?? getToolView(view);
   if (Tool) return <ToolSlot view={view} />;
   return <ComingSoonView moduleId={view} />;
 }
@@ -93,9 +95,9 @@ export function Shell() {
   const { width: topbarWidth } = useElementSize(topbar);
   // A tool header needs the room: Search is an icon then (Mod+K still works).
   const tightSearch = headers > 0 || (topbarWidth > 0 && topbarWidth < SEARCH_ICON_BELOW);
-  const popOutName = !NON_TOOL_VIEWS.has(shown) && toolViews[shown] ? byId[shown]?.name : undefined;
+  const popOutName = !NON_TOOL_VIEWS.has(shown) && (toolViews[shown] ?? getToolView(shown)) ? byId[shown]?.name : undefined;
   // Studio mode (Phase 19): a bespoke tool (Paint+) takes the window; its own strip replaces the top bar.
-  const studio = useUI((s) => s.studio) && shown === STUDIO_TOOL && !!toolViews[shown];
+  const studio = useUI((s) => s.studio) && shown === STUDIO_TOOL && !!(toolViews[shown] ?? getToolView(shown));
 
   useBuiltinCommands();
   useShellShortcuts();

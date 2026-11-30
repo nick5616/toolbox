@@ -5,8 +5,36 @@ protocol lines only (one JSON object each); library prints go to stderr.
 """
 import json
 import os
+import subprocess
 import sys
 import threading
+
+# Everything up to main() also runs in CHAOS's analysis workers: with the
+# spawn start method they re-import this file as __mp_main__ (as CHAOS's own
+# run_desktop_app.py relies on).
+# 1. The CHAOS folder (the working folder) on the path.
+sys.path.insert(0, os.getcwd())
+# 2. Streams: a worker may have none; its prints go to the job's worker log
+#    (TOOLBOX_CHAOS_LOG, set by main()), never into the CHAOS folder.
+if sys.stdout is None or sys.stderr is None:
+    _log = os.environ.get("TOOLBOX_CHAOS_LOG") or os.devnull
+    sys.stdout = sys.stderr = open(_log, "a", buffering=1, encoding="utf-8", errors="replace")
+# 3. numba before anything loads torch or cv2 (CHAOS's Windows DLL-order rule).
+try:
+    import numba  # noqa: F401
+except ImportError:
+    pass
+# 4. Toolbox runs this without a console window: hide the windows of the
+#    console tools CHAOS starts (ffmpeg, nvidia-smi, ...), as CHAOS does.
+if os.name == "nt":
+    import ctypes
+    if not ctypes.windll.kernel32.GetConsoleWindow():
+        _popen_init = subprocess.Popen.__init__
+
+        def _popen_init_no_window(self, *args, creationflags=0, **kwargs):
+            _popen_init(self, *args, creationflags=creationflags | subprocess.CREATE_NO_WINDOW, **kwargs)
+
+        subprocess.Popen.__init__ = _popen_init_no_window
 
 _REAL_OUT = sys.stdout
 _LOCK = threading.Lock()
@@ -98,11 +126,6 @@ def main():
         return fail("validation", "Pick at least one recording that exists")
 
     tool_dir = os.getcwd()
-    sys.path.insert(0, tool_dir)
-    try:
-        import numba  # noqa: F401  (DLL load order on Windows)
-    except ImportError:
-        pass
     try:
         from desktop_app.workers import pipeline as pl
         from desktop_app.gui.utils.config_manager import ConfigManager
@@ -114,6 +137,9 @@ def main():
     out_dir, data_dir, temp_dir = params["outputDir"], params["dataDir"], params["tempDir"]
     for d in (out_dir, data_dir, temp_dir):
         os.makedirs(d, exist_ok=True)
+    # Analysis workers' own prints land here (see the top of this file).
+    worker_log = os.path.join(temp_dir, "workers.log")
+    os.environ["TOOLBOX_CHAOS_LOG"] = worker_log
     opts = params.get("options") or {}
     try:
         base = load_base(ConfigManager, tool_dir)
@@ -157,6 +183,13 @@ def main():
 
     def on_job_finished(name, ok=True, *rest):
         log("info" if ok else "warning", "%s %s" % ("Finished" if ok else "Failed:", name))
+        if not ok:
+            try:
+                with open(worker_log, encoding="utf-8", errors="replace") as f:
+                    for line in f.read().splitlines()[-15:]:
+                        log("warning", "worker: " + line)
+            except OSError:
+                pass
         report(by_name.get(os.path.splitext(os.path.basename(str(name)))[0]))
 
     def on_error(*a):
@@ -185,8 +218,23 @@ def main():
         runner.progress_updated.connect(on_progress)
     runner.finished.connect(lambda ok=True, *r: state.update(success=bool(ok)))
 
+    # The $cancel reader keeps its own copy of the request pipe, and the
+    # process's standard input becomes NUL: on Windows a thread blocked
+    # reading a synchronous pipe blocks every other use of that handle, and
+    # starting CHAOS's worker processes touches the standard handles (they
+    # hung, or died at start).
+    control = None
+    try:
+        control = os.fdopen(os.dup(sys.stdin.fileno()), "r", encoding="utf-8", errors="replace")
+        nul = os.open(os.devnull, os.O_RDONLY)
+        os.dup2(nul, 0)
+        os.close(nul)
+        sys.stdin = open(os.devnull, "r")
+    except (OSError, ValueError):
+        control = control or sys.stdin
+
     def reader():
-        for line in sys.stdin:
+        for line in control:
             try:
                 m = json.loads(line)
             except ValueError:
@@ -269,4 +317,10 @@ if __name__ == "__main__":
         _REAL_OUT.flush()
         sys.stderr.flush()
     finally:
+        # ExitProcess can hang in CUDA/torch DLL teardown while CHAOS's pool
+        # threads still run; TerminateProcess skips it (Toolbox has the result).
+        if os.name == "nt":
+            import ctypes
+            k = ctypes.windll.kernel32
+            k.TerminateProcess(k.GetCurrentProcess(), code or 0)
         os._exit(code or 0)

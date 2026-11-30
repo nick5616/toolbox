@@ -11,6 +11,8 @@ import { closeWindow, currentWindow, takeWindowHandoff, toolWindowKey } from "@/
 import { useModules } from "@/state/modules";
 import { useUI, type Handoff } from "@/state/ui";
 import { toolViews } from "@/tools";
+// Outside tools ("ext-*") have no view of their own: the registered fallback.
+import { getToolView } from "@/lib/toolActions";
 import { ComingSoonView } from "@/views/ComingSoonView";
 import { CompositionBar } from "./CompositionBar";
 import { ConstituentDrawer } from "./ConstituentDrawer";
@@ -117,7 +119,7 @@ export function ToolWindowShell({ view }: ToolWindowShellProps) {
     }
   };
 
-  const Tool = toolViews[view];
+  const Tool = toolViews[view] ?? getToolView(view);
   const body = !ready ? null : Tool ? (
     <ErrorBoundary label="This tool" resetKey={view}>
       <Suspense fallback={null}>
