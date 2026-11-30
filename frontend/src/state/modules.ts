@@ -1,4 +1,5 @@
 import { create } from "zustand";
+import { iconNames } from "@/components/Icon";
 import { ModuleStatus, type Descriptor } from "@/lib/api";
 
 /** Descriptor with Go's nullable slices normalised to arrays. */
@@ -9,8 +10,11 @@ export type ModuleView = Descriptor & {
 };
 
 export function normalizeModule(d: Descriptor): ModuleView {
+  // An outside tool names its own icon: one we don't have shows the generic box.
+  const icon = d.outside && !(iconNames as readonly string[]).includes(d.icon) ? "box" : d.icon;
   return {
     ...d,
+    icon,
     requires: d.requires ?? [],
     recommends: d.recommends ?? [],
     accepts: { extensions: d.accepts.extensions ?? [], urls: d.accepts.urls, any: d.accepts.any },
