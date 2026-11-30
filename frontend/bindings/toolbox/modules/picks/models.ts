@@ -283,8 +283,10 @@ export interface Ranking {
     "prior": number[] | null;
 
     /**
-     * Answers holds one letter per answer, oldest first: "b" the picture being
-     * placed is better, "w" worse, "s" about the same.
+     * Answers holds one token per answer, oldest first: "b" the picture being
+     * placed is better, "w" worse, "s" about the same; a round of k pictures
+     * is "<" + k digits + ">", the shown pictures (in the round's own order)
+     * best first.
      */
     "answers": string;
 
@@ -321,6 +323,13 @@ export interface Ranking {
      * version 1 ranking of the session had settled); fixed at start.
      */
     "known": (number[] | null)[] | null;
+
+    /**
+     * Pool is how many pictures a question shows (0 or 2: "This or this?";
+     * 3..MaxPool: a round the user puts in order by dragging). It can change
+     * at any time: each round's answer records how many it showed.
+     */
+    "pool"?: number;
 }
 
 /**

@@ -7,7 +7,26 @@
  */
 import { create } from "zustand";
 import { engine } from "./adapter";
-import { answer as rankAnswerRun, carriedFor, isDone, liveRank, pickBestOfEach, pickTop, questionOf, replay, startRanking, type Answer, type Question, type Rank, type Run } from "./rank";
+import {
+  answer as rankAnswerRun,
+  answerRound,
+  carriedFor,
+  dropLastAnswer,
+  isDone,
+  liveRank,
+  MAX_POOL,
+  pickBestOfEach,
+  pickTop,
+  poolOf,
+  questionOf,
+  replay,
+  roundToken,
+  startRanking,
+  type Answer,
+  type Question,
+  type Rank,
+  type Run,
+} from "./rank";
 import {
   FIT,
   NONE,
@@ -97,6 +116,11 @@ export interface PicksState {
   rankQ: Question | null;
   /** Rank: every picture of the ranking is placed. */
   rankDone: boolean;
+  /** Rank: how many pictures a question shows (2 = "This or this?"; 3..6 = a round to put in order). */
+  rankPool: number;
+  /** Rank, a round: the round's card indexes as they stand now, best first, and the selected card. */
+  roundOrder: number[] | null;
+  roundSel: number;
 
   openDoc: (id: string, doc: Doc) => void;
   closeSession: () => void;
@@ -153,6 +177,15 @@ export interface PicksState {
   rankAnswer: (a: Answer) => void;
   /** Takes back the last answer. */
   rankUndo: () => void;
+  /** Sets how many pictures a question shows (kept with the ranking). */
+  setRankPool: (n: number) => void;
+  /** A round: moves a card that is still to place to `to` (a position in roundOrder). */
+  moveRoundCard: (card: number, to: number) => void;
+  /** A round: moves the selected card one place up (-1, better) or down (1). */
+  nudgeRoundCard: (dir: -1 | 1) => void;
+  selectRoundCard: (card: number) => void;
+  /** A round: "These are in order" — answers with roundOrder. */
+  submitRound: () => void;
   stopRank: () => void;
   /** Picks the top `n` of the ranking across setups (Ctrl+Z takes it back). */
   pickTopRanked: (n: number) => void;
@@ -183,7 +216,20 @@ const initial = {
   undoMarks: [] as MarkUndo[],
   rankQ: null as Question | null,
   rankDone: false,
+  rankPool: 2,
+  roundOrder: null as number[] | null,
+  roundSel: 0,
 };
+
+/** Where a round's cards start: the ranked ones in order, the picture being placed in the middle of them, the other new ones after it. */
+export function initialRoundOrder(q: Question): number[] | null {
+  const rd = q.round;
+  if (!rd) return null;
+  const anchors = rd.cards.map((_, i) => i).filter((i) => i > rd.free);
+  const free = rd.cards.map((_, i) => i).filter((i) => i <= rd.free);
+  const mid = anchors.length >> 1;
+  return [...anchors.slice(0, mid), ...free, ...anchors.slice(mid)];
+}
 
 /** The replayed search of the ranking last seen (replaying 10,000 answers takes a few ms, so keep it). */
 let rankCache: { rank: Rank; run: Run } | null = null;
@@ -225,7 +271,13 @@ export const usePicks = create<PicksState>((set, get) => {
       const it = doc.items[i];
       return it ? [{ i, path: it.path, state: it.state }] : [];
     });
-    const entry: MarkUndo = { changes, cursor: s.cursor, mode: s.mode, compareSet: s.compareSet, compareFocus: s.compareFocus };
+    const entry: MarkUndo = {
+      changes,
+      cursor: s.cursor,
+      mode: s.mode,
+      compareSet: s.compareSet,
+      compareFocus: s.compareFocus,
+    };
     set({ undoMarks: [...s.undoMarks.slice(-(MAX_UNDO - 1)), entry] });
   };
   /** After a compare is settled: compare the next undecided burst, or show the next undecided picture. */
@@ -246,7 +298,18 @@ export const usePicks = create<PicksState>((set, get) => {
   const showRank = (rank: Rank, run: Run) => {
     const doc = get().doc;
     const q = questionOf(run, rank);
-    set({ rankQ: q, rankDone: isDone(run), cursor: q && doc ? clampIndex(doc, q.item) : get().cursor, view: FIT, zoomFace: get().zoomFace });
+    set({
+      roundOrder: q ? initialRoundOrder(q) : null,
+      roundSel: 0,
+      rankPool: poolOf(rank),
+    });
+    set({
+      rankQ: q,
+      rankDone: isDone(run),
+      cursor: q && doc ? clampIndex(doc, q.item) : get().cursor,
+      view: FIT,
+      zoomFace: get().zoomFace,
+    });
   };
 
   return {
@@ -263,7 +326,13 @@ export const usePicks = create<PicksState>((set, get) => {
     },
 
     openDoc: (id, doc) =>
-      set({ ...initial, id, doc, mode: "loupe", cursor: clampIndex(doc, doc.items.findIndex((it) => it.state === NONE) >= 0 ? doc.items.findIndex((it) => it.state === NONE) : 0) }),
+      set({
+        ...initial,
+        id,
+        doc,
+        mode: "loupe",
+        cursor: clampIndex(doc, doc.items.findIndex((it) => it.state === NONE) >= 0 ? doc.items.findIndex((it) => it.state === NONE) : 0),
+      }),
     closeSession: () => set({ ...initial }),
     edit,
     adoptAnalysis: (server) => {
@@ -295,7 +364,11 @@ export const usePicks = create<PicksState>((set, get) => {
     },
     burst: (d) => {
       const { doc, cursor } = get();
-      if (doc) set({ cursor: d > 0 ? nextBurst(doc, cursor) : prevBurst(doc, cursor), noting: false });
+      if (doc)
+        set({
+          cursor: d > 0 ? nextBurst(doc, cursor) : prevBurst(doc, cursor),
+          noting: false,
+        });
     },
     goSetup: (setupId) => {
       const { doc } = get();
@@ -321,7 +394,14 @@ export const usePicks = create<PicksState>((set, get) => {
       if (!doc || !last) return false;
       let next = doc;
       for (const c of last.changes) if (next.items[c.i]?.path === c.path) next = mark(next, c.i, c.state);
-      set({ undoMarks: undoMarks.slice(0, -1), cursor: clampIndex(next, last.cursor), mode: last.mode, compareSet: last.compareSet, compareFocus: last.compareFocus, noting: false });
+      set({
+        undoMarks: undoMarks.slice(0, -1),
+        cursor: clampIndex(next, last.cursor),
+        mode: last.mode,
+        compareSet: last.compareSet,
+        compareFocus: last.compareFocus,
+        noting: false,
+      });
       edit(next);
       return true;
     },
@@ -343,7 +423,13 @@ export const usePicks = create<PicksState>((set, get) => {
       if (!doc || doc.items.length === 0) return;
       const set0 = (members && members.length > 0 ? members : defaultCompare(doc, cursor)).slice(0, MAX_COMPARE);
       const focus = Math.max(0, set0.indexOf(cursor));
-      set({ mode: "compare", compareSet: set0, compareFocus: focus, cursor: set0[focus] ?? cursor, noting: false });
+      set({
+        mode: "compare",
+        compareSet: set0,
+        compareFocus: focus,
+        cursor: set0[focus] ?? cursor,
+        noting: false,
+      });
     },
     compareMove: (d) =>
       set((s) => {
@@ -365,7 +451,15 @@ export const usePicks = create<PicksState>((set, get) => {
       if (!doc) return;
       const pair = await engine().nextPair(id, doc);
       if (!pair.ok) return;
-      set({ mode: "narrow", pair, narrowAsked: 0, narrowTotal: pickedCount(doc) - doc.target, noting: false, zoomFace: false, view: FIT });
+      set({
+        mode: "narrow",
+        pair,
+        narrowAsked: 0,
+        narrowTotal: pickedCount(doc) - doc.target,
+        noting: false,
+        zoomFace: false,
+        view: FIT,
+      });
     },
     narrowChoose: async (side) => {
       const { doc, pair, id } = get();
@@ -385,7 +479,11 @@ export const usePicks = create<PicksState>((set, get) => {
       if (get().doc !== doc) return;
       edit(next);
       const pair = await engine().nextPair(id, get().doc as Doc);
-      set({ mode: "narrow", pair: pair.ok ? pair : null, narrowAsked: Math.max(0, get().narrowAsked - 1) });
+      set({
+        mode: "narrow",
+        pair: pair.ok ? pair : null,
+        narrowAsked: Math.max(0, get().narrowAsked - 1),
+      });
     },
     stopNarrow: () => set({ mode: "loupe", pair: null }),
 
@@ -400,7 +498,7 @@ export const usePicks = create<PicksState>((set, get) => {
         }
         // Setups first: each setup is ranked on its own, then the setups' tops
         // against each other; what earlier rankings settled is never asked again.
-        const fresh = startRanking(doc, Date.now(), exact, carriedFor(doc));
+        const fresh = startRanking(doc, Date.now(), exact, carriedFor(doc), get().rankPool);
         // Pictures the carried orders place without a question are in the lists at once.
         const run = replay(fresh);
         rank = { ...fresh, ranked: run.ranked, inGroup: run.inGroup };
@@ -415,9 +513,14 @@ export const usePicks = create<PicksState>((set, get) => {
       const rank = liveRank(doc?.rank);
       if (!doc || !rank) return;
       const run = rankRun(rank);
-      if (!run.search) return;
+      if (!run.search || get().rankQ?.round) return;
       const next = rankAnswerRun(run, rank, a);
-      const nextRank: Rank = { ...rank, answers: rank.answers + a, ranked: next.ranked, inGroup: next.inGroup };
+      const nextRank: Rank = {
+        ...rank,
+        answers: rank.answers + a,
+        ranked: next.ranked,
+        inGroup: next.inGroup,
+      };
       rankCache = { rank: nextRank, run: next };
       edit({ ...doc, rank: nextRank });
       showRank(nextRank, next);
@@ -426,14 +529,70 @@ export const usePicks = create<PicksState>((set, get) => {
       const { doc } = get();
       const rank = liveRank(doc?.rank);
       if (!doc || !rank || rank.answers.length === 0) return;
-      const answers = rank.answers.slice(0, -1);
+      const answers = dropLastAnswer(rank.answers);
       const run = replay({ ...rank, answers });
-      const nextRank: Rank = { ...rank, answers, ranked: run.ranked, inGroup: run.inGroup };
+      const nextRank: Rank = {
+        ...rank,
+        answers,
+        ranked: run.ranked,
+        inGroup: run.inGroup,
+      };
       rankCache = { rank: nextRank, run };
       edit({ ...doc, rank: nextRank });
       showRank(nextRank, run);
     },
-    stopRank: () => set({ mode: "loupe", rankQ: null }),
+    stopRank: () => set({ mode: "loupe", rankQ: null, roundOrder: null }),
+    setRankPool: (n) => {
+      const pool = Math.max(2, Math.min(MAX_POOL, Math.round(n)));
+      set({ rankPool: pool });
+      const { doc } = get();
+      const rank = liveRank(doc?.rank);
+      if (!doc || !rank || poolOf(rank) === pool) return;
+      // The pool only changes how the next question looks: the answers replay the same.
+      const next: Rank = { ...rank, pool: pool > 2 ? pool : 0 };
+      const run = rankRun(rank);
+      rankCache = { rank: next, run };
+      edit({ ...doc, rank: next });
+      showRank(next, run);
+    },
+    moveRoundCard: (card, to) => {
+      const { roundOrder, rankQ } = get();
+      if (!roundOrder || !rankQ?.round || card > rankQ.round.free) return;
+      const rest = roundOrder.filter((c) => c !== card);
+      const at = Math.max(0, Math.min(rest.length, to));
+      set({
+        roundOrder: [...rest.slice(0, at), card, ...rest.slice(at)],
+        roundSel: card,
+      });
+    },
+    nudgeRoundCard: (dir) => {
+      const { roundOrder, roundSel } = get();
+      if (!roundOrder) return;
+      const at = roundOrder.indexOf(roundSel);
+      if (at < 0) return;
+      get().moveRoundCard(roundSel, at + dir);
+    },
+    selectRoundCard: (card) => {
+      const { rankQ } = get();
+      if (rankQ?.round && card >= 0 && card <= rankQ.round.free) set({ roundSel: card });
+    },
+    submitRound: () => {
+      const { doc, roundOrder, rankQ } = get();
+      const rank = liveRank(doc?.rank);
+      if (!doc || !rank || !roundOrder || !rankQ?.round) return;
+      const run = rankRun(rank);
+      const next = answerRound(run, rank, roundOrder);
+      if (next === run) return;
+      const nextRank: Rank = {
+        ...rank,
+        answers: rank.answers + roundToken(roundOrder),
+        ranked: next.ranked,
+        inGroup: next.inGroup,
+      };
+      rankCache = { rank: nextRank, run: next };
+      edit({ ...doc, rank: nextRank });
+      showRank(nextRank, next);
+    },
     pickTopRanked: (n) => {
       const { doc } = get();
       if (!doc) return;
@@ -455,7 +614,11 @@ export const usePicks = create<PicksState>((set, get) => {
       if (!doc?.rank) return;
       rankCache = null;
       edit({ ...doc, rank: null });
-      set({ rankQ: null, rankDone: false, mode: mode === "rank" ? "loupe" : mode });
+      set({
+        rankQ: null,
+        rankDone: false,
+        mode: mode === "rank" ? "loupe" : mode,
+      });
     },
 
     handleKey: (key, mods = {}) => {
@@ -474,6 +637,37 @@ export const usePicks = create<PicksState>((set, get) => {
         }
         if (k === "z") return s.undoMark();
         return false;
+      }
+
+      if (s.mode === "rank" && s.rankQ?.round) {
+        const order = s.roundOrder ?? [];
+        switch (k) {
+          case "ArrowLeft":
+          case "ArrowUp":
+            s.nudgeRoundCard(-1);
+            return true;
+          case "ArrowRight":
+          case "ArrowDown":
+            s.nudgeRoundCard(1);
+            return true;
+          case "Enter":
+            s.submitRound();
+            return true;
+          case "u":
+          case "Backspace":
+            s.rankUndo();
+            return true;
+          case "Escape":
+            s.stopRank();
+            return true;
+          default:
+            if (/^[1-6]$/.test(k)) {
+              const c = order[Number(k) - 1];
+              if (c !== undefined) s.selectRoundCard(c);
+              return true;
+            }
+            return false;
+        }
       }
 
       if (s.mode === "rank") {
@@ -617,6 +811,8 @@ export interface PicksBridgeValues extends Record<string, unknown> {
   suggestEmpty: boolean;
   rankQ: Question | null;
   rankDone: boolean;
+  roundOrder: number[] | null;
+  roundSel: number;
 }
 
 export function pickPicksValues(s: PicksState): PicksBridgeValues {
@@ -636,6 +832,8 @@ export function pickPicksValues(s: PicksState): PicksBridgeValues {
     suggestEmpty: s.suggestEmpty,
     rankQ: s.rankQ,
     rankDone: s.rankDone,
+    roundOrder: s.roundOrder,
+    roundSel: s.roundSel,
   };
 }
 

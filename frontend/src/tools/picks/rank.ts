@@ -27,9 +27,16 @@
  *   narrowed by every ranked picture it is known to beat or lose to, and it
  *   goes in without a question when that settles it.
  *
+ * **Rounds.** With a pool of 3 to 6, a question shows that many pictures at
+ * once: the one being placed, ranked pictures spread over where it can still
+ * go (fixed in their order) and, while there is room, the next pictures to
+ * place. The user drags the new ones into order; that order is one more
+ * known chain, so each round splits the open range into up to `pool` parts
+ * (about log_pool(n) rounds a picture) and also places the next pictures.
+ *
  * The document keeps only the setups, the order, the first guesses, the
- * carried orders and one letter per answer; `replay` rebuilds everything, so
- * Undo drops the last letter.
+ * carried orders and one token per answer (a letter, or "<digits>" for a
+ * round); `replay` rebuilds everything, so Undo drops the last token.
  */
 import { PickState, type PicksRanking } from "@/lib/api";
 // logic.ts imports this file too: use its values only inside functions.
@@ -49,6 +56,9 @@ export type Rank = Omit<PicksRanking, "order" | "prior" | "ranked" | "groups" | 
   inGroup: number[][];
   known: number[][];
 };
+
+/** The most pictures a round shows (Go: picks.MaxPool). */
+export const MAX_POOL = 6;
 
 /** How many recent placements the guess and the gallop/halving choice look at. */
 const LANDINGS = 5;
@@ -70,7 +80,14 @@ export function normalizeRank(r: PicksRanking | null | undefined): Rank | null {
     groups: lists(r.groups),
     inGroup: lists(r.inGroup),
     known: lists(r.known),
+    pool: r.pool ?? 0,
   };
+}
+
+/** How many pictures a question of this ranking shows (2 = "This or this?"). */
+export function poolOf(r: Rank | null | undefined): number {
+  const p = r?.pool ?? 0;
+  return p >= 3 ? Math.min(MAX_POOL, p) : 2;
 }
 
 /** The ranking this version can carry on (an older one only lends what it settled to a new one). */
@@ -80,7 +97,12 @@ export function liveRank(r: Rank | null | undefined): Rank | null {
 
 // ---- the first guess ----
 
-const TIER: Record<string, number> = { [PickState.StatePicked]: 4, [PickState.StateSuggested]: 3, [PickState.StateNotThis]: 1, [PickState.StateRejected]: 0 };
+const TIER: Record<string, number> = {
+  [PickState.StatePicked]: 4,
+  [PickState.StateSuggested]: 3,
+  [PickState.StateNotThis]: 1,
+  [PickState.StateRejected]: 0,
+};
 
 /** 0..10000: the decision tier, then stars, then focus and exposure (unknown counts as middling). */
 export function priorOf(it: Item): number {
@@ -120,7 +142,7 @@ export function setupGroups(doc: Pick<Doc, "items" | "setups">): number[][] {
  * shooting order). `exact` is how many top places of each setup get an exact
  * order (0 = all); `known` are orders settled before (best first).
  */
-export function startRanking(doc: Pick<Doc, "items" | "setups">, now: number, exact = 0, known: readonly (readonly number[])[] = []): Rank {
+export function startRanking(doc: Pick<Doc, "items" | "setups">, now: number, exact = 0, known: readonly (readonly number[])[] = [], pool = 2): Rank {
   const prior = doc.items.map(priorOf);
   const groups = setupGroups(doc).map((g) => g.slice().sort((a, b) => (prior[b] as number) - (prior[a] as number) || a - b));
   const largest = groups.reduce((m, g) => Math.max(m, g.length), 0);
@@ -136,6 +158,7 @@ export function startRanking(doc: Pick<Doc, "items" | "setups">, now: number, ex
     groups,
     inGroup: groups.map(() => []),
     known: known.filter((c) => c.length >= 2).map((c) => c.slice()),
+    pool: pool >= 3 ? Math.min(MAX_POOL, Math.round(pool)) : 0,
   };
 }
 
@@ -187,22 +210,24 @@ export function defaultEach(target: number, sizes: readonly number[]): number {
 }
 
 /** About how many questions ranking one list of `total` takes (an exact top of `exact`, 0 = all). */
-function estimateOne(total: number, exact: number): number {
+function estimateOne(total: number, exact: number, pool = 2): number {
   const top = exact > 0 ? Math.min(exact, total) : total;
+  const per = log2(Math.max(2, pool));
   let q = 0;
-  for (let k = 1; k < top; k++) q += log2(k + 1);
+  for (let k = 1; k < top; k++) q += Math.max(1, log2(k + 1) / per);
   const rest = total - top;
   const enter = rest > 0 ? Math.min(1, (top / rest) * Math.log(total / top)) : 0;
-  return q + rest * (1 + enter * log2(top + 1));
+  return q + rest * (1 + (enter * log2(top + 1)) / per);
 }
 
 /** About how many questions merging sorted lists of these sizes takes (each searched for below its predecessor). */
-function estimateMerge(tops: readonly number[]): number {
+function estimateMerge(tops: readonly number[], pool = 2): number {
   const xs = tops.filter((t) => t > 0);
   let merged = xs[0] ?? 0;
   let q = 0;
   for (const t of xs.slice(1)) {
-    q += t * (1 + log2(merged / t + 1));
+    // Rounds step down several blocks at once (measured: about 1/sqrt(log2 pool) of the pairwise merge).
+    q += (t * (1 + log2(merged / t + 1))) / Math.sqrt(log2(Math.max(2, pool)));
     merged += t;
   }
   return q;
@@ -213,10 +238,14 @@ function estimateMerge(tops: readonly number[]): number {
  * first guess knows nothing: each setup (`exact` places each, 0 = all), then
  * the setups' tops against each other.
  */
-export function estimateQuestions(sizes: readonly number[], exact = 0): number {
+export function estimateQuestions(sizes: readonly number[], exact = 0, pool = 2): number {
   let q = 0;
-  for (const s of sizes) q += estimateOne(s, exact);
-  if (sizes.length > 1) q += estimateMerge(sizes.map((s) => topSize(s, exact)));
+  for (const s of sizes) q += estimateOne(s, exact, pool);
+  if (sizes.length > 1)
+    q += estimateMerge(
+      sizes.map((s) => topSize(s, exact)),
+      pool,
+    );
   return Math.round(q);
 }
 
@@ -251,16 +280,15 @@ function knownIndex(known: readonly (readonly number[])[]): KnownIndex {
  * span") by the ranked pictures `item` is known to beat or lose to. A
  * contradiction (two sessions that disagree) keeps lo..hi as it was.
  */
-function knownBounds(kx: KnownIndex, item: number, target: readonly number[], n: number, lo0: number, hi0: number): { lo: number; hi: number; used: boolean } {
-  const mem = kx.at.get(item);
-  if (!mem || target.length === 0) return { lo: lo0, hi: hi0, used: false };
+function knownBounds(kxs: readonly KnownIndex[], item: number, target: readonly number[], n: number, lo0: number, hi0: number): { lo: number; hi: number; used: boolean } {
+  const mems = kxs.flatMap((kx) => (kx.at.get(item) ?? []).map(([ci, p]) => [kx.chains[ci] as readonly number[], p] as const));
+  if (mems.length === 0 || target.length === 0) return { lo: lo0, hi: hi0, used: false };
   const pos = new Map<number, number>();
   target.forEach((x, k) => pos.set(x, k));
   let lo = lo0;
   let hi = hi0;
   let used = false;
-  for (const [ci, p] of mem) {
-    const c = kx.chains[ci] as readonly number[];
+  for (const [c, p] of mems) {
     for (let q = 0; q < c.length; q++) {
       if (q === p) continue;
       const k = pos.get(c[q] as number);
@@ -326,6 +354,8 @@ export interface Run {
   /** Pictures placed (both stages), and those placed by carried orders without a question. */
   placed: number;
   carried: number;
+  /** Orders learned from rounds (best first), with their index. */
+  learned: KnownIndex;
 }
 
 const median = (xs: readonly number[]) => {
@@ -385,7 +415,15 @@ function mergeOrder(run: Run, r: Rank): number[] {
 function advance(run: Run, r: Rank): Run {
   if (run.stage === "setups") {
     if (run.g + 1 < r.groups.length) return { ...run, g: run.g + 1, at: 0, landings: [] };
-    return { ...run, stage: "merge", merge: mergeOrder(run, r), g: 0, at: 0, floor: 0, landings: [] };
+    return {
+      ...run,
+      stage: "merge",
+      merge: mergeOrder(run, r),
+      g: 0,
+      at: 0,
+      floor: 0,
+      landings: [],
+    };
   }
   if (run.stage === "merge" && run.g + 1 < run.merge.length) return { ...run, g: run.g + 1, at: 0, floor: 0 };
   return { ...run, stage: "done", search: null };
@@ -398,7 +436,13 @@ function place(run: Run, item: number, pos: number, s: Search | null, carried: b
   const list = target.slice();
   const at = pos >= n ? list.length : pos;
   list.splice(at, 0, item);
-  const next: Run = { ...run, at: run.at + 1, search: null, placed: run.placed + 1, carried: run.carried + (carried ? 1 : 0) };
+  const next: Run = {
+    ...run,
+    at: run.at + 1,
+    search: null,
+    placed: run.placed + 1,
+    carried: run.carried + (carried ? 1 : 0),
+  };
   if (run.stage === "setups") {
     next.inGroup = run.inGroup.slice();
     next.inGroup[run.g] = list;
@@ -429,7 +473,7 @@ function begin(start: Run, r: Rank): Run {
     const target = targetOf(run);
     const n = spanOf(run, target.length);
     const lo0 = run.stage === "merge" ? Math.min(run.floor, n) : 0;
-    const { lo, hi, used } = knownBounds(kx, item, target, n, lo0, n);
+    const { lo, hi, used } = knownBounds([kx, run.learned], item, target, n, lo0, n);
     if (lo >= hi) {
       // Nothing to ask: the first picture of a list, the rest of a setup's
       // top below its predecessor at the end, or settled by carried orders.
@@ -443,7 +487,20 @@ function begin(start: Run, r: Rank): Run {
       const t = list.length - run.at;
       const step = 2 ** Math.max(0, Math.floor(log2((hi - lo) / t)));
       const probe = Math.min(hi - 1, lo - 1 + step);
-      return { ...run, search: { item, lo, hi, probe, phase: "block", dir: 0, step, guess: probe, asked: 0 } };
+      return {
+        ...run,
+        search: {
+          item,
+          lo,
+          hi,
+          probe,
+          phase: "block",
+          dir: 0,
+          step,
+          guess: probe,
+          asked: 0,
+        },
+      };
     }
     // The first question is at the guess; below a full exact top (when the
     // picture can still go below it) it is the line itself, so a picture
@@ -453,7 +510,10 @@ function begin(start: Run, r: Rank): Run {
     const guess = canBelow ? n : Math.max(lo, Math.min(hi, g));
     const probe = canBelow ? n - 1 : Math.max(lo, Math.min(hi - 1, g));
     const phase = gallops(run, hi - lo) && !canBelow ? "gallop" : "halve";
-    return { ...run, search: { item, lo, hi, probe, phase, dir: 0, step: 1, guess, asked: 0 } };
+    return {
+      ...run,
+      search: { item, lo, hi, probe, phase, dir: 0, step: 1, guess, asked: 0 },
+    };
   }
 }
 
@@ -489,6 +549,114 @@ export function answer(run: Run, r: Rank, a: Answer): Run {
   return { ...next, search: s };
 }
 
+// ---- rounds (3 or more pictures at once) ----
+
+/** A round: the pictures shown, in its own order (the one being placed, then the next ones to place, then ranked anchors best first). */
+export interface Round {
+  cards: number[];
+  /** How many of the cards after the first are pictures still to place (free to drag). */
+  free: number;
+  /** Positions in the list being built of the anchors (cards after 1 + free), best first. */
+  pos: number[];
+}
+
+/** The round of `size` pictures for the current search (null without one). Deterministic: replay composes the same. */
+export function roundOf(run: Run, r: Rank, size: number): Round | null {
+  const s = run.search;
+  if (!s || run.stage === "done" || size < 2) return null;
+  const target = targetOf(run);
+  const m = s.hi - s.lo;
+  const canBelow = run.stage === "setups" && run.exact > 0 && target.length >= run.exact && s.hi === spanOf(run, target.length);
+  const a = Math.min(size - 1, m);
+  const pos: number[] = [];
+  // Anchors split lo..hi evenly; when the picture may still go below an
+  // exact top, the last one is the line itself.
+  const list = listOf(run, r);
+  // Merging, the first round steps down blocks below the setup's previous
+  // picture (as the pairwise merge does): the next picture usually lands near it.
+  const step = run.stage === "merge" && s.asked === 0 ? 2 ** Math.max(0, Math.floor(log2(m / Math.max(1, list.length - run.at)))) : 0;
+  if (step > 1 && step * a < m) for (let j = 1; j <= a; j++) pos.push(s.lo + j * step - 1);
+  else for (let j = 1; j <= a; j++) pos.push(canBelow ? s.lo + Math.ceil((j * m) / a) - 1 : s.lo + Math.floor((j * m) / (a + 1)));
+  const extras = run.stage === "setups" ? list.slice(run.at + 1, run.at + size - a) : [];
+  return {
+    cards: [s.item, ...extras, ...pos.map((k) => target[k] as number)],
+    free: extras.length,
+    pos,
+  };
+}
+
+/** Adds an order to what the run has learned. */
+function learn(run: Run, chain: readonly number[]): KnownIndex {
+  const chains = [...run.learned.chains, chain];
+  const at = new Map(run.learned.at);
+  const ci = chains.length - 1;
+  chain.forEach((i, p) => at.set(i, [...(at.get(i) ?? []), [ci, p]]));
+  return { chains, at };
+}
+
+/** True when `order` (round indexes, best first) is a permutation that keeps the anchors in their ranked order. */
+export function roundOrderOK(round: Round, order: readonly number[]): boolean {
+  if (order.length !== round.cards.length || new Set(order).size !== order.length) return false;
+  if (order.some((i) => !Number.isInteger(i) || i < 0 || i >= round.cards.length)) return false;
+  const anchors = order.filter((i) => i > round.free);
+  return anchors.every((i, k) => k === 0 || i > (anchors[k - 1] as number));
+}
+
+/** Takes a round's answer: `order` lists the round's card indexes best first. */
+export function answerRound(run: Run, r: Rank, order: readonly number[]): Run {
+  const s0 = run.search;
+  const round = roundOf(run, r, order.length);
+  if (!s0 || !round || !roundOrderOK(round, order)) return run;
+  const chain = order.map((i) => round.cards[i] as number);
+  const me = order.indexOf(0);
+  const s: Search = { ...s0, asked: s0.asked + 1 };
+  for (const i of order.slice(0, me)) if (i > round.free) s.lo = Math.max(s.lo, (round.pos[i - round.free - 1] as number) + 1);
+  for (const i of order.slice(me + 1))
+    if (i > round.free) {
+      s.hi = Math.min(s.hi, round.pos[i - round.free - 1] as number);
+      break;
+    }
+  const next: Run = {
+    ...run,
+    answered: run.answered + 1,
+    learned: learn(run, chain),
+  };
+  if (s.lo >= s.hi) return begin(place(next, s.item, s.lo, s, false), r);
+  s.phase = "halve";
+  s.dir = 0;
+  s.probe = (s.lo + s.hi) >> 1;
+  return { ...next, search: s };
+}
+
+/** The answer tokens of a ranking: letters, and "<digits>" rounds as their card order. */
+export function tokens(answers: string): (Answer | number[])[] {
+  const out: (Answer | number[])[] = [];
+  for (let i = 0; i < answers.length; i++) {
+    const c = answers[i] as string;
+    if (c === "<") {
+      const end = answers.indexOf(">", i);
+      if (end < 0) break;
+      out.push([...answers.slice(i + 1, end)].map(Number));
+      i = end;
+    } else out.push(c as Answer);
+  }
+  return out;
+}
+
+/** The token of a round's answer. */
+export function roundToken(order: readonly number[]): string {
+  return `<${order.join("")}>`;
+}
+
+/** The answers without their last token (Undo). */
+export function dropLastAnswer(answers: string): string {
+  if (answers.endsWith(">")) {
+    const i = answers.lastIndexOf("<");
+    return i >= 0 ? answers.slice(0, i) : "";
+  }
+  return answers.slice(0, -1);
+}
+
 /** Rebuilds the run from a ranking's answers (all of them, or the first `upTo`). */
 export function replay(r: Rank, upTo = r.answers.length): Run {
   const start: Run = {
@@ -507,9 +675,13 @@ export function replay(r: Rank, upTo = r.answers.length): Run {
     exact: r.exact ?? 0,
     placed: 0,
     carried: 0,
+    learned: { chains: [], at: new Map() },
   };
   let run = begin(start, r);
-  for (let k = 0; k < upTo && run.search; k++) run = answer(run, r, r.answers[k] as Answer);
+  for (const t of tokens(r.answers.slice(0, upTo))) {
+    if (!run.search) break;
+    run = typeof t === "string" ? answer(run, r, t) : answerRound(run, r, t);
+  }
   return run;
 }
 
@@ -546,26 +718,38 @@ export interface Question {
   total: number;
   /** About how many questions are left for the whole ranking. */
   left: number;
+  /**
+   * A round (pool of 3 or more): the pictures shown, in the round's own
+   * order, with each one's 1-based rank in the list being built (0 = still to
+   * place). null for "This or this?".
+   */
+  round: { cards: { item: number; rank: number }[]; free: number } | null;
 }
 
 /** Roughly how many questions placing the rest will take. */
 export function questionsLeft(run: Run, r: Rank): number {
   if (run.stage === "done") return 0;
   const s = run.search;
-  const now = s ? Math.max(1, Math.ceil(log2(s.hi - s.lo + 1))) : 0;
+  const pool = poolOf(r);
+  const per = log2(pool);
+  const now = s ? Math.max(1, Math.ceil(log2(s.hi - s.lo + 1) / per)) : 0;
   const recent = run.costs.length >= 4 ? run.costs.reduce((x, y) => x + y, 0) / run.costs.length : 0;
   const list = listOf(run, r);
   const after = Math.max(0, list.length - run.at - (s ? 1 : 0));
   if (run.stage === "setups") {
-    const avg = recent || log2(spanOf(run, targetOf(run).length) + 2);
+    const avg = recent || log2(spanOf(run, targetOf(run).length) + 2) / per;
     let q = now + after * Math.max(1, avg);
-    for (let j = run.g + 1; j < r.groups.length; j++) q += estimateOne((r.groups[j] as number[]).length, r.exact);
+    for (let j = run.g + 1; j < r.groups.length; j++) q += estimateOne((r.groups[j] as number[]).length, r.exact, pool);
     // Every picture of a setup is placed in it, so the merge's lists are each setup's top.
-    if (r.groups.length > 1) q += estimateMerge(r.groups.map((g) => topSize(g.length, r.exact)));
+    if (r.groups.length > 1)
+      q += estimateMerge(
+        r.groups.map((g) => topSize(g.length, r.exact)),
+        pool,
+      );
     return Math.round(q);
   }
   const later = run.merge.slice(run.g + 1).reduce((t, g) => t + topOf(run, g).length, 0);
-  const avg = recent || log2(run.ranked.length + 2);
+  const avg = recent || log2(run.ranked.length + 2) / per;
   return Math.round(now + (after + later) * Math.max(1, avg));
 }
 
@@ -578,7 +762,22 @@ export function questionOf(run: Run, r: Rank): Question | null {
   const merge = run.stage === "merge";
   const setup = merge ? (run.merge[run.g] as number) : run.g;
   const exact = run.exact;
+  const pool = poolOf(r);
+  const rd = pool > 2 ? roundOf(run, r, pool) : null;
+  // A round needs a ranked picture to place against or another one to place.
+  const round = rd && rd.cards.length > 2 ? rd : null;
+  const rankIn = new Map<number, number>();
+  if (round) round.pos.forEach((k, j) => rankIn.set(round.cards[1 + round.free + j] as number, k + 1));
   return {
+    round: round
+      ? {
+          cards: round.cards.map((item) => ({
+            item,
+            rank: rankIn.get(item) ?? 0,
+          })),
+          free: round.free,
+        }
+      : null,
     item: s.item,
     against,
     againstRank: s.probe + 1,
@@ -614,7 +813,11 @@ export function setupRankOf(r: Rank | null | undefined, i: number): { setup: num
   if (!r) return null;
   const g = r.groups.findIndex((xs) => xs.includes(i));
   if (g < 0) return null;
-  return { setup: g, rank: (r.inGroup[g] ?? []).indexOf(i) + 1, size: (r.groups[g] as number[]).length };
+  return {
+    setup: g,
+    rank: (r.inGroup[g] ?? []).indexOf(i) + 1,
+    size: (r.groups[g] as number[]).length,
+  };
 }
 
 /** The setup's name for a ranking group: the session's setup holding its pictures, else "Not in a setup". */

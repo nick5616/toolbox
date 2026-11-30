@@ -420,6 +420,35 @@ describe("This or this? (rank)", () => {
     expect(st().doc!.rank!.answers).toBe("");
   });
 
+  it("rounds: picks a pool, drags the new pictures into order, Enter answers, U takes the whole round back", () => {
+    open(flatDoc(10, 3));
+    st().setRankPool(4);
+    st().startRank(0);
+    const q = st().rankQ!;
+    expect(q.round?.cards).toHaveLength(4);
+    expect(st().doc?.rank?.pool).toBe(4);
+    const before = st().roundOrder!;
+    // The picture being placed starts among the ranked ones; arrows move it.
+    st().selectRoundCard(0);
+    st().handleKey("ArrowLeft");
+    st().handleKey("ArrowLeft");
+    expect(st().roundOrder![0]).toBe(0);
+    // A ranked card can't be moved.
+    const anchor = q.round!.free + 1;
+    st().moveRoundCard(anchor, 0);
+    expect(st().roundOrder![0]).toBe(0);
+    expect(before).toHaveLength(4);
+    expect(st().handleKey("Enter")).toBe(true);
+    expect(st().doc?.rank?.answers).toMatch(/^<\d{4}>$/);
+    st().handleKey("u");
+    expect(st().doc?.rank?.answers).toBe("");
+    // Back to pairs: letters again.
+    st().setRankPool(2);
+    expect(st().rankQ?.round).toBeNull();
+    st().handleKey("ArrowLeft");
+    expect(st().doc?.rank?.answers).toBe("b");
+  });
+
   it("resumes from a saved document by replaying its answers", () => {
     const doc = flatDoc(10, 3);
     open(doc);

@@ -21,6 +21,11 @@ func TestRankingValidates(t *testing.T) {
 	if err := rankedDoc().Validate(); err != nil {
 		t.Fatalf("good ranking: %v", err)
 	}
+	rounds := rankedDoc()
+	rounds.Rank.Answers, rounds.Rank.Pool = "bw<201>s<3021>", 4
+	if err := rounds.Validate(); err != nil {
+		t.Fatalf("rounds: %v", err)
+	}
 	v1 := rankedDoc()
 	v1.Rank.Version, v1.Rank.Groups, v1.Rank.InGroup = 1, nil, nil
 	if err := v1.Validate(); err != nil {
@@ -39,6 +44,11 @@ func TestRankingValidates(t *testing.T) {
 			d.Rank.Ranked = []int{1}
 		},
 		"answer letters":       func(d *Doc) { d.Rank.Answers = "bwx" },
+		"round not closed":     func(d *Doc) { d.Rank.Answers = "b<102" },
+		"round repeats":        func(d *Doc) { d.Rank.Answers = "<110>" },
+		"round digit range":    func(d *Doc) { d.Rank.Answers = "<03>" },
+		"round of one":         func(d *Doc) { d.Rank.Answers = "<0>" },
+		"pool range":           func(d *Doc) { d.Rank.Pool = 9 },
 		"too many answers":     func(d *Doc) { d.Rank.Answers = strings.Repeat("b", MaxAnswers+1) },
 		"exact range":          func(d *Doc) { d.Rank.Exact = 5 },
 		"groups miss one":      func(d *Doc) { d.Rank.Groups = [][]int{{3, 0}, {1}}; d.Rank.InGroup = [][]int{{0, 3}, {1}} },

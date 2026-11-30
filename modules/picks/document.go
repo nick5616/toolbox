@@ -68,8 +68,10 @@ type Ranking struct {
 	Order []int `json:"order"`
 	// Prior is the first guess per picture (by item index, 0..10000), fixed at start.
 	Prior []int `json:"prior"`
-	// Answers holds one letter per answer, oldest first: "b" the picture being
-	// placed is better, "w" worse, "s" about the same.
+	// Answers holds one token per answer, oldest first: "b" the picture being
+	// placed is better, "w" worse, "s" about the same; a round of k pictures
+	// is "<" + k digits + ">", the shown pictures (in the round's own order)
+	// best first.
 	Answers string `json:"answers"`
 	// Exact is how many top places of each setup get an exact order (0 =
 	// every place; version 1: of the one list). A picture that doesn't make
@@ -87,6 +89,10 @@ type Ranking struct {
 	// Known is what the ranking started from (Doc.Known, plus what a
 	// version 1 ranking of the session had settled); fixed at start.
 	Known [][]int `json:"known"`
+	// Pool is how many pictures a question shows (0 or 2: "This or this?";
+	// 3..MaxPool: a round the user puts in order by dragging). It can change
+	// at any time: each round's answer records how many it showed.
+	Pool int `json:"pool,omitempty"`
 }
 
 // PipelineLink names the pipeline cell a session was made for.
@@ -137,6 +143,8 @@ const (
 	RankVersion   = 2
 	// MaxAnswers bounds a ranking's answers (5,000 pictures need about 60,000).
 	MaxAnswers = 200000
+	// MaxPool is the most pictures a ranking round shows.
+	MaxPool = 6
 	// MaxKnown bounds the pictures named across a session's known orders.
 	MaxKnown = 100000
 )
@@ -257,6 +265,37 @@ func (d Doc) Validate() error {
 	return nil
 }
 
+// answersOK reports whether answers is a run of b/w/s letters and
+// "<digits>" rounds (2..MaxPool distinct digits).
+func answersOK(answers string) bool {
+	for i := 0; i < len(answers); i++ {
+		switch answers[i] {
+		case 'b', 'w', 's':
+		case '<':
+			end := strings.IndexByte(answers[i:], '>')
+			if end < 0 {
+				return false
+			}
+			digits := answers[i+1 : i+end]
+			if len(digits) < 2 || len(digits) > MaxPool {
+				return false
+			}
+			seen := map[byte]bool{}
+			for j := 0; j < len(digits); j++ {
+				d := digits[j]
+				if d < '0' || int(d-'0') >= len(digits) || seen[d] {
+					return false
+				}
+				seen[d] = true
+			}
+			i += end
+		default:
+			return false
+		}
+	}
+	return true
+}
+
 // checkKnown returns what is wrong with known orders of n pictures.
 func checkKnown(known [][]int, n int) string {
 	total := 0
@@ -301,8 +340,11 @@ func (r Ranking) check(n int) string {
 			return "The ranking holds a picture it never asked about"
 		}
 	}
-	if len(r.Answers) > MaxAnswers || strings.Trim(r.Answers, "bws") != "" {
+	if len(r.Answers) > MaxAnswers || !answersOK(r.Answers) {
 		return "The ranking's answers can't be read"
+	}
+	if r.Pool != 0 && (r.Pool < 2 || r.Pool > MaxPool) {
+		return "The ranking's round size is out of range"
 	}
 	if r.Exact < 0 || r.Exact > n {
 		return "The ranking's exact part is out of range"

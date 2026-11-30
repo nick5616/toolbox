@@ -2,7 +2,14 @@ import { describe, expect, it } from "vitest";
 import { NONE, NOT_THIS, PICKED, REJECTED, SUGGESTED, type Doc, type Group, type Item } from "./logic";
 import {
   answer,
+  answerRound,
   carriedFor,
+  dropLastAnswer,
+  poolOf,
+  roundOf,
+  roundOrderOK,
+  roundToken,
+  tokens,
   defaultEach,
   estimateQuestions,
   isDone,
@@ -345,5 +352,99 @@ describe("pick the top", () => {
     d.rank = { ...startRanking(d, 0), inGroup: [[2, 0], [3, 4]] };
     const { doc: next } = pickBestOfEach(d, 1);
     expect(next.items.map((it) => it.state)).toEqual([NONE, NONE, PICKED, PICKED, NOT_THIS]);
+  });
+});
+
+describe("rounds (several pictures put in order at once)", () => {
+  /** Answers every question from a hidden score: rounds in true order, pairs by letters. */
+  function rankRounds(r: Rank, score: (i: number) => number): { rank: Rank; run: Run; rounds: number; maxCards: number } {
+    let run = replay(r);
+    let rank = r;
+    let rounds = 0;
+    let maxCards = 0;
+    for (;;) {
+      const q = questionOf(run, rank);
+      if (!q) break;
+      let token: string;
+      if (q.round) {
+        const order = q.round.cards.map((_, i) => i).sort((a, b) => score(q.round!.cards[b]!.item) - score(q.round!.cards[a]!.item));
+        maxCards = Math.max(maxCards, order.length);
+        run = answerRound(run, rank, order);
+        token = roundToken(order);
+      } else {
+        token = score(q.item) > score(q.against) ? "b" : "w";
+        run = answer(run, rank, token as Answer);
+      }
+      rank = { ...rank, answers: rank.answers + token, ranked: run.ranked, inGroup: run.inGroup };
+      if (++rounds > 100000) throw new Error("runaway");
+    }
+    return { rank, run, rounds, maxCards };
+  }
+
+  it("finds the true order with fewer rounds the bigger the pool, and replays exactly", () => {
+    const sizes = [40, 25, 35];
+    const n = 100;
+    const rand = rng(31);
+    const truth = Array.from({ length: n }, () => rand());
+    const score = (i: number) => truth[i] as number;
+    const counts: number[] = [];
+    for (const pool of [2, 3, 4, 5]) {
+      const r = startRanking(doc(many(n), setupsOf(sizes)), 0, 0, [], pool);
+      expect(poolOf(r)).toBe(pool);
+      const { rank, run, rounds, maxCards } = rankRounds(r, score);
+      expect(isDone(run)).toBe(true);
+      expect(rank.ranked).toEqual(sortedBy(range(n), score));
+      expect(maxCards).toBeLessThanOrEqual(pool);
+      expect(replay(rank).ranked).toEqual(rank.ranked);
+      counts.push(rounds);
+    }
+    expect(counts[1]!).toBeLessThan(counts[0]! * 0.8);
+    expect(counts[3]!).toBeLessThan(counts[1]!);
+  });
+
+  it("keeps an exact top per setup with rounds too", () => {
+    const n = 120;
+    const rand = rng(41);
+    const truth = Array.from({ length: n }, () => rand());
+    const score = (i: number) => truth[i] as number;
+    const setups = setupsOf([60, 60]);
+    const { rank } = rankRounds(startRanking(doc(many(n), setups), 0, 5, [], 4), score);
+    setups.forEach((s, g) => expect(rank.inGroup[g]?.slice(0, 5)).toEqual(sortedBy(s.items, score).slice(0, 5)));
+    expect(rank.ranked).toEqual(sortedBy(setups.flatMap((s) => sortedBy(s.items, score).slice(0, 5)), score));
+  });
+
+  it("shows the next pictures with the first ones of a setup, and ranked ones stay in order", () => {
+    const r = startRanking(doc(many(8)), 0, 0, [], 4);
+    const run = replay(r);
+    const q = questionOf(run, r)!;
+    // Picture 0 went in free; 1 is placed against it with 2 and 3 alongside.
+    expect(q.round?.cards.map((c) => c.item)).toEqual([1, 2, 3, 0]);
+    expect(q.round?.free).toBe(2);
+    expect(q.round?.cards.map((c) => c.rank)).toEqual([0, 0, 0, 1]);
+    const rd = roundOf(run, r, 4)!;
+    // Anchors out of their ranked order are refused.
+    expect(roundOrderOK(rd, [3, 0, 1, 2])).toBe(true);
+    expect(roundOrderOK(rd, [0, 0, 1, 2])).toBe(false);
+  });
+
+  it("changes pool mid-way and undoes a whole round", () => {
+    const n = 30;
+    const score = (i: number) => (i * 7) % 30;
+    let r = startRanking(doc(many(n)), 0, 0, [], 3);
+    let run = replay(r);
+    const q = questionOf(run, r)!;
+    const order = q.round!.cards.map((_, i) => i).sort((a, b) => score(q.round!.cards[b]!.item) - score(q.round!.cards[a]!.item));
+    run = answerRound(run, r, order);
+    r = { ...r, answers: roundToken(order) + "", pool: 0 };
+    // Pairs from here on.
+    const q2 = questionOf(run, r)!;
+    expect(q2.round).toBeNull();
+    run = answer(run, r, score(q2.item) > score(q2.against) ? "b" : "w");
+    r = { ...r, answers: r.answers + (score(q2.item) > score(q2.against) ? "b" : "w") };
+    expect(replay(r).ranked).toEqual(run.ranked);
+    expect(tokens(r.answers)).toHaveLength(2);
+    expect(dropLastAnswer("bw<201>")).toBe("bw");
+    expect(dropLastAnswer("<201>s")).toBe("<201>");
+    expect(tokens("b<102>w")).toEqual(["b", [1, 0, 2], "w"]);
   });
 });
