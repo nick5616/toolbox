@@ -60,6 +60,8 @@ type event struct {
 	Msg     string          `json:"msg"`
 	Level   string          `json:"level"`
 	Title   string          `json:"title"`
+	Text    string          `json:"text"` // title (SPEC §4)
+	Line    string          `json:"line"` // log (SPEC §4)
 	Path    string          `json:"path"`
 	From    []string        `json:"from"`
 	Role    string          `json:"role"`
@@ -141,6 +143,9 @@ func (r *protoRun) onStdout(line string) {
 		}
 		r.job.Progress(pct, shorten(ev.Msg, 200))
 	case "log":
+		if ev.Line != "" {
+			ev.Msg = ev.Line
+		}
 		switch ev.Level {
 		case "warning":
 			r.log(core.StreamStderr, "warning: "+ev.Msg)
@@ -150,7 +155,9 @@ func (r *protoRun) onStdout(line string) {
 			r.log(core.StreamStdout, ev.Msg)
 		}
 	case "title":
-		if t := strings.TrimSpace(ev.Title); t != "" {
+		if t := strings.TrimSpace(ev.Text); t != "" {
+			r.job.SetTitle(t)
+		} else if t := strings.TrimSpace(ev.Title); t != "" {
 			r.job.SetTitle(t)
 		} else if t := strings.TrimSpace(ev.Msg); t != "" {
 			r.job.SetTitle(t)
