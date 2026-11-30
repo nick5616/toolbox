@@ -7,7 +7,7 @@
  */
 import { create } from "zustand";
 import { engine } from "./adapter";
-import { answer as rankAnswerRun, isDone, pickTop, questionOf, replay, startRanking, type Answer, type Question, type Rank, type Run } from "./rank";
+import { answer as rankAnswerRun, carriedFor, isDone, liveRank, pickBestOfEach, pickTop, questionOf, replay, startRanking, type Answer, type Question, type Rank, type Run } from "./rank";
 import {
   FIT,
   NONE,
@@ -154,8 +154,10 @@ export interface PicksState {
   /** Takes back the last answer. */
   rankUndo: () => void;
   stopRank: () => void;
-  /** Picks the top `n` of the ranking (Ctrl+Z takes it back). */
+  /** Picks the top `n` of the ranking across setups (Ctrl+Z takes it back). */
   pickTopRanked: (n: number) => void;
+  /** Picks the best `k` of every setup's ranking (Ctrl+Z takes it back). */
+  pickBestOfEachSetup: (k?: number) => void;
   /** Throws the ranking away. */
   resetRank: () => void;
   /** Handles one key of the keyboard map; true when it was used. */
@@ -243,8 +245,8 @@ export const usePicks = create<PicksState>((set, get) => {
   /** Shows the ranking's current question; the loupe's cursor follows the picture being placed. */
   const showRank = (rank: Rank, run: Run) => {
     const doc = get().doc;
-    const q = questionOf(run, rank.order.length);
-    set({ rankQ: q, rankDone: isDone(run, rank), cursor: q && doc ? clampIndex(doc, q.item) : get().cursor, view: FIT, zoomFace: get().zoomFace });
+    const q = questionOf(run, rank);
+    set({ rankQ: q, rankDone: isDone(run), cursor: q && doc ? clampIndex(doc, q.item) : get().cursor, view: FIT, zoomFace: get().zoomFace });
   };
 
   return {
@@ -390,13 +392,19 @@ export const usePicks = create<PicksState>((set, get) => {
     startRank: (exact) => {
       const { doc } = get();
       if (!doc || doc.items.length === 0) return;
-      let rank = doc.rank;
+      let rank = liveRank(doc.rank);
       if (!rank || rank.prior.length !== doc.items.length) {
         if (exact === undefined) {
           set({ mode: "rank", rankQ: null, rankDone: false, noting: false });
           return;
         }
-        rank = startRanking(doc.items, Date.now(), exact);
+        // Setups first: each setup is ranked on its own, then the setups' tops
+        // against each other; what earlier rankings settled is never asked again.
+        const fresh = startRanking(doc, Date.now(), exact, carriedFor(doc));
+        // Pictures the carried orders place without a question are in the lists at once.
+        const run = replay(fresh);
+        rank = { ...fresh, ranked: run.ranked, inGroup: run.inGroup };
+        rankCache = { rank, run };
         edit({ ...doc, rank });
       }
       showRank(rank, rankRun(rank));
@@ -404,23 +412,23 @@ export const usePicks = create<PicksState>((set, get) => {
     },
     rankAnswer: (a) => {
       const { doc } = get();
-      const rank = doc?.rank;
+      const rank = liveRank(doc?.rank);
       if (!doc || !rank) return;
       const run = rankRun(rank);
       if (!run.search) return;
-      const next = rankAnswerRun(run, rank.order, a);
-      const nextRank: Rank = { ...rank, answers: rank.answers + a, ranked: next.ranked };
+      const next = rankAnswerRun(run, rank, a);
+      const nextRank: Rank = { ...rank, answers: rank.answers + a, ranked: next.ranked, inGroup: next.inGroup };
       rankCache = { rank: nextRank, run: next };
       edit({ ...doc, rank: nextRank });
       showRank(nextRank, next);
     },
     rankUndo: () => {
       const { doc } = get();
-      const rank = doc?.rank;
+      const rank = liveRank(doc?.rank);
       if (!doc || !rank || rank.answers.length === 0) return;
       const answers = rank.answers.slice(0, -1);
       const run = replay({ ...rank, answers });
-      const nextRank: Rank = { ...rank, answers, ranked: run.ranked };
+      const nextRank: Rank = { ...rank, answers, ranked: run.ranked, inGroup: run.inGroup };
       rankCache = { rank: nextRank, run };
       edit({ ...doc, rank: nextRank });
       showRank(nextRank, run);
@@ -430,6 +438,14 @@ export const usePicks = create<PicksState>((set, get) => {
       const { doc } = get();
       if (!doc) return;
       const { doc: next, changed } = pickTop(doc, n);
+      if (changed.length === 0) return;
+      remember(changed);
+      edit(next);
+    },
+    pickBestOfEachSetup: (k = 1) => {
+      const { doc } = get();
+      if (!doc) return;
+      const { doc: next, changed } = pickBestOfEach(doc, k);
       if (changed.length === 0) return;
       remember(changed);
       edit(next);

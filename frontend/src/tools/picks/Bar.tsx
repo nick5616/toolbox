@@ -2,6 +2,7 @@ import { Button, IconButton } from "@/components";
 import { OneLineBar } from "@/workspace";
 import { suggest } from "./actions";
 import { NONE, PICKED, REJECTED, counter, suggestedCount, undecidedCount } from "./logic";
+import { liveRank } from "./rank";
 import { usePicks } from "./store";
 import { Filmstrip } from "./Stage";
 import styles from "./Picks.module.css";
@@ -156,7 +157,7 @@ export function Bottom() {
       kbd="R"
       aria-pressed={mode === "rank"}
       aria-disabled={mode === "narrow" || undefined}
-      data-tip={doc.rank ? 'Carry on ranking every picture by "This or this?"' : 'Rank every picture by answering "This or this?"'}
+      data-tip={liveRank(doc.rank) ? 'Carry on ranking by "This or this?" (within setups, then across them)' : 'Rank every picture by answering "This or this?": within setups first, then across them'}
       onClick={() => mode !== "narrow" && (mode === "rank" ? s.stopRank() : s.startRank())}
     >
       Rank

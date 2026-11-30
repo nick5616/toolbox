@@ -16,9 +16,11 @@ export type Item = Omit<PicksItem, "faces"> & { faces: FaceRect[] };
 /** A group (setup or burst) with its items never null. */
 export type Group = Omit<PicksGroup, "items"> & { items: number[] };
 /** A document whose lists are never null (`normalizeDoc`); `toWire` goes back. */
-export type Doc = Omit<PicksDoc, "items" | "setups" | "bursts" | "rounds" | "signals" | "rank"> & {
+export type Doc = Omit<PicksDoc, "items" | "setups" | "bursts" | "rounds" | "signals" | "rank" | "known"> & {
   /** The "This or this?" ranking (null or absent = not started). */
   rank?: Rank | null;
+  /** Orders earlier sessions' rankings settled about these pictures (best first); a new ranking starts from them. */
+  known?: number[][];
   items: Item[];
   setups: Group[];
   bursts: Group[];
@@ -372,6 +374,7 @@ export function normalizeDoc(d: PicksDoc): Doc {
     rounds: d.rounds ?? [],
     signals: d.signals ?? [],
     rank: normalizeRank(d.rank),
+    known: (d.known ?? []).map((c) => c ?? []),
   };
 }
 

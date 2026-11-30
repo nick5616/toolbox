@@ -67,6 +67,13 @@ export interface Doc {
      * Rank is the "This or this?" ranking of every picture (nil = not started).
      */
     "rank"?: Ranking | null;
+
+    /**
+     * Known holds orders of these pictures that earlier sessions' rankings
+     * settled (item indexes, best first), carried in when the session was
+     * made. A new ranking starts from them, so it never asks them again.
+     */
+    "known"?: (number[] | null)[] | null;
 }
 
 /**
@@ -248,21 +255,25 @@ export interface PipelineLink {
 
 /**
  * Ranking is a ranking of the session's pictures built by asking the user
- * "This or this?": each picture in Order is placed into Ranked by a search
- * that starts where similar pictures ended up. The UI runs the search
- * (frontend/src/tools/picks/rank.ts); Answers replays it exactly, so Undo is
- * "drop the last letter". Go only checks it and reads Ranked (export order).
+ * "This or this?". Version 2 ranks in two stages: first every setup on its
+ * own (each picture of Groups[g] is placed into InGroup[g] by a search that
+ * starts where similar pictures ended up), then the setups' rankings are
+ * merged into Ranked (each picture searched for below the one its setup
+ * ranked above it). The UI runs the search (frontend/src/tools/picks/rank.ts);
+ * Answers replays it exactly, so Undo is "drop the last letter". Go only
+ * checks it and reads Ranked/InGroup (export order, carrying it on).
  */
 export interface Ranking {
     /**
-     * Version is RankVersion. A ranking of another version keeps Ranked but
-     * can't be replayed (the UI starts placing the next picture afresh).
+     * Version is RankVersion. A version 1 ranking is one list (Order,
+     * Ranked, Exact over all pictures, no Groups); the UI starts a version 2
+     * one from what it settled.
      */
     "version": number;
 
     /**
-     * Order is every picture in the order it joins the ranking (fixed at start:
-     * the likely best first, so the top settles first).
+     * Order is every picture in the order it joins the ranking (fixed at
+     * start): Groups one after another, each the likely best first.
      */
     "order": number[] | null;
 
@@ -278,14 +289,15 @@ export interface Ranking {
     "answers": string;
 
     /**
-     * Exact is how many top places get an exact order (0 = every place).
-     * A picture that doesn't make the top Exact goes below it after one
-     * question, in the order it came.
+     * Exact is how many top places of each setup get an exact order (0 =
+     * every place; version 1: of the one list). A picture that doesn't make
+     * its setup's top Exact goes below it after one question, in the order it
+     * came, and only each setup's top Exact meet the other setups.
      */
     "exact": number;
 
     /**
-     * Ranked is the ranking so far, best first (item indexes).
+     * Ranked is the ranking across setups so far, best first (item indexes).
      */
     "ranked": number[] | null;
 
@@ -293,6 +305,22 @@ export interface Ranking {
      * Started is when the ranking began (Unix ms).
      */
     "started": number;
+
+    /**
+     * Groups are the setups at start (item indexes in the order they join).
+     */
+    "groups": (number[] | null)[] | null;
+
+    /**
+     * InGroup is each setup's ranking so far, best first.
+     */
+    "inGroup": (number[] | null)[] | null;
+
+    /**
+     * Known is what the ranking started from (Doc.Known, plus what a
+     * version 1 ranking of the session had settled); fixed at start.
+     */
+    "known": (number[] | null)[] | null;
 }
 
 /**

@@ -188,7 +188,7 @@ describe("export panel", () => {
     const chooser = await screen.findByTestId("rank-chooser");
     expect(chooser.textContent).toContain("Every picture, in exact order");
     expect(chooser.textContent).toContain("The top 100 in exact order");
-    fireEvent.click(screen.getByTestId("rank-top"));
+    fireEvent.click(screen.getByTestId("rank-top-start"));
     expect(await screen.findByTestId("rank")).toBeTruthy();
     expect(screen.getByText("This or this?")).toBeTruthy();
     expect(screen.getByTestId("rank-meta").textContent).toMatch(/^Placing picture 2 of 140/);
@@ -197,7 +197,7 @@ describe("export panel", () => {
     expect(screen.getAllByTestId("zoom-pane")).toHaveLength(2);
     fireEvent.click(screen.getByRole("button", { name: /← This one/ }));
     expect(screen.getByTestId("rank-meta").textContent).toMatch(/^Placing picture 3 of 140/);
-    expect(usePicks.getState().doc?.rank?.ranked).toEqual([1, 0]);
+    expect(usePicks.getState().doc?.rank?.inGroup[0]).toEqual([1, 0]);
 
     render(<RankingPanel />);
     const panel = screen.getAllByTestId("ranking-panel").at(-1)!;

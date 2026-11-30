@@ -42,6 +42,8 @@ func (m *Module) create(ctx context.Context, name string, inputs []string, targe
 	}
 	doc := NewDoc(name, paths, target)
 	doc.Link = link
+	// Rankings persist: what earlier sessions ranked of these pictures carries in.
+	doc.Known = m.knownFor(ctx, doc.Items)
 	if err := doc.Validate(); err != nil {
 		return core.ProjectInfo{}, err
 	}

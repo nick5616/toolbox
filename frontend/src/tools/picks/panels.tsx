@@ -1,12 +1,12 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Banner, Button, Field, Stepper, Switch, TextArea, TextField } from "@/components";
+import { Banner, Button, Field, SegmentedControl, Stepper, Switch, TextArea, TextField } from "@/components";
 import { PicksService, type PicksExportOptions } from "@/lib/api";
 import { useElementSize } from "@/lib/useElementSize";
 import { isActive, useJob } from "@/state/jobs";
 import { ResultRow } from "../_kit/ResultRow";
 import { copyList, exportPicks, regroup, saveListAs } from "./actions";
 import { MAX_NOTE, PICKED, SUGGESTED, baseName, counter, pickedCount, setupLabel, setupRows } from "./logic";
-import { questionsLeft } from "./rank";
+import { groupName, isDone, liveRank, mergeTotal, questionsLeft } from "./rank";
 import { RankChooser } from "./ThisOrThis";
 import { rankRun, usePicks } from "./store";
 import { Thumb } from "./Thumb";
@@ -100,7 +100,9 @@ export function PicksListPanel() {
 
 const RANK_ROW = 40;
 
-/** "This or this?": start or carry on ranking, pick the top N, and the ranking itself (best first). */
+type RankRowEntry = { kind: "head"; g: number } | { kind: "item"; i: number; k: number; g: number };
+
+/** "This or this?": start or carry on ranking, pick the top N, and the ranking itself (overall, or setup by setup). */
 export function RankingPanel() {
   const doc = usePicks((s) => s.doc);
   const cursor = usePicks((s) => s.cursor);
@@ -108,6 +110,7 @@ export function RankingPanel() {
   const size = useElementSize(el);
   const [top, setTop] = useState(0);
   const [sure, setSure] = useState(false);
+  const [view, setView] = useState<"overall" | "setups" | null>(null);
   const sureTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   useEffect(
     () => () => {
@@ -117,53 +120,86 @@ export function RankingPanel() {
   );
   if (!doc) return null;
   const s = usePicks.getState();
-  const rank = doc.rank;
+  const rank = liveRank(doc.rank);
   const total = doc.items.length;
   if (!rank) {
     return (
       <div className={styles.panel} data-testid="ranking-panel">
         <div className={styles.hint}>
-          Rank the pictures by answering "This or this?". Each new picture meets only a few of the others ({Math.max(1, Math.round(Math.log2(total + 1)))} or so), fewer when your picks, rejects and stars already say
-          where it goes. Stop whenever you like; every answer is kept.
+          Rank the pictures by answering "This or this?": first within each setup, then each setup's best against the others. Each new picture meets only a few of the others, fewer when your picks,
+          rejects and stars already say where it goes. Stop whenever you like; every answer is kept.
         </div>
         <RankChooser compact />
       </div>
     );
   }
-  const ranked = rank.ranked;
-  const left = questionsLeft(rankRun(rank), rank.order.length);
-  const done = left === 0;
+  const n = (x: number) => x.toLocaleString("en-US");
+  const run = rankRun(rank);
+  const left = questionsLeft(run, rank);
+  const done = isDone(run);
+  const grouped = rank.groups.length > 1;
+  const across = rank.ranked.length;
+  const inSetups = rank.inGroup.reduce((t, g) => t + g.length, 0);
+  const shown = view ?? (across > 0 || !grouped ? "overall" : "setups");
+  const groupOf = new Map<number, number>();
+  rank.groups.forEach((g, gi) => g.forEach((i) => groupOf.set(i, gi)));
+  const entries: RankRowEntry[] = [];
+  // One group: its own ranking is the whole ranking (the merge only copies its exact top).
+  if (shown === "overall") (grouped ? rank.ranked : (rank.inGroup[0] ?? [])).forEach((i, k) => entries.push({ kind: "item", i, k, g: groupOf.get(i) ?? -1 }));
+  else
+    rank.groups.forEach((_, g) => {
+      entries.push({ kind: "head", g });
+      (rank.inGroup[g] ?? []).forEach((i, k) => entries.push({ kind: "item", i, k, g }));
+    });
   const height = size.height || 400;
   const first = Math.max(0, Math.floor(top / RANK_ROW) - 2);
-  const last = Math.min(ranked.length - 1, Math.ceil((top + height) / RANK_ROW) + 2);
+  const last = Math.min(entries.length - 1, Math.ceil((top + height) / RANK_ROW) + 2);
   const rows = [];
-  for (let k = first; k <= last; k++) {
-    const i = ranked[k] as number;
-    const it = doc.items[i];
+  for (let r = first; r <= last; r++) {
+    const e = entries[r];
+    if (!e) continue;
+    if (e.kind === "head") {
+      const g = rank.groups[e.g] ?? [];
+      rows.push(
+        <div key={`h${e.g}`} className={styles.rankHeader} style={{ top: r * RANK_ROW, height: RANK_ROW }} data-testid="ranking-setup">
+          {groupName(doc, rank, e.g)} · {n((rank.inGroup[e.g] ?? []).length)} of {n(g.length)} ranked
+        </div>,
+      );
+      continue;
+    }
+    const it = doc.items[e.i];
     if (!it) continue;
     rows.push(
       <button
-        key={i}
+        key={e.i}
         type="button"
         className={`${styles.row} ${styles.rankRow}`}
-        style={{ top: k * RANK_ROW, height: RANK_ROW }}
-        data-current={i === cursor ? "" : undefined}
-        aria-label={`#${k + 1} ${it.camera || baseName(it.path)}`}
-        onClick={() => usePicks.setState({ cursor: i, mode: "loupe", noting: false })}
+        style={{ top: r * RANK_ROW, height: RANK_ROW }}
+        data-current={e.i === cursor ? "" : undefined}
+        aria-label={`#${e.k + 1} ${it.camera || baseName(it.path)}`}
+        onClick={() => usePicks.setState({ cursor: e.i, mode: "loupe", noting: false })}
       >
-        <span className={styles.rankNum}>#{(k + 1).toLocaleString("en-US")}</span>
+        <span className={styles.rankNum}>#{n(e.k + 1)}</span>
         <Thumb item={it} size={32} />
         <span className={styles.rowName}>{it.camera || baseName(it.path)}</span>
         {it.stars > 0 && <span className={styles.stars}>{"★".repeat(it.stars)}</span>}
+        {shown === "overall" && grouped && e.g >= 0 && <span className={styles.rankSetup}>{groupName(doc, rank, e.g)}</span>}
       </button>,
     );
   }
-  const n = (x: number) => x.toLocaleString("en-US");
+  const status = done
+    ? grouped
+      ? `All ranked: ${n(rank.groups.length)} setups, then ${n(across)} across them`
+      : `All ${n(inSetups)} ranked`
+    : run.stage === "merge"
+      ? `Setups ranked · ${n(across)} of ${n(mergeTotal(rank))} across setups · about ${n(left)} questions left`
+      : `${n(inSetups)} of ${n(total)} ranked${grouped ? " in their setups" : ""} · about ${n(left)} questions left`;
   return (
     <div className={styles.panel} data-testid="ranking-panel">
       <div className={styles.sectionTitle}>
-        {done ? `All ${n(ranked.length)} ranked` : `${n(ranked.length)} of ${n(total)} ranked · about ${n(left)} questions left`}
-        {rank.exact > 0 && rank.exact < total ? ` · top ${n(rank.exact)} exact` : ""}
+        {status}
+        {rank.exact > 0 ? (grouped ? ` · best ${n(rank.exact)} of each setup exact` : ` · top ${n(rank.exact)} exact`) : ""}
+        {run.carried > 0 ? ` · ${n(run.carried)} placed from earlier answers` : ""}
       </div>
       <div className={styles.actions}>
         {!done && (
@@ -175,16 +211,30 @@ export function RankingPanel() {
           size="sm"
           variant={done ? "primary" : "secondary"}
           icon="check-check"
-          aria-disabled={ranked.length === 0 || undefined}
+          aria-disabled={across === 0 || undefined}
           data-tip={
-            done
-              ? `Your top ${doc.target} become your picks; picks below them become "not this one"`
-              : `The top ${doc.target} of the ${n(ranked.length)} ranked so far become picks; pictures not ranked yet stay as they are`
+            across === 0
+              ? "Rank the setups first; the top comes from their best against each other"
+              : done
+                ? `Your top ${doc.target} become your picks; picks below them become "not this one"`
+                : `The top ${doc.target} of the ${n(across)} ranked across setups so far become picks; pictures not ranked there yet stay as they are`
           }
-          onClick={() => ranked.length > 0 && s.pickTopRanked(doc.target)}
+          onClick={() => across > 0 && s.pickTopRanked(doc.target)}
         >
           Pick the top {doc.target}
         </Button>
+        {grouped && (
+          <Button
+            size="sm"
+            variant="secondary"
+            icon="layers"
+            aria-disabled={inSetups === 0 || undefined}
+            data-tip='The #1 of every ranked setup becomes a pick; picks below it in its setup become "not this one"'
+            onClick={() => inSetups > 0 && s.pickBestOfEachSetup(1)}
+          >
+            Best of each setup
+          </Button>
+        )}
         <Button
           size="sm"
           variant="ghost"
@@ -203,8 +253,25 @@ export function RankingPanel() {
           {sure ? "Sure? Start over" : "Start over"}
         </Button>
       </div>
+      {grouped && (
+        <SegmentedControl
+          size="sm"
+          aria-label="Show the ranking"
+          value={shown}
+          onChange={(v) => {
+            setView(v);
+            setTop(0);
+            if (el) el.scrollTop = 0;
+          }}
+          options={[
+            { value: "overall", label: "Across setups", tip: "The ranking across setups, best first" },
+            { value: "setups", label: "By setup", tip: "Each setup's own ranking" },
+          ]}
+        />
+      )}
       <div className={styles.rankList} ref={setEl} onScroll={(e) => setTop(e.currentTarget.scrollTop)} data-testid="ranking-list">
-        <div style={{ position: "relative", height: ranked.length * RANK_ROW }}>{rows}</div>
+        {entries.length === 0 && shown === "overall" && grouped && <div className={styles.hint}>Nothing ranked across setups yet: each setup is ranked on its own first.</div>}
+        <div style={{ position: "relative", height: entries.length * RANK_ROW }}>{rows}</div>
       </div>
     </div>
   );

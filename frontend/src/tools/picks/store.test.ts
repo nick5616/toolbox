@@ -383,8 +383,41 @@ describe("This or this? (rank)", () => {
     st().startRank(0);
     const q = st().rankQ!;
     st().handleKey("ArrowDown");
-    const ranked = st().doc!.rank!.ranked;
+    const ranked = st().doc!.rank!.inGroup[0]!;
     expect(ranked.indexOf(q.item)).toBe(ranked.indexOf(q.against) + 1);
+  });
+
+  it("ranks within setups first, then across them; Best of each setup picks every setup's #1", () => {
+    const doc = makeDoc({ setups: 3, bursts: 2, per: 2 });
+    open(doc);
+    st().startRank(0);
+    const setupOf = (i: number) => st().doc!.items[i]!.setup;
+    let sawMerge = false;
+    for (let guard = 0; guard < 10000 && st().rankQ; guard++) {
+      const q = st().rankQ!;
+      if (q.stage === "merge") sawMerge = true;
+      else {
+        expect(sawMerge).toBe(false);
+        expect(setupOf(q.item)).toBe(setupOf(q.against));
+      }
+      st().handleKey(q.item < q.against ? "ArrowLeft" : "ArrowRight");
+    }
+    expect(sawMerge).toBe(true);
+    expect(st().rankDone).toBe(true);
+    const rank = st().doc!.rank!;
+    expect(rank.ranked).toEqual(Array.from({ length: 12 }, (_, i) => i));
+    st().pickBestOfEachSetup(1);
+    expect(pickedCount(st().doc!)).toBe(3);
+    expect(rank.inGroup.map((g) => st().doc!.items[g[0]!]!.state)).toEqual([PICKED, PICKED, PICKED]);
+  });
+
+  it("starts from what earlier sessions ranked, without asking it again", () => {
+    const doc = { ...flatDoc(6, 2), known: [[5, 4, 3, 2, 1, 0]] };
+    open(doc);
+    st().startRank(0);
+    expect(st().rankDone).toBe(true);
+    expect(st().doc!.rank!.inGroup[0]).toEqual([5, 4, 3, 2, 1, 0]);
+    expect(st().doc!.rank!.answers).toBe("");
   });
 
   it("resumes from a saved document by replaying its answers", () => {

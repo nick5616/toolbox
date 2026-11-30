@@ -44,33 +44,49 @@ type Doc struct {
 	Link *PipelineLink `json:"link,omitempty"`
 	// Rank is the "This or this?" ranking of every picture (nil = not started).
 	Rank *Ranking `json:"rank,omitempty"`
+	// Known holds orders of these pictures that earlier sessions' rankings
+	// settled (item indexes, best first), carried in when the session was
+	// made. A new ranking starts from them, so it never asks them again.
+	Known [][]int `json:"known,omitempty"`
 }
 
 // Ranking is a ranking of the session's pictures built by asking the user
-// "This or this?": each picture in Order is placed into Ranked by a search
-// that starts where similar pictures ended up. The UI runs the search
-// (frontend/src/tools/picks/rank.ts); Answers replays it exactly, so Undo is
-// "drop the last letter". Go only checks it and reads Ranked (export order).
+// "This or this?". Version 2 ranks in two stages: first every setup on its
+// own (each picture of Groups[g] is placed into InGroup[g] by a search that
+// starts where similar pictures ended up), then the setups' rankings are
+// merged into Ranked (each picture searched for below the one its setup
+// ranked above it). The UI runs the search (frontend/src/tools/picks/rank.ts);
+// Answers replays it exactly, so Undo is "drop the last letter". Go only
+// checks it and reads Ranked/InGroup (export order, carrying it on).
 type Ranking struct {
-	// Version is RankVersion. A ranking of another version keeps Ranked but
-	// can't be replayed (the UI starts placing the next picture afresh).
+	// Version is RankVersion. A version 1 ranking is one list (Order,
+	// Ranked, Exact over all pictures, no Groups); the UI starts a version 2
+	// one from what it settled.
 	Version int `json:"version"`
-	// Order is every picture in the order it joins the ranking (fixed at start:
-	// the likely best first, so the top settles first).
+	// Order is every picture in the order it joins the ranking (fixed at
+	// start): Groups one after another, each the likely best first.
 	Order []int `json:"order"`
 	// Prior is the first guess per picture (by item index, 0..10000), fixed at start.
 	Prior []int `json:"prior"`
 	// Answers holds one letter per answer, oldest first: "b" the picture being
 	// placed is better, "w" worse, "s" about the same.
 	Answers string `json:"answers"`
-	// Exact is how many top places get an exact order (0 = every place).
-	// A picture that doesn't make the top Exact goes below it after one
-	// question, in the order it came.
+	// Exact is how many top places of each setup get an exact order (0 =
+	// every place; version 1: of the one list). A picture that doesn't make
+	// its setup's top Exact goes below it after one question, in the order it
+	// came, and only each setup's top Exact meet the other setups.
 	Exact int `json:"exact"`
-	// Ranked is the ranking so far, best first (item indexes).
+	// Ranked is the ranking across setups so far, best first (item indexes).
 	Ranked []int `json:"ranked"`
 	// Started is when the ranking began (Unix ms).
 	Started int64 `json:"started"`
+	// Groups are the setups at start (item indexes in the order they join).
+	Groups [][]int `json:"groups"`
+	// InGroup is each setup's ranking so far, best first.
+	InGroup [][]int `json:"inGroup"`
+	// Known is what the ranking started from (Doc.Known, plus what a
+	// version 1 ranking of the session had settled); fixed at start.
+	Known [][]int `json:"known"`
 }
 
 // PipelineLink names the pipeline cell a session was made for.
@@ -118,9 +134,11 @@ const (
 	MaxTarget     = 500
 	DefaultTarget = 20
 	MaxNote       = 500
-	RankVersion   = 1
+	RankVersion   = 2
 	// MaxAnswers bounds a ranking's answers (5,000 pictures need about 60,000).
 	MaxAnswers = 200000
+	// MaxKnown bounds the pictures named across a session's known orders.
+	MaxKnown = 100000
 )
 
 // NewDoc makes a session over paths (cameras from sheet manifests).
@@ -168,6 +186,16 @@ func (d *Doc) Normalize() {
 		}
 		if r.Ranked == nil {
 			r.Ranked = []int{}
+		}
+		for _, p := range []*[][]int{&r.Groups, &r.InGroup, &r.Known} {
+			if *p == nil {
+				*p = [][]int{}
+			}
+			for i := range *p {
+				if (*p)[i] == nil {
+					(*p)[i] = []int{}
+				}
+			}
 		}
 	}
 	for _, gs := range [][]Group{d.Setups, d.Bursts} {
@@ -223,7 +251,37 @@ func (d Doc) Validate() error {
 			return bad("rank", msg)
 		}
 	}
+	if msg := checkKnown(d.Known, len(d.Items)); msg != "" {
+		return bad("known", msg)
+	}
 	return nil
+}
+
+// checkKnown returns what is wrong with known orders of n pictures.
+func checkKnown(known [][]int, n int) string {
+	total := 0
+	for _, c := range known {
+		total += len(c)
+		if len(c) < 2 || !uniqueIn(c, n) {
+			return "An earlier ranking points at a missing picture"
+		}
+	}
+	if total > MaxKnown {
+		return "The earlier rankings are too big"
+	}
+	return ""
+}
+
+// uniqueIn reports whether xs holds item indexes below n, each once.
+func uniqueIn(xs []int, n int) bool {
+	seen := make(map[int]bool, len(xs))
+	for _, x := range xs {
+		if x < 0 || x >= n || seen[x] {
+			return false
+		}
+		seen[x] = true
+	}
+	return true
 }
 
 // check returns what is wrong with a ranking of n pictures ("" when nothing).
@@ -231,17 +289,7 @@ func (r Ranking) check(n int) string {
 	if len(r.Prior) != n {
 		return "The ranking doesn't match the pictures"
 	}
-	unique := func(xs []int) bool {
-		seen := make(map[int]bool, len(xs))
-		for _, x := range xs {
-			if x < 0 || x >= n || seen[x] {
-				return false
-			}
-			seen[x] = true
-		}
-		return true
-	}
-	if !unique(r.Order) || !unique(r.Ranked) {
+	if !uniqueIn(r.Order, n) || !uniqueIn(r.Ranked, n) {
 		return "The ranking points at a missing picture"
 	}
 	inOrder := make(map[int]bool, len(r.Order))
@@ -264,7 +312,75 @@ func (r Ranking) check(n int) string {
 			return "The ranking's first guesses are out of range"
 		}
 	}
+	if len(r.Groups) > 0 {
+		var flat []int
+		for _, g := range r.Groups {
+			flat = append(flat, g...)
+		}
+		if len(flat) != len(r.Order) || !uniqueIn(flat, n) {
+			return "The ranking's setups don't match the pictures"
+		}
+		for _, i := range flat {
+			if !inOrder[i] {
+				return "The ranking's setups don't match the pictures"
+			}
+		}
+	}
+	if len(r.InGroup) > len(r.Groups) {
+		return "The ranking's setups don't match the pictures"
+	}
+	for g, in := range r.InGroup {
+		if !uniqueIn(in, n) {
+			return "The ranking points at a missing picture"
+		}
+		member := make(map[int]bool, len(r.Groups[g]))
+		for _, i := range r.Groups[g] {
+			member[i] = true
+		}
+		for _, i := range in {
+			if !member[i] {
+				return "A setup's ranking holds a picture of another setup"
+			}
+		}
+	}
+	if msg := checkKnown(r.Known, n); msg != "" {
+		return msg
+	}
 	return ""
+}
+
+// Chains returns the orders this ranking settled, best first (item
+// indexes): the ranking across setups, each setup's exact top, and every
+// picture below a setup's exact top under its last exact place. Version 1:
+// the one list's exact top and the pictures below it.
+func (r Ranking) Chains() [][]int {
+	out := [][]int{}
+	add := func(c []int) {
+		if len(c) >= 2 {
+			out = append(out, append([]int{}, c...))
+		}
+	}
+	list := func(xs []int) {
+		k := len(xs)
+		if r.Exact > 0 && r.Exact < k {
+			k = r.Exact
+		}
+		add(xs[:k])
+		if k > 0 {
+			for _, y := range xs[k:] {
+				add([]int{xs[k-1], y})
+			}
+		}
+	}
+	if r.Version < 2 {
+		list(r.Ranked)
+		return out
+	}
+	add(r.Ranked)
+	for _, in := range r.InGroup {
+		list(in)
+	}
+	return out
 }
 
 // Picked returns the picked items' indexes in input order.
@@ -279,18 +395,23 @@ func (d Doc) Picked() []int {
 }
 
 // PickedInOrder returns the picked items' indexes as the list and the
-// sheet show them: the ranked ones best first, then the rest in input order.
+// sheet show them: the ones ranked across setups best first, then those
+// ranked only in their setup (setup by setup, best first), then the rest in
+// input order.
 func (d Doc) PickedInOrder() []int {
 	picked := d.Picked()
-	if d.Rank == nil || len(d.Rank.Ranked) == 0 {
+	if d.Rank == nil {
 		return picked
 	}
 	out := make([]int, 0, len(picked))
 	done := make(map[int]bool, len(picked))
-	for _, i := range d.Rank.Ranked {
-		if i >= 0 && i < len(d.Items) && d.Items[i].State == StatePicked && !done[i] {
-			out = append(out, i)
-			done[i] = true
+	lists := append([][]int{d.Rank.Ranked}, d.Rank.InGroup...)
+	for _, list := range lists {
+		for _, i := range list {
+			if i >= 0 && i < len(d.Items) && d.Items[i].State == StatePicked && !done[i] {
+				out = append(out, i)
+				done[i] = true
+			}
 		}
 	}
 	for _, i := range picked {

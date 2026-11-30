@@ -19,6 +19,7 @@ import { Spacer, StudioLayout, WorkspacePanel, WorkspacePreviewFrame, WorkspaceR
 import { ANALYSIS_POLL_MAX, ANALYSIS_POLL_MS, IMAGE_EXTS, closeToSessions, flushSave, pickPictures, regroup, reloadAnalysis, startAutosave } from "./actions";
 import { Bottom } from "./Bar";
 import { MODULE_ID, counter } from "./logic";
+import { liveRank } from "./rank";
 import { usePicks } from "./store";
 import { ShootPanel } from "./ShootPanel";
 import { StageSwitch } from "./StageSwitch";
@@ -114,8 +115,11 @@ export default function PicksView({ moduleId }: ToolViewProps) {
   const label = usePicks((s) => (s.doc ? counter(s.doc).label : ""));
   const shootOpen = usePicks((s) => s.shootOpen);
   const rankSummary = usePicks((s) => {
-    const r = s.doc?.rank;
-    return r ? `${r.ranked.length} of ${r.order.length} ranked` : "Not ranked yet";
+    const r = liveRank(s.doc?.rank);
+    if (!r) return "Not ranked yet";
+    const inSetups = r.inGroup.reduce((t, g) => t + g.length, 0);
+    if (r.groups.length <= 1) return `${inSetups} of ${r.order.length} ranked`;
+    return r.ranked.length > 0 ? `${r.ranked.length} ranked across setups` : `${inSetups} of ${r.order.length} ranked in their setups`;
   });
 
   useEffect(() => startAutosave(), []);

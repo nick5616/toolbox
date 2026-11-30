@@ -8,7 +8,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useThumbState } from "@/lib/thumbs";
 import { useElementSize } from "@/lib/useElementSize";
 import { NOT_THIS, PICKED, REJECTED, SUGGESTED, baseName, pictureAtX, storyOf, storyText, timelineSegments, xOfPicture, type Doc, type Segment } from "./logic";
-import { rankOf } from "./rank";
+import { groupName, liveRank, rankOf, setupRankOf } from "./rank";
 import { usePicks } from "./store";
 import styles from "./Picks.module.css";
 
@@ -146,13 +146,26 @@ export function Timeline() {
   );
 }
 
+/** Where the picture stands in the ranking: " · ranked #4 of 125 · #2 in Setup 3" ("" when it isn't ranked). */
+function rankLine(doc: Doc | null, i: number): string {
+  const r = liveRank(doc?.rank);
+  if (!doc || !r) return "";
+  const n = (x: number) => x.toLocaleString("en-US");
+  const overall = rankOf(r, i);
+  const own = setupRankOf(r, i);
+  const grouped = r.groups.length > 1;
+  const inSetup = own && own.rank > 0 ? (grouped ? `#${n(own.rank)} in ${groupName(doc, r, own.setup)}` : "") : "";
+  if (overall > 0) return ` · ranked #${n(overall)} of ${n(r.ranked.length)}${grouped ? " across setups" : ""}${inSetup ? ` · ${inSetup}` : ""}`;
+  if (own && own.rank > 0) return grouped ? ` · ranked #${n(own.rank)} of ${n(r.inGroup[own.setup]?.length ?? 0)} in ${groupName(doc, r, own.setup)}` : ` · ranked #${n(own.rank)} of ${n(r.inGroup[own.setup]?.length ?? 0)}`;
+  return "";
+}
+
 /** The one-line story and the timeline. */
 export function StoryBar() {
   const doc = usePicks((s) => s.doc);
   const cursor = usePicks((s) => s.cursor);
   const text = useMemo(() => (doc ? storyText(storyOf(doc, cursor)) : null), [doc, cursor]);
-  const rank = usePicks((s) => rankOf(s.doc?.rank, s.cursor));
-  const ranked = usePicks((s) => s.doc?.rank?.ranked.length ?? 0);
+  const rankText = usePicks((s) => rankLine(s.doc, s.cursor));
   const ranking = usePicks((s) => s.mode === "rank");
   if (!doc || !text) return null;
   return (
@@ -160,7 +173,7 @@ export function StoryBar() {
       <div className={styles.storyLine}>
         <span className={styles.storyHere}>
           {text.here}
-          {rank > 0 && !ranking && <span data-testid="story-rank">{` · ranked #${rank.toLocaleString("en-US")} of ${ranked.toLocaleString("en-US")}`}</span>}
+          {rankText && !ranking && <span data-testid="story-rank">{rankText}</span>}
         </span>
         <span className={styles.storyOverall}>{text.overall}</span>
       </div>
