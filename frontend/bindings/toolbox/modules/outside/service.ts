@@ -12,6 +12,9 @@ import { Call as $Call, CancellablePromise as $CancellablePromise } from "@wails
 
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
 // @ts-ignore: Unused imports
+import * as core$0 from "../../core/models.js";
+// eslint-disable-next-line @typescript-eslint/ban-ts-comment
+// @ts-ignore: Unused imports
 import * as outside$0 from "../../core/outside/models.js";
 
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
@@ -37,6 +40,15 @@ export function Approve(id: string, hash: string): $CancellablePromise<outside$0
  */
 export function Check(id: string): $CancellablePromise<outside$0.ToolInfo> {
     return $Call.ByID(1734359589, id);
+}
+
+/**
+ * Enqueue submits jobs of the tool `id` (its manifest id) over inputs with
+ * options (option id → value; missing ones take their defaults). The
+ * module's Validate checks the options, the approval and the checks.
+ */
+export function Enqueue(id: string, inputs: string[] | null, options: { [_ in string]?: any } | null): $CancellablePromise<core$0.Job[] | null> {
+    return $Call.ByID(3207199611, id, inputs, options);
 }
 
 /**

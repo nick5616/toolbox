@@ -5,8 +5,10 @@ package outsidetool
 
 import (
 	"context"
+	"encoding/json"
 	"time"
 
+	"toolbox/core"
 	"toolbox/core/outside"
 )
 
@@ -67,6 +69,26 @@ func (s *Service) Launch(id string, inputs []string) error {
 	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
 	defer cancel()
 	return s.m.Launch(ctx, id, inputs)
+}
+
+// Enqueue submits jobs of the tool `id` (its manifest id) over inputs with
+// options (option id → value; missing ones take their defaults). The
+// module's Validate checks the options, the approval and the checks.
+func (s *Service) Enqueue(id string, inputs []string, options map[string]any) ([]core.Job, error) {
+	if s.m.d.Jobs == nil {
+		return nil, core.Errorf(core.CodeInternal, "Jobs aren't available")
+	}
+	if options == nil {
+		options = map[string]any{}
+	}
+	if inputs == nil {
+		inputs = []string{}
+	}
+	raw, err := json.Marshal(options)
+	if err != nil {
+		return nil, core.ValidationError("The options can't be read", nil)
+	}
+	return s.m.d.Jobs.Submit(context.Background(), outside.ModuleID(id), inputs, string(raw))
 }
 
 // ResultShape exists so the binding generator emits Result and Table.

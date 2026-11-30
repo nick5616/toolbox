@@ -6,6 +6,7 @@ export type {
     CheckResult,
     Column,
     Result,
+    ResultOutput,
     Table,
     ToolInfo
 } from "./models.js";

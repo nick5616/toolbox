@@ -63,6 +63,20 @@ export interface Result {
     "summary": string;
     "vars": { [_ in string]?: string } | null;
     "table"?: Table | null;
+
+    /**
+     * Outputs are the files the run registered, with their step roles
+     * (set by the runner; whatever a tool writes here is ignored).
+     */
+    "outputs": ResultOutput[] | null;
+}
+
+/**
+ * ResultOutput is one registered output file and its role ("" = the main file).
+ */
+export interface ResultOutput {
+    "path": string;
+    "role": string;
 }
 
 /**
