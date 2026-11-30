@@ -21,7 +21,7 @@ func (s *Service) List() []core.PipelineEntry { return s.r.List() }
 func (s *Service) Catalog() []core.StepType { return s.r.Catalog() }
 
 // Templates lists the built-in templates.
-func (s *Service) Templates() []core.PipelineTemplate { return Templates() }
+func (s *Service) Templates() []core.PipelineTemplate { return templatesFor(s.r.Catalog()) }
 
 // Describe checks a pipeline without saving it.
 func (s *Service) Describe(p core.Pipeline) core.PipelineCheck { return s.r.Describe(p) }

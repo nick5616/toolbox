@@ -92,7 +92,7 @@ func NewStepID() string {
 // FromTemplate copies a template with fresh step IDs (rewriting From
 // references) and a name not used by existing.
 func FromTemplate(id string, existing []core.PipelineEntry) (core.Pipeline, error) {
-	for _, t := range Templates() {
+	for _, t := range append(Templates(), outsideTemplates()...) {
 		if t.ID != id {
 			continue
 		}
