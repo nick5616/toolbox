@@ -38,6 +38,7 @@ const loaders: Record<string, ToolLoader> = {
   organize: () => import("./organize/OrganizeView"),
   captions: () => import("./captions/CaptionsView"),
   grade: () => import("./grade/GradeView"),
+  "selective-color": () => import("./selective-color/SelectiveColorView"),
   "lan-share": () => import("./lan-share/LanShareView"),
   silence: () => import("./silence/SilenceView"),
   compress: () => import("./compress/CompressView"),

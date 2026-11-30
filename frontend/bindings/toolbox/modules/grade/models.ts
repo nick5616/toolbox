@@ -33,6 +33,21 @@ export interface Beat {
 }
 
 /**
+ * KeepColor is a colour the step keeps.
+ */
+export interface KeepColor {
+    /**
+     * #rrggbb
+     */
+    "hex": string;
+
+    /**
+     * 0..1
+     */
+    "tol": number;
+}
+
+/**
  * MapInfo is one region map.
  */
 export interface MapInfo {
@@ -132,6 +147,14 @@ export interface Options {
      * "depth" | "subject" | "people"
      */
     "mapKinds"?: string[] | null;
+
+    /**
+     * Selective Color (pictures): SpotsMode "" uses the picture's saved
+     * selections, "none" ignores them, "given" uses Spots, "saved-or-given"
+     * the saved ones and Spots when the picture has none.
+     */
+    "spotsMode"?: string;
+    "spots"?: SpotSet | null;
 }
 
 /**
@@ -172,6 +195,162 @@ export interface Region {
     "feather"?: number;
     "invert"?: boolean;
     "split"?: number;
+}
+
+/**
+ * SelectiveStepOptions are the "Keep a colour" step's options.
+ */
+export interface SelectiveStepOptions {
+    /**
+     * a built-in or saved look id
+     */
+    "look": string;
+    "wild": number;
+    "format": string;
+
+    /**
+     * 1..3
+     */
+    "colors": KeepColor[] | null;
+
+    /**
+     * "color" | "shot"
+     */
+    "keep": string;
+
+    /**
+     * 0..1
+     */
+    "pop": number;
+
+    /**
+     * UseSaved uses a picture's own selections (made in the app) when it has them.
+     */
+    "useSaved": boolean;
+
+    /**
+     * Recipe is the resolved look (the step editor stores it; nil = Noir).
+     */
+    "recipe"?: Recipe | null;
+}
+
+/**
+ * Spot is one selection and its treatment.
+ */
+export interface Spot {
+    "id": string;
+    "name": string;
+    "on": boolean;
+
+    /**
+     * "" (the look) | "color" (original colour) | "shot" (original pixels)
+     */
+    "keep": string;
+
+    /**
+     * 0..1
+     */
+    "pop": number;
+
+    /**
+     * -1..1
+     */
+    "bright": number;
+
+    /**
+     * -1..1
+     */
+    "warm": number;
+
+    /**
+     * -180..180
+     */
+    "hue": number;
+
+    /**
+     * 0..1, edge softness
+     */
+    "soft": number;
+    "limit": SpotLimit;
+    "pieces": SpotPiece[] | null;
+}
+
+/**
+ * SpotLimit keeps only the colours near Hex (Auto: the colour Go found inside
+ * the selection when Hex is empty).
+ */
+export interface SpotLimit {
+    "on": boolean;
+    "tol": number;
+    "hex": string;
+    "auto": string;
+}
+
+/**
+ * SpotPiece is one click's worth of a selection.
+ */
+export interface SpotPiece {
+    "id": string;
+
+    /**
+     * "object" | "color"
+     */
+    "kind": string;
+    "minus": boolean;
+
+    /**
+     * object
+     */
+    "points": SpotPoint[] | null;
+
+    /**
+     * object, set by Go
+     */
+    "mask": string;
+
+    /**
+     * object, set by Go: x, y, w, h (0..1)
+     */
+    "crop": number[] | null;
+
+    /**
+     * color: where it was sampled
+     */
+    "x": number;
+    "y": number;
+
+    /**
+     * color ("" = sample at x, y)
+     */
+    "hex": string;
+    "tol": number;
+    "connected": boolean;
+}
+
+/**
+ * SpotPoint is a click, 0..1 of the upright picture (y down).
+ */
+export interface SpotPoint {
+    "x": number;
+    "y": number;
+    "pos": boolean;
+}
+
+/**
+ * SpotSet is a picture's selections.
+ */
+export interface SpotSet {
+    "v": number;
+    "spots": Spot[] | null;
+
+    /**
+     * Set by Go: the spot map ("" = none), one overlay per selection ("" for
+     * one with nothing selected), the map's size.
+     */
+    "map": string;
+    "overlays": string[] | null;
+    "w": number;
+    "h": number;
 }
 
 /**

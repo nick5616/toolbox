@@ -22,7 +22,7 @@ import type { Program } from "../gl/core";
 import type { FrameImage, FrameKey, FrameProvider } from "../frames/types";
 import { imageSize, isClosed, uploadFrameImage } from "../frames/upload";
 
-export type AuxKind = "depth" | "subject" | "people";
+export type AuxKind = "depth" | "subject" | "people" | "spots";
 
 /** Where a clip's maps come from. */
 export interface ClipAux {
@@ -31,6 +31,8 @@ export interface ClipAux {
   /** Subject alpha: a matte stream (the clip's Matte) or a PNG (Background Remover alpha). */
   subject?: { matte: string } | { still: string };
   people?: { matte: string } | { still: string };
+  /** Selective Color's spot map (RGB: selections 0..2), a picture's PNG: EditFiles image `s:<clip id>`. */
+  spots?: { still: string };
 }
 
 /** Uniform names a pass with `needs` can read. */
@@ -38,6 +40,7 @@ export const AUX_UNIFORMS = {
   depth: { tex: "u_depth", has: "u_hasDepth" },
   subject: { tex: "u_subject", has: "u_hasSubject" },
   people: { tex: "u_people", has: "u_hasPeople" },
+  spots: { tex: "u_spots", has: "u_hasSpots" },
 } as const;
 
 /** GLSL helpers every aux-reading pass can include. */
@@ -48,6 +51,7 @@ uniform sampler2D u_people; uniform float u_hasPeople;
 float auxDepth(vec2 uv) { return u_hasDepth > 0.5 ? texture(u_depth, uv).r : 0.5; }
 float auxSubject(vec2 uv) { return u_hasSubject > 0.5 ? texture(u_subject, uv).r : 1.0; }
 float auxPeople(vec2 uv) { return u_hasPeople > 0.5 ? texture(u_people, uv).r : 1.0; }
+uniform sampler2D u_spots; uniform float u_hasSpots;
 `;
 
 // ---------------------------------------------------------------------------------------------------------
@@ -76,6 +80,7 @@ export interface AuxBinding {
   depth?: AuxTex | null;
   subject?: AuxTex | null;
   people?: AuxTex | null;
+  spots?: AuxTex | null;
   /**
    * Frame → map coordinates: the map is sampled at `vec2(u, 1 - v) * (sx, sy) + (ox, oy)` for a frame uv (u, v)
    * (v up). The default (1, 1, 0, 0) is right when the clip fills the frame at its own aspect, as in Color
@@ -114,13 +119,14 @@ function dummy(gl: WebGL2RenderingContext): WebGLTexture {
   return t;
 }
 
-/** Binds the maps to units firstUnit..firstUnit+2 of a program that declares GLSL_AUXST, and sets the flags. */
+/** Binds the maps to units firstUnit..firstUnit+3 of a program that declares GLSL_AUXST, and sets the flags. */
 export function auxUniforms(gl: WebGL2RenderingContext, p: Program, firstUnit: number): void {
   const a = bound.get(gl);
   const maps: Array<[AuxKind, AuxTex | null | undefined]> = [
     ["depth", a?.depth],
     ["subject", a?.subject],
     ["people", a?.people],
+    ["spots", a?.spots],
   ];
   maps.forEach(([kind, t], i) => {
     p.tex(AUX_UNIFORMS[kind].tex, firstUnit + i, t ? t.tex : dummy(gl));
@@ -138,6 +144,7 @@ vec2 auxST(vec2 p) { return vec2(p.x, 1.0 - p.y) * u_auxUV.xy + u_auxUV.zw; }
 float depthAt(vec2 p) { return u_hasDepth > 0.5 ? textureLod(u_depth, auxST(p), 0.0).r : 0.5; }
 float subjectAt(vec2 p) { return u_hasSubject > 0.5 ? textureLod(u_subject, auxST(p), 0.0).r : 1.0; }
 float peopleAt(vec2 p) { return u_hasPeople > 0.5 ? textureLod(u_people, auxST(p), 0.0).r : 1.0; }
+vec3 spotsAt(vec2 p) { return u_hasSpots > 0.5 ? textureLod(u_spots, auxST(p), 0.0).rgb : vec3(0.0); }
 `;
 
 // ---- where a clip's maps come from ----
@@ -156,10 +163,11 @@ export function auxRefs(aux: ClipAux | undefined): AuxRefs {
   const out: AuxRefs = {};
   if (!aux) return out;
   // A `still` that already is an EditFiles key (`a:`, `d:` or `m:` prefix) is used as it is (clipAuxOf does that).
-  const still = (s: string): AuxRef => ({ key: /^[adm]:/.test(s) ? s : `a:${s}`, image: true });
+  const still = (s: string): AuxRef => ({ key: /^[adms]:/.test(s) ? s : `a:${s}`, image: true });
   if (aux.depth) out.depth = "stream" in aux.depth ? { key: `d:${aux.depth.stream}`, image: false } : still(aux.depth.still);
   if (aux.subject) out.subject = "matte" in aux.subject ? { key: `m:${aux.subject.matte}`, image: false } : still(aux.subject.still);
   if (aux.people) out.people = "matte" in aux.people ? { key: `m:${aux.people.matte}`, image: false } : still(aux.people.still);
+  if (aux.spots) out.spots = still(aux.spots.still);
   return out;
 }
 
@@ -184,7 +192,7 @@ export function auxNeeds(aux: ClipAux | undefined, frame: number): FrameKey[] {
  * Matte keys are `m:<id>` (a stream or an image).
  */
 export function clipAuxOf(
-  clip: { depth?: { id: string } | null; matte?: { id: string; mode?: string } | null },
+  clip: { id?: string; depth?: { id: string } | null; matte?: { id: string; mode?: string } | null },
   files: { streams: Record<string, unknown>; images: Record<string, unknown> },
 ): ClipAux {
   const aux: ClipAux = {};
@@ -201,6 +209,7 @@ export function clipAuxOf(
       aux.people = ref; // one map: "people" regions read the same matte as "subject"
     }
   }
+  if (clip.id && `s:${clip.id}` in files.images) aux.spots = { still: `s:${clip.id}` };
   return aux;
 }
 
@@ -243,5 +252,5 @@ export class AuxTextureCache {
 export function resolveAux(cache: AuxTextureCache, aux: ClipAux | undefined, frame: number, frames: FrameProvider, uv?: AuxBinding["uv"]): AuxBinding {
   const refs = auxRefs(aux);
   const get = (r: AuxRef | undefined): AuxTex | null => (r ? cache.texFor(r.image ? frames.image(r.key) : frames.frame({ stream: r.key, frame: Math.max(0, frame) })) : null);
-  return { depth: get(refs.depth), subject: get(refs.subject), people: get(refs.people), uv };
+  return { depth: get(refs.depth), subject: get(refs.subject), people: get(refs.people), spots: get(refs.spots), uv };
 }

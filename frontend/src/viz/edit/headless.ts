@@ -31,7 +31,7 @@ export interface SinglePlan {
   /** Phase 21: with kind "edit". */
   edit?: { projectJson: string; streams: Record<string, { url: string; indexUrl: string }>; images: Record<string, string> };
   still?: { atMs: number; format: "png" | "jpg" | "webp"; quality: number };
-  grade?: { recipeJson: string; wild: number };
+  grade?: { recipeJson: string; wild: number; spotsJson?: string };
 }
 
 /** What a request needs from the outside (replaced in tests). */

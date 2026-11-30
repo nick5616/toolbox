@@ -23,6 +23,10 @@ func (m *Module) MatteModelsPresent() (people, image bool) {
 	return m.ModelPresent(PresetPeople), m.imageModelPresent()
 }
 
+// SelectModel is the object selection model (SAM 2.1 tiny) when installed
+// (Color Grader's Selective Color clicks).
+func (m *Module) SelectModel() (string, bool) { return m.ModelPath(PresetSelect) }
+
 // PrepareStream makes (or reuses) the edit stream of a video at a short side
 // and fps and returns its files and size. Color Grader's depth maps are made
 // from it so they line up with the frames the editor plays.

@@ -38,6 +38,8 @@ export interface PixelCtx {
   depth: number;
   subject: number;
   people: number;
+  /** Selective Color's spot map (R, G, B = selections 0..2); missing = nothing selected. */
+  spots?: readonly [number, number, number];
   /** Seconds (the frame's time). */
   t: number;
   /** The numeric params d0..d15. */
@@ -227,6 +229,12 @@ export function regionWeight(row: Float32Array, base: number, l0: number, px: Pi
       const m = code === REGION_CODE.people ? px.people : px.subject;
       const s = smoothstep(0.5 - hf, 0.5 + hf, m);
       w = code === REGION_CODE.background ? 1 - s : s;
+      break;
+    }
+    case REGION_CODE.spot: {
+      const bits = Math.round(split);
+      const s = px.spots ?? [0, 0, 0];
+      w = Math.max(bits & 1 ? s[0] : 0, bits & 2 ? s[1] : 0, bits & 4 ? s[2] : 0);
       break;
     }
     default: {

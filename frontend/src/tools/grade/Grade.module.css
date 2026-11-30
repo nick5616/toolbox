@@ -603,3 +603,184 @@
   cursor: pointer;
   text-decoration: underline;
 }
+
+/* ---- Selective (docs/specs/selective-color.md) ---- */
+
+.spotList,
+.spotPieces {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.spotRow {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding-right: var(--space-2);
+  border-radius: var(--r-md);
+}
+
+.spotRow[data-active] {
+  background: var(--bg-active);
+}
+
+.spotPick {
+  display: grid;
+  flex: 1 1 auto;
+  grid-template-columns: auto minmax(0, 1fr);
+  column-gap: var(--space-2);
+  align-items: center;
+  min-width: 0;
+  padding: var(--space-1) var(--space-2);
+  border: 0;
+  border-radius: var(--r-md);
+  background: none;
+  color: var(--fg);
+  text-align: left;
+  cursor: pointer;
+}
+
+.spotPick:hover {
+  background: var(--bg-hover);
+}
+
+.spotPick:focus-visible {
+  box-shadow: var(--focus-ring);
+  outline: none;
+}
+
+.spotPick .stopsNote {
+  grid-column: 2;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.spotDot {
+  grid-row: span 2;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--spot-color, var(--accent));
+}
+
+.spotDot[data-slot="1"],
+.spotOverlay[data-slot="1"] {
+  --spot-color: var(--ok);
+}
+
+.spotDot[data-slot="2"],
+.spotOverlay[data-slot="2"] {
+  --spot-color: var(--warn);
+}
+
+.spotName {
+  overflow: hidden;
+  font-size: var(--text-sm);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.spotEdit,
+.spotTreat {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.spotEdit {
+  padding-top: var(--space-2);
+  border-top: 1px solid var(--line);
+}
+
+.spotPiece {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 28px;
+  font-size: var(--text-xs);
+}
+
+.spotPieceText {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--fg-muted);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.spotPieceIcon {
+  width: 14px;
+  color: var(--fg-subtle);
+  text-align: center;
+}
+
+.spotLimit {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.swatch {
+  flex: none;
+  width: 14px;
+  height: 14px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--r-sm);
+}
+
+/* The preview while selecting: the active selection tinted, the clicks as dots. */
+.spotLayer {
+  position: absolute;
+  inset: 0;
+  cursor: crosshair;
+}
+
+.spotOverlay {
+  position: absolute;
+  inset: 0;
+  background: var(--spot-color, var(--accent));
+  opacity: 0.45;
+  pointer-events: none;
+  mask-mode: luminance;
+  mask-size: 100% 100%;
+  -webkit-mask-size: 100% 100%;
+}
+
+.spotMark {
+  position: absolute;
+  width: 10px;
+  height: 10px;
+  border: 2px solid var(--bg-panel);
+  border-radius: 50%;
+  background: var(--ok);
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+}
+
+.spotMark[data-neg] {
+  background: var(--danger);
+}
+
+.spotHint {
+  position: absolute;
+  bottom: var(--space-2);
+  left: 50%;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-1) var(--space-2);
+  border-radius: var(--r-md);
+  background: var(--bg-raised);
+  box-shadow: var(--shadow-pop);
+  color: var(--fg-muted);
+  font-size: var(--text-xs);
+  white-space: nowrap;
+  transform: translateX(-50%);
+  pointer-events: none;
+}

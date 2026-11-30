@@ -7,26 +7,29 @@
  */
 import { useEffect, useMemo, useRef } from "react";
 import { FromLibraryButton } from "@/blocks/library-picker";
-import { Button, ClickInHost, EmptyState, MenuButton } from "@/components";
+import { Button, ClickInHost, EmptyState, MenuButton, useClickIn } from "@/components";
+import { builtInLook } from "./builtins";
+import { spotActive } from "@/grade/spots";
 import { SettingsService } from "@/lib/api";
 import { useCommands } from "@/lib/commands";
 import { useToolHandoff } from "@/lib/embed";
 import { openLibrary } from "@/lib/openLibrary";
 import { useShortcut } from "@/lib/shortcuts";
 import type { ToolViewProps } from "@/lib/toolActions";
-import { Spacer, StudioLayout, WorkspacePreviewFrame, WorkspaceRail } from "@/workspace";
+import { panelDrawerId, Spacer, StudioLayout, WorkspacePreviewFrame, WorkspaceRail } from "@/workspace";
 import { DepsGate } from "../_kit/DepsGate";
 import { addPaths, autoPrepareMaps, exportAll, loadMine, mapsNeeded, openInput, pickFiles, pickLibraryFiles } from "./actions";
 import { Gallery } from "./Gallery";
 import { disposeThumbs } from "./lookThumbs";
 import { GradePreview, useGradeClock } from "./Preview";
 import { recipeSummary } from "./recipe";
+import { useSpotsSync } from "./spotActions";
 import { ALL_EXTS, MODULE_ID, baseName, useGrade, type GalleryTab, type OutputFormat } from "./store";
 import { Wildness } from "./Wildness";
 import { gradeWorkspace as ws } from "./workspace";
 import styles from "./Grade.module.css";
 
-const PANELS = ["files", "look", "vibe", "read", "regions", "steal", "chaos", "motion", "export"] as const;
+const PANELS = ["files", "look", "selective", "vibe", "read", "regions", "steal", "chaos", "motion", "export"] as const;
 
 interface Saved {
   wild?: number;
@@ -73,10 +76,37 @@ function summaries(): Record<string, string> {
   };
 }
 
-export default function GradeView({ moduleId }: ToolViewProps) {
+/** The Selective row's summary. */
+function selectiveSummary(spots: ReturnType<typeof useGrade.getState>["spots"]["spots"] | null, video: boolean): string {
+  if (video) return "Pictures only";
+  if (!spots || spots.length === 0) return "Click parts to colour";
+  const on = spots.filter(spotActive).length;
+  return `${spots.length} ${spots.length === 1 ? "selection" : "selections"}${on < spots.length ? `, ${on} on` : ""}`;
+}
+
+/** Selective Color (the variant) opens on the Selective panel, with Noir when no look is picked yet. */
+function OpenSelective() {
+  const { open } = useClickIn();
+  useEffect(() => {
+    open(panelDrawerId("selective"));
+    const s = useGrade.getState();
+    const noir = builtInLook("noir");
+    if (noir && s.recipe.ops.length === 0 && !s.lookId) s.setRecipe(noir.recipe, noir.id);
+  }, [open]);
+  return null;
+}
+
+export interface GradeViewProps extends ToolViewProps {
+  /** "selective": the Selective Color variant. */
+  variant?: "selective";
+}
+
+export default function GradeView({ moduleId, variant }: GradeViewProps) {
   ws.useHost();
   useGradeClock();
   useRemembered();
+  useSpotsSync();
+  const spots = useGrade((s) => (s.spotsPath === s.selected ? s.spots.spots : null));
   const selected = useGrade((s) => s.selected);
   const inputs = useGrade((s) => s.inputs);
   const recipe = useGrade((s) => s.recipe);
@@ -117,6 +147,7 @@ export default function GradeView({ moduleId }: ToolViewProps) {
   const sum = useMemo<Record<string, string>>(
     () => ({
       ...summaries(),
+      selective: selected ? selectiveSummary(spots, !!video) : "Open a picture first",
       vibe: vibe.phase === "busy" ? "Writing a look…" : vibeText.trim() ? vibeText.trim().slice(0, 40) : "Describe a look",
       read: read.phase === "busy" ? "Looking…" : suggestions.length > 0 ? `${suggestions.length} suggestions` : "6 looks for this picture",
       regions: !selected ? "Open a file first" : ready > 0 ? `${ready} of 3 maps ready` : "No maps made yet",
@@ -126,7 +157,7 @@ export default function GradeView({ moduleId }: ToolViewProps) {
       export: format === "same" ? "Graded folder" : `Pictures as ${format.toUpperCase()}`,
     }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [inputs, recipe, vibe.phase, vibeText, read.phase, suggestions.length, selected, ready, seed, video, animated, format],
+    [inputs, recipe, vibe.phase, vibeText, read.phase, suggestions.length, selected, ready, seed, video, animated, format, spots],
   );
 
   const exportWhy = inputs.length === 0 ? "Add a picture or a video first" : "";
@@ -166,6 +197,7 @@ export default function GradeView({ moduleId }: ToolViewProps) {
 
   return (
     <ClickInHost className={styles.view}>
+      {variant === "selective" && <OpenSelective />}
       <StudioLayout
         header={header}
         rail={<WorkspaceRail ws={ws} panels={PANELS} summaries={sum} />}
@@ -180,13 +212,17 @@ export default function GradeView({ moduleId }: ToolViewProps) {
               ) : (
                 <div className={styles.previewEmpty}>
                   <EmptyState
-                    icon="palette"
+                    icon={variant === "selective" ? "mouse-pointer-click" : "palette"}
                     size="lg"
-                    title="Color Grader"
-                    body="Film looks to absolutely unhinged. Drop pictures or videos here, or add some."
+                    title={variant === "selective" ? "Selective Color" : "Color Grader"}
+                    body={
+                      variant === "selective"
+                        ? "Black and white with the parts you click in colour. Drop a picture here, or add one."
+                        : "Film looks to absolutely unhinged. Drop pictures or videos here, or add some."
+                    }
                     action={
                       <div className={styles.actions}>
-                        <Button variant="primary" icon="plus" kbd="Mod+O" data-tip="Choose pictures or videos to grade" onClick={() => void pickFiles()}>
+                        <Button variant="primary" icon="plus" kbd="Mod+O" data-tip={variant === "selective" ? "Choose pictures" : "Choose pictures or videos to grade"} onClick={() => void pickFiles()}>
                           Add files…
                         </Button>
                         <FromLibraryButton title="Choose pictures or videos from Library" exts={ALL_EXTS} multiple onPick={(p) => void addPaths(p)} />

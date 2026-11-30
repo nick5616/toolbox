@@ -90,8 +90,36 @@ func (s *Service) PrepareMaps(path string, kinds []string) (core.Job, error) {
 	return jobs[0], nil
 }
 
+// Spots returns a picture's saved Selective Color selections (an empty set
+// for none or a video).
+func (s *Service) Spots(path string) (SpotSet, error) { return s.m.SpotsOf(path) }
+
+// SelectMissing names the component to install for object selections ("" =
+// installed); the colour selection always works.
+func (s *Service) SelectMissing() string { return s.m.SelectModelMissing() }
+
+// SaveSpots queues the job that makes and saves a picture's selections; its
+// result is the saved SpotSet.
+func (s *Service) SaveSpots(path string, set SpotSet) (core.Job, error) {
+	raw, err := json.Marshal(SpotsOptions{Set: set})
+	if err != nil {
+		return core.Job{}, fmt.Errorf("marshal selections: %w", err)
+	}
+	jobs, err := s.jobs.Submit(context.Background(), SpotsModuleID, []string{path}, string(raw))
+	if err != nil {
+		return core.Job{}, err
+	}
+	if len(jobs) == 0 {
+		return core.Job{}, core.Errorf(core.CodeInternal, "The selections job wasn't queued")
+	}
+	return jobs[0], nil
+}
+
 // StepShape returns the pipeline step options (bindings only).
 func (s *Service) StepShape() StepOptions { return DefaultStepOptions() }
+
+// SelectiveStepShape returns Selective Color's step options (bindings only).
+func (s *Service) SelectiveStepShape() SelectiveStepOptions { return DefaultSelectiveStep() }
 
 // RecipeShape exists so the binding generator emits Recipe.
 func (s *Service) RecipeShape() Recipe { return Recipe{} }

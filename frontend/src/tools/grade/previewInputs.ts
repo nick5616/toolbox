@@ -7,7 +7,7 @@
  */
 import { useMemo } from "react";
 import { newClip } from "@/editor/doc";
-import { compileRecipe } from "@/grade/compile";
+import { compileGrade, type SpotSet } from "@/grade/spots";
 import type { GradeAuxState, GradeRecipe } from "@/grade/types";
 import type { EditClip, EditMatte, EditProject, GradeMapState, EditSourceState } from "@/lib/api";
 import { emptyEditProject } from "@/viz/edit/defaults";
@@ -51,6 +51,8 @@ export interface BuildArgs {
   size: FrameSize;
   /** Draw a region map as the picture instead (View this map). */
   view?: "" | "depth" | "subject" | "people";
+  /** The picture's Selective Color selections (their map is the clip's `s:grade` image). */
+  spots?: SpotSet | null;
 }
 
 const DURATION_STILL_MS = 1000;
@@ -58,6 +60,8 @@ const DURATION_STILL_MS = 1000;
 /** The map ids of the one-clip edit (EditFiles `d:depth`, `m:subject`; the export job uses the same). */
 const DEPTH_ID = "depth";
 const SUBJECT_ID = "subject";
+/** The one clip's id (its spot map is the EditFiles image `s:grade`). */
+const CLIP_ID = "grade";
 
 /** The edit stream (index next to it, editstudio.IndexPath) of a video's map at the preview tier, or null. */
 export function mapStream(info: GradeMapState["depth"], url: (p: string | undefined) => string | undefined): { url: string; indexUrl: string } | null {
@@ -154,14 +158,17 @@ export function buildInputs(a: BuildArgs): EditInputs | null {
 
   // Ops on a map that isn't attached (yet) compile as the export would without it.
   const aux: GradeAuxState = { depth: a.aux.depth && !!depth, subject: a.aux.subject && !!matte, people: a.aux.people && !!matte };
-  const effects = showGrade ? serializeEffects(compileRecipe(a.recipe as GradeRecipe, a.wild, aux)) : "";
+  // Selective Color: the spot map rides along as the clip's `s:<clip id>` image (clipAux.ts), pictures only.
+  const spotUrl = showGrade && !isVideo && a.spots?.map ? url(a.spots.map) : undefined;
+  if (spotUrl) files.images[`s:${CLIP_ID}`] = spotUrl;
+  const effects = showGrade ? serializeEffects(compileGrade(a.recipe as GradeRecipe, a.wild, aux, a.spots ?? null, !!spotUrl)) : "";
 
   const project: EditProject = {
     ...emptyEditProject(`${a.size.width}:${a.size.height}`, fps, 1),
     size: { w: a.size.width, h: a.size.height },
   };
   const clip = newClip({
-    id: "grade",
+    id: CLIP_ID,
     kind,
     path: key,
     startMs: 0,
@@ -184,9 +191,10 @@ export function useGradeInputs(size: FrameSize, opts: { graded: boolean } = { gr
   const wild = useGrade((s) => s.wild);
   const maps = useGrade((s) => s.maps);
   const view = useGrade((s) => s.mapView);
+  const spots = useGrade((s) => (s.spotsPath === s.selected ? s.spots : null));
   const { graded } = opts;
   return useMemo(
-    () => buildInputs({ path, src, urls, recipe: graded ? recipe : null, wild, aux: mapReady(maps), maps, size, view: graded ? view : "" }),
-    [path, src, urls, recipe, wild, maps, size, view, graded],
+    () => buildInputs({ path, src, urls, recipe: graded ? recipe : null, wild, aux: mapReady(maps), maps, size, view: graded ? view : "", spots }),
+    [path, src, urls, recipe, wild, maps, size, view, graded, spots],
   );
 }

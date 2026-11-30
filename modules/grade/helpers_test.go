@@ -208,6 +208,8 @@ func (f *fakeEdit) WriteStreamIndex(stream string, _, _, _ int) error {
 
 func (f *fakeEdit) MatteModelsPresent() (bool, bool) { return f.people, f.image }
 
+func (f *fakeEdit) SelectModel() (string, bool) { return "/models/matte/sam.pt", f.image }
+
 var _ EditRenderer = (*fakeEdit)(nil)
 
 // -- files ----------------------------------------------------------------------------------

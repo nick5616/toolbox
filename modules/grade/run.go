@@ -242,6 +242,13 @@ func (m *Module) runPicture(ctx context.Context, job *core.JobContext, o Options
 		return err
 	}
 	clip := &doc.Tracks[0].Clips[0]
+	spots, err := m.spotsFor(ctx, job.Scoped(0.3, 0.3), input, o)
+	if err != nil {
+		return err
+	}
+	if spots != nil {
+		images["s:"+clip.ID] = spots.Map // viz/edit/clipAux.ts: a clip's spot map is the image s:<clip id>
+	}
 	for _, k := range need {
 		switch k {
 		case "subject":
@@ -262,6 +269,13 @@ func (m *Module) runPicture(ctx context.Context, job *core.JobContext, o Options
 	grade, err := gradePlan(recipe, o.Wild)
 	if err != nil {
 		return err
+	}
+	if spots != nil {
+		b, err := json.Marshal(spots)
+		if err != nil {
+			return fmt.Errorf("encode selections: %w", err)
+		}
+		grade.SpotsJSON = string(b)
 	}
 	ext := pictureExt(input, o.Format)
 	format, quality := strings.TrimPrefix(ext, "."), 92

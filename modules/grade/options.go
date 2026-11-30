@@ -31,7 +31,21 @@ type Options struct {
 	// Action "maps" prepares region maps instead of grading (G2).
 	Action   string   `json:"action,omitempty"`
 	MapKinds []string `json:"mapKinds,omitempty"` // "depth" | "subject" | "people"
+
+	// Selective Color (pictures): SpotsMode "" uses the picture's saved
+	// selections, "none" ignores them, "given" uses Spots, "saved-or-given"
+	// the saved ones and Spots when the picture has none.
+	SpotsMode string   `json:"spotsMode,omitempty"`
+	Spots     *SpotSet `json:"spots,omitempty"`
 }
+
+// Spots modes.
+const (
+	SpotsSaved        = ""
+	SpotsNone         = "none"
+	SpotsGiven        = "given"
+	SpotsSavedOrGiven = "saved-or-given"
+)
 
 // Beat syncs animated ops to music (videos).
 type Beat struct {
@@ -86,6 +100,15 @@ func checkOptions(o Options) error {
 	}
 	if _, err := Normalize(o.Recipe); err != nil {
 		return core.ValidationError("This look isn't valid", map[string]string{"recipe": err.Error()})
+	}
+	switch o.SpotsMode {
+	case SpotsSaved, SpotsNone:
+	case SpotsGiven, SpotsSavedOrGiven:
+		if o.Spots == nil {
+			return core.ValidationError("Choose what to keep in colour", map[string]string{"spots": "Choose what to keep in colour"})
+		}
+	default:
+		return core.ValidationError("Unknown selections mode", map[string]string{"spotsMode": "Unknown selections mode"})
 	}
 	return nil
 }

@@ -221,6 +221,8 @@ export function ClickIn({
       if (!t) return;
       if (drawerRef.current?.contains(t) || launcherRef.current?.contains(t)) return;
       if (inDeeperDrawer(t, depth)) return;
+      // A surface the open drawer works on (Color Grader's picture while selecting) keeps it open.
+      if (t instanceof Element && t.closest("[data-click-in-keep]")) return;
       close();
     };
     document.addEventListener("keydown", onKey);

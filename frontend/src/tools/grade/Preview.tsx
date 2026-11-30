@@ -16,11 +16,57 @@ import styles from "./Grade.module.css";
 
 const MAX_LONG = 1600;
 
+/**
+ * Selective Color while selecting: the active selection tinted over the picture (its overlay PNG as a luminance
+ * mask), its clicks as dots, and every click on the picture going to `spotClick` (Shift grows, Alt takes away).
+ */
+function SpotLayer() {
+  const index = useGrade((s) => s.spotActive);
+  const spot = useGrade((s) => s.spots.spots[s.spotActive]);
+  const overlay = useGrade((s) => (s.spotsPath === s.selected ? (s.spots.overlays[s.spotActive] ?? "") : ""));
+  const url = useGrade((s) => (overlay ? s.urls[overlay] : undefined));
+  const busy = useGrade((s) => s.spotsBusy);
+  const tool = useGrade((s) => s.spotTool);
+  // Esc stops selecting and leaves the Selective drawer open (it runs before the drawer's own Esc).
+  useEffect(() => {
+    const onKey = (e: globalThis.KeyboardEvent) => {
+      if (e.key !== "Escape" || e.defaultPrevented) return;
+      e.preventDefault();
+      useGrade.getState().setSelecting(false);
+    };
+    document.addEventListener("keydown", onKey, true);
+    return () => document.removeEventListener("keydown", onKey, true);
+  }, []);
+  const click = (e: ReactPointerEvent<HTMLDivElement>) => {
+    if (e.button !== 0) return;
+    const r = e.currentTarget.getBoundingClientRect();
+    if (r.width <= 0 || r.height <= 0) return;
+    e.preventDefault();
+    useGrade.getState().spotClick((e.clientX - r.left) / r.width, (e.clientY - r.top) / r.height, { shift: e.shiftKey, alt: e.altKey });
+  };
+  const points = (spot?.pieces ?? []).flatMap((p) => (p.kind === "object" ? p.points.map((q, k) => ({ key: `${p.id}${k}`, ...q })) : [{ key: p.id, x: p.x, y: p.y, pos: !p.minus }]));
+  const mask = url ? `url("${url}")` : undefined;
+  return (
+    <div className={styles.spotLayer} onPointerDown={click} data-testid="spot-layer" data-click-in-keep aria-label={`Click to add to “${spot?.name ?? "the selection"}”`} role="application">
+      {mask && <div className={styles.spotOverlay} data-slot={index} style={{ maskImage: mask, WebkitMaskImage: mask } as CSSProperties} aria-hidden />}
+      {points.map((p) => (
+        <span key={p.key} className={styles.spotMark} data-neg={!p.pos || undefined} style={{ left: `${p.x * 100}%`, top: `${p.y * 100}%` }} aria-hidden />
+      ))}
+      <span className={styles.spotHint}>
+        {busy && <Spinner size={12} />}
+        {tool === "object" ? "Click an object · Shift-click to grow · Alt-click to take away · Esc when done" : "Click a colour · Alt-click to take it away · Esc when done"}
+      </span>
+    </div>
+  );
+}
+
 /** The `\` shortcut and the transport clock; mount once in the window that hosts the store. */
 export function useGradeClock(): void {
   const playing = useGrade((s) => s.playing);
   const duration = useGrade((s) => (s.src?.info.kind === "video" ? s.src.info.durationMs : 0));
   useShortcut("Backslash", () => useGrade.getState().setCompare(!useGrade.getState().compare), { when: true });
+  const selecting = useGrade((s) => s.selecting);
+  useShortcut("Mod+Z", () => useGrade.getState().undoPiece(), { when: selecting });
   useEffect(() => {
     if (!playing || duration <= 0) return;
     let raf = 0;
@@ -106,6 +152,7 @@ export function GradePreview() {
   const timeMs = useGrade((s) => s.timeMs);
   const playing = useGrade((s) => s.playing);
   const mapView = useGrade((s) => s.mapView);
+  const selecting = useGrade((s) => s.selecting && !!s.spots.spots[s.spotActive] && s.src?.info.kind !== "video");
   const setCompare = useGrade((s) => s.setCompare);
   const setMapView = useGrade((s) => s.setMapView);
   const isVideo = src?.info.kind === "video";
@@ -133,13 +180,14 @@ export function GradePreview() {
       <div className={styles.previewArea} ref={setBox}>
         <div className={styles.frame} style={{ width: cssSize.width, height: cssSize.height }} data-testid="grade-frame">
           {graded && <EditCanvas inputs={graded} width={size.width} height={size.height} timeMs={timeMs} playing={playing} quality={playing ? "draft" : "full"} onCanvas={onCanvas} />}
-          {compare && original && !mapView && (
+          {selecting && graded && !mapView && <SpotLayer />}
+          {compare && original && !mapView && !selecting && (
             <div className={styles.before} style={{ clipPath: `inset(0 ${(1 - pos) * 100}% 0 0)` }} aria-hidden>
               <EditCanvas inputs={original} width={size.width} height={size.height} timeMs={timeMs} playing={playing} quality={playing ? "draft" : "full"} />
             </div>
           )}
-          {compare && !mapView && graded && <Divider />}
-          {compare && !mapView && graded && (
+          {compare && !mapView && !selecting && graded && <Divider />}
+          {compare && !mapView && !selecting && graded && (
             <>
               <span className={styles.tagBefore}>Before</span>
               <span className={styles.tagAfter}>After</span>

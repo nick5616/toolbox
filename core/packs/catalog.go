@@ -348,9 +348,9 @@ func Catalog() []PackSpec {
 		},
 		{
 			ID: "color", Name: "Color", Icon: "palette",
-			Description: "Color Grader for pictures and videos, with a depth model for near and far grades",
-			Components:  []string{"ffmpeg", "engine", "depth-v2s"},
-			Unlocks:     []Unlock{{Module: "grade", Needs: []string{"ffmpeg"}}},
+			Description: "Color Grader for pictures and videos, with a depth model for near and far grades, and Selective Color with click-to-select",
+			Components:  []string{"ffmpeg", "engine", "depth-v2s", "matte-select"},
+			Unlocks:     []Unlock{{Module: "grade", Needs: []string{"ffmpeg"}}, {Module: "selective-color", Needs: []string{"ffmpeg"}}},
 		},
 		{
 			ID: "captions", Name: "Caption Writer", Icon: "message-square-quote",

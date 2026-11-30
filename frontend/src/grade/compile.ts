@@ -187,13 +187,13 @@ function lookPost(id: string, ops: TableOp[], drives: Array<EditParam | undefine
  * Compiles a recipe at a wildness into the clip's effects. Deterministic: the same inputs give the same JSON.
  * `aux` says which maps exist for the input (see the notes above).
  */
-export function compileRecipe(recipe: GradeRecipe, wild: number, aux: GradeAuxState): EditPost[] {
+export function compileRecipe(recipe: GradeRecipe, wild: number, aux: GradeAuxState, maxPosts: number = MAX_POSTS): EditPost[] {
   const skip = new Set<string>();
   let posts = build(recipe, wild, aux, skip);
-  // A clip holds at most MAX_POSTS effects (the edit schema's MAX_EFFECTS). Colour ops share gradelook posts, so
+  // A clip holds at most MAX_POSTS effects (Selective Color reserves some of them: `maxPosts`) (the edit schema's MAX_EFFECTS). Colour ops share gradelook posts, so
   // only spatial ops cost extra (1 post, or 3 with a region or pulse): drop the weakest one (lowest effective
   // amount; on a tie the later one) until the stack fits.
-  while (posts.length > MAX_POSTS) {
+  while (posts.length > Math.max(1, maxPosts)) {
     const spatial = recipe.ops
       .map((op, i) => ({ op, i, a: opAmount(op, wild, recipe.wildCurve) }))
       .filter((x) => !isGradeLookKind(x.op.kind) && !skip.has(x.op.id) && x.a >= MIN_AMOUNT);

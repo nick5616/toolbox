@@ -1,4 +1,6 @@
 import {
+  Crosshair,
+  MousePointerClick,
   CircleDot,
   Cloud,
   Dna,
@@ -410,6 +412,8 @@ const icons = {
   "bookmark-plus": BookmarkPlus,
   users: Users,
   pipette: Pipette,
+  crosshair: Crosshair,
+  "mouse-pointer-click": MousePointerClick,
   save: Save,
   // Phase 21 (timeline)
   magnet: Magnet,

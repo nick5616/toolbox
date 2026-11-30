@@ -9,6 +9,7 @@
 import { create } from "zustand";
 import type { GradeMapState, EditSourceState } from "@/lib/api";
 import { GRADE_OP_KINDS, type GradeOp, type GradeOpKind, type GradeParam, type GradeRecipe, type Region } from "@/grade/types";
+import { colorPiece, emptySpots, MAX_POINTS, MAX_SPOTS, MAX_PIECES, newSpot, objectPiece, type Spot, type SpotPiece, type SpotSet } from "@/grade/spots";
 import { surprise, chaosSeed } from "./chaos";
 import { addOp, clamp01, emptyRecipe, moveOp, patchOp, patchParam, removeOp, rename } from "./recipe";
 
@@ -37,6 +38,19 @@ export interface Suggestion {
 }
 
 export type Busy = "idle" | "busy" | "error";
+
+export type SpotTool = "object" | "color";
+
+/** A short random id ([A-Za-z0-9]{6}) for selections and pieces. */
+export function shortId(): string {
+  const abc = "abcdefghijkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+  let s = "";
+  for (let i = 0; i < 6; i++) s += abc[Math.floor(Math.random() * abc.length)];
+  return s;
+}
+
+/** Names for new selections, in order. */
+const SPOT_NAMES = ["Selection 1", "Selection 2", "Selection 3"];
 
 export interface BeatState {
   on: boolean;
@@ -84,6 +98,22 @@ export interface GradeState {
   format: OutputFormat;
   beat: BeatState;
   exporting: boolean;
+  // ---- Selective Color (pictures) ----
+  /** The open picture's selections (spotsPath = the picture they belong to). */
+  spots: SpotSet;
+  spotsPath: string;
+  /** Bumped by every edit of the selections' pieces or edges (the host saves and redraws them). */
+  spotsRev: number;
+  spotActive: number;
+  selecting: boolean;
+  spotTool: SpotTool;
+  spotTol: number;
+  spotConnected: boolean;
+  /** The selections job is running. */
+  spotsBusy: boolean;
+  spotsError: string;
+  /** The component object selection needs ("" = installed). */
+  selectMissing: string;
 
   // ---- actions (bridged) ----
   addInputs(paths: string[]): void;
@@ -112,6 +142,21 @@ export interface GradeState {
   setFormat(f: OutputFormat): void;
   setBeat(b: Partial<BeatState>): void;
   setExporting(on: boolean): void;
+  // selections
+  setSpots(set: SpotSet, path: string): void;
+  setSpotsState(v: { busy?: boolean; error?: string; selectMissing?: string }): void;
+  addSpot(): void;
+  removeSpot(index: number): void;
+  patchSpot(index: number, patch: Partial<Omit<Spot, "id" | "pieces">>): void;
+  setSpotActive(index: number): void;
+  setSelecting(on: boolean): void;
+  setSpotTool(t: SpotTool): void;
+  setSpotTol(tol: number): void;
+  setSpotConnected(on: boolean): void;
+  /** A click on the picture while selecting (x, y: 0..1, y down). Shift grows the last object piece, Alt takes away. */
+  spotClick(x: number, y: number, mods: { shift: boolean; alt: boolean }): void;
+  removePiece(index: number, pieceId: string): void;
+  undoPiece(): void;
   // recipe edits
   renameLook(name: string): void;
   addOp(kind: GradeOpKind): void;
@@ -160,13 +205,52 @@ function initial() {
     format: "same" as OutputFormat,
     beat: { on: false, song: "" },
     exporting: false,
+    spots: emptySpots(),
+    spotsPath: "",
+    spotsRev: 0,
+    spotActive: 0,
+    selecting: false,
+    spotTool: "object" as SpotTool,
+    spotTol: 0.25,
+    spotConnected: true,
+    spotsBusy: false,
+    spotsError: "",
+    selectMissing: "",
   };
 }
 
 /** Resets everything that belongs to one open input (its maps, source, time). */
 function perInput() {
-  return { src: null, prepareJob: "", maps: null, mapView: "" as const, timeMs: 0, playing: false, steal: { phase: "idle" as Busy, error: "", ref: "" } };
+  return {
+    src: null,
+    prepareJob: "",
+    maps: null,
+    mapView: "" as const,
+    timeMs: 0,
+    playing: false,
+    steal: { phase: "idle" as Busy, error: "", ref: "" },
+    spots: emptySpots(),
+    spotsPath: "",
+    spotActive: 0,
+    selecting: false,
+    spotsBusy: false,
+    spotsError: "",
+  };
 }
+
+const clampTol = (n: number): number => (Number.isFinite(n) ? Math.max(0, Math.min(1, n)) : 0.25);
+
+/** The set with selection `index` replaced by `f(spot)` (unchanged when there is none). */
+function withSpot(set: SpotSet, index: number, f: (s: Spot) => Spot): SpotSet {
+  const s = set.spots[index];
+  if (!s) return set;
+  const spots = set.spots.slice();
+  spots[index] = f(s);
+  return { ...set, spots };
+}
+
+/** Whether a patch changes what the map is made of (edges, "only its own colour"). */
+const GEOMETRY_KEYS = new Set(["soft", "limit"]);
 
 const clampTime = (n: number): number => (Number.isFinite(n) ? Math.max(0, n) : 0);
 
@@ -212,6 +296,82 @@ export const useGrade = create<GradeState>((set, get) => {
     setFormat: (format) => set({ format }),
     setBeat: (b) => set((s) => ({ beat: { ...s.beat, ...b } })),
     setExporting: (exporting) => set({ exporting }),
+
+    setSpots: (spots, spotsPath) =>
+      set((s) => ({ spots, spotsPath, spotActive: Math.min(s.spotActive, Math.max(0, spots.spots.length - 1)) })),
+    setSpotsState: (v) =>
+      set((s) => ({
+        spotsBusy: v.busy ?? s.spotsBusy,
+        spotsError: v.error ?? s.spotsError,
+        selectMissing: v.selectMissing ?? s.selectMissing,
+        spotTool: v.selectMissing ? "color" : s.spotTool,
+      })),
+    addSpot: () =>
+      set((s) => {
+        if (!s.selected || s.spots.spots.length >= MAX_SPOTS) return s;
+        const taken = new Set(s.spots.spots.map((x) => x.name));
+        const name = SPOT_NAMES.find((n) => !taken.has(n)) ?? `Selection ${s.spots.spots.length + 1}`;
+        const spots = { ...s.spots, spots: [...s.spots.spots, newSpot(shortId(), name)] };
+        return { spots, spotsPath: s.selected, spotActive: spots.spots.length - 1, selecting: true, compare: false, spotsRev: s.spotsRev + 1 };
+      }),
+    removeSpot: (index) =>
+      set((s) => {
+        if (!s.spots.spots[index]) return s;
+        const spots = { ...s.spots, spots: s.spots.spots.filter((_, i) => i !== index), overlays: s.spots.overlays.filter((_, i) => i !== index) };
+        return { spots, spotActive: Math.max(0, Math.min(s.spotActive, spots.spots.length - 1)), selecting: s.selecting && spots.spots.length > 0, spotsRev: s.spotsRev + 1 };
+      }),
+    patchSpot: (index, patch) =>
+      set((s) => {
+        const spots = withSpot(s.spots, index, (x) => ({ ...x, ...patch }));
+        if (spots === s.spots) return s;
+        const geometry = Object.keys(patch).some((k) => GEOMETRY_KEYS.has(k));
+        return { spots, spotsRev: s.spotsRev + (geometry ? 1 : 0) };
+      }),
+    setSpotActive: (index) => set((s) => (s.spots.spots[index] ? { spotActive: index } : s)),
+    setSelecting: (selecting) => set((s) => (selecting && !s.spots.spots[s.spotActive] ? s : { selecting, compare: selecting ? false : s.compare })),
+    setSpotTool: (spotTool) => set((s) => (spotTool === "object" && s.selectMissing ? s : { spotTool })),
+    setSpotTol: (tol) => set({ spotTol: clampTol(tol) }),
+    setSpotConnected: (spotConnected) => set({ spotConnected }),
+    spotClick: (x, y, mods) =>
+      set((s) => {
+        const spot = s.spots.spots[s.spotActive];
+        if (!spot || !s.selecting) return s;
+        const px = Math.max(0, Math.min(1, x));
+        const py = Math.max(0, Math.min(1, y));
+        let pieces: SpotPiece[];
+        if (s.spotTool === "object") {
+          const last = spot.pieces[spot.pieces.length - 1];
+          if ((mods.shift || mods.alt) && last?.kind === "object" && last.points.length < MAX_POINTS) {
+            const points = [...last.points, { x: px, y: py, pos: !mods.alt }];
+            pieces = [...spot.pieces.slice(0, -1), { ...last, points, mask: "", crop: [] }];
+          } else if (mods.alt) {
+            return s; // nothing to take away from yet
+          } else {
+            pieces = [...spot.pieces, objectPiece(shortId(), [{ x: px, y: py, pos: true }])];
+          }
+        } else {
+          pieces = [...spot.pieces, colorPiece(shortId(), px, py, s.spotTol, s.spotConnected, mods.alt)];
+        }
+        if (pieces.length > MAX_PIECES) return s;
+        return { spots: withSpot(s.spots, s.spotActive, (x2) => ({ ...x2, pieces })), spotsRev: s.spotsRev + 1, spotsError: "" };
+      }),
+    removePiece: (index, pieceId) =>
+      set((s) => {
+        const spots = withSpot(s.spots, index, (x) => ({ ...x, pieces: x.pieces.filter((p) => p.id !== pieceId) }));
+        return spots === s.spots ? s : { spots, spotsRev: s.spotsRev + 1 };
+      }),
+    undoPiece: () =>
+      set((s) => {
+        const spot = s.spots.spots[s.spotActive];
+        const last = spot?.pieces[spot.pieces.length - 1];
+        if (!spot || !last) return s;
+        // An object piece with extra clicks loses its last click first.
+        const pieces =
+          last.kind === "object" && last.points.length > 1
+            ? [...spot.pieces.slice(0, -1), { ...last, points: last.points.slice(0, -1), mask: "", crop: [] }]
+            : spot.pieces.slice(0, -1);
+        return { spots: withSpot(s.spots, s.spotActive, (x) => ({ ...x, pieces })), spotsRev: s.spotsRev + 1 };
+      }),
 
     renameLook: (name) => edit((r) => rename(r, name)),
     addOp: (kind) => {
@@ -267,6 +427,17 @@ export const BRIDGED_ACTIONS = [
   "setChaosSeed",
   "setFormat",
   "setBeat",
+  "addSpot",
+  "removeSpot",
+  "patchSpot",
+  "setSpotActive",
+  "setSelecting",
+  "setSpotTool",
+  "setSpotTol",
+  "setSpotConnected",
+  "spotClick",
+  "removePiece",
+  "undoPiece",
   "renameLook",
   "addOp",
   "removeOp",
@@ -304,6 +475,16 @@ export type GradeBridgeValues = {
   locked: string[];
   format: OutputFormat;
   beat: BeatState;
+  spots: SpotSet;
+  spotsPath: string;
+  spotActive: number;
+  selecting: boolean;
+  spotTool: SpotTool;
+  spotTol: number;
+  spotConnected: boolean;
+  spotsBusy: boolean;
+  spotsError: string;
+  selectMissing: string;
 };
 
 export function pickGradeValues(s: GradeState): GradeBridgeValues {
@@ -329,5 +510,15 @@ export function pickGradeValues(s: GradeState): GradeBridgeValues {
     locked: s.locked,
     format: s.format,
     beat: s.beat,
+    spots: s.spots,
+    spotsPath: s.spotsPath,
+    spotActive: s.spotActive,
+    selecting: s.selecting,
+    spotTool: s.spotTool,
+    spotTol: s.spotTol,
+    spotConnected: s.spotConnected,
+    spotsBusy: s.spotsBusy,
+    spotsError: s.spotsError,
+    selectMissing: s.selectMissing,
   };
 }

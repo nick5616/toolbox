@@ -73,6 +73,8 @@ type EditRenderer interface {
 	// MatteModelsPresent says whether the people-matte (videos) and the
 	// photo cut-out (pictures) models are installed.
 	MatteModelsPresent() (people, image bool)
+	// SelectModel is the object selection model (SAM 2.1 tiny) when installed.
+	SelectModel() (path string, ok bool)
 }
 
 // Module implements core.Module, core.Chainable and core.ModelProvider.
@@ -87,8 +89,16 @@ type Module struct {
 // New makes the module.
 func New(cfg Config) *Module { return &Module{cfg: cfg, mapsSem: make(chan struct{}, 1)} }
 
-// Register adds the module to reg.
-func Register(reg *core.Registry, m *Module) error { return reg.Register(m) }
+// Register adds the module, its selections companion (grade-spots) and its
+// Selective Color variant to reg.
+func Register(reg *core.Registry, m *Module) error {
+	for _, mod := range []core.Module{m, m.Spots(), m.Selective()} {
+		if err := reg.Register(mod); err != nil {
+			return err
+		}
+	}
+	return nil
+}
 
 // Descriptor implements core.Module.
 func (m *Module) Descriptor() core.Descriptor {

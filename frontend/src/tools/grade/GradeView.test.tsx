@@ -24,6 +24,9 @@ const api = vi.hoisted(() => ({
   ModuleState: vi.fn(),
   SetModuleState: vi.fn(),
   Install: vi.fn(),
+  Spots: vi.fn(),
+  SelectMissing: vi.fn(),
+  SaveSpots: vi.fn(),
 }));
 const compiled = vi.hoisted(() => ({ calls: [] as Array<{ name: string; wild: number }> }));
 
@@ -31,7 +34,7 @@ vi.mock("@/lib/api", async (orig) => {
   const actual = await orig<typeof import("@/lib/api")>();
   return {
     ...actual,
-    GradeService: { Maps: api.Maps, PrepareMaps: api.PrepareMaps, Vibe: api.Vibe, CancelVibe: api.CancelVibe, Read: api.Read, Transfer: api.Transfer, Enqueue: api.Enqueue, Looks: api.Looks, SaveLook: api.SaveLook, RenameLook: api.RenameLook, DeleteLook: api.DeleteLook, SaveCube: api.SaveCube },
+    GradeService: { Maps: api.Maps, PrepareMaps: api.PrepareMaps, Vibe: api.Vibe, CancelVibe: api.CancelVibe, Read: api.Read, Transfer: api.Transfer, Enqueue: api.Enqueue, Looks: api.Looks, SaveLook: api.SaveLook, RenameLook: api.RenameLook, DeleteLook: api.DeleteLook, SaveCube: api.SaveCube, Spots: api.Spots, SelectMissing: api.SelectMissing, SaveSpots: api.SaveSpots },
     EditStudioService: { Sources: api.Sources, Prepare: api.Prepare },
     MediaService: { URLFor: api.URLFor },
     FilesService: { Stat: api.Stat, PickWith: api.PickWith, Pick: api.PickWith, ImageThumb: api.ImageThumb },
@@ -47,6 +50,7 @@ vi.mock("@/viz/edit/EditCanvas", () => ({
   ),
 }));
 vi.mock("@/grade/compile", () => ({
+  MAX_POSTS: 8,
   compileRecipe: (r: { name: string }, wild: number) => {
     compiled.calls.push({ name: r.name, wild });
     return [{ id: "fx", type: "grade", enabled: true, params: { wild, look: r.name } }];
@@ -67,6 +71,9 @@ import { disposeThumbs, setThumbDrawerForTest } from "./lookThumbs";
 import { setLutBakerForTest } from "./seams";
 import { resetGrade, useGrade } from "./store";
 import GradeView from "./GradeView";
+import { useJobs } from "@/state/jobs";
+import { JobStatus, type Job } from "@/lib/api";
+import { emptySpots } from "@/grade/spots";
 
 const op = (id: string, over: Partial<GradeOp> = {}): GradeOp => ({ id, kind: "balance", on: true, amount: 1, region: { kind: "all" }, params: {}, ...over });
 const recipe = (name: string, tier: GradeRecipe["tier"], ops: GradeOp[] = [op("aaaaaa")]): GradeRecipe => ({ v: 1, name, tier, seed: 0, wildCurve: "linear", ops });
@@ -124,6 +131,10 @@ beforeEach(() => {
   api.Stat.mockImplementation(async (paths: string[]) => paths.map((path) => ({ path, exists: true, isDir: false })));
   api.CancelVibe.mockResolvedValue(undefined);
   api.Enqueue.mockResolvedValue([{ id: "j1", moduleId: "grade", status: "queued", inputs: [PIC], outputs: null }]);
+  api.Spots.mockResolvedValue(emptySpots());
+  api.SelectMissing.mockResolvedValue("");
+  useJobs.setState({ byId: {} });
+  api.SaveSpots.mockImplementation(async () => ({ id: `s${api.SaveSpots.mock.calls.length}`, moduleId: "grade-spots", status: JobStatus.JobQueued, inputs: [PIC], outputs: null }));
   resetGrade();
   setBuiltInLooksForTest(LOOKS);
   setThumbDrawerForTest(async () => "data:image/jpeg;base64,AAAA");
@@ -413,5 +424,139 @@ describe("Color Grader", () => {
     expect(api.Read).toHaveBeenCalledWith(PIC, 0);
     expect(useGrade.getState().suggestions).toHaveLength(6);
     await waitFor(() => expect(screen.getByRole("radio", { name: /For this picture/ })).toBeTruthy());
+  });
+});
+
+describe("Selective Color", () => {
+  /** Finishes the selections job `id` with what Go would answer: the set it was sent, with a mask, a map and an overlay. */
+  function finishSpots(id: string) {
+    const sent = api.SaveSpots.mock.calls.at(-1)?.[1] as ReturnType<typeof emptySpots>;
+    const res = {
+      ...sent,
+      spots: sent.spots.map((s) => ({ ...s, pieces: s.pieces.map((p) => (p.kind === "object" ? { ...p, mask: `/c/spots/${p.id}.png`, crop: [0, 0, 1, 1] } : p)) })),
+      map: "/c/spots-abc.png",
+      overlays: sent.spots.map((_, i) => `/c/spot${i}-abc.png`),
+      w: 400,
+      h: 300,
+    };
+    act(() => useJobs.getState().upsert({ id, moduleId: "grade-spots", status: JobStatus.JobDone, inputs: [PIC], outputs: [], resultJson: JSON.stringify(res), error: "", errorHint: "" } as unknown as Job));
+  }
+
+  it("selects by clicking the picture and draws the look with the selection", async () => {
+    const user = userEvent.setup();
+    await openPicture();
+    await user.click(railButton(/^Selective/));
+    await user.click(panelButton("New selection"));
+    expect(useGrade.getState().selecting).toBe(true);
+    const layer = await screen.findByTestId("spot-layer");
+    layer.getBoundingClientRect = () => ({ left: 0, top: 0, width: 400, height: 300, right: 400, bottom: 300, x: 0, y: 0, toJSON: () => ({}) });
+    fireEvent.pointerDown(layer, { button: 0, clientX: 100, clientY: 150 });
+    await waitFor(() => expect(api.SaveSpots).toHaveBeenCalledTimes(1));
+    const [path, set] = api.SaveSpots.mock.calls[0] as [string, ReturnType<typeof emptySpots>];
+    expect(path).toBe(PIC);
+    expect(set.spots[0]!.pieces[0]).toMatchObject({ kind: "object", points: [{ x: 0.25, y: 0.5, pos: true }] });
+    expect(screen.getByText(/finding…/)).toBeTruthy();
+
+    finishSpots("s1");
+    await waitFor(() => expect(useGrade.getState().spots.map).toBe("/c/spots-abc.png"));
+    // The preview now draws the look plus the selection's passes on the clip's spot map.
+    await waitFor(() => expect(screen.getAllByTestId("edit-canvas")[0]!.getAttribute("data-effects")).toContain("spots-stash"));
+
+    // Shift-click grows the last object; Alt-click takes away from it.
+    fireEvent.pointerDown(layer, { button: 0, clientX: 120, clientY: 150, shiftKey: true });
+    fireEvent.pointerDown(layer, { button: 0, clientX: 200, clientY: 150, altKey: true });
+    const piece = useGrade.getState().spots.spots[0]!.pieces[0]!;
+    expect(piece.points.map((p) => p.pos)).toEqual([true, true, false]);
+    expect(piece.mask).toBe("");
+    await waitFor(() => expect(api.SaveSpots).toHaveBeenCalledTimes(2));
+
+    // Esc stops selecting.
+    await user.keyboard("{Escape}");
+    expect(useGrade.getState().selecting).toBe(false);
+  });
+
+  it("the colour tool adds colour pieces, and treatments are saved without redrawing", async () => {
+    const user = userEvent.setup();
+    await openPicture();
+    await user.click(railButton(/^Selective/));
+    await user.click(panelButton("New selection"));
+    await user.click(screen.getByRole("radio", { name: "Colour" }));
+    const layer = await screen.findByTestId("spot-layer");
+    layer.getBoundingClientRect = () => ({ left: 0, top: 0, width: 400, height: 300, right: 400, bottom: 300, x: 0, y: 0, toJSON: () => ({}) });
+    fireEvent.pointerDown(layer, { button: 0, clientX: 40, clientY: 30 });
+    fireEvent.pointerDown(layer, { button: 0, clientX: 300, clientY: 30, altKey: true });
+    const pieces = useGrade.getState().spots.spots[0]!.pieces;
+    expect(pieces.map((p) => [p.kind, p.minus, p.connected])).toEqual([
+      ["color", false, true],
+      ["color", true, true],
+    ]);
+    await waitFor(() => expect(api.SaveSpots).toHaveBeenCalledTimes(1));
+    finishSpots("s1");
+    await waitFor(() => expect(useGrade.getState().spotsBusy).toBe(false));
+    act(() => useGrade.getState().patchSpot(0, { pop: 0.9 }));
+    await waitFor(() => expect(api.SaveSpots).toHaveBeenCalledTimes(2), { timeout: 2000 });
+    expect((api.SaveSpots.mock.calls[1]![1] as ReturnType<typeof emptySpots>).spots[0]!.pop).toBe(0.9);
+  });
+
+  it("a failed selection drops the click and says why", async () => {
+    const user = userEvent.setup();
+    await openPicture();
+    await user.click(railButton(/^Selective/));
+    await user.click(panelButton("New selection"));
+    const layer = await screen.findByTestId("spot-layer");
+    layer.getBoundingClientRect = () => ({ left: 0, top: 0, width: 400, height: 300, right: 400, bottom: 300, x: 0, y: 0, toJSON: () => ({}) });
+    fireEvent.pointerDown(layer, { button: 0, clientX: 100, clientY: 100 });
+    await waitFor(() => expect(api.SaveSpots).toHaveBeenCalledTimes(1));
+    act(() => useJobs.getState().upsert({ id: "s1", moduleId: "grade-spots", status: JobStatus.JobFailed, inputs: [PIC], outputs: [], resultJson: "", error: "The AI engine isn't installed", errorHint: "" } as unknown as Job));
+    await waitFor(() => expect(useGrade.getState().spots.spots[0]!.pieces).toHaveLength(0));
+    expect(await screen.findByText("The AI engine isn't installed", { selector: "div *" })).toBeTruthy();
+  });
+
+  it("without the object model only the colour tool works, with an install button", async () => {
+    api.SelectMissing.mockResolvedValue("matte-select");
+    const user = userEvent.setup();
+    await openPicture();
+    await user.click(railButton(/^Selective/));
+    await waitFor(() => expect(useGrade.getState().selectMissing).toBe("matte-select"));
+    await user.click(panelButton("New selection"));
+    expect(useGrade.getState().spotTool).toBe("color");
+    await user.click(screen.getByRole("button", { name: "Install" }));
+    expect(api.Install).toHaveBeenCalledWith(["matte-select"], "");
+  });
+
+  it("the Selective Color variant opens on its panel with Noir", async () => {
+    setBuiltInLooksForTest([...LOOKS, { id: "noir", recipe: recipe("Noir", "film", [op("nnnnnn", { params: { saturation: 0 } })]), blurb: "Black and white" }]);
+    api.Sources.mockResolvedValue([sourceState(PIC, "image")]);
+    render(
+      <ClickInHost>
+        <GradeView moduleId="selective-color" variant="selective" />
+      </ClickInHost>,
+    );
+    expect(await screen.findByText("Selective Color")).toBeTruthy();
+    expect(await screen.findByTestId("selective-panel").catch(() => null)).toBeNull(); // no picture yet: the panel asks for one
+    expect(screen.getByText("Open a picture first.")).toBeTruthy();
+    expect(useGrade.getState().recipe.name).toBe("Noir");
+  });
+
+  it("export waits for the selections to be saved", async () => {
+    const user = userEvent.setup();
+    await openPicture();
+    act(() => {
+      useGrade.getState().addSpot();
+      useGrade.getState().spotClick(0.5, 0.5, { shift: false, alt: false });
+    });
+    let exported = false;
+    const done = (async () => {
+      const { exportAll } = await import("./actions");
+      await exportAll();
+      exported = true;
+    })();
+    await waitFor(() => expect(api.SaveSpots).toHaveBeenCalled());
+    expect(exported).toBe(false);
+    expect(api.Enqueue).not.toHaveBeenCalled();
+    finishSpots(`s${api.SaveSpots.mock.calls.length}`);
+    await done;
+    expect(api.Enqueue).toHaveBeenCalledTimes(1);
+    void user;
   });
 });

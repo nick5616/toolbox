@@ -13,6 +13,7 @@ import { isActive, announceWhenDone, useJobs } from "@/state/jobs";
 import { submitJobs } from "../_kit/enqueue";
 import { asAi, fromService, toService } from "./recipe";
 import { previewTier, streamIndex } from "./previewInputs";
+import { flushSpots, loadSpots } from "./spotActions";
 import { bakeLut } from "./seams";
 import { acceptsPath } from "../_kit/accepts";
 import { ALL_EXTS, IMAGE_EXTS, kindOfPath, useGrade, type Suggestion } from "./store";
@@ -127,7 +128,7 @@ export async function loadMaps(path: string): Promise<void> {
 /** Opens an input: its source state, preview URLs and maps. */
 export async function openInput(path: string): Promise<void> {
   if (!path) return;
-  await Promise.all([loadSource(path), loadMaps(path)]);
+  await Promise.all([loadSource(path), loadMaps(path), loadSpots(path)]);
 }
 
 // ---- saved looks ----
@@ -286,6 +287,7 @@ export async function exportAll(): Promise<boolean> {
   if (s.inputs.length === 0) return false;
   s.setExporting(true);
   try {
+    await flushSpots(); // the jobs read each picture's saved selections
     const res = await submitJobs(
       () => GradeService.Enqueue(s.inputs, { recipe: toService(s.recipe), wild: s.wild, format: s.format, beat: { on: s.beat.on, song: s.beat.song } }),
       s.inputs,

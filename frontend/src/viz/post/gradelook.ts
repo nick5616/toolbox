@@ -31,7 +31,7 @@ vec4 T(int c, int r) { return texelFetch(u_tab, ivec2(c, r), 0); }
 vec3 toLin3(vec3 c) { c = max(c, 0.0); return mix(c / 12.92, pow((c + 0.055) / 1.055, vec3(2.4)), step(0.04045, c)); }
 vec3 toSrgb3(vec3 c) { c = max(c, 0.0); return mix(c * 12.92, 1.055 * pow(c, vec3(1.0 / 2.4)) - 0.055, step(0.0031308, c)); }
 
-float regionW(vec4 h0, vec4 h1, float l0, float dz, float sj, float pp) {
+float regionW(vec4 h0, vec4 h1, float l0, float dz, float sj, float pp, vec3 sp3) {
   int code = int(h0.z + 0.5);
   if (code == 0) return 1.0;
   float sp = h1.x; float split = h1.y; float w = 1.0;
@@ -45,6 +45,9 @@ float regionW(vec4 h0, vec4 h1, float l0, float dz, float sj, float pp) {
     float m = code == 6 ? pp : sj;
     float s = smoothstep(0.5 - hf, 0.5 + hf, m);
     w = code == 5 ? 1.0 - s : s;
+  } else if (code == 9) {
+    int bits = int(split + 0.5);
+    w = max(max((bits & 1) != 0 ? sp3.r : 0.0, (bits & 2) != 0 ? sp3.g : 0.0), (bits & 4) != 0 ? sp3.b : 0.0);
   } else {
     float hf = 0.02 + 0.3 * sp;
     float n = smoothstep(split - hf, split + hf, dz);
@@ -216,12 +219,12 @@ void main() {
   if (u_n == 0) { o = s; return; }
   vec3 c0 = clamp(toSrgb3(s.rgb / max(s.a, 1e-5)), 0.0, 1.0);
   vec3 c = c0;
-  float dz = depthAt(uv); float sj = subjectAt(uv); float pp = peopleAt(uv); float l0 = luma(c0);
+  float dz = depthAt(uv); float sj = subjectAt(uv); float pp = peopleAt(uv); vec3 sp3 = spotsAt(uv); float l0 = luma(c0);
   bool changed = false;
   for (int i = 0; i < 16; i++) {
     if (i >= u_n) break;
     vec4 h0 = T(0, i); vec4 h1 = T(1, i); vec4 h2 = T(2, i);
-    float amt = h0.y * regionW(h0, h1, l0, dz, sj, pp) * pulseOf(h0, h1, h2, i);
+    float amt = h0.y * regionW(h0, h1, l0, dz, sj, pp, sp3) * pulseOf(h0, h1, h2, i);
     if (amt <= 0.0) continue;
     int k = int(h0.x + 0.5);
     vec3 r = c;
@@ -248,15 +251,22 @@ void main() {
 }`;
 
 const GATE = `${GLSL_ROWS}
-uniform sampler2D u_orig; uniform int u_n;
+uniform sampler2D u_orig; uniform int u_n; uniform int u_colorOnly;
 void main() {
   vec4 cur = texture(u_src, uv);
   if (u_n == 0) { o = cur; return; }
   vec4 org = texture(u_orig, uv);
   vec4 h0 = T(0, 0); vec4 h1 = T(1, 0); vec4 h2 = T(2, 0);
   vec3 c0 = clamp(toSrgb3(org.rgb / max(org.a, 1e-5)), 0.0, 1.0);
-  float w = h0.y * regionW(h0, h1, luma(c0), depthAt(uv), subjectAt(uv), peopleAt(uv)) * pulseOf(h0, h1, h2, 0);
-  o = mix(org, cur, clamp(w, 0.0, 1.0));
+  float w = h0.y * regionW(h0, h1, luma(c0), depthAt(uv), subjectAt(uv), peopleAt(uv), spotsAt(uv)) * pulseOf(h0, h1, h2, 0);
+  vec4 back = org;
+  if (u_colorOnly == 1) {
+    // The current light and shade with the stashed colour (Selective Color's "Original colour").
+    vec3 cs = clamp(toSrgb3(cur.rgb / max(cur.a, 1e-5)), 0.0, 1.0);
+    vec3 t = clamp(c0 - vec3(luma(c0)) + vec3(luma(cs)), 0.0, 1.0);
+    back = vec4(toLin3(t) * cur.a, cur.a);
+  }
+  o = mix(back, cur, clamp(w, 0.0, 1.0));
 }`;
 
 const BLIT = `void main() { o = texture(u_src, uv); }`;
@@ -361,7 +371,7 @@ function create(ctx: PostContext): PostInstance {
           ctx.fullscreen.draw();
           return;
         }
-        gate.use().tex("u_src", 0, input.tex).tex("u_orig", 1, orig.tex).f2("u_res", output.w, output.h);
+        gate.use().tex("u_src", 0, input.tex).tex("u_orig", 1, orig.tex).f2("u_res", output.w, output.h).i1("u_colorOnly", f.params.restoreMode === "color" ? 1 : 0);
         setCommon(gate, f, 2);
         auxUniforms(gl, gate, 3);
         ctx.fullscreen.draw();
@@ -399,6 +409,7 @@ registerPost({
     table: { kind: "enum", label: "Look (compiled)", options: [], default: "[]" },
     stash: { kind: "enum", label: "Gate: keep a copy", options: [], default: "" },
     restore: { kind: "enum", label: "Gate: mix the copy back", options: [], default: "" },
+    restoreMode: { kind: "enum", label: "Gate: what comes back", options: ["pixels", "color"], default: "pixels" },
     ...DRIVE_PARAMS,
   },
   create,

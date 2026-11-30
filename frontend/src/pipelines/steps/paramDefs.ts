@@ -895,6 +895,16 @@ const BASE: Readonly<Record<string, ParamOverrides>> = {
     "/format": { label: "Format", type: "choice", choices: ch(["same", "Same as the input"], ["jpg", "JPEG"], ["png", "PNG"], ["webp", "WebP"]) },
     "/recipe": { hidden: true },
   },
+  // ── selective.tsx (Selective Color) ──
+  "selective-color": {
+    "/look": { label: "Look", primary: true },
+    "/wild": { label: "Wildness", min: 0, max: 1 },
+    "/format": { label: "Format", type: "choice", choices: ch(["same", "Same as the input"], ["jpg", "JPEG"], ["png", "PNG"], ["webp", "WebP"]) },
+    "/keep": { label: "They keep", type: "choice", choices: ch(["color", "Original colour"], ["shot", "As shot"]) },
+    "/pop": { label: "Pop", min: 0, max: 1, primary: true },
+    "/useSaved": { label: "Use a picture's own selections" },
+    "/recipe": { hidden: true },
+  },
 };
 
 /** The old Local Chat id shares Local Chat's parameters. */

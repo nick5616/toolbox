@@ -481,6 +481,9 @@ A tool may have **its own design language** when its spec says so. **Paint+ and 
   - **Region maps:** `viz/edit/clipAux.ts` defines `u_depth`/`u_subject`/`u_people`.
     - Depth comes from the `depth.*` handlers: Depth Anything V2 Small fp32 in `<models>/depth/`, from the Color pack.
     - Maps are cached in `cache/grade/`.
+  - **Selective Color** (`selective-color`, a variant of `grade`; docs/specs/selective-color.md): up to 3 clicked selections per picture, each with its own colour on top of the look.
+    - **Go owns the geometry** (`modules/grade/spots*.go`, quiet job `grade-spots`): object masks are SAM 2.1 tiny (`paint.segment`) on a crop that starts small and grows until the object stops touching its edge; colour pieces are OKLab distance; the result is one RGB spot map (R, G, B = selections 0..2, ≤ 2048 px) in the picture's cache folder with `spots.json`. Paths from the UI are never trusted.
+    - **The map reaches a clip as the EditFiles image `s:<clip id>`** (`u_spots`, `spotsAt`); table rows use region `{kind: "spot", slots}` (code 9; recipes never hold it). `compileGrade` (`grade/spots.ts`) wraps a look: stash, look, restore (`restoreMode` `color` or `pixels`), treatments. Grade jobs on pictures use the saved selections unless `spotsMode` says otherwise.
 - **Demo** (`demo/`):
   - **Capture:** a CDP screencast of the production binary in a sandboxed capture workspace (`.dev/workspaces/demo-capture`), with a cursor the harness injects. It records only the page, never the desktop, and never opens native dialogs.
   - **Media:** from `demoAssets/` (git-ignored), mapped in `demo/roles.json`.

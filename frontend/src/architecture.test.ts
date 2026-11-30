@@ -5,7 +5,7 @@
  *
  * 1. A tool (`tools/<a>/`) imports no other tool, except the file-tool kit
  *    (`tools/_kit`), the tool index's types (`@/tools`) and, for a variant, its
- *    base (Edit Studio → Video Editor, Subtitles → Transcribe).
+ *    base (Edit Studio → Video Editor, Subtitles → Transcribe, Selective Color → Color Grader).
  * 2. Shared code (`blocks/`, `components/`, `editor/`, `lib/`, `state/`,
  *    `viz/`, `workspace/`, `parts/` except its index) imports no tool. The
  *    editor may use the kit's DepsGate (`@/tools/_kit`, `@/tools/_kit/accepts`).
@@ -18,7 +18,7 @@ import { describe, expect, it } from "vitest";
 const files = import.meta.glob("./**/*.{ts,tsx}", { eager: true, query: "?raw", import: "default" }) as Record<string, string>;
 
 /** A variant may build on its base tool (folder names). */
-const VARIANT_OF: Record<string, string> = { "edit-studio": "video-studio", subtitles: "transcribe" };
+const VARIANT_OF: Record<string, string> = { "edit-studio": "video-studio", subtitles: "transcribe", "selective-color": "grade" };
 
 const EDITOR_ALLOWED = new Set(["@/tools/_kit", "@/tools/_kit/accepts"]);
 

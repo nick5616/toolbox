@@ -116,6 +116,9 @@ type StillPlan struct {
 type GradePlan struct {
 	RecipeJSON string  `json:"recipeJson"` // frontend/src/grade/types.ts GradeRecipe
 	Wild       float64 `json:"wild"`       // 0..1
+	// SpotsJSON is Selective Color's selections (frontend/src/grade/spots.ts
+	// SpotSet; "" = none). Their map is the plan's image "s:<clip id>".
+	SpotsJSON string `json:"spotsJson,omitempty"`
 }
 
 // CompositionPlan asks the host to render a Photo Composer document

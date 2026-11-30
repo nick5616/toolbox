@@ -7,12 +7,14 @@
 import type { EditProject } from "@/lib/api";
 import { clipAuxOf, type ClipAux } from "@/viz/edit/clipAux";
 import type { EditFiles, EditPost } from "@/viz/edit/types";
-import { compileRecipe } from "./compile";
+import { compileGrade, parseSpots } from "./spots";
 import { parseRecipe } from "./validate";
 
 export interface GradePlanJson {
   recipeJson: string;
   wild: number;
+  /** Selective Color's selections (grade/spots.ts SpotSet JSON); their map is the EditFiles image `s:<clip id>`. */
+  spotsJson?: string;
 }
 
 export interface AppliedGrade {
@@ -41,8 +43,8 @@ export function applyGradePlan(project: EditProject, grade: GradePlanJson, files
   for (const t of tracks) {
     for (const c of t.clips) {
       if (c.kind !== "video" && c.kind !== "image") continue;
-      const aux = clipAuxOf({ depth: c.depth ?? null, matte: c.matte ? { id: c.matte.id, mode: c.matte.mode } : null }, files);
-      const posts = compileRecipe(parsed.recipe, grade.wild, { depth: !!aux.depth, subject: !!aux.subject, people: !!aux.people });
+      const aux = clipAuxOf({ id: c.id, depth: c.depth ?? null, matte: c.matte ? { id: c.matte.id, mode: c.matte.mode } : null }, files);
+      const posts = compileGrade(parsed.recipe, grade.wild, { depth: !!aux.depth, subject: !!aux.subject, people: !!aux.people }, parseSpots(grade.spotsJson), !!aux.spots);
       c.effects = JSON.stringify([...parseEffects(c.effects), ...posts]);
       return { project: { ...project, tracks }, aux, posts };
     }

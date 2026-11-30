@@ -17,6 +17,7 @@ export const TOOL_KEYWORDS: Record<string, string[]> = {
   upscaler: ["enlarge", "sharpen", "resolution", "bigger", "4x", "hd"],
   ocr: ["text", "scan", "extract", "read", "screenshot", "image to text"],
   grade: ["color grade", "colour grade", "grading", "lut", "cube", "look", "filter", "film look", "teal and orange", "vaporwave", "thermal", "infrared", "depth", "psychedelic", "bonkers"],
+  "selective-color": ["selective colour", "selective color", "colour pop", "color splash", "colour splash", "black and white", "keep one colour", "nails", "lips", "select object", "magic select", "partial colour"],
   captions: ["caption", "alt text", "describe", "description", "hashtags", "instagram", "rename by content", "keywords", "accessibility", "seo", "title"],
   transcribe: ["speech", "captions", "subtitles", "dictation", "whisper", "speech to text", "meeting"],
   subtitles: ["captions", "srt", "burn", "karaoke", "lyrics"],

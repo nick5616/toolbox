@@ -20,6 +20,7 @@ import "./open";
 import "./search";
 import "./captions";
 import "./grade";
+import "./selective";
 import "./proofsSplit";
 import "./proofsUnwatermark";
 import "./proofsPicks";

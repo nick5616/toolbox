@@ -40,7 +40,19 @@ export const KIND_CODE = {
 } as const;
 export type TableKind = keyof typeof KIND_CODE;
 
-export const REGION_CODE = { all: 0, highlights: 1, shadows: 2, midtones: 3, subject: 4, background: 5, people: 6, near: 7, far: 8 } as const;
+export const REGION_CODE = { all: 0, highlights: 1, shadows: 2, midtones: 3, subject: 4, background: 5, people: 6, near: 7, far: 8, spot: 9 } as const;
+
+/**
+ * Selective Color's selections (grade/spots.ts) as a table region: `slots` is a bit mask of the spot map's channels
+ * (1 = R, selection 0; 2 = G; 4 = B), packed in the split float. The weight is the largest selected channel (the map
+ * is soft already). Recipes never hold it: only compileGrade makes these rows.
+ */
+export interface SpotRegion {
+  kind: "spot";
+  slots: number;
+  invert?: boolean;
+}
+export type TableRegion = Region | SpotRegion;
 
 export const ANIM_CODE = { none: 0, sine: 1, saw: 2, ext: 3 } as const;
 export type TableWave = keyof typeof ANIM_CODE;
@@ -57,7 +69,7 @@ export interface TableOp {
   kind: TableKind;
   /** Already scaled by the Wildness (0..1). */
   amount: number;
-  region: Region;
+  region: TableRegion;
   anim?: TableAnim;
   params: Record<string, GradeParam>;
 }
@@ -83,6 +95,7 @@ export function packOp(op: TableOp): Float32Array {
   if ("soft" in r) row[4] = r.soft;
   else if ("feather" in r) row[4] = r.feather;
   if ("split" in r) row[5] = r.split;
+  else if (r.kind === "spot") row[5] = r.slots & 7;
   const a = op.anim;
   if (a && a.wave !== "none") {
     row[6] = ANIM_CODE[a.wave];

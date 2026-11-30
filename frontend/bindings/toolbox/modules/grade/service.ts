@@ -107,6 +107,37 @@ export function SaveLook(r: $models.Recipe): $CancellablePromise<$models.Recipe>
 }
 
 /**
+ * SaveSpots queues the job that makes and saves a picture's selections; its
+ * result is the saved SpotSet.
+ */
+export function SaveSpots(path: string, $set: $models.SpotSet): $CancellablePromise<core$0.Job> {
+    return $Call.ByID(3782897815, path, $set);
+}
+
+/**
+ * SelectMissing names the component to install for object selections ("" =
+ * installed); the colour selection always works.
+ */
+export function SelectMissing(): $CancellablePromise<string> {
+    return $Call.ByID(637793457);
+}
+
+/**
+ * SelectiveStepShape returns Selective Color's step options (bindings only).
+ */
+export function SelectiveStepShape(): $CancellablePromise<$models.SelectiveStepOptions> {
+    return $Call.ByID(3093884998);
+}
+
+/**
+ * Spots returns a picture's saved Selective Color selections (an empty set
+ * for none or a video).
+ */
+export function Spots(path: string): $CancellablePromise<$models.SpotSet> {
+    return $Call.ByID(2268973544, path);
+}
+
+/**
  * StepShape returns the pipeline step options (bindings only).
  */
 export function StepShape(): $CancellablePromise<$models.StepOptions> {
