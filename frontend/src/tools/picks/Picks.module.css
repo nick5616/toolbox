@@ -1153,3 +1153,23 @@
   gap: var(--space-1);
   color: var(--ok);
 }
+
+.nowrap {
+  white-space: nowrap;
+}
+
+/* Very small cards (a whole setup at 960 × 600): the border says new or locked, the number stays readable. */
+.roundCard[data-tiny] .roundTag {
+  display: none;
+}
+
+.roundCard[data-tiny] .roundPlace {
+  top: 2px;
+  left: 2px;
+  font-size: var(--text-xs);
+  line-height: 1.2;
+}
+
+.roundCard[data-tiny]:not([data-free]) {
+  opacity: 0.75;
+}

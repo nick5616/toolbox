@@ -51,7 +51,22 @@ import { PickState, type PicksRanking } from "@/lib/api";
 // logic.ts imports this file too: use its values only inside functions.
 import { NOT_THIS, PICKED, SUGGESTED, mark, type Doc, type Item } from "./logic";
 
-export const RANK_VERSION = 2;
+export const RANK_VERSION = 3;
+
+/**
+ * Whether this code carries a ranking on (only its own version; an older one
+ * carries on afresh from what it settled). Version 3 (2026-12-01) reads known
+ * orders differently from 2, which stalled big rounds:
+ * - Below an exact top the order isn't kept, so a known order there only says
+ *   "below the top" (2 took those places literally).
+ * - Orders that disagree (a round answered differently from an earlier round
+ *   or session) no longer cancel each other: the newest round wins, then older
+ *   rounds, then carried orders, and only the part that disagrees is dropped
+ *   (2 dropped everything known about the picture and asked again).
+ */
+function isLive(r: Pick<Rank, "version">): boolean {
+  return r.version === RANK_VERSION;
+}
 
 /** What the user said about the picture being placed against a ranked one. */
 export type Answer = "b" | "w" | "s";
@@ -104,7 +119,7 @@ export function poolOf(r: Rank | null | undefined): number {
 
 /** The ranking this version can carry on (an older one only lends what it settled to a new one). */
 export function liveRank(r: Rank | null | undefined): Rank | null {
-  return r && r.version === RANK_VERSION ? r : null;
+  return r && isLive(r) ? r : null;
 }
 
 // ---- the first guess ----
@@ -197,7 +212,7 @@ export function settled(r: Rank): number[][] {
 
 /** The orders a new ranking of the document starts from: carried from earlier sessions, plus an old ranking's answers. */
 export function carriedFor(doc: Pick<Doc, "known" | "rank" | "items">): number[][] {
-  const old = doc.rank && doc.rank.version !== RANK_VERSION && doc.rank.prior.length === doc.items.length ? settled(doc.rank) : [];
+  const old = doc.rank && !isLive(doc.rank) && doc.rank.prior.length === doc.items.length ? settled(doc.rank) : [];
   return [...(doc.known ?? []), ...old];
 }
 
@@ -304,28 +319,39 @@ function knownIndex(known: readonly (readonly number[])[]): KnownIndex {
 
 /**
  * Narrows lo..hi (positions in `target`, hi = n means "at the end of the
- * span") by the ranked pictures `item` is known to beat or lose to. A
- * contradiction (two sessions that disagree) keeps lo..hi as it was.
+ * span") by the ranked pictures `item` is known to beat or lose to: what
+ * rounds taught (newest first), then carried orders. A bound that disagrees
+ * with the ones already taken is skipped. Below an exact top (positions n and
+ * on, unordered) a better picture only says "below the top too".
  */
-function knownBounds(kxs: readonly KnownIndex[], item: number, target: readonly number[], n: number, lo0: number, hi0: number): { lo: number; hi: number; used: boolean } {
-  const mems = kxs.flatMap((kx) => (kx.at.get(item) ?? []).map(([ci, p]) => [kx.chains[ci] as readonly number[], p] as const));
+function knownBounds(carried: KnownIndex, learned: KnownIndex, item: number, target: readonly number[], n: number, lo0: number, hi0: number): { lo: number; hi: number; used: boolean } {
+  const of = (kx: KnownIndex) => (kx.at.get(item) ?? []).map(([ci, p]) => ({ ci, p, c: kx.chains[ci] as readonly number[] }));
+  const mems = [...of(learned).sort((x, y) => y.ci - x.ci), ...of(carried)];
   if (mems.length === 0 || target.length === 0) return { lo: lo0, hi: hi0, used: false };
   const pos = new Map<number, number>();
   target.forEach((x, k) => pos.set(x, k));
   let lo = lo0;
   let hi = hi0;
   let used = false;
-  for (const [c, p] of mems) {
+  for (const { c, p } of mems) {
     for (let q = 0; q < c.length; q++) {
       if (q === p) continue;
       const k = pos.get(c[q] as number);
       if (k === undefined) continue;
-      used = true;
-      if (q < p) lo = Math.max(lo, k + 1);
-      else hi = Math.min(hi, k);
+      if (q < p) {
+        const l = k >= n ? n : k + 1;
+        if (l > lo && l <= hi) {
+          lo = l;
+          used = true;
+        } else if (l <= lo) used = true;
+      } else if (k < n) {
+        if (k < hi && k >= lo) {
+          hi = k;
+          used = true;
+        } else if (k >= hi) used = true;
+      }
     }
   }
-  if (lo > hi) return { lo: lo0, hi: hi0, used: false };
   // Below a picture that is itself below the exact top: below the top too.
   return { lo: Math.min(lo, n), hi, used };
 }
@@ -506,7 +532,7 @@ function begin(start: Run, r: Rank): Run {
     const target = targetOf(run);
     const n = spanOf(run, target.length);
     const lo0 = run.stage === "merge" ? Math.min(run.floor, n) : 0;
-    const { lo, hi, used } = knownBounds([kx, run.learned], item, target, n, lo0, n);
+    const { lo, hi, used } = knownBounds(kx, run.learned, item, target, n, lo0, n);
     if (lo >= hi) {
       // Nothing to ask: the first picture of a list, the rest of a setup's
       // top below its predecessor at the end, or settled by carried orders.
@@ -737,7 +763,7 @@ export function switchSetup(run: Run, r: Rank, g: number): Run {
 /** Rebuilds the run from a ranking's answers (all of them, or the first `upTo`). */
 export function replay(r: Rank, upTo = r.answers.length): Run {
   const start: Run = {
-    stage: r.version === RANK_VERSION ? "setups" : "done",
+    stage: isLive(r) ? "setups" : "done",
     g: 0,
     at: 0,
     inGroup: r.groups.map(() => []),

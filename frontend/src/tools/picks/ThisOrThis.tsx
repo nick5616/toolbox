@@ -92,10 +92,20 @@ function coachSeen(): boolean {
   }
 }
 
-/** The first time a ranking is opened: three steps, dismissed for good. */
-export function RankCoach() {
+/** The first time a ranking is opened: three steps, dismissed for good ("Got it", or once the first answer is in: `answered`). */
+export function RankCoach({ answered = false }: { answered?: boolean }) {
   const [seen, setSeen] = useState(coachSeen);
-  if (seen) return null;
+  useEffect(() => {
+    if (answered && !seen) {
+      try {
+        window.localStorage.setItem(COACH_KEY, "1");
+      } catch {
+        /* private mode */
+      }
+      setSeen(true);
+    }
+  }, [answered, seen]);
+  if (seen || answered) return null;
   const close = () => {
     try {
       window.localStorage.setItem(COACH_KEY, "1");
@@ -298,6 +308,7 @@ function RoundCard({
   const where = merge ? "overall" : "in setup";
   const tip = free ? `${name}: drag it to where it belongs (best first)` : `${name}: ranked #${num(rank)} ${where}; it stays in its place`;
   const small = w < 110;
+  const tiny = w < 72;
   return (
     <div
       ref={ref}
@@ -307,6 +318,7 @@ function RoundCard({
       data-new={free ? "" : undefined}
       data-selected={selected ? "" : undefined}
       data-dragging={dragging ? "" : undefined}
+      data-tiny={tiny ? "" : undefined}
       role={free ? "button" : "img"}
       tabIndex={free ? 0 : -1}
       aria-label={`${place}. ${name}${free ? (isNew ? ", new" : ", new, to place") : `, locked, ranked #${rank} ${where}`}`}
@@ -462,7 +474,7 @@ export function SetupChooser() {
       },
     }));
   };
-  return <MenuButton label={label} icon="layers" size="sm" variant="ghost" items={items} tip="Choose which setup to rank" />;
+  return <MenuButton label={label} icon="layers" size="sm" variant="secondary" items={items} tip="Choose which setup to rank next" />;
 }
 
 export function ThisOrThis() {
@@ -564,7 +576,7 @@ export function ThisOrThis() {
         </Button>
       </div>
       <div className={styles.rankBar} data-testid="rank-bar">
-        <span className={styles.hint}>Pictures at a time</span>
+        <span className={`${styles.hint} ${styles.nowrap}`}>Pictures at a time</span>
         <PoolPicker />
         {grouped && !merge && prog && (
           <span
@@ -586,7 +598,7 @@ export function ThisOrThis() {
           </Button>
         )}
       </div>
-      <RankCoach />
+      <RankCoach answered={canUndo} />
       <Ladder q={q} where={where} />
       {q.round ? (
         <RoundBoard q={q} />

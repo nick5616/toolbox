@@ -61,8 +61,10 @@ type Doc struct {
 // checks it and reads Ranked/InGroup (export order, carrying it on).
 type Ranking struct {
 	// Version is RankVersion. A version 1 ranking is one list (Order,
-	// Ranked, Exact over all pictures, no Groups); the UI starts a version 2
-	// one from what it settled.
+	// Ranked, Exact over all pictures, no Groups); the UI starts a new one
+	// from what it settled. Versions 2 and 3 have the same shape (3 only
+	// reads known orders below an exact top differently); a version 2
+	// ranking with an exact top also starts afresh.
 	Version int `json:"version"`
 	// Order is every picture in the order it joins the ranking (fixed at
 	// start): Groups one after another, each the likely best first.
@@ -141,7 +143,7 @@ const (
 	MaxTarget     = 500
 	DefaultTarget = 20
 	MaxNote       = 500
-	RankVersion   = 2
+	RankVersion   = 3
 	// MaxAnswers bounds a ranking's answers (5,000 pictures need about 60,000).
 	MaxAnswers = 200000
 	// MaxPool is the most pictures a ranking round shows.

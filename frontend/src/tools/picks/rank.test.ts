@@ -18,6 +18,7 @@ import {
   defaultEach,
   estimateQuestions,
   isDone,
+  liveRank,
   pickBestOfEach,
   pickTop,
   priorOf,
@@ -319,9 +320,9 @@ describe("what earlier rankings settled", () => {
     const n = 30;
     const score = (i: number) => i;
     const known = [range(n), range(n).reverse()];
-    const { rank, run } = rankAll(startRanking(doc(many(n), setupsOf([15, 15])), 0, 0, known), score);
+    const { run } = rankAll(startRanking(doc(many(n), setupsOf([15, 15])), 0, 0, known), score);
     expect(isDone(run)).toBe(true);
-    expect(new Set(rank.ranked).size).toBe(n);
+    expect(new Set(run.ranked).size).toBe(n);
   });
 
   it("lists what a ranking settled like the Go side, and carries an old version's ranking", () => {
@@ -457,6 +458,51 @@ describe("rounds (several pictures put in order at once)", () => {
         score,
       ),
     );
+  });
+
+  it("places a big round's new pictures at once with an exact top (version 3), and still keeps the top exact", () => {
+    const n = 60;
+    const rand = rng(53);
+    const truth = Array.from({ length: n }, () => rand());
+    const score = (i: number) => truth[i] as number;
+    const r = startRanking(doc(many(n)), 0, 20, [], 24);
+    expect(r.version).toBe(3);
+    const { rank, run, rounds } = rankRounds(r, score);
+    expect(isDone(run)).toBe(true);
+    expect(rank.inGroup[0]?.slice(0, 20)).toEqual(sortedBy(range(n), score).slice(0, 20));
+    // Version 2 asked again whenever a known order met the unordered part below the top: 60 pictures took over 40 rounds.
+    expect(rounds).toBeLessThan(25);
+    expect(replay(rank).inGroup).toEqual(run.inGroup);
+  });
+
+  it("carries a version 2 ranking on afresh from what it settled", () => {
+    const n = 30;
+    const rand = rng(57);
+    const truth = Array.from({ length: n }, () => rand());
+    const score = (i: number) => truth[i] as number;
+    const half = rankRounds({ ...startRanking(doc(many(n)), 0, 5, [], 4), version: 2 }, score);
+    expect(liveRank(half.rank)).toBeNull();
+    expect(carriedFor({ ...doc(many(n)), rank: half.rank })).toEqual(settled(half.rank));
+  });
+
+  it("keeps placing a big round's pictures when a round disagrees with a carried order", () => {
+    const n = 40;
+    const rand = rng(61);
+    const truth = Array.from({ length: n }, () => rand());
+    // Earlier sessions settled the opposite order of pictures 4 to 27 (the ones a round shows as new).
+    const carried = [
+      sortedBy(
+        range(24).map((i) => i + 4),
+        (i) => -(truth[i] as number),
+      ),
+    ];
+    const r = startRanking(doc(many(n)), 0, 0, carried, 24);
+    const { run, rounds } = rankRounds(r, (i) => truth[i] as number);
+    expect(isDone(run)).toBe(true);
+    expect(new Set(run.ranked).size).toBe(n);
+    const plain = rankRounds(startRanking(doc(many(n)), 0, 0, [], 24), (i) => truth[i] as number);
+    // Version 2 dropped everything known about a picture on a disagreement and asked again: a picture a round.
+    expect(rounds).toBeLessThanOrEqual(plain.rounds + 2);
   });
 
   it("shows the next pictures with the first ones of a setup, and ranked ones stay in order", () => {
