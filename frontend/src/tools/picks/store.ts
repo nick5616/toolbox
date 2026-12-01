@@ -21,6 +21,11 @@ import {
   questionOf,
   replay,
   roundToken,
+  switchToken,
+  switchSetup,
+  canSwitchSetup,
+  defaultEach,
+  setupGroups,
   setupProgress,
   startRanking,
   type Answer,
@@ -550,7 +555,31 @@ export const usePicks = create<PicksState>((set, get) => {
       showRank(nextRank, run);
     },
     stopRank: () => set({ mode: "loupe", rankQ: null, roundOrder: null }),
-    rankSetup: () => undefined,
+    rankSetup: (g) => {
+      const first = get().doc;
+      if (!first || first.items.length === 0) return;
+      if (!liveRank(first.rank) || first.rank?.prior.length !== first.items.length) {
+        // No ranking yet: start one as the start screen's recommendation would.
+        const sizes = setupGroups(first).map((x) => x.length);
+        get().startRank(defaultEach(first.target, sizes));
+      }
+      const { doc } = get();
+      const rank = liveRank(doc?.rank);
+      if (!doc || !rank) return;
+      const run = rankRun(rank);
+      if (!canSwitchSetup(run, rank, g)) {
+        // Nothing to switch (already there, or done): just show the ranking.
+        showRank(rank, run);
+        set({ mode: "rank", noting: false, zoomFace: false, view: FIT });
+        return;
+      }
+      const next = switchSetup(run, rank, g);
+      const nextRank: Rank = { ...rank, answers: rank.answers + switchToken(g), ranked: next.ranked, inGroup: next.inGroup };
+      rankCache = { rank: nextRank, run: next };
+      edit({ ...doc, rank: nextRank });
+      showRank(nextRank, next);
+      set({ mode: "rank", noting: false, zoomFace: false, view: FIT });
+    },
     setRankPool: (n) => {
       const pool = Math.max(2, Math.min(MAX_POOL, Math.round(n)));
       set({ rankPool: pool });

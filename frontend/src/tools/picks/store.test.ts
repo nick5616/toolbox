@@ -155,14 +155,22 @@ describe("compare", () => {
     expect(st().doc?.items[2]?.state).toBe(REJECTED);
     st().handleKey("ArrowLeft");
     st().handleKey("p");
-    expect(st().doc?.items.slice(0, 3).map((i) => i.state)).toEqual([NOT_THIS, PICKED, REJECTED]);
+    expect(
+      st()
+        .doc?.items.slice(0, 3)
+        .map((i) => i.state),
+    ).toEqual([NOT_THIS, PICKED, REJECTED]);
     // The next burst comes up to compare.
     expect(st().mode).toBe("compare");
     expect(st().compareSet).toEqual([3, 4, 5]);
     // Ctrl+Z brings the first compare back as it was.
     st().handleKey("z", { ctrl: true });
     expect(st().compareSet).toEqual([0, 1, 2]);
-    expect(st().doc?.items.slice(0, 3).map((i) => i.state)).toEqual([NONE, NONE, REJECTED]);
+    expect(
+      st()
+        .doc?.items.slice(0, 3)
+        .map((i) => i.state),
+    ).toEqual([NONE, NONE, REJECTED]);
     st().handleKey("ArrowLeft");
     st().handleKey("x");
     st().handleKey("u");
@@ -355,7 +363,11 @@ describe("This or this? (rank)", () => {
     expect(rank?.answers.length).toBeGreaterThan(0);
     st().pickTopRanked(3);
     expect(pickedCount(st().doc!)).toBe(3);
-    expect(st().doc?.items.slice(0, 3).every((it) => it.state === PICKED)).toBe(true);
+    expect(
+      st()
+        .doc?.items.slice(0, 3)
+        .every((it) => it.state === PICKED),
+    ).toBe(true);
     st().stopRank();
     expect(st().handleKey("z", { ctrl: true })).toBe(true);
     expect(pickedCount(st().doc!)).toBe(0);
@@ -409,6 +421,26 @@ describe("This or this? (rank)", () => {
     st().pickBestOfEachSetup(1);
     expect(pickedCount(st().doc!)).toBe(3);
     expect(rank.inGroup.map((g) => st().doc!.items[g[0]!]!.state)).toEqual([PICKED, PICKED, PICKED]);
+  });
+
+  it("rankSetup switches to another setup (Undo takes it back) and starts a ranking when there is none", () => {
+    open(makeDoc({ setups: 3, bursts: 2, per: 2 }));
+    expect(st().doc?.rank).toBeFalsy();
+    st().rankSetup(2);
+    expect(st().mode).toBe("rank");
+    expect(st().doc?.rank?.answers).toBe("@2;");
+    expect(st().rankQ?.setup).toBe(2);
+    expect(st().rankSetups.map((p) => p.current)).toEqual([false, false, true]);
+    st().rankSetup(2); // already there: nothing changes
+    expect(st().doc?.rank?.answers).toBe("@2;");
+    st().rankSetup(9); // no such setup
+    expect(st().doc?.rank?.answers).toBe("@2;");
+    st().rankUndo();
+    expect(st().doc?.rank?.answers).toBe("");
+    expect(st().rankQ?.setup).toBe(0);
+    st().rankSetup(1);
+    expect(st().rankQ?.setup).toBe(1);
+    expect(st().rankSetups[1]?.current).toBe(true);
   });
 
   it("starts from what earlier sessions ranked, without asking it again", () => {
