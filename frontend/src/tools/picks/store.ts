@@ -21,11 +21,13 @@ import {
   questionOf,
   replay,
   roundToken,
+  setupProgress,
   startRanking,
   type Answer,
   type Question,
   type Rank,
   type Run,
+  type SetupProgress,
 } from "./rank";
 import {
   FIT,
@@ -193,6 +195,10 @@ export interface PicksState {
   pickBestOfEachSetup: (k?: number) => void;
   /** Throws the ranking away. */
   resetRank: () => void;
+  /** Rank: every setup's progress (empty without a ranking). */
+  rankSetups: SetupProgress[];
+  /** Ranks setup `g` next (an unfinished setup, before the merge; Undo takes the switch back). FOUNDATION STUB: WP-A implements. */
+  rankSetup: (g: number) => void;
   /** Handles one key of the keyboard map; true when it was used. */
   handleKey: (key: string, mods?: { ctrl?: boolean; shift?: boolean }) => boolean;
 }
@@ -219,6 +225,7 @@ const initial = {
   rankPool: 2,
   roundOrder: null as number[] | null,
   roundSel: 0,
+  rankSetups: [] as SetupProgress[],
 };
 
 /** Where a round's cards start: the ranked ones in order, the picture being placed in the middle of them, the other new ones after it. */
@@ -302,6 +309,7 @@ export const usePicks = create<PicksState>((set, get) => {
       roundOrder: q ? initialRoundOrder(q) : null,
       roundSel: 0,
       rankPool: poolOf(rank),
+      rankSetups: setupProgress(run, rank),
     });
     set({
       rankQ: q,
@@ -542,6 +550,7 @@ export const usePicks = create<PicksState>((set, get) => {
       showRank(nextRank, run);
     },
     stopRank: () => set({ mode: "loupe", rankQ: null, roundOrder: null }),
+    rankSetup: () => undefined,
     setRankPool: (n) => {
       const pool = Math.max(2, Math.min(MAX_POOL, Math.round(n)));
       set({ rankPool: pool });

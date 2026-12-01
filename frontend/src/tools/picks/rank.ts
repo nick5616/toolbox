@@ -797,6 +797,25 @@ export function questionOf(run: Run, r: Rank): Question | null {
   };
 }
 
+/** One setup's progress in the within-setups stage (the setup chooser and the Story list read it). */
+export interface SetupProgress {
+  setup: number;
+  /** Pictures of the setup placed in its ranking so far, and the setup's size. */
+  ranked: number;
+  size: number;
+  done: boolean;
+  /** The setup being ranked now. */
+  current: boolean;
+}
+
+/** Every setup's progress (FOUNDATION STUB for docs/specs/picks-rank-n.md; WP-A makes it exact). */
+export function setupProgress(run: Run, r: Rank): SetupProgress[] {
+  return r.groups.map((g, i) => {
+    const ranked = (run.inGroup[i] ?? []).length;
+    return { setup: i, ranked, size: g.length, done: ranked >= g.length, current: run.stage === "setups" && run.g === i };
+  });
+}
+
 /** True when every setup is ranked and merged. */
 export function isDone(run: Run): boolean {
   return run.stage === "done";
