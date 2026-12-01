@@ -2,6 +2,7 @@ package picks
 
 import (
 	"fmt"
+	"strconv"
 	"strings"
 
 	"toolbox/core"
@@ -144,7 +145,7 @@ const (
 	// MaxAnswers bounds a ranking's answers (5,000 pictures need about 60,000).
 	MaxAnswers = 200000
 	// MaxPool is the most pictures a ranking round shows.
-	MaxPool = 6
+	MaxPool = 24
 	// MaxKnown bounds the pictures named across a session's known orders.
 	MaxKnown = 100000
 )
@@ -265,8 +266,9 @@ func (d Doc) Validate() error {
 	return nil
 }
 
-// answersOK reports whether answers is a run of b/w/s letters and
-// "<digits>" rounds (2..MaxPool distinct digits).
+// answersOK reports whether answers is a run of b/w/s letters, rounds
+// ("<" + 2..MaxPool distinct base-36 characters, each with a value below the
+// round's length, ">") and setup switches ("@" + 1..4 digits + ";").
 func answersOK(answers string) bool {
 	for i := 0; i < len(answers); i++ {
 		switch answers[i] {
@@ -276,17 +278,32 @@ func answersOK(answers string) bool {
 			if end < 0 {
 				return false
 			}
-			digits := answers[i+1 : i+end]
-			if len(digits) < 2 || len(digits) > MaxPool {
+			cards := answers[i+1 : i+end]
+			if len(cards) < 2 || len(cards) > MaxPool {
 				return false
 			}
-			seen := map[byte]bool{}
-			for j := 0; j < len(digits); j++ {
-				d := digits[j]
-				if d < '0' || int(d-'0') >= len(digits) || seen[d] {
+			var seen [MaxPool]bool
+			for j := 0; j < len(cards); j++ {
+				v := base36(cards[j])
+				if v < 0 || v >= len(cards) || seen[v] {
 					return false
 				}
-				seen[d] = true
+				seen[v] = true
+			}
+			i += end
+		case '@':
+			end := strings.IndexByte(answers[i:], ';')
+			if end < 0 {
+				return false
+			}
+			digits := answers[i+1 : i+end]
+			if len(digits) < 1 || len(digits) > 4 {
+				return false
+			}
+			for j := 0; j < len(digits); j++ {
+				if digits[j] < '0' || digits[j] > '9' {
+					return false
+				}
 			}
 			i += end
 		default:
@@ -294,6 +311,40 @@ func answersOK(answers string) bool {
 		}
 	}
 	return true
+}
+
+// maxSwitch is the largest setup a "@<g>;" token of (valid) answers names, or -1.
+func maxSwitch(answers string) int {
+	top := -1
+	for i := 0; i < len(answers); i++ {
+		switch answers[i] {
+		case '<':
+			if end := strings.IndexByte(answers[i:], '>'); end > 0 {
+				i += end
+			}
+		case '@':
+			end := strings.IndexByte(answers[i:], ';')
+			if end < 0 {
+				return top
+			}
+			if g, err := strconv.Atoi(answers[i+1 : i+end]); err == nil && g > top {
+				top = g
+			}
+			i += end
+		}
+	}
+	return top
+}
+
+// base36 is the value of a round token character (0-9, then a-z), or -1.
+func base36(c byte) int {
+	switch {
+	case c >= '0' && c <= '9':
+		return int(c - '0')
+	case c >= 'a' && c <= 'z':
+		return int(c-'a') + 10
+	}
+	return -1
 }
 
 // checkKnown returns what is wrong with known orders of n pictures.
@@ -366,6 +417,9 @@ func (r Ranking) check(n int) string {
 			if !inOrder[i] {
 				return "The ranking's setups don't match the pictures"
 			}
+		}
+		if g := maxSwitch(r.Answers); g >= len(r.Groups) {
+			return "The ranking's answers point at a missing setup"
 		}
 	}
 	if len(r.InGroup) > len(r.Groups) {

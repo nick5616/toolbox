@@ -10,6 +10,11 @@ import {
   roundOrderOK,
   roundToken,
   tokens,
+  MAX_POOL,
+  canSwitchSetup,
+  setupProgress,
+  switchSetup,
+  switchToken,
   defaultEach,
   estimateQuestions,
   isDone,
@@ -113,7 +118,13 @@ describe("the first guess", () => {
 
   it("takes the setups in order, each the likely best first (ties in shooting order), and the pictures in no setup last", () => {
     const items = [item(0), item(1, { state: REJECTED }), item(2, { state: PICKED }), item(3), item(4, { stars: 2 }), item(5)];
-    const r = startRanking(doc(items, [{ id: 0, name: "A", items: [3, 4] }, { id: 1, name: "B", items: [0, 1, 2] }]), 5);
+    const r = startRanking(
+      doc(items, [
+        { id: 0, name: "A", items: [3, 4] },
+        { id: 1, name: "B", items: [0, 1, 2] },
+      ]),
+      5,
+    );
     expect(r.groups).toEqual([[4, 3], [2, 0, 1], [5]]);
     expect(r.order).toEqual([4, 3, 2, 0, 1, 5]);
     expect(r.inGroup).toEqual([[], [], []]);
@@ -293,7 +304,10 @@ describe("what earlier rankings settled", () => {
     const score = (i: number) => truth[i] as number;
     const fresh = rankAll(startRanking(doc(many(n), setups), 0), score);
     // An earlier session ranked every other picture.
-    const half = sortedBy(range(n).filter((i) => i % 2 === 0), score);
+    const half = sortedBy(
+      range(n).filter((i) => i % 2 === 0),
+      score,
+    );
     const seeded = rankAll(startRanking(doc(many(n), setups), 0, 0, [half]), score);
     expect(seeded.rank.ranked).toEqual(fresh.rank.ranked);
     expect(seeded.asked).toBeLessThan(fresh.asked * 0.75);
@@ -312,12 +326,25 @@ describe("what earlier rankings settled", () => {
 
   it("lists what a ranking settled like the Go side, and carries an old version's ranking", () => {
     const r: Rank = { version: 2, order: [], prior: [], answers: "", exact: 2, started: 0, groups: [], known: [], ranked: [4, 0, 5], inGroup: [[0, 1, 2, 3], [4, 5], [6]] };
-    expect(settled(r)).toEqual([[4, 0, 5], [0, 1], [1, 2], [1, 3], [4, 5]]);
+    expect(settled(r)).toEqual([
+      [4, 0, 5],
+      [0, 1],
+      [1, 2],
+      [1, 3],
+      [4, 5],
+    ]);
     const v1: Rank = { ...r, version: 1, ranked: [3, 1, 0], inGroup: [] };
-    expect(settled(v1)).toEqual([[3, 1], [1, 0]]);
+    expect(settled(v1)).toEqual([
+      [3, 1],
+      [1, 0],
+    ]);
     expect(settled({ ...v1, exact: 0 })).toEqual([[3, 1, 0]]);
     const d = { ...doc(many(4)), known: [[2, 3]], rank: { ...v1, prior: [0, 0, 0, 0] } };
-    expect(carriedFor(d)).toEqual([[2, 3], [3, 1], [1, 0]]);
+    expect(carriedFor(d)).toEqual([
+      [2, 3],
+      [3, 1],
+      [1, 0],
+    ]);
     expect(carriedFor({ ...d, rank: startRanking(d, 0) })).toEqual([[2, 3]]);
   });
 });
@@ -327,7 +354,12 @@ describe("estimates", () => {
     expect(defaultEach(20, [1284])).toBe(100);
     expect(defaultEach(50, [1284])).toBe(150);
     expect(defaultEach(20, [40])).toBe(40);
-    expect(defaultEach(20, Array.from({ length: 25 }, () => 51))).toBe(5);
+    expect(
+      defaultEach(
+        20,
+        Array.from({ length: 25 }, () => 51),
+      ),
+    ).toBe(5);
     expect(defaultEach(50, [10, 10, 10])).toBe(10);
     expect(estimateQuestions([1284])).toBeGreaterThan(10000);
     expect(estimateQuestions([1284], 100)).toBeLessThan(4000);
@@ -348,8 +380,17 @@ describe("pick the top", () => {
   });
 
   it("picks the best of each setup", () => {
-    const d = doc(many(5, (i) => ({ state: i === 4 ? PICKED : NONE })), setupsOf([3, 2]));
-    d.rank = { ...startRanking(d, 0), inGroup: [[2, 0], [3, 4]] };
+    const d = doc(
+      many(5, (i) => ({ state: i === 4 ? PICKED : NONE })),
+      setupsOf([3, 2]),
+    );
+    d.rank = {
+      ...startRanking(d, 0),
+      inGroup: [
+        [2, 0],
+        [3, 4],
+      ],
+    };
     const { doc: next } = pickBestOfEach(d, 1);
     expect(next.items.map((it) => it.state)).toEqual([NONE, NONE, PICKED, PICKED, NOT_THIS]);
   });
@@ -410,7 +451,12 @@ describe("rounds (several pictures put in order at once)", () => {
     const setups = setupsOf([60, 60]);
     const { rank } = rankRounds(startRanking(doc(many(n), setups), 0, 5, [], 4), score);
     setups.forEach((s, g) => expect(rank.inGroup[g]?.slice(0, 5)).toEqual(sortedBy(s.items, score).slice(0, 5)));
-    expect(rank.ranked).toEqual(sortedBy(setups.flatMap((s) => sortedBy(s.items, score).slice(0, 5)), score));
+    expect(rank.ranked).toEqual(
+      sortedBy(
+        setups.flatMap((s) => sortedBy(s.items, score).slice(0, 5)),
+        score,
+      ),
+    );
   });
 
   it("shows the next pictures with the first ones of a setup, and ranked ones stay in order", () => {
@@ -446,5 +492,169 @@ describe("rounds (several pictures put in order at once)", () => {
     expect(dropLastAnswer("bw<201>")).toBe("bw");
     expect(dropLastAnswer("<201>s")).toBe("<201>");
     expect(tokens("b<102>w")).toEqual(["b", [1, 0, 2], "w"]);
+  });
+
+  it("allows rounds of up to 24 pictures, in base-36 tokens", () => {
+    expect(MAX_POOL).toBe(24);
+    expect(poolOf({ ...startRanking(doc(many(3)), 0), pool: 99 })).toBe(24);
+    const order = Array.from({ length: 24 }, (_, i) => 23 - i);
+    const t = roundToken(order);
+    expect(t).toBe("<nmlkjihgfedcba9876543210>");
+    expect(tokens(`b${t}w`)).toEqual(["b", order, "w"]);
+    expect(dropLastAnswer(`b${t}`)).toBe("b");
+    expect(roundToken([1, 0, 2])).toBe("<102>");
+  });
+
+  it("ranks a setup of 10 with nothing ranked in exactly one round, whose order is the setup's order", () => {
+    const r = startRanking(doc(many(10)), 0, 0, [], 24);
+    const run = replay(r);
+    const q = questionOf(run, r)!;
+    expect(q.round?.cards).toHaveLength(10);
+    const score = (i: number) => (i * 7) % 10;
+    const order = q.round!.cards.map((_, i) => i).sort((a, b) => score(q.round!.cards[b]!.item) - score(q.round!.cards[a]!.item));
+    const next = answerRound(run, r, order);
+    expect(isDone(next)).toBe(true);
+    expect(next.ranked).toEqual(sortedBy(range(10), score));
+    expect(next.inGroup[0]).toEqual(sortedBy(range(10), score));
+    expect(replay({ ...r, answers: roundToken(order) }).ranked).toEqual(next.ranked);
+  });
+
+  it("finds the true order in a big pool with ever fewer rounds, and never promises fewer than a round per chunk", () => {
+    const sizes = [60, 30];
+    const n = 90;
+    const rand = rng(77);
+    const truth = Array.from({ length: n }, () => rand());
+    const score = (i: number) => truth[i] as number;
+    const counts: number[] = [];
+    for (const pool of [2, 6, 8, 12, 24]) {
+      const r = startRanking(doc(many(n), setupsOf(sizes)), 0, 0, [], pool);
+      expect(questionsLeft(replay(r), r)).toBeGreaterThanOrEqual(Math.ceil(n / pool));
+      const { rank, run, rounds, maxCards } = rankRounds(r, score);
+      expect(isDone(run)).toBe(true);
+      expect(rank.ranked).toEqual(sortedBy(range(n), score));
+      expect(maxCards).toBeLessThanOrEqual(pool);
+      expect(replay(rank).ranked).toEqual(rank.ranked);
+      counts.push(rounds);
+    }
+    expect(counts[4]!).toBeLessThan(counts[1]!);
+    expect(estimateQuestions([10], 0, 24)).toBe(1);
+    expect(estimateQuestions([60, 30], 0, 24)).toBeGreaterThanOrEqual(Math.ceil(90 / 24));
+  });
+
+  it("replays to the same run when the pool changes between rounds (random answers at random pools)", () => {
+    for (let seed = 1; seed <= 12; seed++) {
+      const rand = rng(seed);
+      const n = 20 + Math.floor(rand() * 30);
+      const sizes = [Math.ceil(n / 2), Math.floor(n / 2)];
+      const truth = Array.from({ length: n }, () => rand());
+      let r = startRanking(doc(many(n), setupsOf(sizes)), 0, seed % 3 === 0 ? 4 : 0, [], 2);
+      let run = replay(r);
+      for (let step = 0; step < 400 && run.search; step++) {
+        // A new pool for every question.
+        r = { ...r, pool: 2 + Math.floor(rand() * 23) };
+        const q = questionOf(run, r)!;
+        let token: string;
+        if (q.round) {
+          // The truth half of the time, else a shuffle that keeps the anchors in their ranked order.
+          const idx = q.round.cards.map((_, i) => i);
+          const free = q.round.free;
+          let order: number[];
+          if (rand() < 0.5) order = idx.sort((a, b) => truth[q.round!.cards[b]!.item]! - truth[q.round!.cards[a]!.item]!);
+          else {
+            const anchors = idx.filter((i) => i > free);
+            const movers = idx.filter((i) => i <= free).sort(() => rand() - 0.5);
+            order = anchors.slice();
+            for (const m of movers) order.splice(Math.floor(rand() * (order.length + 1)), 0, m);
+          }
+          if (!roundOrderOK(roundOf(run, r, order.length)!, order)) continue;
+          run = answerRound(run, r, order);
+          token = roundToken(order);
+        } else {
+          const t = rand() < 0.4 ? "s" : rand() < 0.5 ? "b" : "w";
+          run = answer(run, r, t as Answer);
+          token = t;
+        }
+        if (rand() < 0.1) {
+          const g = Math.floor(rand() * r.groups.length);
+          if (canSwitchSetup(run, r, g)) {
+            run = switchSetup(run, r, g);
+            token += switchToken(g);
+          }
+        }
+        r = { ...r, answers: r.answers + token };
+      }
+      const again = replay({ ...r, pool: 2 + Math.floor(rand() * 23) });
+      expect(again.ranked).toEqual(run.ranked);
+      expect(again.inGroup).toEqual(run.inGroup);
+      expect(again.g).toBe(run.g);
+      expect(again.stage).toBe(run.stage);
+      expect(again.search).toEqual(run.search);
+      expect(again.answered).toBe(run.answered);
+    }
+  });
+});
+
+describe("choosing the setup to rank (switch tokens)", () => {
+  const setups = setupsOf([4, 4, 4]);
+  const fresh = (pool = 2) => startRanking(doc(many(12), setups), 0, 0, [], pool);
+
+  it("parses and drops switch tokens, and agrees with Undo", () => {
+    expect(switchToken(12)).toBe("@12;");
+    expect(tokens("b@2;w<10>")).toEqual(["b", { setup: 2 }, "w", [1, 0]]);
+    expect(dropLastAnswer("bw@12;")).toBe("bw");
+    expect(dropLastAnswer("@0;")).toBe("");
+    expect(dropLastAnswer("b@1;s<10>")).toBe("b@1;s");
+  });
+
+  it("moves to the setup, keeps what the current one placed, and comes back to it later", () => {
+    let r = fresh();
+    let run = replay(r);
+    for (const a of ["b", "w"] as Answer[]) {
+      run = answer(run, r, a);
+      r = { ...r, answers: r.answers + a };
+    }
+    expect(run.g).toBe(0);
+    const placed0 = run.inGroup[0]!.slice();
+    expect(placed0.length).toBeGreaterThanOrEqual(2);
+    expect(canSwitchSetup(run, r, 0)).toBe(false);
+    expect(canSwitchSetup(run, r, 5)).toBe(false);
+    r = { ...r, answers: r.answers + switchToken(2) };
+    const sw = replay(r);
+    expect(sw.g).toBe(2);
+    expect(sw.at).toBe(1); // the first picture of an empty setup goes in free
+    expect(sw.inGroup[0]).toEqual(placed0);
+    expect(sw.search?.item).toBe(9);
+    const prog = setupProgress(sw, r);
+    expect(prog.map((p) => p.current)).toEqual([false, false, true]);
+    expect(prog[0]).toMatchObject({ ranked: placed0.length, size: 4, done: false });
+    // Finishing setup 2 goes on to the next unfinished setup after it, wrapping round to 0.
+    let x = sw;
+    let rr = r;
+    while (x.g === 2 && x.search) {
+      x = answer(x, rr, "w");
+      rr = { ...rr, answers: rr.answers + "w" };
+    }
+    expect(x.stage).toBe("setups");
+    expect(x.g).toBe(0);
+    expect(x.at).toBe(placed0.length);
+    expect(setupProgress(x, rr)[2]).toMatchObject({ ranked: 4, done: true, current: false });
+    // Switching to a finished setup does nothing.
+    expect(canSwitchSetup(x, rr, 2)).toBe(false);
+    expect(replay({ ...rr, answers: rr.answers + switchToken(2) }).g).toBe(0);
+    // Undo drops the switch like any answer.
+    expect(replay({ ...r, answers: dropLastAnswer(r.answers) }).g).toBe(0);
+  });
+
+  it("starts the merge only when every setup is done, whatever order they were ranked in", () => {
+    let r = fresh();
+    r = { ...r, answers: switchToken(1) };
+    let run = replay(r);
+    for (let guard = 0; guard < 200 && run.stage === "setups"; guard++) {
+      run = answer(run, r, "w");
+      r = { ...r, answers: r.answers + "w" };
+    }
+    expect(run.stage).toBe("merge");
+    expect(setupProgress(run, r).every((p) => p.done)).toBe(true);
+    expect(canSwitchSetup(run, r, 0)).toBe(false);
   });
 });

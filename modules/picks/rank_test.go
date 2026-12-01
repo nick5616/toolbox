@@ -48,7 +48,9 @@ func TestRankingValidates(t *testing.T) {
 		"round repeats":        func(d *Doc) { d.Rank.Answers = "<110>" },
 		"round digit range":    func(d *Doc) { d.Rank.Answers = "<03>" },
 		"round of one":         func(d *Doc) { d.Rank.Answers = "<0>" },
-		"pool range":           func(d *Doc) { d.Rank.Pool = 9 },
+		"pool range":           func(d *Doc) { d.Rank.Pool = MaxPool + 1 },
+		"pool of one":          func(d *Doc) { d.Rank.Pool = 1 },
+		"switch to missing":    func(d *Doc) { d.Rank.Answers = "b@2;" },
 		"too many answers":     func(d *Doc) { d.Rank.Answers = strings.Repeat("b", MaxAnswers+1) },
 		"exact range":          func(d *Doc) { d.Rank.Exact = 5 },
 		"groups miss one":      func(d *Doc) { d.Rank.Groups = [][]int{{3, 0}, {1}}; d.Rank.InGroup = [][]int{{0, 3}, {1}} },
@@ -65,6 +67,30 @@ func TestRankingValidates(t *testing.T) {
 		mut(&d)
 		if err := d.Validate(); err == nil {
 			t.Errorf("%s: no error", name)
+		}
+	}
+}
+
+func TestAnswersOK(t *testing.T) {
+	big := "0123456789abcdefghijklmn" // 24 cards
+	if len(big) != MaxPool {
+		t.Fatalf("MaxPool is %d", MaxPool)
+	}
+	good := []string{
+		"", "bws", "<10>", "<201>s", "b<3021>w", "<" + big + ">", "<a9876543210b>", "<d0123456789abc>", "@0;", "@12;b", "@1234;", "b@3;<10>w@0;",
+	}
+	for _, a := range good {
+		if !answersOK(a) {
+			t.Errorf("%q: rejected", a)
+		}
+	}
+	bad := []string{
+		"x", "<", "<0>", "<03>", "<110>", "<a0>", "<0123456789abcdefghijklmno>", "<A0>", "<0 1>", "<0123456789abcdefghijklmnop>",
+		"@;", "@12345;", "@1", "@a;", "@-1;", "@1 ;", "<10", "b<1>0>",
+	}
+	for _, a := range bad {
+		if answersOK(a) {
+			t.Errorf("%q: accepted", a)
 		}
 	}
 }
