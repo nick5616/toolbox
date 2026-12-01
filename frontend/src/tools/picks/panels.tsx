@@ -1,12 +1,12 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Banner, Button, Field, SegmentedControl, Stepper, Switch, TextArea, TextField } from "@/components";
+import { Banner, Button, Field, Icon, IconButton, SegmentedControl, Stepper, Switch, TextArea, TextField } from "@/components";
 import { PicksService, type PicksExportOptions } from "@/lib/api";
 import { useElementSize } from "@/lib/useElementSize";
 import { isActive, useJob } from "@/state/jobs";
 import { ResultRow } from "../_kit/ResultRow";
 import { copyList, exportPicks, regroup, saveListAs } from "./actions";
 import { MAX_NOTE, PICKED, SUGGESTED, baseName, counter, pickedCount, setupLabel, setupRows } from "./logic";
-import { groupName, isDone, liveRank, mergeTotal, questionsLeft } from "./rank";
+import { groupName, isDone, liveRank, mergeTotal, questionsLeft, setupProgress } from "./rank";
 import { RankChooser } from "./ThisOrThis";
 import { rankRun, usePicks } from "./store";
 import { Thumb } from "./Thumb";
@@ -32,7 +32,15 @@ export function SetsPanel() {
         const here = doc.items[cursor]?.setup === r.id || (r.id === -1 && !grouped);
         const shown = [...r.items.filter((i) => doc.items[i]?.state === PICKED), ...r.items.filter((i) => doc.items[i]?.state !== PICKED)].slice(0, SET_THUMBS);
         return (
-          <button key={r.id} type="button" className={styles.setupRow} data-current={here ? "" : undefined} aria-label={setupLabel(r)} data-tip="Open the first undecided picture of this setup" onClick={() => usePicks.getState().goSetup(r.id)}>
+          <button
+            key={r.id}
+            type="button"
+            className={styles.setupRow}
+            data-current={here ? "" : undefined}
+            aria-label={setupLabel(r)}
+            data-tip="Open the first undecided picture of this setup"
+            onClick={() => usePicks.getState().goSetup(r.id)}
+          >
             <span className={styles.setupName}>{setupLabel(r)}</span>
             <span className={styles.thumbs}>
               {shown.map((i) => {
@@ -65,7 +73,14 @@ export function PicksListPanel() {
   if (!doc) return null;
   const c = counter(doc);
   const row = (it: (typeof picks)[number]["it"], i: number) => (
-    <button key={i} type="button" className={styles.row} data-current={i === cursor ? "" : undefined} aria-label={it.camera || baseName(it.path)} onClick={() => usePicks.setState({ cursor: i, mode: "loupe", noting: false })}>
+    <button
+      key={i}
+      type="button"
+      className={styles.row}
+      data-current={i === cursor ? "" : undefined}
+      aria-label={it.camera || baseName(it.path)}
+      onClick={() => usePicks.setState({ cursor: i, mode: "loupe", noting: false })}
+    >
       <span className={styles.rowName}>
         {it.camera || baseName(it.path)}
         {it.note && <span className={styles.rowNote}> — {it.note}</span>}
@@ -140,6 +155,7 @@ export function RankingPanel() {
   const grouped = rank.groups.length > 1;
   const across = rank.ranked.length;
   const inSetups = rank.inGroup.reduce((t, g) => t + g.length, 0);
+  const progressOf = setupProgress(run, rank);
   const shown = view ?? (across > 0 || !grouped ? "overall" : "setups");
   const groupOf = new Map<number, number>();
   rank.groups.forEach((g, gi) => g.forEach((i) => groupOf.set(i, gi)));
@@ -162,7 +178,22 @@ export function RankingPanel() {
       const g = rank.groups[e.g] ?? [];
       rows.push(
         <div key={`h${e.g}`} className={styles.rankHeader} style={{ top: r * RANK_ROW, height: RANK_ROW }} data-testid="ranking-setup">
-          {groupName(doc, rank, e.g)} · {n((rank.inGroup[e.g] ?? []).length)} of {n(g.length)} ranked
+          <span>
+            {groupName(doc, rank, e.g)} · {n((rank.inGroup[e.g] ?? []).length)} of {n(g.length)} ranked
+          </span>
+          <span className={styles.rankHeaderBar} aria-hidden>
+            <span style={{ width: `${g.length > 0 ? ((rank.inGroup[e.g] ?? []).length / g.length) * 100 : 0}%` }} />
+          </span>
+          {progressOf[e.g]?.done ? (
+            <span data-testid="ranking-setup-done" data-tip="This setup is ranked" aria-label="Ranked">
+              <Icon name="check" size={14} />
+            </span>
+          ) : (
+            !done &&
+            run.stage !== "merge" && (
+              <IconButton icon="list-ordered" size="sm" label={`Rank ${groupName(doc, rank, e.g)}`} data-tip="Rank this setup now" onClick={() => usePicks.getState().rankSetup(e.g)} />
+            )
+          )}
         </div>,
       );
       continue;
@@ -333,7 +364,14 @@ export function ExportPanel() {
           <Button size="sm" variant="secondary" icon="copy" aria-disabled={n === 0 || undefined} data-tip="Copy the file names and notes to the clipboard" onClick={() => n > 0 && void copyList()}>
             Copy list
           </Button>
-          <Button size="sm" variant="secondary" icon="download" aria-disabled={n === 0 || undefined} data-tip="Save the list as a text file wherever you like" onClick={() => n > 0 && void saveListAs()}>
+          <Button
+            size="sm"
+            variant="secondary"
+            icon="download"
+            aria-disabled={n === 0 || undefined}
+            data-tip="Save the list as a text file wherever you like"
+            onClick={() => n > 0 && void saveListAs()}
+          >
             Save list as…
           </Button>
         </div>
@@ -366,11 +404,24 @@ export function ExportPanel() {
         <div className={styles.section} data-testid="export-results">
           <div className={styles.sectionTitle}>Saved to Picks</div>
           {job.outputs.map((o) => (
-            <ResultRow key={o.id} path={o.path} outputId={o.id} name={o.name} sizeBytes={o.sizeBytes} at={o.createdAt} moduleId="picks" icon={o.path.endsWith(".pdf") ? "file-text" : o.path.endsWith(".csv") ? "table" : "file-text"} />
+            <ResultRow
+              key={o.id}
+              path={o.path}
+              outputId={o.id}
+              name={o.name}
+              sizeBytes={o.sizeBytes}
+              at={o.createdAt}
+              moduleId="picks"
+              icon={o.path.endsWith(".pdf") ? "file-text" : o.path.endsWith(".csv") ? "table" : "file-text"}
+            />
           ))}
         </div>
       )}
-      {job && !active && job.error && <Banner tone="danger" title="Couldn't export">{job.error}</Banner>}
+      {job && !active && job.error && (
+        <Banner tone="danger" title="Couldn't export">
+          {job.error}
+        </Banner>
+      )}
     </div>
   );
 }
