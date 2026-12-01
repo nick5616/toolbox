@@ -274,9 +274,7 @@ function TrimmerEditor({ value, onChange }: StepEditorProps<TrimmerStepOptions>)
         <SegmentedControl
           aria-label="Mode"
           value={value.mode}
-          onChange={(mode) =>
-            onChange(mode === TrimMode.ModeFast ? { ...value, mode, aspect: TrimAspect.AspectKeep, maxSizeMB: 0, maxHeight: 0 } : { ...value, mode })
-          }
+          onChange={(mode) => onChange(mode === TrimMode.ModeFast ? { ...value, mode, aspect: TrimAspect.AspectKeep, maxSizeMB: 0, maxHeight: 0 } : { ...value, mode })}
           options={[
             { value: TrimMode.ModePrecise, label: "Precise" },
             { value: TrimMode.ModeFast, label: "Fast (no re-encode)" },
@@ -432,6 +430,10 @@ function StemsEditor({ value, onChange }: StepEditorProps<StemsOptions>) {
             { value: StemsPreset.PresetFourBest, label: "4 stems · best" },
             { value: StemsPreset.PresetVocalsFast, label: "Vocals + instrumental · fast" },
             { value: StemsPreset.PresetVocalsBest, label: "Vocals + instrumental · best" },
+            { value: StemsPreset.PresetSix, label: "6 stems (+ guitar, piano)" },
+            { value: StemsPreset.PresetKaraoke, label: "Lead vocal (karaoke)" },
+            { value: StemsPreset.PresetDeReverb, label: "Remove echo + reverb" },
+            { value: StemsPreset.PresetDenoise, label: "Remove noise" },
           ]}
         />
       </Row>
@@ -458,8 +460,8 @@ type NoOptions = Record<string, never>;
 function BpmKeyEditor(_props: StepEditorProps<NoOptions>) {
   return (
     <p className={styles.note}>
-      Finds the tempo and key of each file. It makes no files; it adds the variables <code>{"{bpm}"}</code>, <code>{"{bpm_exact}"}</code>,{" "}
-      <code>{"{key}"}</code>, <code>{"{key_short}"}</code> and <code>{"{camelot}"}</code> for later steps, for example to rename files.
+      Finds the tempo and key of each file. It makes no files; it adds the variables <code>{"{bpm}"}</code>, <code>{"{bpm_exact}"}</code>, <code>{"{key}"}</code>, <code>{"{key_short}"}</code> and{" "}
+      <code>{"{camelot}"}</code> for later steps, for example to rename files.
     </p>
   );
 }
@@ -554,12 +556,7 @@ function TranscribeEditor({ value, onChange }: StepEditorProps<TranscribeOptions
       </Row>
       <Row label="Files to make">
         {FORMATS.map((f) => (
-          <Switch
-            key={f}
-            checked={(value.formats ?? []).includes(f)}
-            onChange={() => set({ formats: toggleFormat(value.formats, f) })}
-            label={f.toUpperCase()}
-          />
+          <Switch key={f} checked={(value.formats ?? []).includes(f)} onChange={() => set({ formats: toggleFormat(value.formats, f) })} label={f.toUpperCase()} />
         ))}
       </Row>
       <Switch checked={value.vad} onChange={(vad) => set({ vad })} label="Skip silence" />
@@ -609,8 +606,7 @@ function OcrEditor({ value, onChange }: StepEditorProps<OcrOptions>) {
 }
 
 // registerSteps takes StepUI<never> (the registry stores them untyped), so each typed pair is widened here.
-const ui = <T,>(type: string, parse: (json: string) => T, Editor: StepUI<T>["Editor"]): StepUI<never> =>
-  ({ type, parse, Editor, params: PARAMS[type] }) as unknown as StepUI<never>;
+const ui = <T,>(type: string, parse: (json: string) => T, Editor: StepUI<T>["Editor"]): StepUI<never> => ({ type, parse, Editor, params: PARAMS[type] }) as unknown as StepUI<never>;
 
 registerSteps([
   ui<DownloaderOptions>("downloader", parseDownloader, DownloaderEditor),

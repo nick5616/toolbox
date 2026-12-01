@@ -53,15 +53,7 @@ import {
 } from "@/lib/api";
 import { FALLBACK_LANGUAGES } from "@/tools/ocr/options";
 import { MAX_SIMILARITY, MIN_SIMILARITY } from "@/tools/organize/options";
-import {
-  CODEC_CHOICES,
-  COMPRESS_LIMITS,
-  IMAGE_FORMAT_CHOICES,
-  MAX_HEIGHTS,
-  STATIC_TARGETS,
-  TOO_SMALL_CHOICES,
-  maxHeightLabel,
-} from "@/tools/compress/options";
+import { CODEC_CHOICES, COMPRESS_LIMITS, IMAGE_FORMAT_CHOICES, MAX_HEIGHTS, STATIC_TARGETS, TOO_SMALL_CHOICES, maxHeightLabel } from "@/tools/compress/options";
 import { SILENCE_LIMITS } from "@/tools/silence/options";
 import { SIDE_LIMITS } from "@/tools/imagebatch/options";
 import { MAX_SPEED, MIN_SPEED } from "@/tools/tts/options";
@@ -179,13 +171,7 @@ const BASE: Readonly<Record<string, ParamOverrides>> = {
     "/aspect": {
       label: "Frame",
       type: "choice",
-      choices: ch(
-        [TrimAspect.AspectKeep, "Keep"],
-        [TrimAspect.AspectPortrait, "9:16"],
-        [TrimAspect.AspectSquare, "1:1"],
-        [TrimAspect.AspectFourFive, "4:5"],
-        [TrimAspect.AspectWide, "16:9"],
-      ),
+      choices: ch([TrimAspect.AspectKeep, "Keep"], [TrimAspect.AspectPortrait, "9:16"], [TrimAspect.AspectSquare, "1:1"], [TrimAspect.AspectFourFive, "4:5"], [TrimAspect.AspectWide, "16:9"]),
       primary: true,
     },
     "/cropX": { label: "Crop across", min: 0, max: 1, tip: "Where the crop sits across the frame: 0 left, 1 right" },
@@ -204,12 +190,7 @@ const BASE: Readonly<Record<string, ParamOverrides>> = {
     "/denoise": {
       label: "Noise reduction",
       type: "choice",
-      choices: ch(
-        [CleanupDenoise.DenoiseOff, "Off"],
-        [CleanupDenoise.DenoiseLight, "Light"],
-        [CleanupDenoise.DenoiseStrong, "Strong"],
-        [CleanupDenoise.DenoiseVoice, "Voice isolation (AI)"],
-      ),
+      choices: ch([CleanupDenoise.DenoiseOff, "Off"], [CleanupDenoise.DenoiseLight, "Light"], [CleanupDenoise.DenoiseStrong, "Strong"], [CleanupDenoise.DenoiseVoice, "Voice isolation (AI)"]),
       primary: true,
     },
     "/loudness": {
@@ -263,6 +244,10 @@ const BASE: Readonly<Record<string, ParamOverrides>> = {
         [StemsPreset.PresetFourBest, "4 stems · best"],
         [StemsPreset.PresetVocalsFast, "Vocals + instrumental · fast"],
         [StemsPreset.PresetVocalsBest, "Vocals + instrumental · best"],
+        [StemsPreset.PresetSix, "6 stems (+ guitar, piano)"],
+        [StemsPreset.PresetKaraoke, "Lead vocal (karaoke)"],
+        [StemsPreset.PresetDeReverb, "Remove echo + reverb"],
+        [StemsPreset.PresetDenoise, "Remove noise"],
       ),
       primary: true,
     },
@@ -330,12 +315,7 @@ const BASE: Readonly<Record<string, ParamOverrides>> = {
     "/style": {
       label: "Style",
       type: "choice",
-      choices: ch(
-        [SubtitleStyle.StyleClassic, "Classic"],
-        [SubtitleStyle.StyleBoxed, "Boxed"],
-        [SubtitleStyle.StyleYellow, "Yellow"],
-        [SubtitleStyle.StyleMinimal, "Minimal"],
-      ),
+      choices: ch([SubtitleStyle.StyleClassic, "Classic"], [SubtitleStyle.StyleBoxed, "Boxed"], [SubtitleStyle.StyleYellow, "Yellow"], [SubtitleStyle.StyleMinimal, "Minimal"]),
       primary: true,
     },
     "/size": { label: "Text size", type: "choice", choices: ch(["s", "Small"], ["m", "Medium"], ["l", "Large"]) },
@@ -670,12 +650,7 @@ const BASE: Readonly<Record<string, ParamOverrides>> = {
     "/mode": {
       label: "Find pictures",
       type: "choice",
-      choices: ch(
-        [SheetSplitMode.ModeAuto, "Auto"],
-        [SheetSplitMode.ModePDFPictures, "PDF pictures"],
-        [SheetSplitMode.ModeFind, "Find on page"],
-        [SheetSplitMode.ModeGrid, "Grid"],
-      ),
+      choices: ch([SheetSplitMode.ModeAuto, "Auto"], [SheetSplitMode.ModePDFPictures, "PDF pictures"], [SheetSplitMode.ModeFind, "Find on page"], [SheetSplitMode.ModeGrid, "Grid"]),
       primary: true,
     },
     "/name": { label: "Names", type: "choice", choices: ch([SheetNameMode.NameCaptions, "From captions"], [SheetNameMode.NamePattern, "Pattern"]), primary: true },
@@ -736,7 +711,16 @@ const BASE: Readonly<Record<string, ParamOverrides>> = {
     "/size": {
       label: "Size",
       type: "choice",
-      choices: ch(["pocket", "Pocket 320×240"], ["classic", "Classic 640×480"], ["wide", "Wide 640×360"], ["square", "Square 480×480"], ["tall", "Tall 360×640"], ["hd", "HD 1280×720"], ["fhd", "Full HD 1920×1080"], ["source", "Like the first picture"]),
+      choices: ch(
+        ["pocket", "Pocket 320×240"],
+        ["classic", "Classic 640×480"],
+        ["wide", "Wide 640×360"],
+        ["square", "Square 480×480"],
+        ["tall", "Tall 360×640"],
+        ["hd", "HD 1280×720"],
+        ["fhd", "Full HD 1920×1080"],
+        ["source", "Like the first picture"],
+      ),
       primary: true,
     },
     "/fit": { label: "Fit pictures", type: "choice", choices: ch(["cover", "Fill the frame"], ["contain", "Show it all"]) },
@@ -744,7 +728,12 @@ const BASE: Readonly<Record<string, ParamOverrides>> = {
     "/hold": { label: "Ticks per picture", min: 1, max: 60, tip: "How long each picture stays, in steps of the speed" },
     "/format": { label: "Make", type: "choice", choices: ch(["mp4", "MP4 video"], ["gif", "Looping GIF"]), primary: true },
     "/scale": { label: "Scale (0 = automatic)", min: 0, max: 8 },
-    "/pad": { label: "Pad to", type: "choice", choices: ch(["", "Don't pad"], ["16:9", "16:9"], ["9:16", "9:16"], ["1:1", "1:1"]), tip: "MP4 only: pad the picture to this shape with the paper colour" },
+    "/pad": {
+      label: "Pad to",
+      type: "choice",
+      choices: ch(["", "Don't pad"], ["16:9", "16:9"], ["9:16", "9:16"], ["1:1", "1:1"]),
+      tip: "MP4 only: pad the picture to this shape with the paper colour",
+    },
     "/loops": { label: "Loops", min: 1, max: 20, tip: "MP4 only: repeat the animation" },
     "/pingPong": { label: "Ping-pong", tip: "Play forward, then backward" },
     "/sort": { label: "Order pictures by", type: "choice", choices: ch(["name", "Name"], ["taken", "Date taken"], ["input", "The order they arrive"]) },
@@ -861,7 +850,12 @@ const BASE: Readonly<Record<string, ParamOverrides>> = {
   },
   // ── captions.tsx (Phase 20) ──
   captions: {
-    "/preset": { label: "Write", type: "choice", choices: ch(["posting", "For posting"], ["accessible", "Accessible"], ["catalogue", "Catalogue"], ["rename", "Rename"], ["everything", "Everything"]), primary: true },
+    "/preset": {
+      label: "Write",
+      type: "choice",
+      choices: ch(["posting", "For posting"], ["accessible", "Accessible"], ["catalogue", "Catalogue"], ["rename", "Rename"], ["everything", "Everything"]),
+      primary: true,
+    },
     "/context": { label: "Context", primary: true },
     "/tone": { label: "Tone", type: "choice", choices: ch(["plain", "Plain"], ["warm", "Warm"], ["playful", "Playful"], ["professional", "Professional"], ["poetic", "Poetic"]) },
     "/length": { label: "Length", type: "choice", choices: ch(["short", "Short"], ["medium", "Medium"], ["long", "Long"]) },

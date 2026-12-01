@@ -8,6 +8,10 @@ const (
 	PresetVocalsBest Preset = "vocals-best"
 	PresetFourFast   Preset = "four-fast"
 	PresetFourBest   Preset = "four-best"
+	PresetSix        Preset = "six"      // htdemucs_6s: adds guitar and piano
+	PresetKaraoke    Preset = "karaoke"  // lead vocals apart from the backing vocals + music
+	PresetDeReverb   Preset = "dereverb" // UVR DeEcho-DeReverb: dry vocal + the echo/reverb
+	PresetDenoise    Preset = "denoise"  // UVR DeNoise: clean audio + the noise
 )
 
 // Format is the output audio format.

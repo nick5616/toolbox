@@ -17,6 +17,9 @@ import styles from "./StemsView.module.css";
 
 const MAX_GROUPS = 10;
 
+/** Tooltip words for presets that come as a fast/best pair; the others have no speed. */
+const SPEED_TIP: Record<string, string> = { best: "slowest, cleanest separation; ", fast: "faster, slightly more bleed between stems; " };
+
 interface PresetCardsProps {
   presets: PresetInfo[];
   value: string;
@@ -46,11 +49,18 @@ function PresetCards({ presets, value, onChange }: PresetCardsProps) {
     }
   };
 
+  const grouped = new Set(presets.map((p) => p.group)).size > 1;
   return (
     <div role="radiogroup" aria-label="Preset" className={styles.cards}>
       {presets.map((p, i) => {
         const checked = p.id === value;
-        return (
+        const heading = grouped && p.group !== "" && p.group !== presets[i - 1]?.group;
+        return [
+          heading ? (
+            <span key={`g:${p.group}`} className={styles.groupLabel} role="presentation">
+              {p.group}
+            </span>
+          ) : null,
           <button
             key={p.id}
             ref={(el) => {
@@ -63,13 +73,15 @@ function PresetCards({ presets, value, onChange }: PresetCardsProps) {
             className={cx(styles.card, checked && styles.selected)}
             onClick={() => onChange(p.id)}
             onKeyDown={(e) => onKeyDown(e, i)}
-            data-tip={`${p.label}: ${p.speed === "best" ? "slowest, cleanest separation" : "faster, slightly more bleed between stems"}; splits into ${(p.stems ?? []).join(", ")}; ${formatBytes(p.downloadBytes)} model download on first use`}
+            data-tip={`${p.label}: ${SPEED_TIP[p.speed] ?? ""}splits into ${(p.stems ?? []).join(", ")}; ${formatBytes(p.downloadBytes)} model download on first use`}
           >
             <span className={styles.cardHead}>
               <span className={styles.label}>{p.label}</span>
-              <Badge tone={p.speed === "best" ? "accent" : "neutral"} tip={p.speed === "best" ? "Highest quality, takes longer" : "Quicker to run, a little less clean"}>
-                {p.speed}
-              </Badge>
+              {p.speed ? (
+                <Badge tone={p.speed === "best" ? "accent" : "neutral"} tip={p.speed === "best" ? "Highest quality, takes longer" : "Quicker to run, a little less clean"}>
+                  {p.speed}
+                </Badge>
+              ) : null}
             </span>
             <span className={styles.foot}>
               <span className={styles.chips}>
@@ -79,10 +91,12 @@ function PresetCards({ presets, value, onChange }: PresetCardsProps) {
                   </Badge>
                 ))}
               </span>
-              <span className={styles.note} data-tip="First-use model download; it is downloaded once and then works offline">{formatBytes(p.downloadBytes)}</span>
+              <span className={styles.note} data-tip="First-use model download; it is downloaded once and then works offline">
+                {formatBytes(p.downloadBytes)}
+              </span>
             </span>
-          </button>
-        );
+          </button>,
+        ];
       })}
     </div>
   );
@@ -105,7 +119,12 @@ function StemGroup({ job, showTime }: { job: JobView; showTime: boolean }) {
       <div className={styles.groupHead}>
         <span className={styles.track} data-tip={job.title}>
           {job.title}
-          {showTime && job.finishedAt ? <span className={styles.runTime} data-tip={new Date(job.finishedAt).toLocaleString()}> · {formatResultDate(job.finishedAt)}</span> : null}
+          {showTime && job.finishedAt ? (
+            <span className={styles.runTime} data-tip={new Date(job.finishedAt).toLocaleString()}>
+              {" "}
+              · {formatResultDate(job.finishedAt)}
+            </span>
+          ) : null}
         </span>
         <Button size="sm" variant="secondary" icon="folder-open" data-tip="Open the folder that holds all stems of this track" onClick={() => void revealFolder(folder)}>
           {revealLabel}
@@ -132,10 +151,7 @@ export default function StemsView({ moduleId }: ToolViewProps) {
   const [running, setRunning] = useState(false);
   const [inputErrors, setInputErrors] = useState<Record<string, string>>({});
   const jobs = useToolJobs(moduleId);
-  const done = useMemo(
-    () => jobs.filter((j) => j.status === JobStatus.JobDone && parseStemsResult(j.resultJson)).slice(0, MAX_GROUPS),
-    [jobs],
-  );
+  const done = useMemo(() => jobs.filter((j) => j.status === JobStatus.JobDone && parseStemsResult(j.resultJson)).slice(0, MAX_GROUPS), [jobs]);
 
   useEffect(() => {
     let cancelled = false;
@@ -190,7 +206,6 @@ export default function StemsView({ moduleId }: ToolViewProps) {
         </div>
       }
       results={
-
         <Section label="Results" tip="Finished tracks; each shows its stems with open and reveal actions">
           {done.length === 0 ? (
             <EmptyLine title="No stems yet." body="Split a track and its stems appear here." />

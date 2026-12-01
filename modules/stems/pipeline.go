@@ -64,15 +64,16 @@ func (m *Module) DescribeStep(options json.RawMessage) (core.StepInfo, error) {
 	for _, s := range spec.Stems {
 		products = append(products, core.StepProduct{Role: strings.ToLower(s), Label: s, Kind: core.KindAudio, Exts: []string{ext}})
 	}
-	count := "4 stems"
-	if len(spec.Stems) == 2 {
-		count = "Vocals + instrumental"
+	parts := []string{spec.Short}
+	if spec.Speed != "" {
+		parts = append(parts, spec.Speed)
 	}
+	parts = append(parts, strings.ToUpper(string(o.Format)))
 	return core.StepInfo{
 		Accepts:  m.Descriptor().Accepts,
 		Produces: products,
 		Vars:     []core.StepVar{},
-		Summary:  count + " · " + spec.Speed + " · " + strings.ToUpper(string(o.Format)),
+		Summary:  strings.Join(parts, " · "),
 	}, nil
 }
 

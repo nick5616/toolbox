@@ -36,4 +36,24 @@ export enum Preset {
     PresetVocalsBest = "vocals-best",
     PresetFourFast = "four-fast",
     PresetFourBest = "four-best",
+
+    /**
+     * htdemucs_6s: adds guitar and piano
+     */
+    PresetSix = "six",
+
+    /**
+     * lead vocals apart from the backing vocals + music
+     */
+    PresetKaraoke = "karaoke",
+
+    /**
+     * UVR DeEcho-DeReverb: dry vocal + the echo/reverb
+     */
+    PresetDeReverb = "dereverb",
+
+    /**
+     * UVR DeNoise: clean audio + the noise
+     */
+    PresetDenoise = "denoise",
 };

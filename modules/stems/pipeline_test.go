@@ -22,6 +22,10 @@ func TestDescribeStep(t *testing.T) {
 		{"defaults", ``, "4 stems · fast · FLAC", []string{"vocals", "drums", "bass", "other"}, ".flac", ""},
 		{"vocals best mp3", `{"preset":"vocals-best","format":"mp3"}`, "Vocals + instrumental · best · MP3", []string{"vocals", "instrumental"}, ".mp3", ""},
 		{"four best wav", `{"preset":"four-best","format":"wav"}`, "4 stems · best · WAV", []string{"vocals", "drums", "bass", "other"}, ".wav", ""},
+		{"six", `{"preset":"six"}`, "6 stems · FLAC", []string{"vocals", "drums", "bass", "guitar", "piano", "other"}, ".flac", ""},
+		{"karaoke", `{"preset":"karaoke","format":"wav"}`, "Lead vocal (karaoke) · best · WAV", []string{"vocals", "instrumental"}, ".wav", ""},
+		{"dereverb", `{"preset":"dereverb"}`, "Echo + reverb removed · FLAC", []string{"no reverb", "reverb"}, ".flac", ""},
+		{"denoise", `{"preset":"denoise","format":"mp3"}`, "Noise removed · MP3", []string{"no noise", "noise"}, ".mp3", ""},
 		{"bad preset", `{"preset":"nope"}`, "", nil, "", "Choose a valid preset"},
 		{"bad format", `{"format":"ogg"}`, "", nil, "", "Choose WAV, FLAC or MP3"},
 	}
