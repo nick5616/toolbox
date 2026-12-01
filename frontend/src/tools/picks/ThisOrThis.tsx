@@ -5,11 +5,12 @@
  * it can still go; the ladder above shows the ranking being built, the part
  * still open and where the right-hand picture stands.
  */
-import { Button, EmptyState, SegmentedControl, Stepper } from "@/components";
+import { Button, EmptyState, Icon, MenuButton, SegmentedControl, Stepper, type MenuItem } from "@/components";
 import { useEffect, useMemo, useRef, useState, type PointerEvent } from "react";
+import { useElementSize } from "@/lib/useElementSize";
 import { loadThumb, useLazyThumb } from "@/lib/thumbs";
 import { baseName, pickedCount, type Item } from "./logic";
-import { carriedCount, carriedFor, defaultEach, estimateQuestions, groupName, liveRank, setupGroups, type Question } from "./rank";
+import { MAX_POOL, carriedCount, carriedFor, defaultEach, estimateQuestions, groupName, liveRank, setupGroups, type Question } from "./rank";
 import { StateMark } from "./Thumb";
 import { usePicks } from "./store";
 import { ZoomPane } from "./ZoomPane";
@@ -27,24 +28,123 @@ export function openText(q: Question): string {
 /** "questions" for "This or this?", "rounds" when several pictures are put in order at once. */
 const asks = (pool: number, n: number) => (pool > 2 ? (n === 1 ? "round" : "rounds") : n === 1 ? "question" : "questions");
 
-const POOLS = ["2", "3", "4", "5"] as const;
+const FIXED_POOLS = [2, 3, 5, 8, 12] as const;
+type PoolChoice = "2" | "3" | "5" | "8" | "12" | "whole" | "other";
 
-/** How many pictures a question shows: 2 is "This or this?", 3 to 5 a round you put in order by dragging. */
+/** Which segment a pool size selects: a fixed size, "Whole setup" (the largest pool), or "Other…" (a custom number). */
+export function poolChoice(pool: number): PoolChoice {
+  if (pool >= MAX_POOL) return "whole";
+  return (FIXED_POOLS as readonly number[]).includes(pool) ? (String(pool) as PoolChoice) : "other";
+}
+
+/** "Pictures at a time": 2 is "This or this?", more is a round you put in order by dragging, up to a whole setup. */
 export function PoolPicker() {
   const pool = usePicks((s) => s.rankPool);
+  const [custom, setCustom] = useState(false);
+  const choice = poolChoice(pool);
+  const value: PoolChoice = custom ? "other" : choice;
+  const set = (n: number) => usePicks.getState().setRankPool(n);
   return (
-    <SegmentedControl
-      size="sm"
-      aria-label="Pictures at once"
-      value={String(Math.min(5, pool)) as (typeof POOLS)[number]}
-      onChange={(v) => usePicks.getState().setRankPool(Number(v))}
-      options={POOLS.map((v) => ({
-        value: v,
-        label: v,
-        tip: v === "2" ? 'Two at a time: "This or this?"' : `${v} at a time: drag them into order (fewer rounds, each a little longer)`,
-      }))}
-    />
+    <span className={styles.poolPicker} data-testid="pool-picker">
+      <SegmentedControl
+        size="sm"
+        aria-label="Pictures at a time"
+        value={value}
+        onChange={(v) => {
+          if (v === "other") {
+            setCustom(true);
+            return;
+          }
+          setCustom(false);
+          set(v === "whole" ? MAX_POOL : Number(v));
+        }}
+        options={[
+          ...FIXED_POOLS.map((n) => ({
+            value: String(n) as PoolChoice,
+            label: String(n),
+            tip: n === 2 ? 'Two at a time: "This or this?"' : `${n} at a time: drag ${n} pictures into order`,
+          })),
+          { value: "whole" as const, label: "Whole setup", tip: `Put a whole setup in order in one go (up to ${MAX_POOL} at a time)` },
+          { value: "other" as const, label: choice === "other" ? String(pool) : "Other…", tip: `Any number from 2 to ${MAX_POOL} at a time` },
+        ]}
+      />
+      {value === "other" && (
+        <Stepper
+          value={Math.max(2, Math.min(MAX_POOL, pool))}
+          min={2}
+          max={MAX_POOL}
+          onChange={set}
+          aria-label="Pictures at a time (number)"
+          data-tip={`How many pictures each round shows, 2 to ${MAX_POOL}`}
+        />
+      )}
+    </span>
   );
+}
+
+const COACH_KEY = "picks.rankCoach.v1";
+
+function coachSeen(): boolean {
+  try {
+    return window.localStorage.getItem(COACH_KEY) !== null;
+  } catch {
+    return false;
+  }
+}
+
+/** The first time a ranking is opened: three steps, dismissed for good. */
+export function RankCoach() {
+  const [seen, setSeen] = useState(coachSeen);
+  if (seen) return null;
+  const close = () => {
+    try {
+      window.localStorage.setItem(COACH_KEY, "1");
+    } catch {
+      /* private mode: it just shows again next time */
+    }
+    setSeen(true);
+  };
+  const steps: [string, string][] = [
+    ["layers", "Choose how many pictures to see at a time."],
+    ["hand", "Drag them into order, best first."],
+    ["list-ordered", "Each setup's ranking is built from your rounds; then the setups meet each other."],
+  ];
+  return (
+    <div className={styles.coach} role="note" data-testid="rank-coach">
+      <ol className={styles.coachSteps}>
+        {steps.map(([icon, text], i) => (
+          <li key={i} className={styles.coachStep}>
+            <Icon name={icon} size={16} />
+            <span>{text}</span>
+          </li>
+        ))}
+      </ol>
+      <Button size="sm" variant="secondary" onClick={close} data-testid="rank-coach-close">
+        Got it
+      </Button>
+    </div>
+  );
+}
+
+const GAP = 8;
+
+/** Card size that lets `n` cards fit a `w` × `h` stage: the column count with the biggest cards. */
+export function fitCards(w: number, h: number, n: number, gap = GAP, label = 20, aspect = 1.5): { cols: number; width: number; height: number } {
+  let best = { cols: 1, width: 40, height: Math.round(40 / aspect) + label };
+  if (w <= 0 || h <= 0 || n <= 0) return best;
+  let bestW = -1;
+  for (let cols = 1; cols <= n; cols++) {
+    const rows = Math.ceil(n / cols);
+    const cw = (w - gap * (cols - 1)) / cols;
+    const imgH = (h - gap * (rows - 1)) / rows - label;
+    const width = Math.floor(Math.min(cw, imgH * aspect));
+    if (width > bestW) {
+      bestW = width;
+      best = { cols, width: Math.max(40, width), height: Math.max(40, width) / aspect + label };
+    }
+  }
+  best.height = Math.floor(best.height);
+  return best;
 }
 
 /** The two ways to rank: every place exact, or each setup's best K exact (with the rest of the setup below them). */
@@ -80,9 +180,9 @@ export function RankChooser({ compact = false }: { compact?: boolean }) {
         </p>
       )}
       <span className={styles.actions} data-testid="rank-pool">
-        <span className={styles.hint}>Pictures at once</span>
+        <span className={styles.hint}>Pictures at a time</span>
         <PoolPicker />
-        <span className={styles.hint}>{pool > 2 ? `You drag ${pool} pictures into order each round` : 'Two at a time: "This or this?"'}</span>
+        <span className={styles.hint}>{pool > 2 ? `You drag ${pool} pictures into order each round (a setup of ${pool} or fewer in one go)` : 'Two at a time: "This or this?"'}</span>
       </span>
       {carried > 0 && (
         <p className={styles.hint} data-testid="rank-carried">
@@ -172,63 +272,110 @@ function RoundCard({
   place,
   free,
   isNew,
+  merge,
   selected,
   dragging,
+  w,
+  h,
   onPointerDown,
+  onFocus,
 }: {
   item: Item;
   rank: number;
   place: number;
   free: boolean;
   isNew: boolean;
+  merge: boolean;
   selected: boolean;
   dragging: boolean;
+  w: number;
+  h: number;
   onPointerDown: (e: PointerEvent<HTMLDivElement>) => void;
+  onFocus: () => void;
 }) {
   const [ref, src] = useLazyThumb<HTMLDivElement>(item.path, 1024);
   const name = item.camera || baseName(item.path);
-  const tip = free ? `${name}: drag it to where it belongs (best on the left)` : `${name}: ranked #${num(rank)}; it stays in its place`;
+  const where = merge ? "overall" : "in setup";
+  const tip = free ? `${name}: drag it to where it belongs (best first)` : `${name}: ranked #${num(rank)} ${where}; it stays in its place`;
+  const small = w < 110;
   return (
     <div
       ref={ref}
       className={styles.roundCard}
+      style={{ width: w, height: h }}
       data-free={free ? "" : undefined}
+      data-new={free ? "" : undefined}
       data-selected={selected ? "" : undefined}
       data-dragging={dragging ? "" : undefined}
       role={free ? "button" : "img"}
       tabIndex={free ? 0 : -1}
-      aria-label={`${place}. ${name}${free ? (isNew ? ", new" : ", next to place") : `, ranked #${rank}`}`}
+      aria-label={`${place}. ${name}${free ? (isNew ? ", new" : ", new, to place") : `, locked, ranked #${rank} ${where}`}`}
       aria-pressed={free ? selected : undefined}
       data-tip={tip}
       data-testid="round-card"
+      data-place={place}
       onPointerDown={free ? onPointerDown : undefined}
+      onFocus={free ? onFocus : undefined}
     >
       {src ? <img className={styles.roundImg} src={src} alt="" draggable={false} /> : <span className={styles.roundImg} />}
       <StateMark state={item.state} />
-      <span className={styles.roundTag} data-free={free ? "" : undefined}>
-        {free ? "New" : `#${num(rank)}`}
-      </span>
       <span className={styles.roundPlace}>{place}</span>
-      <span className={styles.roundName}>{name}</span>
+      <span className={styles.roundTag} data-free={free ? "" : undefined}>
+        <Icon name={free ? "grip-vertical" : "lock"} size={12} />
+        {!small && (free ? "New" : `#${num(rank)} ${where}`)}
+      </span>
+      {!small && <span className={styles.roundName}>{name}</span>}
     </div>
   );
 }
 
-/** A round of 3 to 5: the new pictures are dragged into order among the ranked ones, which stay put. */
+/** A round: the new pictures are dragged into order among the ranked ones, which stay put. */
 function RoundBoard({ q }: { q: Question }) {
   const doc = usePicks((s) => s.doc);
   const order = usePicks((s) => s.roundOrder);
   const sel = usePicks((s) => s.roundSel);
-  const rowRef = useRef<HTMLDivElement>(null);
+  const [stage, setStage] = useState<HTMLDivElement | null>(null);
+  const size = useElementSize(stage);
+  const gridRef = useRef<HTMLDivElement>(null);
   const [dragging, setDragging] = useState(-1);
   const rd = q.round;
+  const count = order?.length ?? 0;
+  const fit = useMemo(() => fitCards(size.width, size.height, count), [size.width, size.height, count]);
+  // Home / End send the selected card to the first / last place.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== "Home" && e.key !== "End") return;
+      const t = e.target as HTMLElement | null;
+      if (t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.isContentEditable)) return;
+      const st = usePicks.getState();
+      if (!st.roundOrder) return;
+      e.preventDefault();
+      st.moveRoundCard(st.roundSel, e.key === "Home" ? 0 : st.roundOrder.length);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
   if (!doc || !rd || !order) return null;
   const s = usePicks.getState();
-  const slotAt = (clientX: number) => {
-    const row = rowRef.current;
-    if (!row) return -1;
-    const r = row.getBoundingClientRect();
-    return Math.max(0, Math.min(order.length - 1, Math.floor(((clientX - r.left) / Math.max(1, r.width)) * order.length)));
+  const merge = q.stage === "merge";
+  /** The place under the pointer: the card whose centre is nearest (works across rows). */
+  const slotAt = (clientX: number, clientY: number) => {
+    const grid = gridRef.current;
+    if (!grid) return -1;
+    const cards = Array.from(grid.querySelectorAll<HTMLElement>("[data-place]"));
+    let best = -1;
+    let bestD = Infinity;
+    cards.forEach((el, i) => {
+      const r = el.getBoundingClientRect();
+      const dx = clientX - (r.left + r.width / 2);
+      const dy = clientY - (r.top + r.height / 2);
+      const d = dx * dx + dy * dy;
+      if (d < bestD) {
+        bestD = d;
+        best = i;
+      }
+    });
+    return best;
   };
   const down = (card: number) => (e: PointerEvent<HTMLDivElement>) => {
     if (e.button !== 0) return;
@@ -238,35 +385,91 @@ function RoundBoard({ q }: { q: Question }) {
   };
   const move = (e: PointerEvent<HTMLDivElement>) => {
     if (dragging < 0) return;
-    const to = slotAt(e.clientX);
+    const to = slotAt(e.clientX, e.clientY);
     const cur = usePicks.getState().roundOrder ?? [];
     if (to >= 0 && cur.indexOf(dragging) !== to) s.moveRoundCard(dragging, to);
   };
   const up = () => setDragging(-1);
+  const locked = order.length > rd.free + 1;
   return (
     <div className={styles.roundWrap}>
-      <div className={styles.roundRow} ref={rowRef} onPointerMove={move} onPointerUp={up} onPointerCancel={up} data-testid="round">
-        <span className={styles.roundEnd}>Best</span>
-        {order.map((c, place) => {
-          const card = rd.cards[c];
-          const it = card ? doc.items[card.item] : undefined;
-          if (!card || !it) return null;
-          return <RoundCard key={card.item} item={it} rank={card.rank} place={place + 1} free={c <= rd.free} isNew={c === 0} selected={c === sel} dragging={c === dragging} onPointerDown={down(c)} />;
-        })}
-        <span className={styles.roundEnd}>Worst</span>
-      </div>
-      <p className={styles.hint} data-testid="round-help">
-        Drag the new {rd.free > 0 ? "pictures" : "picture"} into order, best on the left; ranked ones stay put. ← → moves the selected one, 1–
-        {order.length} selects, Enter when they're in order.
+      <p className={styles.roundHelp} data-testid="round-help">
+        Drag the pictures into order, best first.{locked ? " Locked ones are already ranked and stay put." : ""} Press <kbd>Enter</kbd> or <b>These {order.length} are in order</b> when done.
+        <span className={styles.hint}> ← → moves the selected one, Home / End send it first / last, 1–{Math.min(9, order.length)} selects.</span>
       </p>
+      <div className={styles.roundStage} ref={setStage}>
+        <div
+          className={styles.roundGrid}
+          ref={gridRef}
+          style={{ width: fit.cols * fit.width + (fit.cols - 1) * GAP }}
+          onPointerMove={move}
+          onPointerUp={up}
+          onPointerCancel={up}
+          role="group"
+          aria-label={`${order.length} pictures, best first`}
+          data-testid="round"
+          data-cols={fit.cols}
+          data-card-w={fit.width}
+        >
+          {order.map((c, place) => {
+            const card = rd.cards[c];
+            const it = card ? doc.items[card.item] : undefined;
+            if (!card || !it) return null;
+            return (
+              <RoundCard
+                key={card.item}
+                item={it}
+                rank={card.rank}
+                place={place + 1}
+                free={c <= rd.free}
+                isNew={c === 0}
+                merge={merge}
+                selected={c === sel}
+                dragging={c === dragging}
+                w={fit.width}
+                h={fit.height}
+                onPointerDown={down(c)}
+                onFocus={() => s.selectRoundCard(c)}
+              />
+            );
+          })}
+        </div>
+      </div>
     </div>
   );
+}
+
+/** "Ranking: <setup> ▾": every setup with its progress; picking an unfinished one ranks it next. */
+export function SetupChooser() {
+  const setups = usePicks((s) => s.rankSetups);
+  const doc = usePicks((s) => s.doc);
+  const q = usePicks((s) => s.rankQ);
+  const rank = liveRank(doc?.rank);
+  if (!doc || !rank || rank.groups.length < 2) return null;
+  const merging = q?.stage === "merge";
+  const current = setups.find((x) => x.current);
+  const label = merging ? "Ranking: across setups" : `Ranking: ${current ? groupName(doc, rank, current.setup) : "choose a setup"}`;
+  const items = (): MenuItem[] => {
+    if (merging) return [{ id: "merge", label: "Setups are done; now they meet each other", icon: "check", disabled: true, onSelect: () => undefined }];
+    return setups.map((x) => ({
+      id: String(x.setup),
+      label: `${groupName(doc, rank, x.setup)} · ${num(x.ranked)} / ${num(x.size)}${x.done ? " · done" : x.current ? " · now" : ""}`,
+      icon: x.done ? "check" : x.current ? "list-ordered" : undefined,
+      disabled: x.done,
+      tip: x.done ? "This setup is already ranked" : x.current ? "Ranking this setup now" : `Rank ${groupName(doc, rank, x.setup)} next (${num(x.ranked)} of ${num(x.size)} placed)`,
+      onSelect: () => {
+        if (!x.current) usePicks.getState().rankSetup(x.setup);
+      },
+    }));
+  };
+  return <MenuButton label={label} icon="layers" size="sm" variant="ghost" items={items} tip="Choose which setup to rank" />;
 }
 
 export function ThisOrThis() {
   const doc = usePicks((s) => s.doc);
   const q = usePicks((s) => s.rankQ);
   const done = usePicks((s) => s.rankDone);
+  const setups = usePicks((s) => s.rankSetups);
   const pool = usePicks((s) => s.rankPool);
   const canUndo = usePicks((s) => (liveRank(s.doc?.rank)?.answers.length ?? 0) > 0);
   usePreload(q);
@@ -285,6 +488,7 @@ export function ThisOrThis() {
           </Button>
         </div>
         <div className={styles.rankDone}>
+          <RankCoach />
           <RankChooser />
         </div>
       </div>
@@ -328,26 +532,26 @@ export function ThisOrThis() {
   if (!a || !b) return null;
   const merge = q.stage === "merge";
   const where = merge ? "across setups" : grouped ? `in ${groupName(doc, rank, q.setup)}` : "";
+  const prog = setups.find((x) => x.setup === q.setup);
+  const gname = groupName(doc, rank, q.setup);
+  const quoted = /^Setup \d+$/.test(gname) ? gname : `Setup "${gname}"`;
   const stageText = merge
-    ? `Across setups · placing ${num(q.step)} of ${num(q.steps)} from ${groupName(doc, rank, q.setup)}`
+    ? `Across setups · placing ${num(q.step)} of ${num(q.steps)} from ${gname}`
     : grouped
-      ? `${groupName(doc, rank, q.setup)} (${num(q.setup + 1)} of ${num(q.setups)}) · placing picture ${num(q.step)} of ${num(q.steps)}`
+      ? `${quoted} · ${num(prog ? prog.ranked : q.step - 1)} of ${num(prog ? prog.size : q.steps)} placed`
       : `Placing picture ${num(q.step)} of ${num(q.steps)}`;
+  const roundCount = q.round ? q.round.cards.length : 0;
   const againstFrom = merge ? rank.groups.findIndex((g) => g.includes(q.against)) : -1;
   const againstTip = `Ranked #${num(q.againstRank)} of ${num(q.size)} ${where || "so far"}${againstFrom >= 0 ? ` (from ${groupName(doc, rank, againstFrom)})` : ""}`;
   return (
     <div className={styles.narrow} data-testid="rank">
       <div className={styles.narrowHead}>
         <span className={styles.narrowTitle}>{q.round ? "Put them in order" : "This or this?"}</span>
+        <SetupChooser />
         <span className={styles.rankMeta} data-testid="rank-meta" data-tip={`${stageText}; about ${num(q.left)} ${asks(pool, q.left)} left for the whole ranking`}>
           {stageText} · about {num(q.left)} {asks(pool, q.left)} left
         </span>
-        <PoolPicker />
-        {q.round ? (
-          <Button size="sm" variant="primary" icon="check" kbd="Enter" data-tip="These are in order, best on the left" onClick={() => s.submitRound()} data-testid="round-done">
-            In order
-          </Button>
-        ) : (
+        {!q.round && (
           <Button size="sm" variant="secondary" icon="equal" kbd="↓" data-tip="They're about as good: put the new picture right below this one" onClick={() => s.rankAnswer("s")}>
             About the same
           </Button>
@@ -359,6 +563,30 @@ export function ThisOrThis() {
           Stop
         </Button>
       </div>
+      <div className={styles.rankBar} data-testid="rank-bar">
+        <span className={styles.hint}>Pictures at a time</span>
+        <PoolPicker />
+        {grouped && !merge && prog && (
+          <span
+            className={styles.setupBar}
+            role="progressbar"
+            aria-label="Setup progress"
+            aria-valuemin={0}
+            aria-valuemax={prog.size}
+            aria-valuenow={prog.ranked}
+            data-tip={`${num(prog.ranked)} of ${num(prog.size)} placed in this setup`}
+          >
+            <span style={{ width: `${prog.size > 0 ? (prog.ranked / prog.size) * 100 : 0}%` }} />
+          </span>
+        )}
+        <span style={{ flex: 1 }} />
+        {q.round && (
+          <Button size="sm" variant="primary" icon="check" kbd="Enter" data-tip="These are in order, best first" onClick={() => s.submitRound()} data-testid="round-done">
+            These {roundCount} are in order
+          </Button>
+        )}
+      </div>
+      <RankCoach />
       <Ladder q={q} where={where} />
       {q.round ? (
         <RoundBoard q={q} />

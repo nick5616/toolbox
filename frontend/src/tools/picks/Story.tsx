@@ -5,10 +5,11 @@
  * that picture; clicking goes there.
  */
 import { useEffect, useMemo, useRef, useState } from "react";
+import { Icon, IconButton } from "@/components";
 import { useThumbState } from "@/lib/thumbs";
 import { useElementSize } from "@/lib/useElementSize";
 import { NOT_THIS, PICKED, REJECTED, SUGGESTED, baseName, pictureAtX, storyOf, storyText, timelineSegments, xOfPicture, type Doc, type Segment } from "./logic";
-import { groupName, liveRank, rankOf, setupRankOf } from "./rank";
+import { groupName, liveRank, rankOf, setupGroups, setupRankOf } from "./rank";
 import { usePicks } from "./store";
 import styles from "./Picks.module.css";
 
@@ -156,7 +157,8 @@ function rankLine(doc: Doc | null, i: number): string {
   const grouped = r.groups.length > 1;
   const inSetup = own && own.rank > 0 ? (grouped ? `#${n(own.rank)} in ${groupName(doc, r, own.setup)}` : "") : "";
   if (overall > 0) return ` · ranked #${n(overall)} of ${n(r.ranked.length)}${grouped ? " across setups" : ""}${inSetup ? ` · ${inSetup}` : ""}`;
-  if (own && own.rank > 0) return grouped ? ` · ranked #${n(own.rank)} of ${n(r.inGroup[own.setup]?.length ?? 0)} in ${groupName(doc, r, own.setup)}` : ` · ranked #${n(own.rank)} of ${n(r.inGroup[own.setup]?.length ?? 0)}`;
+  if (own && own.rank > 0)
+    return grouped ? ` · ranked #${n(own.rank)} of ${n(r.inGroup[own.setup]?.length ?? 0)} in ${groupName(doc, r, own.setup)}` : ` · ranked #${n(own.rank)} of ${n(r.inGroup[own.setup]?.length ?? 0)}`;
   return "";
 }
 
@@ -167,7 +169,14 @@ export function StoryBar() {
   const text = useMemo(() => (doc ? storyText(storyOf(doc, cursor)) : null), [doc, cursor]);
   const rankText = usePicks((s) => rankLine(s.doc, s.cursor));
   const ranking = usePicks((s) => s.mode === "rank");
+  const progress = usePicks((s) => s.rankSetups);
+  const rankedSetups = usePicks((s) => liveRank(s.doc?.rank)?.groups.length ?? 0);
+  const groups = useMemo(() => (doc ? setupGroups({ items: doc.items, setups: doc.setups }) : []), [doc]);
   if (!doc || !text) return null;
+  // The setup the loupe is in, as an index into the ranking's setups.
+  const here = groups.findIndex((g) => g.includes(cursor));
+  const groupedRank = Math.max(groups.length, rankedSetups) > 1;
+  const isDone = progress.find((x) => x.setup === here)?.done ?? false;
   return (
     <div className={styles.story} data-testid="story">
       <div className={styles.storyLine}>
@@ -176,6 +185,24 @@ export function StoryBar() {
           {rankText && !ranking && <span data-testid="story-rank">{rankText}</span>}
         </span>
         <span className={styles.storyOverall}>{text.overall}</span>
+        {groupedRank && here >= 0 && (
+          <span className={styles.storyRank}>
+            {isDone && (
+              <span data-testid="story-ranked" data-tip="This setup is ranked" aria-label="Ranked">
+                <Icon name="check" size={14} />
+              </span>
+            )}
+            <IconButton
+              icon="list-ordered"
+              size="sm"
+              label="Rank this setup"
+              tooltipSide="bottom"
+              disabled={isDone && ranking}
+              data-tip="Rank this setup: put its pictures in order"
+              onClick={() => usePicks.getState().rankSetup(here)}
+            />
+          </span>
+        )}
       </div>
       <Timeline />
     </div>
