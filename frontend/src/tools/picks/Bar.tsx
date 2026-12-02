@@ -3,11 +3,25 @@ import { OneLineBar } from "@/workspace";
 import { suggest } from "./actions";
 import { NONE, PICKED, REJECTED, counter, suggestedCount, undecidedCount } from "./logic";
 import { liveRank } from "./rank";
-import { usePicks } from "./store";
+import { usePicks, type PicksState } from "./store";
 import { Filmstrip } from "./Stage";
 import styles from "./Picks.module.css";
 
-const WIDTHS = { rank: 80, elim: 110, counter: 200, narrow: 150, suggest: 150, accept: 150, stars: 120, pick: 80, reject: 90, compare: 110, note: 90, grid: 40, unmark: 36, done: 110 };
+/** The modes where the bar acts on the store's `actTarget()` (the picture under the pointer or the screen's focused one). */
+const isFree = (mode: string) => mode === "lineup" || mode === "elim" || mode === "rank";
+
+/** The picture the bar's Pick, Reject, Stars and Note act on. */
+export function barTarget(s: PicksState): number {
+  if (isFree(s.mode)) return s.actTarget();
+  return s.mode === "compare" ? (s.compareSet[s.compareFocus] ?? s.cursor) : s.cursor;
+}
+
+/** What a mark from the bar covers: Lineup's selection when the target is in it, else the picture. */
+function marked(s: PicksState, t: number): number[] {
+  return s.mode === "lineup" && s.lineupSel.includes(t) ? s.lineupSel : [t];
+}
+
+const WIDTHS = { lineup: 100, rank: 80, elim: 110, counter: 200, narrow: 150, suggest: 150, accept: 150, stars: 120, pick: 80, reject: 90, compare: 110, note: 90, grid: 40, unmark: 36, done: 110 };
 
 /** "17 / 20 picked": always visible, coloured by where you are against the target. */
 export function Counter() {
@@ -28,7 +42,7 @@ export function Counter() {
 }
 
 function Stars() {
-  const stars = usePicks((s) => s.doc?.items[s.mode === "compare" ? (s.compareSet[s.compareFocus] ?? s.cursor) : s.cursor]?.stars ?? 0);
+  const stars = usePicks((s) => s.doc?.items[barTarget(s)]?.stars ?? 0);
   return (
     <span className={styles.starRow} role="group" aria-label="Stars">
       {[1, 2, 3, 4, 5].map((n) => (
@@ -43,7 +57,8 @@ function Stars() {
           data-tip-kbd={String(n)}
           onClick={() => {
             const s = usePicks.getState();
-            s.starsAt(s.mode === "compare" ? (s.compareSet[s.compareFocus] ?? s.cursor) : s.cursor, n === stars ? 0 : n);
+            const t = barTarget(s);
+            if (t >= 0) s.starsAt(t, n === stars ? 0 : n);
           }}
         >
           {n <= stars ? "★" : "☆"}
@@ -59,19 +74,35 @@ export function Bottom() {
   const mode = usePicks((s) => s.mode);
   const suggestEmpty = usePicks((s) => s.suggestEmpty);
   const ready = usePicks((s) => (s.doc?.analyzed ?? 0) > 0);
+  const tgt = usePicks(barTarget);
   if (!doc) return null;
   const c = counter(doc);
   const sug = suggestedCount(doc);
   const s = usePicks.getState();
-  const target = () => {
-    const st = usePicks.getState();
-    return st.mode === "compare" ? (st.compareSet[st.compareFocus] ?? st.cursor) : st.cursor;
-  };
-  const cur = mode === "narrow" ? undefined : doc.items[target()];
+  const free = isFree(mode);
+  const target = () => barTarget(usePicks.getState());
+  const cur = mode === "narrow" ? undefined : doc.items[tgt];
   const pickedHere = cur?.state === PICKED;
   const rejectedHere = cur?.state === REJECTED;
   const noteSet = !!cur?.note;
-  const disabled = mode === "narrow" || mode === "start" || mode === "rank" || mode === "elim";
+  // Pick, Reject, Stars and Note work in the loupe, grid, compare, Lineup, ranking and elimination (on the picture the keys would act on).
+  const disabled = mode === "narrow" || mode === "start" || (free && tgt < 0);
+  const compareOff = mode === "narrow" || mode === "start" || free;
+  const pick = () => {
+    const st = usePicks.getState();
+    const t = barTarget(st);
+    if (free) {
+      if (t >= 0) st.togglePick(marked(st, t));
+    } else if (st.mode === "compare") st.pickInCompare();
+    else st.decide(t, PICKED);
+  };
+  const reject = () => {
+    const st = usePicks.getState();
+    const t = barTarget(st);
+    if (free) {
+      if (t >= 0) st.toggleReject(marked(st, t));
+    } else st.decide(t, REJECTED, st.mode !== "compare");
+  };
 
   const items = [
     <Counter key="counter" />,
@@ -109,8 +140,8 @@ export function Bottom() {
       kbd="P"
       aria-pressed={pickedHere}
       aria-disabled={disabled || undefined}
-      data-tip={mode === "compare" ? "Pick this one; the others become \"not this one\" and the next burst comes up" : pickedHere ? "Picked. Pick again to move on, U to unmark" : "Pick and go to the next undecided picture (Shift+P picks and stays)"}
-      onClick={() => !disabled && (mode === "compare" ? s.pickInCompare() : s.decide(target(), PICKED))}
+      data-tip={free ? (pickedHere ? "Picked: click to unpick" : "Pick this picture (it stays where it is)") : mode === "compare" ? "Pick this one; the others become \"not this one\" and the next burst comes up" : pickedHere ? "Picked. Pick again to move on, U to unmark" : "Pick and go to the next undecided picture (Shift+P picks and stays)"}
+      onClick={() => !disabled && pick()}
     >
       Pick
     </Button>,
@@ -122,8 +153,8 @@ export function Bottom() {
       kbd="X"
       aria-pressed={rejectedHere}
       aria-disabled={disabled || undefined}
-      data-tip={mode === "compare" ? "Reject this one" : rejectedHere ? "Rejected. Reject again to move on, U to unmark" : "Reject and go to the next undecided picture (Shift+X rejects and stays)"}
-      onClick={() => !disabled && s.decide(target(), REJECTED, mode !== "compare")}
+      data-tip={free ? (rejectedHere ? "Rejected: click to unreject" : "Reject this picture (it stays where it is)") : mode === "compare" ? "Reject this one" : rejectedHere ? "Rejected. Reject again to move on, U to unmark" : "Reject and go to the next undecided picture (Shift+X rejects and stays)"}
+      onClick={() => !disabled && reject()}
     >
       Reject
     </Button>,
@@ -143,9 +174,9 @@ export function Bottom() {
       icon="columns-2"
       kbd="C"
       aria-pressed={mode === "compare"}
-      aria-disabled={disabled || undefined}
+      aria-disabled={compareOff || undefined}
       data-tip={mode === "compare" ? "Back to one picture" : "Compare this burst side by side"}
-      onClick={() => !disabled && (mode === "compare" ? s.setMode("loupe") : s.startCompare())}
+      onClick={() => !compareOff && (mode === "compare" ? s.setMode("loupe") : s.startCompare())}
     >
       Compare
     </Button>,
@@ -175,6 +206,27 @@ export function Bottom() {
     >
       Eliminate
     </Button>,
+    <Button
+      key="lineup"
+      size="sm"
+      variant="secondary"
+      icon="rows-3"
+      kbd="L"
+      aria-pressed={mode === "lineup"}
+      aria-disabled={mode === "narrow" || undefined}
+      data-tip={mode === "lineup" ? "Back to the loupe on the focused picture" : "Your order: every picture as a card, best first. Drag to move."}
+      onClick={() => {
+        if (mode === "narrow") return;
+        const st = usePicks.getState();
+        if (mode === "lineup") {
+          const t = st.actTarget();
+          if (t >= 0) st.setCursor(t);
+          st.setMode("loupe");
+        } else st.startLineup();
+      }}
+    >
+      Lineup
+    </Button>,
     <Button key="note" size="sm" variant="secondary" icon="pencil" kbd="N" aria-disabled={disabled || undefined} data-tip={noteSet ? "Edit this picture's note" : "Add a note for the photographer"} onClick={() => !disabled && s.setNoting(true)}>
       {noteSet ? "Note ✓" : "Note"}
     </Button>,
@@ -183,7 +235,7 @@ export function Bottom() {
 
   return (
     <div className={styles.bottom}>
-      {mode !== "narrow" && mode !== "grid" && mode !== "rank" && mode !== "elim" && <Filmstrip />}
+      {mode !== "narrow" && mode !== "grid" && mode !== "rank" && mode !== "elim" && mode !== "lineup" && <Filmstrip />}
       <div className={styles.barRow}>
         <OneLineBar
           widths={WIDTHS}
@@ -191,16 +243,18 @@ export function Bottom() {
           overflow={(keys) =>
             keys.map((k) => ({
               id: k,
-              label: { narrow: "Narrow", suggest: "Suggest a start", accept: "Accept all", stars: "Stars", pick: "Pick", reject: "Reject", rank: "Rank", elim: "Eliminate", unmark: "Unmark", compare: "Compare", note: "Note", grid: "Grid" }[k] ?? k,
+              label: { narrow: "Narrow", suggest: "Suggest a start", accept: "Accept all", stars: "Stars", pick: "Pick", reject: "Reject", rank: "Rank", elim: "Eliminate", lineup: "Lineup", unmark: "Unmark", compare: "Compare", note: "Note", grid: "Grid" }[k] ?? k,
               onSelect: () => {
-                if (k === "pick") {
-                  if (usePicks.getState().mode === "compare") s.pickInCompare();
-                  else s.decide(target(), PICKED);
-                } else if (k === "reject") s.decide(target(), REJECTED, usePicks.getState().mode !== "compare");
+                if (k === "pick") pick();
+                else if (k === "reject") reject();
                 else if (k === "unmark") s.markAt(target(), NONE);
                 else if (k === "compare") s.startCompare();
                 else if (k === "note") s.setNoting(true);
                 else if (k === "grid") s.setMode("grid");
+                else if (k === "lineup") {
+                  if (usePicks.getState().mode === "lineup") s.setMode("loupe");
+                  else s.startLineup();
+                }
                 else if (k === "rank") s.startRank();
                 else if (k === "elim") {
                   if (usePicks.getState().mode === "elim") s.stopElim();

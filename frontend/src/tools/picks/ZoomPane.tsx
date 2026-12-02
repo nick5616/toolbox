@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type PointerEvent, type WheelEvent } from 
 import { cachedThumb } from "@/lib/thumbs";
 import { releaseImageUrl, wholeImageUrl } from "@/lib/wholeImage";
 import { NOT_THIS, REJECTED, baseName, faceView, type Item, type View } from "./logic";
+import { CardTools, LabelDots } from "./CardTools";
 import { usePicks } from "./store";
 import { StateMark } from "./Thumb";
 import styles from "./Picks.module.css";
@@ -42,6 +43,14 @@ export interface ZoomPaneProps {
   onClick?: () => void;
   /** Show the file name and stars along the bottom. */
   caption?: boolean;
+  /**
+   * The picture's index in the document. With it the pane tells the store the
+   * pointer is on it (`setHover`), shows the card tools in its corner and the
+   * label dots in its caption, and carries `data-item` (docs/specs/picks-free.md §7).
+   */
+  index?: number;
+  /** The list the inspector walks from this pane (default: what the screen shows). */
+  list?: number[];
 }
 
 /**
@@ -49,7 +58,7 @@ export interface ZoomPaneProps {
  * pans, double-click fits; with "zoom to face" on, each pane shows its own
  * picture's face instead. Moving the view turns the face zoom off.
  */
-export function ZoomPane({ item, focused, onClick, caption = true }: ZoomPaneProps) {
+export function ZoomPane({ item, focused, onClick, caption = true, index, list }: ZoomPaneProps) {
   const view = usePicks((s) => s.view);
   const zoomFace = usePicks((s) => s.zoomFace);
   const src = useLoupeImage(item.path);
@@ -91,6 +100,10 @@ export function ZoomPane({ item, focused, onClick, caption = true }: ZoomPanePro
       data-path={item.path}
       data-state={item.state}
       data-dragging={dragging ? "" : undefined}
+      data-card={index === undefined ? undefined : ""}
+      data-item={index}
+      onPointerEnter={index === undefined ? undefined : () => usePicks.getState().setHover(index)}
+      onPointerLeave={index === undefined ? undefined : () => usePicks.getState().setHover(-1)}
       onWheel={onWheel}
       onPointerDown={onDown}
       onPointerMove={onMove}
@@ -100,9 +113,11 @@ export function ZoomPane({ item, focused, onClick, caption = true }: ZoomPanePro
     >
       {src ? <img className={styles.paneImg} src={src} alt={name} style={{ transform: viewTransform(eff) }} draggable={false} /> : null}
       <StateMark state={item.state} />
+      {index !== undefined && <CardTools item={index} list={list} />}
       {caption && (
         <div className={styles.caption}>
           <span className={styles.captionName}>{name}</span>
+          {index !== undefined && <LabelDots item={index} />}
           {item.stars > 0 && (
             <span className={styles.stars} aria-label={`${item.stars} stars`}>
               {"★".repeat(item.stars)}

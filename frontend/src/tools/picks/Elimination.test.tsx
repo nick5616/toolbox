@@ -398,7 +398,7 @@ describe("the final", () => {
     showHeat({ n: 12, heat: finalHeat(12), kept: [0, 1, 2, 3], state: { stage: "final", mergeRound: 3, journey: [24, 12, 12] }, elim: { target: 3 } });
     act(() => usePicks.setState({ setElimTarget: setTarget }));
     render(<Elimination />);
-    expect(screen.getByTestId("elim-help").textContent).toBe("Choose who goes through.");
+    expect(screen.getByTestId("elim-help").textContent).toContain("Choose who goes through.");
     expect(screen.getByRole("button", { name: /Let these 4 through/ })).toBeTruthy();
     expect(screen.getByTestId("elim-kept").textContent).toBe("4 kept");
     const stepper = screen.getByRole("spinbutton", { name: "Let this many through" });
@@ -558,15 +558,165 @@ describe("the Bar", () => {
     expect(stop).toHaveBeenCalled();
   });
 
-  it("in the mode the pick controls are disabled and the filmstrip is hidden", () => {
+  it("in the mode the filmstrip is hidden and Pick and Reject act on the card the keys act on", async () => {
     act(() => usePicks.getState().openDoc("p1", makeDoc()));
+    const togglePick = vi.fn();
+    const toggleReject = vi.fn();
+    act(() => usePicks.setState({ togglePick, toggleReject, actTarget: () => -1 }));
     const { rerender } = render(<Bottom />);
     expect(screen.getByTestId("filmstrip")).toBeTruthy();
     act(() => usePicks.setState({ mode: "elim" }));
     rerender(<Bottom />);
     expect(screen.queryByTestId("filmstrip")).toBeNull();
+    // No card to act on (a break, the start screen): disabled.
     expect(screen.getByRole("button", { name: /^Pick/ }).getAttribute("aria-disabled")).toBe("true");
     expect(screen.getByRole("button", { name: /^Reject/ }).getAttribute("aria-disabled")).toBe("true");
+    // A card under the pointer or focused: enabled, toggling, with no advance.
+    act(() => usePicks.setState({ actTarget: () => 4 }));
+    rerender(<Bottom />);
+    const pick = screen.getByRole("button", { name: /^Pick/ });
+    expect(pick.getAttribute("aria-disabled")).toBeNull();
+    await userEvent.click(pick);
+    expect(togglePick).toHaveBeenCalledWith([4]);
+    await userEvent.click(screen.getByRole("button", { name: /^Reject/ }));
+    expect(toggleReject).toHaveBeenCalledWith([4]);
+  });
+});
+
+// ---- free ranking in a heat ----
+
+/** Lays the heat's cards out 4 to a row, 100 px apart, so a drag can find the nearest card. */
+function layCards() {
+  const rect = Element.prototype.getBoundingClientRect;
+  Element.prototype.getBoundingClientRect = function (this: Element) {
+    const box = (left: number, top: number, w: number, h: number) => ({ left, top, width: w, height: h, right: left + w, bottom: top + h, x: left, y: top, toJSON: () => ({}) });
+    if (this.getAttribute("data-testid") === "elim-grid") return box(0, 0, 400, 200);
+    if (this.hasAttribute("data-elim-card")) {
+      const idx = Number(this.getAttribute("data-idx"));
+      return box((idx % 4) * 100, Math.floor(idx / 4) * 100, 90, 90);
+    }
+    return rect.call(this);
+  };
+  return () => {
+    Element.prototype.getBoundingClientRect = rect;
+  };
+}
+
+function mouse(type: "pointerdown" | "pointermove" | "pointerup", x: number, y: number, target: EventTarget = window) {
+  act(() => {
+    target.dispatchEvent(new MouseEvent(type, { bubbles: true, cancelable: true, button: 0, clientX: x, clientY: y }));
+  });
+}
+
+describe("free ranking in a heat", () => {
+  it("draws the cards in your order (elimShown), not the heat's", () => {
+    showHeat({ n: 6 });
+    act(() => usePicks.setState({ elimShown: [5, 3, 1, 0, 2, 4] }));
+    render(<Elimination />);
+    const order = screen.getAllByTestId("elim-card").map((c) => c.getAttribute("data-idx"));
+    expect(order).toEqual(["0", "1", "2", "3", "4", "5"]);
+    // The first card in the grid is picture 5.
+    const first = screen.getAllByTestId("elim-card")[0]!;
+    expect(first.closest("[data-item]")?.getAttribute("data-item")).toBe("5");
+    expect(screen.getAllByTestId("elim-card").map((c) => c.closest("[data-item]")?.getAttribute("data-item"))).toEqual(["5", "3", "1", "0", "2", "4"]);
+  });
+
+  it("ignores an elimShown that is not this heat's cards", () => {
+    showHeat({ n: 4 });
+    act(() => usePicks.setState({ elimShown: [9, 8] }));
+    render(<Elimination />);
+    expect(screen.getAllByTestId("elim-card").map((c) => c.closest("[data-item]")?.getAttribute("data-item"))).toEqual(["0", "1", "2", "3"]);
+  });
+
+  it("a card's tools mark it without toggling keep or cut", async () => {
+    showHeat({ n: 6, kept: [0, 1, 2] });
+    const toggle = vi.fn();
+    const togglePick = vi.fn();
+    const toggleLabelOn = vi.fn();
+    act(() => usePicks.setState({ elimToggle: toggle, togglePick, toggleLabelOn }));
+    render(<Elimination />);
+    const wrap = screen.getAllByTestId("elim-card")[3]!.closest("[data-item]") as HTMLElement;
+    await userEvent.click(within(wrap).getByRole("button", { name: "Mark as pick" }));
+    await userEvent.click(within(wrap).getByRole("button", { name: "Mark as favorite" }));
+    expect(togglePick).toHaveBeenCalledWith([3]);
+    expect(toggleLabelOn).toHaveBeenCalledWith([3], "fav");
+    expect(toggle).not.toHaveBeenCalled();
+    // The card itself still toggles.
+    await userEvent.click(screen.getAllByTestId("elim-card")[3]!);
+    expect(toggle).toHaveBeenCalledWith(3);
+  });
+
+  it("tells the store which card the pointer is on", () => {
+    showHeat({ n: 6 });
+    render(<Elimination />);
+    const wrap = screen.getAllByTestId("elim-card")[2]!.closest("[data-item]") as HTMLElement;
+    fireEvent.pointerEnter(wrap);
+    expect(usePicks.getState().hover).toBe(2);
+    fireEvent.pointerLeave(wrap);
+    expect(usePicks.getState().hover).toBe(-1);
+  });
+
+  it("dragging a card moves it in your order; a plain click still toggles", () => {
+    const restore = layCards();
+    try {
+      showHeat({ n: 8 });
+      const moveItems = vi.fn();
+      const toggle = vi.fn();
+      act(() => usePicks.setState({ moveItems, elimToggle: toggle }));
+      render(<Elimination />);
+      const card = (k: number) => screen.getAllByTestId("elim-card")[k]!;
+      // A click: no movement, so it toggles.
+      mouse("pointerdown", 40, 40, card(0));
+      mouse("pointerup", 40, 40);
+      fireEvent.click(card(0));
+      expect(toggle).toHaveBeenCalledWith(0);
+      expect(moveItems).not.toHaveBeenCalled();
+      // Drag card 0 onto the right half of card 2: it goes before card 3.
+      mouse("pointerdown", 40, 40, card(0));
+      mouse("pointermove", 270, 40);
+      expect(screen.getByTestId("move-ghost")).toBeTruthy();
+      expect(screen.getByTestId("move-caret")).toBeTruthy();
+      mouse("pointerup", 270, 40);
+      expect(moveItems).toHaveBeenCalledWith([0], 3);
+      // The click after a drag doesn't toggle.
+      fireEvent.click(card(0));
+      expect(toggle).toHaveBeenCalledTimes(1);
+    } finally {
+      restore();
+    }
+  });
+
+  it("Esc cancels a drag, and the peek hides while dragging", () => {
+    const restoreSized = sized(936, 420);
+    const restore = layCards();
+    try {
+      showHeat({ n: 8 });
+      const moveItems = vi.fn();
+      act(() => usePicks.setState({ moveItems, peek: true }));
+      render(<Elimination />);
+      const card = screen.getAllByTestId("elim-card")[0]!;
+      fireEvent.mouseMove(card, { clientX: 60, clientY: 40 });
+      expect(screen.getByTestId("peek")).toBeTruthy();
+      mouse("pointerdown", 40, 40, card);
+      mouse("pointermove", 270, 40);
+      expect(screen.getByTestId("move-ghost")).toBeTruthy();
+      expect(screen.queryByTestId("peek")).toBeNull();
+      fireEvent.keyDown(window, { key: "Escape" });
+      expect(screen.queryByTestId("move-ghost")).toBeNull();
+      mouse("pointerup", 270, 40);
+      expect(moveItems).not.toHaveBeenCalled();
+    } finally {
+      restore();
+      restoreSized();
+    }
+  });
+
+  it("the instruction line and the menu say Shift+F for the final", async () => {
+    showHeat({ n: 6 });
+    render(<Elimination />);
+    expect(screen.getByTestId("elim-help").textContent).toContain("Drag a card into your order");
+    await userEvent.click(screen.getByRole("button", { name: /More/ }));
+    expect(screen.getByRole("menuitem", { name: /Go to the final \(Shift\+F\)/ })).toBeTruthy();
   });
 });
 

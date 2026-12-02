@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -166,6 +166,43 @@ describe("setups", () => {
     expect(heads).toHaveLength(2);
     await userEvent.click(screen.getByRole("button", { name: "Rank Setup 2" }));
     expect(rankSetup).toHaveBeenCalledWith(1);
+  });
+});
+
+describe("free marks while ranking", () => {
+  it("both panes carry card tools and tell the store where the pointer is", async () => {
+    act(() => usePicks.getState().openDoc("p1", flatDoc(14)));
+    act(() => usePicks.getState().startRank(0));
+    const q = usePicks.getState().rankQ as Question;
+    const toggleLabelOn = vi.fn();
+    const togglePick = vi.fn();
+    act(() => usePicks.setState({ toggleLabelOn, togglePick }));
+    render(<ThisOrThis />);
+    const panes = screen.getAllByTestId("zoom-pane");
+    expect(panes.map((p) => p.getAttribute("data-item"))).toEqual([String(q.item), String(q.against)]);
+    await userEvent.click(within(panes[0]!).getByRole("button", { name: "Mark as favorite" }));
+    expect(toggleLabelOn).toHaveBeenCalledWith([q.item], "fav");
+    await userEvent.click(within(panes[1]!).getByRole("button", { name: "Mark as pick" }));
+    expect(togglePick).toHaveBeenCalledWith([q.against]);
+    fireEvent.pointerEnter(panes[1]!);
+    expect(usePicks.getState().hover).toBe(q.against);
+    fireEvent.pointerLeave(panes[1]!);
+    expect(usePicks.getState().hover).toBe(-1);
+  });
+
+  it("round cards carry tools too, and using them neither selects nor starts a drag", async () => {
+    bigRound(6);
+    const toggleLabelOn = vi.fn();
+    act(() => usePicks.setState({ toggleLabelOn }));
+    render(<ThisOrThis />);
+    const card = screen.getAllByTestId("round-card")[3]!;
+    expect(card.getAttribute("data-item")).toBe("3");
+    act(() => usePicks.getState().selectRoundCard(0));
+    await userEvent.click(within(card).getByRole("button", { name: "Mark as favorite" }));
+    expect(toggleLabelOn).toHaveBeenCalledWith([3], "fav");
+    expect(usePicks.getState().roundSel).toBe(0);
+    fireEvent.pointerEnter(card);
+    expect(usePicks.getState().hover).toBe(3);
   });
 });
 

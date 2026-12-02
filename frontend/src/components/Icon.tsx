@@ -210,6 +210,7 @@ import {
   Flag,
   Unlink,
   MoveHorizontal,
+  Rows3,
 } from "lucide-react";
 
 /** Static map: only these icons end up in the bundle. */
@@ -221,6 +222,7 @@ const icons = {
   repeat: Repeat,
   "wand-sparkles": WandSparkles,
   "maximize-2": Maximize2,
+  "rows-3": Rows3,
   "scan-search": ScanSearch,
   captions: Captions,
   "message-square": MessageSquare,
