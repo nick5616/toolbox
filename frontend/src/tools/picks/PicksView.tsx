@@ -6,9 +6,10 @@
  * and a rail of click-ins (Sets, Picks, Notes, Export) on the left. Under
  * 1080 px the rail folds into a Panels menu in the header.
  */
-import { useEffect } from "react";
+import { useEffect, useMemo } from "react";
 import { Button, ClickInHost, IconButton, MenuButton, useClickIn } from "@/components";
 import { useCommands } from "@/lib/commands";
+import { useCompositionInputs } from "@/state/composition";
 import { useToolHandoff } from "@/lib/embed";
 import { useMediaQuery } from "@/lib/media";
 import { openLibrary } from "@/lib/openLibrary";
@@ -18,8 +19,10 @@ import { pickFromLibrary } from "@/blocks/library-picker";
 import { Spacer, StudioLayout, WorkspacePanel, WorkspacePreviewFrame, WorkspaceRail, panelDrawerId } from "@/workspace";
 import { ANALYSIS_POLL_MAX, ANALYSIS_POLL_MS, IMAGE_EXTS, closeToSessions, flushSave, pickPictures, regroup, reloadAnalysis, startAutosave } from "./actions";
 import { Bottom } from "./Bar";
-import { MODULE_ID, counter } from "./logic";
+import { MODULE_ID, counter, pickedIndexes } from "./logic";
+import { sortByOrder } from "./order";
 import { liveRank } from "./rank";
+import { pathsOf } from "./Upscale";
 import { usePicks } from "./store";
 import { ShootPanel } from "./ShootPanel";
 import { StageSwitch } from "./StageSwitch";
@@ -81,6 +84,35 @@ function PanelsMenu({ summaries }: { summaries: Record<string, string> }) {
       </span>
     </>
   );
+}
+
+/**
+ * Reports what the Upscaler would get (the picks in your order) for the "Uses"
+ * chips, and adds the palette command "Upscale picks…". Rendered inside the
+ * ClickInHost so the command can open the Export panel (whose Upscale section
+ * is the launcher): the simplest route, since a stacked drawer can only be
+ * opened from inside the drawer that holds it.
+ */
+function UpscaleHooks() {
+  const doc = usePicks((s) => s.doc);
+  const { open } = useClickIn();
+  const paths = useMemo(() => (doc ? pathsOf(doc, sortByOrder(doc, pickedIndexes(doc))) : []), [doc]);
+  useCompositionInputs(MODULE_ID, { upscaler: paths });
+  useCommands(
+    [
+      {
+        id: "picks.upscale",
+        title: "Upscale picks…",
+        section: "Actions",
+        icon: "zoom-in",
+        keywords: ["enlarge", "resolution", "bigger"],
+        enabled: () => usePicks.getState().doc !== null,
+        run: () => open(panelDrawerId("export")),
+      },
+    ],
+    [open],
+  );
+  return null;
 }
 
 function SendButton() {
@@ -176,6 +208,7 @@ export default function PicksView({ moduleId }: ToolViewProps) {
 
   return (
     <ClickInHost className={styles.view}>
+      <UpscaleHooks />
       <StudioLayout
         header={header}
         rail={open && !narrow ? <WorkspaceRail ws={ws} panels={PANELS} summaries={summaries} /> : undefined}

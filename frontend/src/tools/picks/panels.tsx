@@ -6,6 +6,8 @@ import { isActive, useJob } from "@/state/jobs";
 import { ResultRow } from "../_kit/ResultRow";
 import { copyList, exportPicks, regroup, saveListAs } from "./actions";
 import { MAX_NOTE, PICKED, SUGGESTED, baseName, counter, pickedCount, setupLabel, setupRows } from "./logic";
+import type { Doc } from "./logic";
+import { UpscalePicks, upscaleChoices } from "./Upscale";
 import { groupName, isDone, liveRank, mergeTotal, questionsLeft, setupProgress } from "./rank";
 import { RankChooser } from "./ThisOrThis";
 import { rankRun, usePicks } from "./store";
@@ -331,6 +333,27 @@ export function NotesPanel() {
 
 const DEFAULT_EXPORT: Omit<PicksExportOptions, "projectId"> = { list: true, sheet: true, copies: false, folder: "" };
 
+/** "Upscale": Picks, Favorites or one of your labels, opened in the Upscaler right here. */
+function UpscaleSection({ doc }: { doc: Doc }) {
+  const [choice, setChoice] = useState("picks");
+  const choices = useMemo(() => upscaleChoices(doc), [doc]);
+  const cur = choices.find((c) => c.value === choice) ?? choices[0];
+  return (
+    <div className={styles.section} data-testid="upscale-section">
+      <div className={styles.sectionTitle}>Upscale</div>
+      <SegmentedControl
+        size="sm"
+        aria-label="What to upscale"
+        value={cur?.value ?? "picks"}
+        onChange={setChoice}
+        options={choices.map((c) => ({ value: c.value, label: `${c.label} ${c.items.length}`, tip: `${c.items.length} ${c.items.length === 1 ? "picture" : "pictures"}` }))}
+      />
+      <UpscalePicks items={cur?.items ?? []} variant="row" />
+      <div className={styles.hint}>Upscaled copies go to Upscaled in your Library; the originals are never changed.</div>
+    </div>
+  );
+}
+
 /** "Send to the photographer": the list (Copy, Save as…), the picks sheet PDF, copies of the pictures. */
 export function ExportPanel() {
   const doc = usePicks((s) => s.doc);
@@ -400,6 +423,7 @@ export function ExportPanel() {
           Send to the photographer
         </Button>
       </div>
+      <UpscaleSection doc={doc} />
       {job && !active && (job.outputs?.length ?? 0) > 0 && (
         <div className={styles.section} data-testid="export-results">
           <div className={styles.sectionTitle}>Saved to Picks</div>
