@@ -77,13 +77,28 @@ import {
   setSessionNote,
   setStars,
   type Doc,
+  type Label,
   type Pair,
   type View,
 } from "./logic";
+import type { LabelColor } from "./labels";
 
 export { MODULE_ID } from "./logic";
 
-export type Mode = "start" | "loupe" | "grid" | "compare" | "narrow" | "rank" | "elim";
+export type Mode = "start" | "loupe" | "grid" | "compare" | "narrow" | "rank" | "elim" | "lineup";
+
+/** Lineup filter (docs/specs/picks-free.md §5): "picks", "all" (everything but rejected), "rejected", or `label:<id>` ("label:fav" = Favorites). */
+export type LineupFilter = "picks" | "all" | "rejected" | `label:${string}`;
+/** Lineup card sizes (px), S M L XL. */
+export const LINEUP_SIZES = [120, 180, 260, 360] as const;
+/** The inspector's view: zoom 0 = fit, else screen px per picture px (1 = 100%); cx, cy = the picture point at the centre (0..1). */
+export interface InspectView {
+  zoom: number;
+  cx: number;
+  cy: number;
+}
+/** The inspector's most zoom (screen px per picture px). */
+export const INSPECT_MAX_ZOOM = 16;
 export const MAX_COMPARE = 4;
 /** Where "show the whole shoot" is remembered. */
 const SHOOT_KEY = "picks.shootPanel";
@@ -138,9 +153,13 @@ export function defaultKept(h: Heat): number[] {
 /** Decisions Ctrl+Z can take back. */
 export const MAX_UNDO = 200;
 
-/** One decision as Ctrl+Z restores it: the states it changed, and where the loupe was. */
+/** One decision as Ctrl+Z restores it: the states (and labels) it changed, your order or the label list before it, and where the loupe was. */
 export interface MarkUndo {
-  changes: { i: number; path: string; state: Doc["items"][number]["state"] }[];
+  changes: { i: number; path: string; state: Doc["items"][number]["state"]; labels?: string[] }[];
+  /** doc.order before a move (set only for moves; [] = it wasn't arranged). */
+  order?: number[];
+  /** doc.labels before the session's labels changed (add, edit, delete). */
+  labelDefs?: Label[];
   cursor: number;
   mode: Mode;
   compareSet: number[];
@@ -311,6 +330,78 @@ export interface PicksState {
   setPeekZoom: (z: number) => void;
   /** Handles one key of the keyboard map; true when it was used. */
   handleKey: (key: string, mods?: { ctrl?: boolean; shift?: boolean }) => boolean;
+
+  // ---- Free ranking, labels, the inspector (docs/specs/picks-free.md §4) ----
+  /** The picture under the pointer (item index; -1 = none). Every card and pane sets it. Not bridged. */
+  hover: number;
+  setHover: (i: number) => void;
+  /** The picture keys act on: hover, else the mode's focused picture (-1 = none). */
+  actTarget: () => number;
+  /** The pictures the mode shows, in the order the arrows walk them (the inspector's list). */
+  shownList: () => number[];
+  /** Picks (picked <-> none) every picture in `items`: all picked unless all already are, then all none. In elim, picking also keeps a card of the heat on screen. Ctrl+Z. */
+  togglePick: (items: number[]) => void;
+  /** Rejects (rejected <-> none) like togglePick; in elim rejecting also cuts the card. Ctrl+Z. */
+  toggleReject: (items: number[]) => void;
+  /** Toggles label `id` on `items` (labels.toggleLabel). Ctrl+Z. */
+  toggleLabelOn: (items: number[], id: string) => void;
+  /** Adds a label (and puts it on `applyTo`); returns its id ("" when it can't). Ctrl+Z. */
+  addLabel: (name: string, color?: LabelColor, applyTo?: number[]) => string;
+  editLabel: (id: string, patch: { name?: string; color?: LabelColor }) => void;
+  /** Deletes a label of the session and takes it off every picture. Ctrl+Z. */
+  deleteLabel: (id: string) => void;
+  /** The label menu (T) is open for these pictures (null = closed). Not bridged. */
+  labelMenu: { items: number[] } | null;
+  openLabelMenu: (items: number[]) => void;
+  closeLabelMenu: () => void;
+  /** Your order (order.ts); every move is an edit and Ctrl+Z takes it back. */
+  moveItems: (items: number[], before: number | null) => void;
+  moveBy: (items: number[], dir: -1 | 1, within: number[]) => void;
+  moveToEdge: (items: number[], edge: "top" | "bottom", within: number[]) => void;
+  moveToPlace: (items: number[], place: number, within: number[]) => void;
+  /** Forgets your order (back to the ranking's, then shooting order). Ctrl+Z. */
+  useRankingOrder: () => void;
+
+  // Lineup (mode "lineup", L)
+  lineupFilter: LineupFilter;
+  /** Card size in px, one of LINEUP_SIZES (localStorage "picks.lineupSize", default 180). */
+  lineupSize: number;
+  /** The focused card (item index; -1 = the first shown). */
+  lineupFocus: number;
+  /** Selected cards (item indexes); moves and marks act on all of them when the target is one of them. */
+  lineupSel: number[];
+  /** Grid columns, set by the UI (for up/down). */
+  lineupCols: number;
+  /** The "Move to place" field (#) is open. */
+  lineupPlacing: boolean;
+  /** Opens Lineup (with a filter; default "picks" when something is picked, else "all"). */
+  startLineup: (filter?: LineupFilter) => void;
+  setLineupFilter: (f: LineupFilter) => void;
+  setLineupSize: (px: number) => void;
+  /** Focuses a card; how "only" selects just it, "toggle" adds/removes it, "range" selects from the focused card to it. */
+  lineupSelect: (item: number, how: "only" | "toggle" | "range") => void;
+  /** +-1 / +-lineupCols within lineupItems, clamped; extend = grow the selection (Shift). */
+  lineupMoveFocus: (d: number, extend?: boolean) => void;
+  setLineupPlacing: (on: boolean) => void;
+  /** The pictures Lineup shows for its filter, in your order (cached per document and filter). */
+  lineupItems: () => number[];
+
+  // The inspector ("Look closer", V)
+  /** The inspected picture (item index; -1 = closed). */
+  inspect: number;
+  /** What the arrows walk in the inspector. */
+  inspectList: number[];
+  inspectView: InspectView;
+  /** Opens the inspector on `item` (list default: shownList()). */
+  openInspect: (item: number, list?: number[]) => void;
+  closeInspect: () => void;
+  /** Next / previous in inspectList (the view resets to fit). */
+  inspectStep: (d: number) => void;
+  setInspectView: (v: Partial<InspectView>) => void;
+
+  // Elimination, freed
+  /** The heat's cards in your order (elimFocus indexes into it); [] without a heat. */
+  elimShown: number[];
 }
 
 const initial = {
@@ -344,6 +435,17 @@ const initial = {
   elimPrefer: -1,
   elimNew: false,
   elimBreakSeen: "",
+  hover: -1,
+  labelMenu: null as { items: number[] } | null,
+  lineupFilter: "picks" as LineupFilter,
+  lineupFocus: -1,
+  lineupSel: [] as number[],
+  lineupCols: 1,
+  lineupPlacing: false,
+  inspect: -1,
+  inspectList: [] as number[],
+  inspectView: { zoom: 0, cx: 0.5, cy: 0.5 } as InspectView,
+  elimShown: [] as number[],
 };
 
 /** Where a round's cards start: the ranked ones in order, the picture being placed in the middle of them, the other new ones after it. */
@@ -1047,6 +1149,38 @@ export const usePicks = create<PicksState>((set, get) => {
       });
     },
 
+    // ---- Free ranking (docs/specs/picks-free.md §4): stubs, WP-A implements ----
+    setHover: (i) => {
+      if (get().hover !== i) set({ hover: i });
+    },
+    actTarget: () => -1,
+    shownList: () => [],
+    togglePick: () => undefined,
+    toggleReject: () => undefined,
+    toggleLabelOn: () => undefined,
+    addLabel: () => "",
+    editLabel: () => undefined,
+    deleteLabel: () => undefined,
+    openLabelMenu: (items) => set({ labelMenu: { items } }),
+    closeLabelMenu: () => set({ labelMenu: null }),
+    moveItems: () => undefined,
+    moveBy: () => undefined,
+    moveToEdge: () => undefined,
+    moveToPlace: () => undefined,
+    useRankingOrder: () => undefined,
+    lineupSize: 180,
+    startLineup: () => undefined,
+    setLineupFilter: (lineupFilter) => set({ lineupFilter }),
+    setLineupSize: (lineupSize) => set({ lineupSize }),
+    lineupSelect: () => undefined,
+    lineupMoveFocus: () => undefined,
+    setLineupPlacing: (lineupPlacing) => set({ lineupPlacing }),
+    lineupItems: () => [],
+    openInspect: () => undefined,
+    closeInspect: () => set({ inspect: -1 }),
+    inspectStep: () => undefined,
+    setInspectView: (v) => set({ inspectView: { ...get().inspectView, ...v } }),
+
     handleKey: (key, mods = {}) => {
       const s = get();
       const doc = s.doc;
@@ -1253,6 +1387,15 @@ export interface PicksBridgeValues extends Record<string, unknown> {
   elimBreakSeen: string;
   peek: boolean;
   peekZoom: number;
+  lineupFilter: LineupFilter;
+  lineupSize: number;
+  lineupFocus: number;
+  lineupSel: number[];
+  lineupPlacing: boolean;
+  inspect: number;
+  inspectList: number[];
+  inspectView: InspectView;
+  elimShown: number[];
 }
 
 export function pickPicksValues(s: PicksState): PicksBridgeValues {
@@ -1283,6 +1426,15 @@ export function pickPicksValues(s: PicksState): PicksBridgeValues {
     elimBreakSeen: s.elimBreakSeen,
     peek: s.peek,
     peekZoom: s.peekZoom,
+    lineupFilter: s.lineupFilter,
+    lineupSize: s.lineupSize,
+    lineupFocus: s.lineupFocus,
+    lineupSel: s.lineupSel,
+    lineupPlacing: s.lineupPlacing,
+    inspect: s.inspect,
+    inspectList: s.inspectList,
+    inspectView: s.inspectView,
+    elimShown: s.elimShown,
   };
 }
 
@@ -1313,4 +1465,24 @@ export const BRIDGED_ACTIONS = [
   "stopElim",
   "togglePeek",
   "setPeekZoom",
+  "togglePick",
+  "toggleReject",
+  "toggleLabelOn",
+  "editLabel",
+  "deleteLabel",
+  "moveItems",
+  "moveBy",
+  "moveToEdge",
+  "moveToPlace",
+  "useRankingOrder",
+  "startLineup",
+  "setLineupFilter",
+  "setLineupSize",
+  "lineupSelect",
+  "lineupMoveFocus",
+  "setLineupPlacing",
+  "openInspect",
+  "closeInspect",
+  "inspectStep",
+  "setInspectView",
 ] as const;

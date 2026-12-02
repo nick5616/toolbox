@@ -103,15 +103,15 @@ func TestExportListCSVSheetCopies(t *testing.T) {
 
 	csv, _ := os.ReadFile(res.CSV)
 	lines := strings.Split(string(csv), "\n")
-	if lines[0] != "n,camera,file,setup,stars,note" {
+	if lines[0] != "n,camera,file,setup,stars,note,labels" {
 		t.Fatalf("csv header %q", lines[0])
 	}
-	if lines[1] != "1,DSC09967.ARW,"+filepath.Base(s.paths[0])+",Setup 1,4," {
+	if lines[1] != "1,DSC09967.ARW,"+filepath.Base(s.paths[0])+",Setup 1,4,," {
 		t.Fatalf("row 1: %q", lines[1])
 	}
 	// Row 2: the note has a comma, a newline and quotes -> quoted, quotes doubled.
 	wantNote := "\"brighten the face,\nremove the \"\"sign\"\"—please\""
-	if !strings.Contains(string(csv), ",Setup 1,0,"+wantNote+"\n") {
+	if !strings.Contains(string(csv), ",Setup 1,0,"+wantNote+",\n") {
 		t.Fatalf("csv note quoting:\n%s", csv)
 	}
 	if len(strings.Split(strings.TrimRight(string(csv), "\n"), "\n")) != 15 { // header + 13 rows + 1 extra line inside the quoted note

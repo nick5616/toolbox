@@ -182,3 +182,29 @@
   --type-color: #c026d3;
   --type-any: #55575f;
 }
+
+/* Picture labels (Picks, docs/specs/picks-free.md §3): the colours a label can
+   have; ids match LABEL_COLORS in tools/picks/labels.ts. */
+:root {
+  --label-red: #ff6b6b;
+  --label-orange: #ff9f43;
+  --label-yellow: #ffd43b;
+  --label-green: #51cf66;
+  --label-teal: #3bc9db;
+  --label-blue: #4dabf7;
+  --label-purple: #b197fc;
+  --label-pink: #ff6fae;
+  --label-gray: #a1a2aa;
+}
+
+:root[data-theme="light"] {
+  --label-red: #c92a2a;
+  --label-orange: #d9480f;
+  --label-yellow: #b08800;
+  --label-green: #2b8a3e;
+  --label-teal: #0c8599;
+  --label-blue: #1971c2;
+  --label-purple: #7048e8;
+  --label-pink: #c2255c;
+  --label-gray: #55575f;
+}

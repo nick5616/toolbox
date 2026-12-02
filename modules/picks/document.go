@@ -52,7 +52,28 @@ type Doc struct {
 	// Elim is the latest elimination (nil = never started); see
 	// docs/specs/picks-elimination.md.
 	Elim *Elimination `json:"elim,omitempty"`
+	// Order is "your order": every picture, best first, as the user arranged
+	// it by moving pictures (empty = not arranged yet: the ranking's order,
+	// then shooting order). Normalize repairs it into a permutation of the
+	// items. Exports list picks in it. See docs/specs/picks-free.md.
+	Order []int `json:"order,omitempty"`
+	// Labels are the session's own labels (Favorite, LabelFav, is built in
+	// and never listed here).
+	Labels []Label `json:"labels,omitempty"`
 }
+
+// Label is a label the user made to mark pictures with ("For the album").
+type Label struct {
+	ID    string `json:"id"`    // [a-z0-9-]{1,24}, never LabelFav
+	Name  string `json:"name"`  // 1..MaxLabelName runes
+	Color string `json:"color"` // one of LabelColors
+}
+
+// LabelFav is the built-in Favorite label (a heart).
+const LabelFav = "fav"
+
+// LabelColors are the colours a label can have (the UI maps them to tokens).
+var LabelColors = []string{"red", "orange", "yellow", "green", "teal", "blue", "purple", "pink", "gray"}
 
 // Elimination is an elimination of the session's pictures: every setup is a
 // cohort halved set round by set round down to its share, then the sets merge
@@ -152,18 +173,20 @@ type PipelineLink struct {
 
 // Item is one picture of the session.
 type Item struct {
-	Path     string    `json:"path"`
-	Camera   string    `json:"camera"` // "DSC09967.ARW" from a sheet manifest, else the file name
-	State    PickState `json:"state"`
-	Stars    int       `json:"stars"` // 0..5
-	Note     string    `json:"note"`
-	Setup    int       `json:"setup"`    // index into Doc.Setups (-1 = not grouped yet)
-	Burst    int       `json:"burst"`    // index into Doc.Bursts (-1 = not grouped yet)
-	Focus    float64   `json:"focus"`    // 0..1, §4.4 (-1 = unknown)
-	Exposure float64   `json:"exposure"` // 0..1, 1 = no clipping (-1 = unknown)
-	Faces    []Rect    `json:"faces"`    // normalised boxes, for zoom only
-	W        int       `json:"w"`        // pixel size (0 = unknown)
-	H        int       `json:"h"`
+	Path   string    `json:"path"`
+	Camera string    `json:"camera"` // "DSC09967.ARW" from a sheet manifest, else the file name
+	State  PickState `json:"state"`
+	Stars  int       `json:"stars"` // 0..5
+	Note   string    `json:"note"`
+	Setup  int       `json:"setup"` // index into Doc.Setups (-1 = not grouped yet)
+	Burst  int       `json:"burst"` // index into Doc.Bursts (-1 = not grouped yet)
+	// Labels are label ids on the picture (LabelFav or a Doc.Labels id).
+	Labels   []string `json:"labels,omitempty"`
+	Focus    float64  `json:"focus"`    // 0..1, §4.4 (-1 = unknown)
+	Exposure float64  `json:"exposure"` // 0..1, 1 = no clipping (-1 = unknown)
+	Faces    []Rect   `json:"faces"`    // normalised boxes, for zoom only
+	W        int      `json:"w"`        // pixel size (0 = unknown)
+	H        int      `json:"h"`
 }
 
 // Group is a setup or a burst: item indexes in shooting order.
@@ -202,6 +225,9 @@ const (
 	MaxHeat = 48
 	// MaxElimEntries bounds an elimination's log.
 	MaxElimEntries = 20000
+	// MaxLabels bounds a session's own labels; MaxLabelName a label's name.
+	MaxLabels    = 9
+	MaxLabelName = 32
 )
 
 // NewDoc makes a session over paths (cameras from sheet manifests).
@@ -240,6 +266,8 @@ func (d *Doc) Normalize() {
 			d.Items[i].State = StateNone
 		}
 	}
+	d.normalizeOrder()
+	d.normalizeLabels()
 	if r := d.Rank; r != nil {
 		if r.Order == nil {
 			r.Order = []int{}
@@ -294,6 +322,129 @@ func (d *Doc) Normalize() {
 	}
 }
 
+// normalizeOrder makes Order a permutation of the items: it drops indexes out
+// of range and repeats, then appends the missing pictures in shooting order.
+// An empty Order stays empty (not arranged yet).
+func (d *Doc) normalizeOrder() {
+	if len(d.Order) == 0 {
+		d.Order = nil
+		return
+	}
+	seen := make([]bool, len(d.Items))
+	out := make([]int, 0, len(d.Items))
+	for _, i := range d.Order {
+		if i >= 0 && i < len(d.Items) && !seen[i] {
+			seen[i] = true
+			out = append(out, i)
+		}
+	}
+	for i := range d.Items {
+		if !seen[i] {
+			out = append(out, i)
+		}
+	}
+	d.Order = out
+}
+
+// normalizeLabels drops label ids no label has (and repeats) from the pictures.
+func (d *Doc) normalizeLabels() {
+	known := map[string]bool{LabelFav: true}
+	for _, l := range d.Labels {
+		known[l.ID] = true
+	}
+	for i := range d.Items {
+		ls := d.Items[i].Labels
+		if len(ls) == 0 {
+			d.Items[i].Labels = nil
+			continue
+		}
+		seen := map[string]bool{}
+		out := ls[:0:0]
+		for _, id := range ls {
+			if known[id] && !seen[id] {
+				seen[id] = true
+				out = append(out, id)
+			}
+		}
+		if len(out) == 0 {
+			out = nil
+		}
+		d.Items[i].Labels = out
+	}
+}
+
+// HasLabel says whether picture i carries label id.
+func (d Doc) HasLabel(i int, id string) bool {
+	if i < 0 || i >= len(d.Items) {
+		return false
+	}
+	for _, l := range d.Items[i].Labels {
+		if l == id {
+			return true
+		}
+	}
+	return false
+}
+
+// LabelNames are the names of picture i's labels ("Favorite" first).
+func (d Doc) LabelNames(i int) []string {
+	if i < 0 || i >= len(d.Items) {
+		return nil
+	}
+	names := map[string]string{LabelFav: "Favorite"}
+	for _, l := range d.Labels {
+		names[l.ID] = l.Name
+	}
+	var out []string
+	if d.HasLabel(i, LabelFav) {
+		out = append(out, "Favorite")
+	}
+	for _, id := range d.Items[i].Labels {
+		if id != LabelFav && names[id] != "" {
+			out = append(out, names[id])
+		}
+	}
+	return out
+}
+
+// checkLabels returns what is wrong with a session's own labels ("" when nothing).
+func checkLabels(ls []Label) string {
+	if len(ls) > MaxLabels {
+		return fmt.Sprintf("A session has up to %d labels of its own", MaxLabels)
+	}
+	ids := map[string]bool{}
+	for _, l := range ls {
+		if l.ID == LabelFav || !validLabelID(l.ID) || ids[l.ID] {
+			return "A label has a bad id"
+		}
+		ids[l.ID] = true
+		n := len([]rune(strings.TrimSpace(l.Name)))
+		if n == 0 || n > MaxLabelName {
+			return fmt.Sprintf("A label's name must be 1 to %d characters", MaxLabelName)
+		}
+		ok := false
+		for _, c := range LabelColors {
+			ok = ok || c == l.Color
+		}
+		if !ok {
+			return fmt.Sprintf("The label %q has an unknown colour", l.Name)
+		}
+	}
+	return ""
+}
+
+func validLabelID(id string) bool {
+	if len(id) == 0 || len(id) > 24 {
+		return false
+	}
+	for _, r := range id {
+		if !(r >= 'a' && r <= 'z' || r >= '0' && r <= '9' || r == '-') {
+			return false
+		}
+	}
+	return true
+}
+
 // Validate checks a document from the UI.
 func (d Doc) Validate() error {
 	bad := func(field, msg string) error { return core.ValidationError(msg, map[string]string{field: msg}) }
@@ -346,7 +497,27 @@ func (d Doc) Validate() error {
 			return bad("elim", msg)
 		}
 	}
+	if len(d.Order) > 0 && !isPermutation(d.Order, len(d.Items)) {
+		return bad("order", "Your order doesn't hold every picture once")
+	}
+	if msg := checkLabels(d.Labels); msg != "" {
+		return bad("labels", msg)
+	}
 	return nil
+}
+
+func isPermutation(order []int, n int) bool {
+	if len(order) != n {
+		return false
+	}
+	seen := make([]bool, n)
+	for _, i := range order {
+		if i < 0 || i >= n || seen[i] {
+			return false
+		}
+		seen[i] = true
+	}
+	return true
 }
 
 // check returns what is wrong with an elimination of n pictures in a session
@@ -646,11 +817,28 @@ func (d Doc) Picked() []int {
 }
 
 // PickedInOrder returns the picked items' indexes as the list and the
-// sheet show them: the ones ranked across setups best first, then those
+// sheet show them: in your order (Doc.Order) when you arranged one; else the
+// ones ranked across setups best first, then those
 // ranked only in their setup (setup by setup, best first), then the rest in
 // input order.
 func (d Doc) PickedInOrder() []int {
 	picked := d.Picked()
+	if len(d.Order) > 0 {
+		out := make([]int, 0, len(picked))
+		seen := make(map[int]bool, len(picked))
+		for _, i := range d.Order {
+			if i >= 0 && i < len(d.Items) && d.Items[i].State == StatePicked && !seen[i] {
+				out = append(out, i)
+				seen[i] = true
+			}
+		}
+		for _, i := range picked {
+			if !seen[i] {
+				out = append(out, i)
+			}
+		}
+		return out
+	}
 	if d.Rank == nil {
 		return picked
 	}

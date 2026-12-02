@@ -80,6 +80,20 @@ export interface Doc {
      * docs/specs/picks-elimination.md.
      */
     "elim"?: Elimination | null;
+
+    /**
+     * Order is "your order": every picture, best first, as the user arranged
+     * it by moving pictures (empty = not arranged yet: the ranking's order,
+     * then shooting order). Normalize repairs it into a permutation of the
+     * items. Exports list picks in it. See docs/specs/picks-free.md.
+     */
+    "order"?: number[] | null;
+
+    /**
+     * Labels are the session's own labels (Favorite, LabelFav, is built in
+     * and never listed here).
+     */
+    "labels"?: Label[] | null;
 }
 
 /**
@@ -273,6 +287,11 @@ export interface Item {
     "burst": number;
 
     /**
+     * Labels are label ids on the picture (LabelFav or a Doc.Labels id).
+     */
+    "labels"?: string[] | null;
+
+    /**
      * 0..1, §4.4 (-1 = unknown)
      */
     "focus": number;
@@ -292,6 +311,26 @@ export interface Item {
      */
     "w": number;
     "h": number;
+}
+
+/**
+ * Label is a label the user made to mark pictures with ("For the album").
+ */
+export interface Label {
+    /**
+     * [a-z0-9-]{1,24}, never LabelFav
+     */
+    "id": string;
+
+    /**
+     * 1..MaxLabelName runes
+     */
+    "name": string;
+
+    /**
+     * one of LabelColors
+     */
+    "color": string;
 }
 
 /**

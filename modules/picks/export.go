@@ -50,18 +50,19 @@ func listText(d Doc) string {
 	return b.String()
 }
 
-// listCSV is picks.csv: n,camera,file,setup,stars,note (RFC 4180 quoting).
+// listCSV is picks.csv: n,camera,file,setup,stars,note,labels (RFC 4180
+// quoting; labels joined with "; ").
 func listCSV(d Doc) string {
 	var b bytes.Buffer
 	w := csv.NewWriter(&b)
-	_ = w.Write([]string{"n", "camera", "file", "setup", "stars", "note"})
+	_ = w.Write([]string{"n", "camera", "file", "setup", "stars", "note", "labels"})
 	for n, i := range d.PickedInOrder() {
 		it := d.Items[i]
 		setup := ""
 		if it.Setup >= 0 && it.Setup < len(d.Setups) {
 			setup = d.Setups[it.Setup].Name
 		}
-		_ = w.Write([]string{strconv.Itoa(n + 1), it.Camera, filepath.Base(it.Path), setup, strconv.Itoa(it.Stars), it.Note})
+		_ = w.Write([]string{strconv.Itoa(n + 1), it.Camera, filepath.Base(it.Path), setup, strconv.Itoa(it.Stars), it.Note, strings.Join(d.LabelNames(i), "; ")})
 	}
 	w.Flush()
 	return b.String()

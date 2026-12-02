@@ -95,6 +95,7 @@ func (m *Module) Descriptor() core.Descriptor {
 		Accepts:     core.Accepts{Extensions: Accepts()},
 		Order:       148, OutputSubdir: OutputSubdir, MaxInputs: MaxItems, MaxConcurrent: 1,
 		Interactive: true,
+		Parts:       []string{"upscaler"}, // "Upscale picks" (docs/specs/picks-free.md §8)
 	}
 }
 

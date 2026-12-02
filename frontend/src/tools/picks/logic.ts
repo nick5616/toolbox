@@ -4,7 +4,7 @@
  * (mirrors modules/picks/narrow.go), suggestions and merging the server's
  * analysis into a local document. No React, no services.
  */
-import { PickState, type PicksDoc, type PicksGroup, type PicksItem, type PicksRound } from "@/lib/api";
+import { PickState, type PicksDoc, type PicksGroup, type PicksItem, type PicksLabel, type PicksRound } from "@/lib/api";
 import { normalizeElim, type Elim } from "./elim";
 import { normalizeRank, type Rank } from "./rank";
 
@@ -13,11 +13,21 @@ export const MAX_NOTE = 500;
 export const DEFAULT_TARGET = 20;
 
 /** A picture with the nullable wire fields filled in. */
-export type Item = Omit<PicksItem, "faces"> & { faces: FaceRect[] };
+export type Item = Omit<PicksItem, "faces" | "labels"> & {
+  faces: FaceRect[];
+  /** Label ids on the picture ("fav" = Favorite, else a Doc.labels id); absent = none (labels.ts). */
+  labels?: string[];
+};
+/** A label the user made (labels.ts; "fav" is built in and never listed). */
+export type Label = PicksLabel;
 /** A group (setup or burst) with its items never null. */
 export type Group = Omit<PicksGroup, "items"> & { items: number[] };
 /** A document whose lists are never null (`normalizeDoc`); `toWire` goes back. */
-export type Doc = Omit<PicksDoc, "items" | "setups" | "bursts" | "rounds" | "signals" | "rank" | "known" | "elim"> & {
+export type Doc = Omit<PicksDoc, "items" | "setups" | "bursts" | "rounds" | "signals" | "rank" | "known" | "elim" | "order" | "labels"> & {
+  /** "Your order": every picture, best first, as the user arranged it (absent or empty = not arranged yet; order.ts). */
+  order?: number[];
+  /** The session's own labels (labels.ts). */
+  labels?: Label[];
   /** The latest elimination (null or absent = never started). */
   elim?: Elim | null;
   /** The "This or this?" ranking (null or absent = not started). */
@@ -371,7 +381,7 @@ export function adoptDecisions(local: Doc, server: Doc): Doc {
 export function normalizeDoc(d: PicksDoc): Doc {
   return {
     ...d,
-    items: (d.items ?? []).map((it) => ({ ...it, faces: it.faces ?? [], state: it.state || NONE })),
+    items: (d.items ?? []).map((it) => ({ ...it, faces: it.faces ?? [], state: it.state || NONE, labels: it.labels ?? [] })),
     setups: (d.setups ?? []).map((g) => ({ ...g, items: g.items ?? [] })),
     bursts: (d.bursts ?? []).map((g) => ({ ...g, items: g.items ?? [] })),
     rounds: d.rounds ?? [],
@@ -379,6 +389,8 @@ export function normalizeDoc(d: PicksDoc): Doc {
     rank: normalizeRank(d.rank),
     known: (d.known ?? []).map((c) => c ?? []),
     elim: normalizeElim(d.elim),
+    order: d.order ?? [],
+    labels: d.labels ?? [],
   };
 }
 

@@ -20,6 +20,7 @@ export type {
     ExportResult,
     Group,
     Item,
+    Label,
     PairResult,
     PipelineLink,
     Ranking,

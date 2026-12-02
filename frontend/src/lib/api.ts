@@ -622,6 +622,7 @@ export type {
   ExportResult as PicksExportResult,
   Group as PicksGroup,
   Item as PicksItem,
+  Label as PicksLabel,
   PairResult as PicksPairResult,
   PipelineLink as PicksPipelineLink,
   Ranking as PicksRanking,
