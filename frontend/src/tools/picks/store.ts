@@ -76,12 +76,31 @@ import {
   setItemNote,
   setSessionNote,
   setStars,
+  setupOf,
   type Doc,
   type Label,
   type Pair,
   type View,
 } from "./logic";
-import type { LabelColor } from "./labels";
+import {
+  FAV,
+  addLabel as addLabelOf,
+  deleteLabel as deleteLabelOf,
+  editLabel as editLabelOf,
+  hasLabel,
+  setLabel,
+  toggleLabel,
+  type LabelColor,
+} from "./labels";
+import {
+  clearOrder,
+  effectiveOrder,
+  moveBy as moveByOf,
+  moveItems as moveItemsOf,
+  moveToEdge as moveToEdgeOf,
+  moveToPlace as moveToPlaceOf,
+  sortByOrder,
+} from "./order";
 
 export { MODULE_ID } from "./logic";
 
@@ -143,12 +162,128 @@ function writePref(key: string, value: string) {
   }
 }
 
-/** The cards a heat starts with: all kept when its quota is half or more of them (the sets stage keeps half), else none; the final starts with none. */
-export function defaultKept(h: Heat): number[] {
-  if (h.stage === "final") return [];
-  if (h.stage === "sets" || h.quota * 2 >= h.items.length) return h.items.slice();
-  return [];
+const LINEUP_SIZE_KEY = "picks.lineupSize";
+
+/** The nearest of LINEUP_SIZES to `px` (180 for anything that isn't a number). */
+function snapSize(px: number): number {
+  if (!Number.isFinite(px)) return 180;
+  return LINEUP_SIZES.reduce((best: number, v) => (Math.abs(v - px) < Math.abs(best - px) ? v : best), 180);
 }
+
+function readLineupSize(): number {
+  try {
+    const v = localStorage.getItem(LINEUP_SIZE_KEY);
+    return v === null ? 180 : snapSize(Number(v));
+  } catch {
+    return 180;
+  }
+}
+
+/**
+ * The cards a heat starts with: all kept when its quota is half or more of them (the sets stage keeps half), else none; the final starts with none.
+ * Cards that are picked in `doc` are kept too.
+ */
+export function defaultKept(h: Heat, doc?: Doc | null): number[] {
+  const all = h.stage !== "final" && (h.stage === "sets" || h.quota * 2 >= h.items.length);
+  if (all) return h.items.slice();
+  if (!doc) return [];
+  return h.items.filter((i) => doc.items[i]?.state === PICKED);
+}
+
+const lineupCache = new WeakMap<Doc, Map<string, number[]>>();
+
+/** What Lineup shows for `filter`, in your order. The same array comes back for the same document and filter. */
+export function lineupItemsOf(doc: Doc, filter: LineupFilter): number[] {
+  let per = lineupCache.get(doc);
+  if (!per) {
+    per = new Map();
+    lineupCache.set(doc, per);
+  }
+  let out = per.get(filter);
+  if (!out) {
+    const label = filter.startsWith("label:") ? filter.slice(6) : "";
+    out = effectiveOrder(doc).filter((i) => {
+      const it = doc.items[i];
+      if (!it) return false;
+      if (filter === "picks") return it.state === PICKED;
+      if (filter === "rejected") return it.state === REJECTED;
+      if (filter === "all") return it.state !== REJECTED;
+      return hasLabel(it, label);
+    });
+    per.set(filter, out);
+  }
+  return out;
+}
+
+/** The heat's cards in your order (the stored elimShown when it matches the heat, else computed). */
+function elimCards(s: Pick<PicksState, "doc" | "elimHeat" | "elimShown">): number[] {
+  const h = s.elimHeat;
+  if (!h) return [];
+  if (s.elimShown.length === h.items.length && s.elimShown.every((i) => h.items.includes(i))) return s.elimShown;
+  return s.doc ? sortByOrder(s.doc, h.items) : h.items;
+}
+
+/** What Lineup shows now (its filter, in your order). */
+function lineupList(s: Pick<PicksState, "doc" | "lineupFilter">): number[] {
+  return s.doc ? lineupItemsOf(s.doc, s.lineupFilter) : [];
+}
+
+/** The picture the mode's own focus is on (-1 = none); hover and the inspector aren't considered. */
+function focusedItem(s: PicksState): number {
+  switch (s.mode) {
+    case "loupe":
+    case "grid":
+      return s.cursor;
+    case "compare":
+      return s.compareSet[s.compareFocus] ?? -1;
+    case "rank": {
+      const q = s.rankQ;
+      if (!q) return -1;
+      return q.round ? (q.round.cards[s.roundSel]?.item ?? -1) : q.item;
+    }
+    case "elim":
+      return s.elimNew ? -1 : (elimCards(s)[s.elimFocus] ?? -1);
+    case "lineup": {
+      const items = lineupList(s);
+      return items.includes(s.lineupFocus) ? s.lineupFocus : (items[0] ?? -1);
+    }
+    default:
+      return -1;
+  }
+}
+
+/** The pictures the mode shows, in the order its arrows walk them. */
+function shownOf(s: PicksState): number[] {
+  const doc = s.doc;
+  if (!doc) return [];
+  switch (s.mode) {
+    case "loupe":
+    case "grid":
+      return setupOf(doc, s.cursor);
+    case "compare":
+      return s.compareSet;
+    case "narrow":
+      return s.pair?.ok ? [s.pair.a, s.pair.b] : [];
+    case "rank": {
+      const q = s.rankQ;
+      if (!q) return [];
+      if (!q.round) return [q.item, q.against];
+      const cards = q.round.cards;
+      return (s.roundOrder ?? cards.map((_, c) => c)).flatMap((c) => (cards[c] ? [cards[c].item] : []));
+    }
+    case "elim":
+      return s.elimNew ? [] : elimCards(s);
+    case "lineup":
+      return lineupList(s);
+    default:
+      return [];
+  }
+}
+
+/** Which of Ctrl+Z's two targets on the rank screen was used last. */
+let lastRankAct: "mark" | "answer" = "answer";
+/** Lineup's selection anchor (a click or a plain arrow sets it; Shift extends from it). */
+let lineupAnchor = -1;
 
 /** Decisions Ctrl+Z can take back. */
 export const MAX_UNDO = 200;
@@ -329,7 +464,7 @@ export interface PicksState {
   togglePeek: () => void;
   setPeekZoom: (z: number) => void;
   /** Handles one key of the keyboard map; true when it was used. */
-  handleKey: (key: string, mods?: { ctrl?: boolean; shift?: boolean }) => boolean;
+  handleKey: (key: string, mods?: { ctrl?: boolean; shift?: boolean; anchor?: { cx: number; cy: number } }) => boolean;
 
   // ---- Free ranking, labels, the inspector (docs/specs/picks-free.md §4) ----
   /** The picture under the pointer (item index; -1 = none). Every card and pane sets it. Not bridged. */
@@ -479,7 +614,7 @@ function defaultCompare(doc: Doc, i: number): number[] {
 }
 
 /** The keys of mode `elim` (k is the lowercased key). Only what the screen on show can use is taken. */
-function elimKey(s: PicksState, k: string): boolean {
+function elimKey(s: PicksState, k: string, shift: boolean): boolean {
   if (k === "z" && !s.elimNew) {
     s.togglePeek();
     return true;
@@ -502,7 +637,7 @@ function elimKey(s: PicksState, k: string): boolean {
     }
     return false;
   }
-  if (k === "f" && canGoToFinal(e)) {
+  if (k === "f" && shift && canGoToFinal(e)) {
     s.elimToFinal();
     return true;
   }
@@ -528,7 +663,7 @@ function elimKey(s: PicksState, k: string): boolean {
       s.elimMoveFocus(Math.max(1, s.elimCols));
       return true;
     case " ": {
-      const item = s.elimHeat.items[s.elimFocus];
+      const item = elimCards(s)[s.elimFocus];
       if (item !== undefined) s.elimToggle(item);
       return true;
     }
@@ -550,28 +685,219 @@ function elimKey(s: PicksState, k: string): boolean {
   }
 }
 
+/** What a mark acts on: the Lineup selection when the target is in it, else just the target. */
+function targetsOf(s: PicksState, t: number): number[] {
+  if (s.mode === "lineup" && s.inspect < 0 && s.doc && s.lineupSel.includes(t)) return sortByOrder(s.doc, s.lineupSel);
+  return [t];
+}
+
+/** Moves `items` by key `k` ([ ] one place, { } to the edge) within `within`; false when `k` isn't a move key. */
+function moveKey(s: PicksState, k: string, shift: boolean, items: number[], within: number[]): boolean {
+  if (k === "[" && !shift) s.moveBy(items, -1, within);
+  else if (k === "]" && !shift) s.moveBy(items, 1, within);
+  else if (k === "{" || k === "[") s.moveToEdge(items, "top", within);
+  else if (k === "}" || k === "]") s.moveToEdge(items, "bottom", within);
+  else return false;
+  return true;
+}
+
+/**
+ * The keys that work in every mode (F, T, V, L and, where listed, P, X, 0-5,
+ * [ ], { }, #) on the picture `actTarget` finds. undefined = not one of them
+ * here (the mode's own map decides); false = one of them, but nothing to act on.
+ */
+function freeKey(s: PicksState, k: string, shift: boolean): boolean | undefined {
+  const guided = s.mode === "elim" || s.mode === "rank" || s.mode === "lineup";
+  const listed = s.mode === "elim" || s.mode === "lineup";
+  const t = s.actTarget();
+  switch (k) {
+    case "f":
+      if (shift && s.mode === "elim") return undefined; // Shift+F: go to the final
+      if (t < 0) return false;
+      s.toggleLabelOn(targetsOf(s, t), FAV);
+      return true;
+    case "t":
+      if (t < 0) return false;
+      s.openLabelMenu(targetsOf(s, t));
+      return true;
+    case "v":
+      if (t < 0) return false;
+      s.openInspect(t);
+      return true;
+    case "l": {
+      if (s.mode === "narrow") return undefined;
+      if (s.mode !== "lineup") {
+        s.startLineup();
+        return true;
+      }
+      const at = focusedItem(s);
+      s.setMode("loupe");
+      if (at >= 0) s.setCursor(at);
+      return true;
+    }
+    case "p":
+    case "x":
+      if (!guided) return undefined;
+      if (t < 0) return false;
+      if (k === "p") s.togglePick(targetsOf(s, t));
+      else s.toggleReject(targetsOf(s, t));
+      return true;
+    case "#":
+      if (s.mode !== "lineup") return undefined;
+      s.setLineupPlacing(true);
+      return true;
+    case "[":
+    case "]":
+    case "{":
+    case "}": {
+      if (!listed) return undefined;
+      if (t < 0) return false;
+      return moveKey(s, k, shift, targetsOf(s, t), s.mode === "elim" ? elimCards(s) : lineupList(s));
+    }
+    default:
+      if (listed && /^[0-5]$/.test(k)) {
+        if (t < 0) return false;
+        for (const i of targetsOf(s, t)) s.starsAt(i, Number(k));
+        return true;
+      }
+      return undefined;
+  }
+}
+
+/** Lineup's own keys (after the shared ones). */
+function lineupKey(s: PicksState, k: string, shift: boolean): boolean {
+  const cols = Math.max(1, s.lineupCols);
+  switch (k) {
+    case "ArrowLeft":
+      s.lineupMoveFocus(-1, shift);
+      return true;
+    case "ArrowRight":
+      s.lineupMoveFocus(1, shift);
+      return true;
+    case "ArrowUp":
+      s.lineupMoveFocus(-cols, shift);
+      return true;
+    case "ArrowDown":
+      s.lineupMoveFocus(cols, shift);
+      return true;
+    case " ": {
+      const t = s.actTarget();
+      if (t < 0) return false;
+      s.openInspect(t, lineupList(s));
+      return true;
+    }
+    case "Enter": {
+      const at = focusedItem(s);
+      if (at < 0) return false;
+      s.setMode("loupe");
+      s.setCursor(at);
+      return true;
+    }
+    case "Escape": {
+      if (s.lineupPlacing) {
+        s.setLineupPlacing(false);
+        return true;
+      }
+      if (s.lineupSel.length > 0) {
+        usePicks.setState({ lineupSel: [] });
+        return true;
+      }
+      const at = focusedItem(s);
+      s.setMode("loupe");
+      if (at >= 0) s.setCursor(at);
+      return true;
+    }
+    default:
+      return false;
+  }
+}
+
+/** The inspector's keys (they come first while it is open). */
+function inspectKey(s: PicksState, k: string, mods: { shift?: boolean; anchor?: { cx: number; cy: number } }): boolean {
+  const t = s.inspect;
+  const zoom = s.inspectView.zoom;
+  switch (k) {
+    case "ArrowLeft":
+      s.inspectStep(-1);
+      return true;
+    case "ArrowRight":
+      s.inspectStep(1);
+      return true;
+    case " ":
+      if (zoom === 0) s.setInspectView({ zoom: 1, cx: mods.anchor?.cx ?? s.inspectView.cx, cy: mods.anchor?.cy ?? s.inspectView.cy });
+      else s.setInspectView({ zoom: 0, cx: 0.5, cy: 0.5 });
+      return true;
+    case "+":
+    case "=":
+      s.setInspectView({ zoom: zoom === 0 ? 1 : zoom * 1.5 });
+      return true;
+    case "-":
+      if (zoom !== 0) s.setInspectView({ zoom: zoom / 1.5 });
+      return true;
+    case "p":
+      s.togglePick([t]);
+      return true;
+    case "x":
+      s.toggleReject([t]);
+      return true;
+    case "f":
+      s.toggleLabelOn([t], FAV);
+      return true;
+    case "t":
+      s.openLabelMenu([t]);
+      return true;
+    case "Escape":
+    case "v":
+      s.closeInspect();
+      return true;
+    default:
+      if (/^[0-5]$/.test(k)) {
+        s.starsAt(t, Number(k));
+        return true;
+      }
+      return moveKey(s, k, !!mods.shift, [t], s.inspectList);
+  }
+}
+
 export const usePicks = create<PicksState>((set, get) => {
   /** Applies an edit to the open document. */
   const edit = (next: Doc) => {
     const { doc } = get();
     if (!doc || next === doc) return;
     set({ doc: next, dirty: true });
+    refreshShown();
+  };
+  /** Keeps elimShown (the heat's cards in your order) in step with the document; the focus stays on the same card. */
+  const refreshShown = () => {
+    const s = get();
+    if (!s.doc || !s.elimHeat) {
+      if (s.elimShown.length > 0) set({ elimShown: [] });
+      return;
+    }
+    const shown = sortByOrder(s.doc, s.elimHeat.items);
+    if (shown.length === s.elimShown.length && shown.every((v, i) => v === s.elimShown[i])) return;
+    const was = s.elimShown[s.elimFocus];
+    const at = was === undefined ? -1 : shown.indexOf(was);
+    set({ elimShown: shown, elimFocus: at >= 0 ? at : Math.min(s.elimFocus, Math.max(0, shown.length - 1)) });
   };
   const withDoc = (f: (doc: Doc) => Doc) => {
     const { doc } = get();
     if (doc) edit(f(doc));
   };
   /** Remembers the current states of `indexes` (and the view) for Ctrl+Z. */
-  const remember = (indexes: readonly number[]) => {
+  const remember = (indexes: readonly number[], also: { labels?: boolean; order?: boolean; labelDefs?: boolean } = {}) => {
     const s = get();
     const doc = s.doc;
     if (!doc) return;
     const changes = indexes.flatMap((i) => {
       const it = doc.items[i];
-      return it ? [{ i, path: it.path, state: it.state }] : [];
+      return it ? [{ i, path: it.path, state: it.state, ...(also.labels ? { labels: (it.labels ?? []).slice() } : {}) }] : [];
     });
+    if (s.mode === "rank") lastRankAct = "mark";
     const entry: MarkUndo = {
       changes,
+      ...(also.order ? { order: (doc.order ?? []).slice() } : {}),
+      ...(also.labelDefs ? { labelDefs: (doc.labels ?? []).slice() } : {}),
       cursor: s.cursor,
       mode: s.mode,
       compareSet: s.compareSet,
@@ -604,7 +930,7 @@ export const usePicks = create<PicksState>((set, get) => {
     const s = get();
     const e = s.doc?.elim;
     if (!e) {
-      set({ elimHeat: null, elimState: null, elimKept: [], elimFocus: 0, elimPrefer: -1 });
+      set({ elimHeat: null, elimState: null, elimKept: [], elimFocus: 0, elimPrefer: -1, elimShown: [] });
       return;
     }
     const key = pendingBreak(e);
@@ -615,8 +941,9 @@ export const usePicks = create<PicksState>((set, get) => {
       elimState: elimState(e),
       elimHeat: heat,
       elimBreakSeen: seen,
-      elimKept: heat ? (keepKept && same ? s.elimKept : defaultKept(heat)) : [],
+      elimKept: heat ? (keepKept && same ? s.elimKept : defaultKept(heat, s.doc)) : [],
       elimFocus: keepKept && same ? s.elimFocus : 0,
+      elimShown: heat && s.doc ? sortByOrder(s.doc, heat.items) : [],
     });
   };
 
@@ -626,6 +953,7 @@ export const usePicks = create<PicksState>((set, get) => {
   /** Shows the ranking's current question; the loupe's cursor follows the picture being placed. */
   const showRank = (rank: Rank, run: Run) => {
     const doc = get().doc;
+    lastRankAct = "answer";
     const q = questionOf(run, rank);
     set({
       roundOrder: q ? initialRoundOrder(q) : null,
@@ -642,6 +970,36 @@ export const usePicks = create<PicksState>((set, get) => {
     });
   };
 
+  /** Picks or rejects `items` (all go to `to`, unless all already are: then none). In an elimination heat it also keeps or cuts the cards. */
+  const togglePickOrReject = (items: number[], to: typeof PICKED | typeof REJECTED) => {
+    const { doc } = get();
+    if (!doc) return;
+    const valid = items.filter((i, k) => !!doc.items[i] && items.indexOf(i) === k);
+    if (valid.length === 0) return;
+    const target = valid.every((i) => doc.items[i]?.state === to) ? NONE : to;
+    const changed = valid.filter((i) => doc.items[i]?.state !== target);
+    if (changed.length === 0) return;
+    remember(changed);
+    let next = doc;
+    for (const i of changed) next = mark(next, i, target);
+    edit(next);
+    const { mode, elimHeat, elimKept } = get();
+    if (mode !== "elim" || !elimHeat || target === NONE) return;
+    const inHeat = changed.filter((i) => elimHeat.items.includes(i));
+    if (inHeat.length === 0) return;
+    const kept = target === PICKED ? new Set([...elimKept, ...inHeat]) : new Set(elimKept.filter((i) => !inHeat.includes(i)));
+    set({ elimKept: elimHeat.items.filter((i) => kept.has(i)) });
+  };
+  /** Applies a change of your order as an undoable edit (nothing when it changes nothing). */
+  const reorder = (f: (doc: Doc) => Doc) => {
+    const { doc } = get();
+    if (!doc) return;
+    const next = f(doc);
+    if (next === doc) return;
+    remember([], { order: true });
+    edit(next);
+  };
+
   return {
     ...initial,
     shootOpen: readShootPref(),
@@ -653,7 +1011,7 @@ export const usePicks = create<PicksState>((set, get) => {
       if (!doc || doc.items.length === 0) return;
       const e = doc.elim;
       if (!e || e.done > 0) {
-        set({ mode: "elim", elimNew: true, noting: false, elimHeat: null, elimState: null, elimKept: [], elimPrefer: -1 });
+        set({ mode: "elim", elimNew: true, noting: false, elimHeat: null, elimState: null, elimKept: [], elimPrefer: -1, elimShown: [] });
         return;
       }
       set({ mode: "elim", elimNew: false, noting: false, elimPrefer: -1 });
@@ -679,9 +1037,9 @@ export const usePicks = create<PicksState>((set, get) => {
       if (elimHeat) set({ elimKept: keep ? elimHeat.items.slice() : [] });
     },
     elimMoveFocus: (d) => {
-      const { elimHeat, elimFocus } = get();
-      if (!elimHeat) return;
-      set({ elimFocus: Math.max(0, Math.min(elimHeat.items.length - 1, elimFocus + d)) });
+      const s = get();
+      if (!s.elimHeat) return;
+      set({ elimFocus: Math.max(0, Math.min(elimCards(s).length - 1, s.elimFocus + d)) });
     },
     elimChoose: (cohort) => {
       const e = get().doc?.elim;
@@ -804,6 +1162,7 @@ export const usePicks = create<PicksState>((set, get) => {
         elimHeat: null,
         elimState: null,
         elimKept: [],
+        elimShown: [],
         noting: false,
         ...(doc && first !== undefined ? { cursor: clampIndex(doc, first) } : {}),
       });
@@ -828,19 +1187,29 @@ export const usePicks = create<PicksState>((set, get) => {
       }
     },
 
-    openDoc: (id, doc) =>
+    openDoc: (id, doc) => {
+      lastRankAct = "answer";
+      lineupAnchor = -1;
       set({
         ...initial,
         id,
         doc,
         mode: "loupe",
         cursor: clampIndex(doc, doc.items.findIndex((it) => it.state === NONE) >= 0 ? doc.items.findIndex((it) => it.state === NONE) : 0),
-      }),
-    closeSession: () => set({ ...initial }),
+      });
+    },
+    closeSession: () => {
+      lastRankAct = "answer";
+      lineupAnchor = -1;
+      set({ ...initial });
+    },
     edit,
     adoptAnalysis: (server) => {
       const { doc } = get();
-      if (doc) set({ doc: mergeAnalysis(doc, server) });
+      if (doc) {
+        set({ doc: mergeAnalysis(doc, server) });
+        refreshShown();
+      }
     },
     adoptSuggestions: (server) => {
       const { doc } = get();
@@ -896,7 +1265,20 @@ export const usePicks = create<PicksState>((set, get) => {
       const last = undoMarks[undoMarks.length - 1];
       if (!doc || !last) return false;
       let next = doc;
-      for (const c of last.changes) if (next.items[c.i]?.path === c.path) next = mark(next, c.i, c.state);
+      // Label definitions come back first, so the pictures' own labels can be restored under them.
+      if (last.labelDefs) next = { ...next, labels: last.labelDefs.slice() };
+      for (const c of last.changes) {
+        if (next.items[c.i]?.path !== c.path) continue;
+        next = mark(next, c.i, c.state);
+        const labels = c.labels;
+        if (labels) {
+          const items = next.items.slice();
+          items[c.i] = { ...(items[c.i] as Doc["items"][number]), labels: labels.slice() };
+          next = { ...next, items };
+        }
+      }
+      if (last.order) next = { ...next, order: last.order.slice() };
+      lastRankAct = "answer";
       set({
         undoMarks: undoMarks.slice(0, -1),
         cursor: clampIndex(next, last.cursor),
@@ -1149,37 +1531,149 @@ export const usePicks = create<PicksState>((set, get) => {
       });
     },
 
-    // ---- Free ranking (docs/specs/picks-free.md §4): stubs, WP-A implements ----
+    // ---- Free ranking, labels, the inspector (docs/specs/picks-free.md §4) ----
     setHover: (i) => {
       if (get().hover !== i) set({ hover: i });
     },
-    actTarget: () => -1,
-    shownList: () => [],
-    togglePick: () => undefined,
-    toggleReject: () => undefined,
-    toggleLabelOn: () => undefined,
-    addLabel: () => "",
-    editLabel: () => undefined,
-    deleteLabel: () => undefined,
+    actTarget: () => {
+      const s = get();
+      if (!s.doc) return -1;
+      if (s.inspect >= 0) return s.inspect;
+      if (s.hover >= 0 && s.hover < s.doc.items.length) return s.hover;
+      return focusedItem(s);
+    },
+    shownList: () => shownOf(get()),
+    togglePick: (items) => togglePickOrReject(items, PICKED),
+    toggleReject: (items) => togglePickOrReject(items, REJECTED),
+    toggleLabelOn: (items, id) => {
+      const { doc } = get();
+      if (!doc) return;
+      const next = toggleLabel(doc, items, id);
+      if (next === doc) return;
+      remember(
+        items.filter((i) => next.items[i] !== doc.items[i]),
+        { labels: true },
+      );
+      edit(next);
+    },
+    addLabel: (name, color, applyTo) => {
+      const { doc } = get();
+      if (!doc) return "";
+      const res = addLabelOf(doc, name, color);
+      if (res.id === "") return "";
+      const items = (applyTo ?? []).filter((i) => !!doc.items[i]);
+      remember(items, { labels: true, labelDefs: true });
+      edit(items.length > 0 ? setLabel(res.doc, items, res.id, true) : res.doc);
+      return res.id;
+    },
+    editLabel: (id, patch) => {
+      const { doc } = get();
+      if (!doc) return;
+      const next = editLabelOf(doc, id, patch);
+      if (next === doc) return;
+      remember([], { labelDefs: true });
+      edit(next);
+    },
+    deleteLabel: (id) => {
+      const { doc } = get();
+      if (!doc) return;
+      const next = deleteLabelOf(doc, id);
+      if (next === doc) return;
+      const carrying = doc.items.flatMap((it, i) => (hasLabel(it, id) ? [i] : []));
+      remember(carrying, { labels: true, labelDefs: true });
+      edit(next);
+    },
     openLabelMenu: (items) => set({ labelMenu: { items } }),
     closeLabelMenu: () => set({ labelMenu: null }),
-    moveItems: () => undefined,
-    moveBy: () => undefined,
-    moveToEdge: () => undefined,
-    moveToPlace: () => undefined,
-    useRankingOrder: () => undefined,
-    lineupSize: 180,
-    startLineup: () => undefined,
-    setLineupFilter: (lineupFilter) => set({ lineupFilter }),
-    setLineupSize: (lineupSize) => set({ lineupSize }),
-    lineupSelect: () => undefined,
-    lineupMoveFocus: () => undefined,
+    moveItems: (items, before) => reorder((doc) => moveItemsOf(doc, items, before)),
+    moveBy: (items, dir, within) => reorder((doc) => moveByOf(doc, items, dir, within)),
+    moveToEdge: (items, edge, within) => reorder((doc) => moveToEdgeOf(doc, items, edge, within)),
+    moveToPlace: (items, place, within) => reorder((doc) => moveToPlaceOf(doc, items, place, within)),
+    useRankingOrder: () => reorder(clearOrder),
+
+    lineupSize: readLineupSize(),
+    startLineup: (filter) => {
+      const { doc } = get();
+      if (!doc) return;
+      const f = filter ?? (pickedCount(doc) > 0 ? "picks" : "all");
+      const first = lineupItemsOf(doc, f)[0] ?? -1;
+      lineupAnchor = first;
+      set({ mode: "lineup", lineupFilter: f, lineupFocus: first, lineupSel: [], lineupPlacing: false, noting: false });
+    },
+    setLineupFilter: (lineupFilter) => {
+      const { doc, lineupFocus } = get();
+      if (!doc) {
+        set({ lineupFilter, lineupSel: [] });
+        return;
+      }
+      const items = lineupItemsOf(doc, lineupFilter);
+      const focus = items.includes(lineupFocus) ? lineupFocus : (items[0] ?? -1);
+      lineupAnchor = focus;
+      set({ lineupFilter, lineupSel: [], lineupFocus: focus });
+    },
+    setLineupSize: (px) => {
+      const lineupSize = snapSize(px);
+      set({ lineupSize });
+      writePref(LINEUP_SIZE_KEY, String(lineupSize));
+    },
+    lineupSelect: (item, how) => {
+      const items = lineupList(get());
+      const at = items.indexOf(item);
+      if (at < 0) return;
+      const { lineupSel } = get();
+      if (how === "only") {
+        lineupAnchor = item;
+        set({ lineupFocus: item, lineupSel: [item] });
+      } else if (how === "toggle") {
+        lineupAnchor = item;
+        set({ lineupFocus: item, lineupSel: lineupSel.includes(item) ? lineupSel.filter((i) => i !== item) : [...lineupSel, item] });
+      } else {
+        const from = items.indexOf(items.includes(lineupAnchor) ? lineupAnchor : get().lineupFocus);
+        const a = from < 0 ? at : from;
+        set({ lineupFocus: item, lineupSel: items.slice(Math.min(a, at), Math.max(a, at) + 1) });
+      }
+    },
+    lineupMoveFocus: (d, extend = false) => {
+      const s = get();
+      const items = lineupList(s);
+      if (items.length === 0) return;
+      const cur = Math.max(0, items.indexOf(focusedItem(s)));
+      const to = Math.max(0, Math.min(items.length - 1, cur + d));
+      const item = items[to] as number;
+      if (!extend) {
+        lineupAnchor = item;
+        set({ lineupFocus: item, lineupSel: [] });
+        return;
+      }
+      if (!items.includes(lineupAnchor)) lineupAnchor = items[cur] as number;
+      const a = items.indexOf(lineupAnchor);
+      set({ lineupFocus: item, lineupSel: items.slice(Math.min(a, to), Math.max(a, to) + 1) });
+    },
     setLineupPlacing: (lineupPlacing) => set({ lineupPlacing }),
-    lineupItems: () => [],
-    openInspect: () => undefined,
+    lineupItems: () => lineupList(get()),
+
+    openInspect: (item, list) => {
+      const { doc } = get();
+      if (!doc?.items[item]) return;
+      const l = list ?? shownOf(get());
+      set({ inspect: item, inspectList: l.includes(item) ? l.slice() : [item], inspectView: { zoom: 0, cx: 0.5, cy: 0.5 } });
+    },
     closeInspect: () => set({ inspect: -1 }),
-    inspectStep: () => undefined,
-    setInspectView: (v) => set({ inspectView: { ...get().inspectView, ...v } }),
+    inspectStep: (d) => {
+      const { inspect, inspectList } = get();
+      const n = inspectList.length;
+      if (n === 0) return;
+      const at = inspectList.indexOf(inspect);
+      const to = (((at < 0 ? 0 : at) + d) % n + n) % n;
+      set({ inspect: inspectList[to] as number, inspectView: { zoom: 0, cx: 0.5, cy: 0.5 } });
+    },
+    setInspectView: (v) => {
+      const cur = get().inspectView;
+      const unit = (x: number | undefined, old: number) => (x === undefined || !Number.isFinite(x) ? old : Math.max(0, Math.min(1, x)));
+      let zoom = cur.zoom;
+      if (v.zoom !== undefined && Number.isFinite(v.zoom)) zoom = v.zoom <= 0 ? 0 : Math.max(1 / 64, Math.min(INSPECT_MAX_ZOOM, v.zoom));
+      set({ inspectView: { zoom, cx: unit(v.cx, cur.cx), cy: unit(v.cy, cur.cy) } });
+    },
 
     handleKey: (key, mods = {}) => {
       const s = get();
@@ -1192,14 +1686,25 @@ export const usePicks = create<PicksState>((set, get) => {
           return true;
         }
         if (k === "z" && s.mode === "rank") {
+          if (lastRankAct === "mark" && s.undoMarks.length > 0 && s.undoMark()) return true;
           s.rankUndo();
           return true;
         }
         if (k === "z") return s.undoMark();
+        if (k === "a" && s.mode === "lineup" && s.inspect < 0) {
+          set({ lineupSel: lineupList(s).slice() });
+          return true;
+        }
         return false;
       }
 
-      if (s.mode === "elim") return elimKey(s, k);
+      if (s.inspect >= 0) return inspectKey(s, k, mods);
+      if (s.mode === "elim" && s.elimNew) return elimKey(s, k, !!mods.shift);
+      const free = freeKey(s, k, !!mods.shift);
+      if (free !== undefined) return free;
+      if (s.mode === "lineup") return lineupKey(s, k, !!mods.shift);
+
+      if (s.mode === "elim") return elimKey(s, k, !!mods.shift);
 
       if (s.mode === "rank" && s.rankQ?.round) {
         const order = s.roundOrder ?? [];

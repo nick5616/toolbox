@@ -772,14 +772,14 @@ describe("elimination", () => {
     expect(st().doc?.elim?.entries.length).toBe(0);
     st().handleKey("m");
     expect(st().elimState?.stage).toBe("merge");
-    // a break card: Enter continues, F goes to the final
+    // a break card: Enter continues, Shift+F goes to the final
     expect(st().elimHeat).toBeNull();
     st().handleKey("Enter");
     expect(st().elimHeat?.stage).toBe("merge");
     st().handleKey("u"); // undo the jump
     expect(st().elimState?.stage).toBe("sets");
     st().handleKey("m");
-    st().handleKey("f");
+    st().handleKey("F", { shift: true });
     expect(st().elimHeat?.stage).toBe("final");
     st().handleKey("Escape");
     expect(st().mode).toBe("loupe");
