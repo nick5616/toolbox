@@ -7,7 +7,7 @@ import { usePicks } from "./store";
 import { Filmstrip } from "./Stage";
 import styles from "./Picks.module.css";
 
-const WIDTHS = { rank: 80, counter: 200, narrow: 150, suggest: 150, accept: 150, stars: 120, pick: 80, reject: 90, compare: 110, note: 90, grid: 40, unmark: 36, done: 110 };
+const WIDTHS = { rank: 80, elim: 110, counter: 200, narrow: 150, suggest: 150, accept: 150, stars: 120, pick: 80, reject: 90, compare: 110, note: 90, grid: 40, unmark: 36, done: 110 };
 
 /** "17 / 20 picked": always visible, coloured by where you are against the target. */
 export function Counter() {
@@ -71,7 +71,7 @@ export function Bottom() {
   const pickedHere = cur?.state === PICKED;
   const rejectedHere = cur?.state === REJECTED;
   const noteSet = !!cur?.note;
-  const disabled = mode === "narrow" || mode === "start" || mode === "rank";
+  const disabled = mode === "narrow" || mode === "start" || mode === "rank" || mode === "elim";
 
   const items = [
     <Counter key="counter" />,
@@ -162,6 +162,19 @@ export function Bottom() {
     >
       Rank
     </Button>,
+    <Button
+      key="elim"
+      size="sm"
+      variant="secondary"
+      icon="list-filter"
+      kbd="E"
+      aria-pressed={mode === "elim"}
+      aria-disabled={mode === "narrow" || undefined}
+      data-tip={doc.elim && doc.elim.done === 0 ? "Carry on eliminating: sets halved round by round, then merged until your picks are left" : "Eliminate in rounds: halve every set, merge the survivors, then choose who goes through"}
+      onClick={() => mode !== "narrow" && (mode === "elim" ? s.stopElim() : s.startElimMode())}
+    >
+      Eliminate
+    </Button>,
     <Button key="note" size="sm" variant="secondary" icon="pencil" kbd="N" aria-disabled={disabled || undefined} data-tip={noteSet ? "Edit this picture's note" : "Add a note for the photographer"} onClick={() => !disabled && s.setNoting(true)}>
       {noteSet ? "Note ✓" : "Note"}
     </Button>,
@@ -170,7 +183,7 @@ export function Bottom() {
 
   return (
     <div className={styles.bottom}>
-      {mode !== "narrow" && mode !== "grid" && mode !== "rank" && <Filmstrip />}
+      {mode !== "narrow" && mode !== "grid" && mode !== "rank" && mode !== "elim" && <Filmstrip />}
       <div className={styles.barRow}>
         <OneLineBar
           widths={WIDTHS}
@@ -178,7 +191,7 @@ export function Bottom() {
           overflow={(keys) =>
             keys.map((k) => ({
               id: k,
-              label: { narrow: "Narrow", suggest: "Suggest a start", accept: "Accept all", stars: "Stars", pick: "Pick", reject: "Reject", rank: "Rank", unmark: "Unmark", compare: "Compare", note: "Note", grid: "Grid" }[k] ?? k,
+              label: { narrow: "Narrow", suggest: "Suggest a start", accept: "Accept all", stars: "Stars", pick: "Pick", reject: "Reject", rank: "Rank", elim: "Eliminate", unmark: "Unmark", compare: "Compare", note: "Note", grid: "Grid" }[k] ?? k,
               onSelect: () => {
                 if (k === "pick") {
                   if (usePicks.getState().mode === "compare") s.pickInCompare();
@@ -189,6 +202,10 @@ export function Bottom() {
                 else if (k === "note") s.setNoting(true);
                 else if (k === "grid") s.setMode("grid");
                 else if (k === "rank") s.startRank();
+                else if (k === "elim") {
+                  if (usePicks.getState().mode === "elim") s.stopElim();
+                  else s.startElimMode();
+                }
                 else if (k === "narrow") void s.startNarrow();
                 else if (k === "suggest") void suggest();
                 else if (k === "accept") s.acceptAll();

@@ -1173,3 +1173,335 @@
 .roundCard[data-tiny]:not([data-free]) {
   opacity: 0.75;
 }
+
+/* ---- elimination ---- */
+.elim {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+}
+
+.elimHead {
+  display: flex;
+  align-items: center;
+  flex: none;
+  gap: var(--space-3);
+  min-width: 0;
+  padding: var(--space-2) var(--space-3);
+  border-bottom: 1px solid var(--line);
+}
+
+.elimBar {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+}
+
+.elimWhere {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  white-space: nowrap;
+}
+
+.elimWhereText {
+  font-weight: 600;
+}
+
+.elimMeta {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  color: var(--fg-muted);
+  font-size: var(--text-sm);
+  white-space: nowrap;
+}
+
+.elimKept {
+  color: var(--fg);
+  font-size: var(--text-sm);
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.elimKept[data-near] {
+  color: var(--ok);
+}
+
+.elimHelp {
+  flex: none;
+  margin: 0;
+  padding: var(--space-1) var(--space-3);
+  overflow: hidden;
+  color: var(--fg-muted);
+  font-size: var(--text-xs);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.elimStrip {
+  display: flex;
+  align-items: center;
+  flex: none;
+  gap: var(--space-3);
+  min-width: 0;
+  padding: 0 var(--space-3) var(--space-1);
+  font-size: var(--text-xs);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.elimStripText {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--fg-muted);
+  text-overflow: ellipsis;
+}
+
+.elimNote {
+  flex: none;
+  padding: 0 var(--space-2);
+  border-radius: var(--r-sm);
+  background: var(--accent-soft);
+  color: var(--fg);
+  font-weight: 600;
+}
+
+.elimStage {
+  position: relative;
+  display: flex;
+  flex: 1;
+  justify-content: center;
+  align-items: center;
+  min-height: 0;
+  padding: var(--space-2) var(--space-3) var(--space-3);
+  overflow: hidden;
+}
+
+.elimStage[data-scroll] {
+  align-items: flex-start;
+  overflow-y: auto;
+}
+
+.elimGrid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  max-width: 100%;
+}
+
+.elimCard {
+  position: relative;
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  min-width: 0;
+  border-radius: var(--r-sm);
+  cursor: pointer;
+  outline: none;
+  user-select: none;
+}
+
+.elimImgBox {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+  border-radius: var(--r-sm);
+  background: var(--bg-inset);
+  box-shadow: inset 0 0 0 1px var(--line);
+}
+
+.elimCard[data-kept] .elimImgBox {
+  box-shadow: inset 0 0 0 3px var(--accent);
+}
+
+.elimCard[data-out] .elimImgBox img {
+  opacity: 0.35;
+}
+
+.elimCard:focus-visible,
+.elimCard[data-focused]:focus {
+  box-shadow: var(--focus-ring);
+}
+
+.elimImg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  pointer-events: none;
+  -webkit-user-drag: none;
+}
+
+.elimBadge {
+  position: absolute;
+  top: var(--space-1);
+  left: var(--space-1);
+  padding: 0 var(--space-1);
+  border-radius: var(--r-sm);
+  background: var(--bg-panel);
+  color: var(--fg-muted);
+  font-size: var(--text-xs);
+  font-weight: 600;
+  line-height: 16px;
+}
+
+.elimBadge[data-kept] {
+  background: var(--accent);
+  color: var(--accent-fg);
+}
+
+.elimName {
+  flex: none;
+  height: 20px;
+  overflow: hidden;
+  color: var(--fg-muted);
+  font-size: var(--text-xs);
+  line-height: 20px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* The peek: a big look on the half of the stage away from the card. */
+.peek {
+  position: absolute;
+  z-index: 3;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--r-md);
+  background: var(--bg-raised);
+  box-shadow: var(--shadow-pop);
+  pointer-events: none;
+}
+
+.peekPane {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+  background: var(--bg-inset);
+}
+
+.peekPic {
+  position: absolute;
+}
+
+.peekImg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  transform-origin: 50% 50%;
+  -webkit-user-drag: none;
+}
+
+.peekCaption {
+  display: flex;
+  align-items: center;
+  flex: none;
+  gap: var(--space-2);
+  padding: var(--space-1) var(--space-2);
+  border-top: 1px solid var(--line);
+  font-size: var(--text-xs);
+}
+
+.peekZoom {
+  margin-left: auto;
+  color: var(--fg-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.peekState {
+  color: var(--fg-muted);
+  font-weight: 600;
+}
+
+.peekState[data-kept] {
+  color: var(--ok);
+}
+
+/* start, breaks, result */
+.elimStart,
+.elimBreak,
+.elimResult {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  gap: var(--space-4);
+  height: 100%;
+  padding: var(--space-4);
+  overflow-y: auto;
+  text-align: center;
+}
+
+.elimForm {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  width: min(100%, 520px);
+  text-align: left;
+}
+
+.elimFormTitle {
+  margin: 0;
+  font-size: var(--text-lg);
+  font-weight: 600;
+}
+
+.elimField {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  font-size: var(--text-md);
+}
+
+.elimCheck {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-size: var(--text-md);
+}
+
+.elimPlan {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--r-md);
+  background: var(--bg-raised);
+  color: var(--fg-muted);
+  font-size: var(--text-sm);
+}
+
+.elimPlan p {
+  margin: 0;
+}
+
+.elimBreakBig {
+  margin: 0;
+  font-size: var(--text-2xl);
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+}
+
+.elimBreakLine {
+  margin: 0;
+  color: var(--fg-muted);
+  font-size: var(--text-lg);
+}
+
+.elimWinners {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--space-2);
+  max-width: 900px;
+  max-height: 40%;
+  overflow-y: auto;
+}
