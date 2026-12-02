@@ -18,7 +18,7 @@ import { PickState } from "@/lib/api";
 import { SAVE_DEBOUNCE_MS, flushSave, reloadAnalysis, startAutosave, suggest } from "./actions";
 import { flatDoc, makeDoc } from "./fixtures";
 import { NONE, NOT_THIS, PICKED, REJECTED, SUGGESTED, pickedCount } from "./logic";
-import { usePicks } from "./store";
+import { BRIDGED_ACTIONS, usePicks } from "./store";
 
 const st = () => usePicks.getState();
 
@@ -500,5 +500,320 @@ describe("This or this? (rank)", () => {
     st().resetRank();
     expect(st().doc?.rank).toBeNull();
     expect(st().mode).toBe("loupe");
+  });
+});
+
+describe("elimination", () => {
+  const OPTS = { target: 5, heatSize: 24, leaveOutRejected: true };
+  const bigDoc = () => makeDoc({ setups: 3, bursts: 10, per: 3, target: 5 }); // 3 sets of 30
+
+  /** Keeps the first `n` cards of the heat on screen. */
+  const keepFirst = (n: number) => {
+    const h = st().elimHeat!;
+    st().elimAll(false);
+    h.items.slice(0, n).forEach((i) => st().elimToggle(i));
+  };
+
+  /** Plays the elimination to its end, keeping each heat's quota, until `stop` says so. */
+  const play = (stop: () => boolean = () => false) => {
+    for (let guard = 0; guard < 2000 && !stop(); guard++) {
+      const s = st();
+      if (s.elimState?.stage === "done") return;
+      if (!s.elimHeat) {
+        s.elimContinue();
+        continue;
+      }
+      keepFirst(s.elimHeat.stage === "final" ? 5 : Math.max(1, s.elimHeat.quota));
+      st().submitHeat();
+    }
+  };
+
+  function start(doc = bigDoc()) {
+    open(doc);
+    st().startElimMode();
+    st().newElim(OPTS);
+  }
+
+  it("E opens the mode: the start screen when there is no elimination", () => {
+    open(bigDoc());
+    expect(st().handleKey("E")).toBe(true);
+    expect(st().mode).toBe("elim");
+    expect(st().elimNew).toBe(true);
+    expect(st().elimHeat).toBeNull();
+  });
+
+  it("a going elimination is not entered on open, and E resumes it", () => {
+    start();
+    st().submitHeat();
+    const saved = st().doc!;
+    st().closeSession();
+    expect(st().elimState).toBeNull();
+    open(saved);
+    expect(st().mode).toBe("loupe");
+    expect(st().elimHeat).toBeNull();
+    st().handleKey("e");
+    expect(st().mode).toBe("elim");
+    expect(st().elimNew).toBe(false);
+    expect(st().elimHeat?.index).toBe(2);
+  });
+
+  it("starts with the sets' first heat and every card kept (a set round keeps half)", () => {
+    start();
+    expect(st().mode).toBe("elim");
+    expect(st().elimNew).toBe(false);
+    const h = st().elimHeat!;
+    expect(h.stage).toBe("sets");
+    expect(h.cohort).toBe(0);
+    expect(st().elimKept).toEqual(h.items);
+    expect(st().elimState?.stage).toBe("sets");
+    expect(st().dirty).toBe(true);
+  });
+
+  it("defaults: all kept when the quota is half or more, none otherwise, none in the final", async () => {
+    const { defaultKept } = await import("./store");
+    const base = { round: 1, cohort: 0, index: 1, count: 1, roundSize: 10, roundKeep: 5 };
+    const items = [1, 2, 3, 4, 5, 6, 7, 8];
+    expect(defaultKept({ ...base, stage: "merge", items, quota: 4 })).toEqual(items);
+    expect(defaultKept({ ...base, stage: "merge", items, quota: 3 })).toEqual([]);
+    expect(defaultKept({ ...base, stage: "sets", items, quota: 1 })).toEqual(items);
+    expect(defaultKept({ ...base, stage: "final", items, quota: 8 })).toEqual([]);
+  });
+
+  it("judging a heat brings the next one, and a mid-round set carries on", () => {
+    start();
+    const first = st().elimHeat!;
+    keepFirst(first.quota);
+    expect(st().elimKept.length).toBe(first.quota);
+    st().submitHeat();
+    const second = st().elimHeat!;
+    expect(second.cohort).toBe(0);
+    expect(second.index).toBe(2);
+    expect(second.items).not.toEqual(first.items);
+    expect(st().doc?.elim?.entries.length).toBe(1);
+    expect(st().elimFocus).toBe(0);
+    // a problem (nothing kept of the last heat of a one-heat round) doesn't submit
+    st().elimAll(false);
+    st().submitHeat();
+    expect(st().doc?.elim?.entries.length).toBe(2); // not the last heat of the round: allowed
+  });
+
+  it("elimChoose picks the set to judge, a settled or unknown one is ignored", () => {
+    start();
+    st().elimChoose(2);
+    expect(st().elimPrefer).toBe(2);
+    expect(st().elimHeat?.cohort).toBe(2);
+    st().elimChoose(9);
+    expect(st().elimPrefer).toBe(2);
+    // judging uses the chosen set; once its round is done the round-robin returns
+    play(() => st().elimHeat?.cohort !== 2);
+    expect(st().elimPrefer).toBe(-1);
+    expect(st().elimHeat?.cohort).toBe(0);
+  });
+
+  it("toggle, all in, all out and the focus work on the heat on screen", () => {
+    start();
+    const items = st().elimHeat!.items;
+    st().elimAll(false);
+    expect(st().elimKept).toEqual([]);
+    st().elimToggle(items[2]!);
+    st().elimToggle(items[0]!);
+    expect(st().elimKept).toEqual([items[0], items[2]]);
+    st().elimToggle(items[0]!);
+    expect(st().elimKept).toEqual([items[2]]);
+    st().elimToggle(-5); // not in the heat
+    expect(st().elimKept).toEqual([items[2]]);
+    st().elimAll(true);
+    expect(st().elimKept).toEqual(items);
+    st().elimMoveFocus(5);
+    expect(st().elimFocus).toBe(5);
+    st().elimMoveFocus(-50);
+    expect(st().elimFocus).toBe(0);
+    st().elimMoveFocus(500);
+    expect(st().elimFocus).toBe(items.length - 1);
+  });
+
+  it("undo takes back the last heat and brings back its kept cards", () => {
+    start();
+    const first = st().elimHeat!;
+    keepFirst(3);
+    const kept = st().elimKept.slice();
+    st().submitHeat();
+    st().elimAll(false);
+    st().elimUndo();
+    expect(st().doc?.elim?.entries.length).toBe(0);
+    expect(st().elimHeat).toEqual(first);
+    expect(st().elimKept).toEqual(kept);
+    st().elimUndo(); // nothing left to undo
+    expect(st().elimHeat).toEqual(first);
+  });
+
+  it("a break card shows between the sets and the merge, and Continue goes on", () => {
+    start();
+    expect(st().elimBreakSeen).toBe("");
+    st().elimSkipToMerge();
+    expect(st().elimState?.stage).toBe("merge");
+    expect(st().elimHeat).toBeNull(); // the break "merge:1"
+    st().elimContinue();
+    expect(st().elimBreakSeen).toBe("merge:1");
+    expect(st().elimHeat?.stage).toBe("merge");
+    // undo the jump: back in the sets, the break is forgotten
+    st().elimUndo();
+    expect(st().elimState?.stage).toBe("sets");
+    expect(st().elimBreakSeen).toBe("");
+    expect(st().elimHeat?.stage).toBe("sets");
+  });
+
+  it("Go to the final goes straight to it", () => {
+    start();
+    st().elimSkipToMerge();
+    st().elimToFinal();
+    expect(st().elimState?.stage).toBe("final");
+    expect(st().elimHeat?.stage).toBe("final");
+    expect(st().elimKept).toEqual([]);
+    expect(st().elimHeat?.quota).toBe(5);
+  });
+
+  it("the target and the heat size change the schedule from there", () => {
+    start();
+    st().setElimHeatSize(12);
+    expect(st().doc?.elim?.heatSize).toBe(12);
+    expect(st().elimHeat!.items.length).toBeLessThanOrEqual(12);
+    st().setElimHeatSize(1000);
+    expect(st().doc?.elim?.heatSize).toBe(48);
+    st().elimSkipToMerge();
+    st().elimToFinal();
+    st().elimToggle(st().elimHeat!.items[0]!);
+    st().setElimTarget(8);
+    expect(st().doc?.elim?.target).toBe(8);
+    expect(st().elimHeat?.quota).toBe(8);
+    expect(st().elimKept.length).toBe(1); // the toggles stay on the same cards
+  });
+
+  it("the final applies the result, and Ctrl+Z restores every state", () => {
+    start();
+    play();
+    expect(st().elimState?.stage).toBe("done");
+    const doc = st().doc!;
+    expect(doc.elim?.done).toBeGreaterThan(0);
+    expect(pickedCount(doc)).toBe(5);
+    expect(doc.items.filter((it) => it.state === NOT_THIS).length).toBe(85);
+    expect(st().elimHeat).toBeNull();
+    expect(st().handleKey("z", { ctrl: true })).toBe(true);
+    expect(pickedCount(st().doc!)).toBe(0);
+    expect(st().doc!.items.every((it) => it.state === NONE)).toBe(true);
+    expect(st().doc!.elim?.done).toBeGreaterThan(0); // the elimination itself stays
+  });
+
+  it("rejected pictures stay rejected and, when left out, are untouched", () => {
+    const doc = bigDoc();
+    doc.items[0] = { ...doc.items[0]!, state: REJECTED };
+    start(doc);
+    expect(st().doc!.elim!.groups.flat()).not.toContain(0);
+    play();
+    expect(st().doc!.items[0]!.state).toBe(REJECTED);
+    expect(pickedCount(st().doc!)).toBe(5);
+  });
+
+  it("Reopen the final (U) takes the result back with it", () => {
+    start();
+    play();
+    expect(pickedCount(st().doc!)).toBe(5);
+    st().elimUndo();
+    expect(st().elimState?.stage).toBe("final");
+    expect(pickedCount(st().doc!)).toBe(0);
+    expect(st().doc!.elim?.done).toBe(0);
+    expect(st().elimHeat?.stage).toBe("final");
+    expect(st().elimKept.length).toBe(5);
+    expect(st().undoMarks.length).toBe(0);
+  });
+
+  it("stopping goes back to the loupe, on the first winner when done", () => {
+    start();
+    st().stopElim();
+    expect(st().mode).toBe("loupe");
+    expect(st().doc?.elim?.entries.length).toBe(0); // progress stays in the document
+    st().startElimMode();
+    expect(st().mode).toBe("elim");
+    expect(st().elimHeat).not.toBeNull();
+    play();
+    const winner = Math.min(...st().elimState!.alive);
+    st().stopElim();
+    expect(st().cursor).toBe(winner);
+  });
+
+  it("a finished elimination shows the start screen on the next E", () => {
+    start();
+    play();
+    st().stopElim();
+    st().handleKey("e");
+    expect(st().elimNew).toBe(true);
+  });
+
+  it("the keys", () => {
+    start();
+    usePicks.setState({ elimCols: 4 });
+    const items = st().elimHeat!.items;
+    expect(st().handleKey("ArrowRight")).toBe(true);
+    expect(st().elimFocus).toBe(1);
+    st().handleKey("ArrowDown");
+    expect(st().elimFocus).toBe(5);
+    st().handleKey("ArrowUp");
+    st().handleKey("ArrowLeft");
+    expect(st().elimFocus).toBe(0);
+    st().handleKey("o");
+    expect(st().elimKept).toEqual([]);
+    st().handleKey(" ");
+    expect(st().elimKept).toEqual([items[0]]);
+    st().handleKey("i");
+    expect(st().elimKept).toEqual(items);
+    st().handleKey("Enter");
+    expect(st().doc?.elim?.entries.length).toBe(1);
+    st().handleKey("Backspace");
+    expect(st().doc?.elim?.entries.length).toBe(0);
+    st().handleKey("m");
+    expect(st().elimState?.stage).toBe("merge");
+    // a break card: Enter continues, F goes to the final
+    expect(st().elimHeat).toBeNull();
+    st().handleKey("Enter");
+    expect(st().elimHeat?.stage).toBe("merge");
+    st().handleKey("u"); // undo the jump
+    expect(st().elimState?.stage).toBe("sets");
+    st().handleKey("m");
+    st().handleKey("f");
+    expect(st().elimHeat?.stage).toBe("final");
+    st().handleKey("Escape");
+    expect(st().mode).toBe("loupe");
+  });
+
+  it("Z toggles the peek and the preference persists", () => {
+    start();
+    localStorage.clear();
+    expect(st().peek).toBe(true);
+    st().handleKey("z");
+    expect(st().peek).toBe(false);
+    expect(localStorage.getItem("picks.elimPeek")).toBe("0");
+    st().togglePeek();
+    expect(st().peek).toBe(true);
+    expect(localStorage.getItem("picks.elimPeek")).toBe("1");
+    st().setPeekZoom(20);
+    expect(st().peekZoom).toBe(8);
+    expect(localStorage.getItem("picks.elimPeekZoom")).toBe("8");
+    st().setPeekZoom(0.2);
+    expect(st().peekZoom).toBe(1);
+  });
+
+  it("closing the session resets the elimination state", () => {
+    start();
+    st().closeSession();
+    expect(st().elimHeat).toBeNull();
+    expect(st().elimState).toBeNull();
+    expect(st().elimPrefer).toBe(-1);
+    expect(st().elimNew).toBe(false);
+  });
+
+  it("the stage's actions are bridged", () => {
+    for (const a of ["startElimMode", "elimToggle", "elimAll", "elimMoveFocus", "elimChoose", "submitHeat", "elimUndo", "elimContinue", "elimSkipToMerge", "elimToFinal", "setElimTarget", "setElimHeatSize", "stopElim", "togglePeek", "setPeekZoom"])
+      expect(BRIDGED_ACTIONS).toContain(a);
+    expect(BRIDGED_ACTIONS).not.toContain("newElim");
   });
 });

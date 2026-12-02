@@ -7,7 +7,27 @@
  */
 import { create } from "zustand";
 import { engine } from "./adapter";
-import type { ElimOptions, ElimState, Heat } from "./elim";
+import {
+  applyResult,
+  canGoToFinal,
+  canSkipToMerge,
+  elimState,
+  goToFinal,
+  judgeHeat,
+  judgeProblem,
+  nextHeat,
+  pendingBreak,
+  setHeatSize,
+  setTarget as setElimTargetOf,
+  skipToMerge,
+  startElim,
+  undoEntry,
+  winners,
+  type Elim,
+  type ElimOptions,
+  type ElimState,
+  type Heat,
+} from "./elim";
 import {
   answer as rankAnswerRun,
   answerRound,
@@ -74,6 +94,45 @@ function readShootPref(): boolean {
   } catch {
     return true;
   }
+}
+
+const PEEK_KEY = "picks.elimPeek";
+const PEEK_ZOOM_KEY = "picks.elimPeekZoom";
+
+function readPeekPref(): boolean {
+  try {
+    return localStorage.getItem(PEEK_KEY) !== "0";
+  } catch {
+    return true;
+  }
+}
+
+function clampZoom(z: number): number {
+  return Number.isFinite(z) ? Math.min(8, Math.max(1, z)) : 3;
+}
+
+function readPeekZoom(): number {
+  try {
+    const v = localStorage.getItem(PEEK_ZOOM_KEY);
+    return v === null ? 3 : clampZoom(Number(v));
+  } catch {
+    return 3;
+  }
+}
+
+function writePref(key: string, value: string) {
+  try {
+    localStorage.setItem(key, value);
+  } catch {
+    // not remembered
+  }
+}
+
+/** The cards a heat starts with: all kept when its quota is half or more of them (the sets stage keeps half), else none; the final starts with none. */
+export function defaultKept(h: Heat): number[] {
+  if (h.stage === "final") return [];
+  if (h.stage === "sets" || h.quota * 2 >= h.items.length) return h.items.slice();
+  return [];
 }
 
 /** Decisions Ctrl+Z can take back. */
@@ -203,10 +262,10 @@ export interface PicksState {
   resetRank: () => void;
   /** Rank: every setup's progress (empty without a ranking). */
   rankSetups: SetupProgress[];
-  /** Ranks setup `g` next (an unfinished setup, before the merge; Undo takes the switch back). FOUNDATION STUB: WP-A implements. */
+  /** Ranks setup `g` next (an unfinished setup, before the merge; Undo takes the switch back). */
   rankSetup: (g: number) => void;
 
-  // ---- Elimination (docs/specs/picks-elimination.md §3; FOUNDATION STUBS: WP-A implements) ----
+  // ---- Elimination (docs/specs/picks-elimination.md §3) ----
   /** The heat on screen (nextHeat(doc.elim, elimPrefer)); null at the start screen, a break or when done. */
   elimHeat: Heat | null;
   elimState: ElimState | null;
@@ -317,6 +376,78 @@ function defaultCompare(doc: Doc, i: number): number[] {
   return j >= 0 && j !== i ? [Math.min(i, j), Math.max(i, j)] : [i];
 }
 
+/** The keys of mode `elim` (k is the lowercased key). Only what the screen on show can use is taken. */
+function elimKey(s: PicksState, k: string): boolean {
+  if (k === "z" && !s.elimNew) {
+    s.togglePeek();
+    return true;
+  }
+  if (k === "Escape") {
+    s.stopElim();
+    return true;
+  }
+  if (s.elimNew) return false; // the start screen's own fields
+  const e = s.doc?.elim;
+  if (!e) return false;
+  if (k === "u" || k === "Backspace") {
+    s.elimUndo();
+    return true;
+  }
+  if (s.elimState?.stage === "done") {
+    if (k === "Enter") {
+      s.stopElim();
+      return true;
+    }
+    return false;
+  }
+  if (k === "f" && canGoToFinal(e)) {
+    s.elimToFinal();
+    return true;
+  }
+  if (!s.elimHeat) {
+    // A break card.
+    if (k === "Enter") {
+      s.elimContinue();
+      return true;
+    }
+    return false;
+  }
+  switch (k) {
+    case "ArrowLeft":
+      s.elimMoveFocus(-1);
+      return true;
+    case "ArrowRight":
+      s.elimMoveFocus(1);
+      return true;
+    case "ArrowUp":
+      s.elimMoveFocus(-Math.max(1, s.elimCols));
+      return true;
+    case "ArrowDown":
+      s.elimMoveFocus(Math.max(1, s.elimCols));
+      return true;
+    case " ": {
+      const item = s.elimHeat.items[s.elimFocus];
+      if (item !== undefined) s.elimToggle(item);
+      return true;
+    }
+    case "Enter":
+      s.submitHeat();
+      return true;
+    case "i":
+      s.elimAll(true);
+      return true;
+    case "o":
+      s.elimAll(false);
+      return true;
+    case "m":
+      if (!canSkipToMerge(e)) return false;
+      s.elimSkipToMerge();
+      return true;
+    default:
+      return false;
+  }
+}
+
 export const usePicks = create<PicksState>((set, get) => {
   /** Applies an edit to the open document. */
   const edit = (next: Doc) => {
@@ -360,6 +491,36 @@ export const usePicks = create<PicksState>((set, get) => {
     } else set({ mode: "loupe", cursor: next, noting: false });
   };
 
+  /**
+   * Recomputes the elimination's state and the heat on screen from the
+   * document (the replay is cached per Elim). A pending break card (a merge
+   * round's start, the final) hides the heat (elimHeat is null while it
+   * shows). `keepKept` keeps the toggles when the same cards are still on
+   * screen.
+   */
+  const syncElim = (keepKept: boolean) => {
+    const s = get();
+    const e = s.doc?.elim;
+    if (!e) {
+      set({ elimHeat: null, elimState: null, elimKept: [], elimFocus: 0, elimPrefer: -1 });
+      return;
+    }
+    const key = pendingBreak(e);
+    const seen = key === "" ? "" : s.elimBreakSeen;
+    const heat = key !== "" && key !== seen ? null : nextHeat(e, s.elimPrefer);
+    const same = !!heat && !!s.elimHeat && heat.items.length === s.elimHeat.items.length && heat.items.every((v, i) => v === s.elimHeat?.items[i]);
+    set({
+      elimState: elimState(e),
+      elimHeat: heat,
+      elimBreakSeen: seen,
+      elimKept: heat ? (keepKept && same ? s.elimKept : defaultKept(heat)) : [],
+      elimFocus: keepKept && same ? s.elimFocus : 0,
+    });
+  };
+
+  /** The Ctrl+Z entry made when an elimination's result was applied (Reopen the final takes it back too). */
+  let elimResultMark: MarkUndo | null = null;
+
   /** Shows the ranking's current question; the loupe's cursor follows the picture being placed. */
   const showRank = (rank: Rank, run: Run) => {
     const doc = get().doc;
@@ -382,25 +543,179 @@ export const usePicks = create<PicksState>((set, get) => {
   return {
     ...initial,
     shootOpen: readShootPref(),
-    peek: true,
-    peekZoom: 3,
-    // FOUNDATION STUBS (WP-A implements).
-    startElimMode: () => set({ mode: "elim", elimNew: true, noting: false }),
-    newElim: () => undefined,
-    elimToggle: () => undefined,
-    elimAll: () => undefined,
-    elimMoveFocus: () => undefined,
-    elimChoose: () => undefined,
-    submitHeat: () => undefined,
-    elimUndo: () => undefined,
-    elimContinue: () => undefined,
-    elimSkipToMerge: () => undefined,
-    elimToFinal: () => undefined,
-    setElimTarget: () => undefined,
-    setElimHeatSize: () => undefined,
-    stopElim: () => set({ mode: "loupe" }),
-    togglePeek: () => set({ peek: !get().peek }),
-    setPeekZoom: (z) => set({ peekZoom: Math.min(8, Math.max(1, z)) }),
+    peek: readPeekPref(),
+    peekZoom: readPeekZoom(),
+
+    startElimMode: () => {
+      const { doc } = get();
+      if (!doc || doc.items.length === 0) return;
+      const e = doc.elim;
+      if (!e || e.done > 0) {
+        set({ mode: "elim", elimNew: true, noting: false, elimHeat: null, elimState: null, elimKept: [], elimPrefer: -1 });
+        return;
+      }
+      set({ mode: "elim", elimNew: false, noting: false, elimPrefer: -1 });
+      syncElim(false);
+    },
+    newElim: (o) => {
+      const { doc } = get();
+      if (!doc) return;
+      const e = startElim(doc, o, Date.now());
+      if (e.groups.length === 0) return;
+      elimResultMark = null;
+      edit({ ...doc, elim: e });
+      set({ mode: "elim", elimNew: false, noting: false, elimPrefer: -1, elimBreakSeen: "" });
+      syncElim(false);
+    },
+    elimToggle: (item) => {
+      const { elimHeat, elimKept } = get();
+      if (!elimHeat || !elimHeat.items.includes(item)) return;
+      set({ elimKept: elimKept.includes(item) ? elimKept.filter((i) => i !== item) : elimHeat.items.filter((i) => i === item || elimKept.includes(i)) });
+    },
+    elimAll: (keep) => {
+      const { elimHeat } = get();
+      if (elimHeat) set({ elimKept: keep ? elimHeat.items.slice() : [] });
+    },
+    elimMoveFocus: (d) => {
+      const { elimHeat, elimFocus } = get();
+      if (!elimHeat) return;
+      set({ elimFocus: Math.max(0, Math.min(elimHeat.items.length - 1, elimFocus + d)) });
+    },
+    elimChoose: (cohort) => {
+      const e = get().doc?.elim;
+      if (!e) return;
+      const st = elimState(e);
+      if (st.stage === "final" || st.stage === "done") return;
+      const h = nextHeat(e, cohort);
+      if (!h || h.cohort !== cohort) return; // settled, out of range or nothing left
+      set({ elimPrefer: cohort });
+      syncElim(false);
+    },
+    submitHeat: () => {
+      const { doc, elimHeat, elimKept } = get();
+      const e = doc?.elim;
+      if (!doc || !e || !elimHeat) return;
+      if (judgeProblem(e, elimHeat, elimKept) !== "") return;
+      const next = judgeHeat(e, elimHeat, elimKept, Date.now());
+      if (next === e) return;
+      const before = elimState(e);
+      if (elimHeat.stage === "final") {
+        // The result: winners picked, the rest "not this one"; Ctrl+Z restores the states.
+        const { doc: applied, changed } = applyResult({ ...doc, elim: next }, next);
+        remember(changed);
+        const last = get().undoMarks[get().undoMarks.length - 1] ?? null;
+        elimResultMark = changed.length > 0 ? last : null;
+        edit({ ...applied, elim: next });
+        set({ elimPrefer: -1 });
+      } else {
+        edit({ ...doc, elim: next });
+        // A chosen set or group is used for its current round only; then the round-robin carries on.
+        const after = elimState(next);
+        const prefer = get().elimPrefer;
+        let keepPrefer = prefer >= 0 && after.stage === before.stage && after.mergeRound === before.mergeRound;
+        if (keepPrefer && after.stage === "sets") keepPrefer = after.groups[prefer]?.midRound === true;
+        if (keepPrefer && after.stage === "merge") keepPrefer = nextHeat(next, prefer)?.cohort === prefer;
+        if (!keepPrefer) set({ elimPrefer: -1 });
+      }
+      syncElim(false);
+    },
+    elimUndo: () => {
+      const { doc, undoMarks } = get();
+      const e = doc?.elim;
+      if (!doc || !e || e.entries.length === 0) return;
+      const last = e.entries[e.entries.length - 1] as Elim["entries"][number];
+      const wasDone = elimState(e).stage === "done";
+      let base = doc;
+      if (wasDone && elimResultMark && undoMarks[undoMarks.length - 1] === elimResultMark) {
+        // Reopening the final also takes its result back.
+        let next = doc;
+        for (const c of elimResultMark.changes) if (next.items[c.i]?.path === c.path) next = mark(next, c.i, c.state);
+        base = next;
+        set({ undoMarks: undoMarks.slice(0, -1) });
+      }
+      elimResultMark = null;
+      const prev = undoEntry(e);
+      edit({ ...base, elim: prev });
+      // The heat that was undone comes back (even when the round-robin would have gone elsewhere).
+      let prefer = -1;
+      if (last.kind === "heat" && last.cards.length > 0) {
+        const g = prev.groups.findIndex((grp) => grp.includes(last.cards[0] as number));
+        const st = elimState(prev);
+        prefer = st.stage === "sets" ? g : st.stage === "merge" ? st.cohorts.findIndex((c) => c.includes(g)) : -1;
+      }
+      // Undoing goes back to the heat itself, not to the break card before it.
+      set({ elimPrefer: prefer, mode: "elim", elimNew: false, elimBreakSeen: pendingBreak(prev) });
+      syncElim(false);
+      if (last.kind === "heat") {
+        const h = get().elimHeat;
+        if (h && h.items.length === last.cards.length && h.items.every((i) => last.cards.includes(i))) {
+          const out = new Set(last.out);
+          set({ elimKept: last.cards.filter((i) => !out.has(i)) });
+        }
+      }
+    },
+    elimContinue: () => {
+      const e = get().doc?.elim;
+      if (!e) return;
+      const key = pendingBreak(e);
+      if (key === "") return;
+      set({ elimBreakSeen: key });
+      syncElim(false);
+    },
+    elimSkipToMerge: () => {
+      const e = get().doc?.elim;
+      if (!e || !canSkipToMerge(e)) return;
+      withDoc((doc) => ({ ...doc, elim: skipToMerge(e, Date.now()) }));
+      set({ elimPrefer: -1 });
+      syncElim(false);
+    },
+    elimToFinal: () => {
+      const e = get().doc?.elim;
+      if (!e || !canGoToFinal(e)) return;
+      withDoc((doc) => ({ ...doc, elim: goToFinal(e, Date.now()) }));
+      set({ elimPrefer: -1, elimBreakSeen: "final" }); // straight to the final: no break first
+      syncElim(false);
+    },
+    setElimTarget: (n) => {
+      const e = get().doc?.elim;
+      if (!e) return;
+      const next = setElimTargetOf(e, n);
+      if (next === e) return;
+      withDoc((doc) => ({ ...doc, elim: next }));
+      syncElim(true);
+    },
+    setElimHeatSize: (n) => {
+      const e = get().doc?.elim;
+      if (!e) return;
+      const next = setHeatSize(e, n);
+      if (next === e) return;
+      withDoc((doc) => ({ ...doc, elim: next }));
+      syncElim(true);
+    },
+    stopElim: () => {
+      const { doc } = get();
+      const e = doc?.elim;
+      const first = e ? winners(e)[0] : undefined;
+      set({
+        mode: "loupe",
+        elimNew: false,
+        elimHeat: null,
+        elimState: null,
+        elimKept: [],
+        noting: false,
+        ...(doc && first !== undefined ? { cursor: clampIndex(doc, first) } : {}),
+      });
+    },
+    togglePeek: () => {
+      const on = !get().peek;
+      set({ peek: on });
+      writePref(PEEK_KEY, on ? "1" : "0");
+    },
+    setPeekZoom: (z) => {
+      const zoom = clampZoom(z);
+      set({ peekZoom: zoom });
+      writePref(PEEK_ZOOM_KEY, String(zoom));
+    },
     toggleShoot: () => {
       const on = !get().shootOpen;
       set({ shootOpen: on });
@@ -750,6 +1065,8 @@ export const usePicks = create<PicksState>((set, get) => {
         return false;
       }
 
+      if (s.mode === "elim") return elimKey(s, k);
+
       if (s.mode === "rank" && s.rankQ?.round) {
         const order = s.roundOrder ?? [];
         switch (k) {
@@ -887,6 +1204,9 @@ export const usePicks = create<PicksState>((set, get) => {
         case "r":
           s.startRank();
           return true;
+        case "e":
+          s.startElimMode();
+          return true;
         case " ":
           if (compare) return false;
           s.decide(s.cursor, PICKED, false);
@@ -967,4 +1287,30 @@ export function pickPicksValues(s: PicksState): PicksBridgeValues {
 }
 
 /** What a part window may do on the host. Panels that pick files or start jobs aren't poppable. */
-export const BRIDGED_ACTIONS = ["setCursor", "goSetup", "markAt", "decide", "undoMark", "noteAt", "sessionNote", "starsAt", "setMode", "setNoting"] as const;
+export const BRIDGED_ACTIONS = [
+  "setCursor",
+  "goSetup",
+  "markAt",
+  "decide",
+  "undoMark",
+  "noteAt",
+  "sessionNote",
+  "starsAt",
+  "setMode",
+  "setNoting",
+  "startElimMode",
+  "elimToggle",
+  "elimAll",
+  "elimMoveFocus",
+  "elimChoose",
+  "submitHeat",
+  "elimUndo",
+  "elimContinue",
+  "elimSkipToMerge",
+  "elimToFinal",
+  "setElimTarget",
+  "setElimHeatSize",
+  "stopElim",
+  "togglePeek",
+  "setPeekZoom",
+] as const;
