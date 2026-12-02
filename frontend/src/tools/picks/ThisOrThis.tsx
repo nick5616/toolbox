@@ -11,6 +11,7 @@ import { useElementSize } from "@/lib/useElementSize";
 import { loadThumb, useLazyThumb } from "@/lib/thumbs";
 import { baseName, pickedCount, type Item } from "./logic";
 import { MAX_POOL, carriedCount, carriedFor, defaultEach, estimateQuestions, groupName, liveRank, setupGroups, type Question } from "./rank";
+import { CardTools, LabelDots } from "./CardTools";
 import { StateMark } from "./Thumb";
 import { usePicks } from "./store";
 import { ZoomPane } from "./ZoomPane";
@@ -278,6 +279,8 @@ function usePreload(q: Question | null) {
 /** One picture of a round. */
 function RoundCard({
   item,
+  index,
+  list,
   rank,
   place,
   free,
@@ -291,6 +294,10 @@ function RoundCard({
   onFocus,
 }: {
   item: Item;
+  /** The picture's index in the document. */
+  index: number;
+  /** The round's pictures in their places (what the inspector walks). */
+  list: number[];
   rank: number;
   place: number;
   free: boolean;
@@ -326,12 +333,20 @@ function RoundCard({
       data-tip={tip}
       data-testid="round-card"
       data-place={place}
+      data-card=""
+      data-item={index}
       onPointerDown={free ? onPointerDown : undefined}
-      onFocus={free ? onFocus : undefined}
+      onFocus={free ? (e) => e.target === e.currentTarget && onFocus() : undefined}
+      onPointerEnter={() => usePicks.getState().setHover(index)}
+      onPointerLeave={() => usePicks.getState().setHover(-1)}
     >
       {src ? <img className={styles.roundImg} src={src} alt="" draggable={false} /> : <span className={styles.roundImg} />}
       <StateMark state={item.state} />
       <span className={styles.roundPlace}>{place}</span>
+      <span className={styles.roundDots}>
+        <LabelDots item={index} />
+      </span>
+      <CardTools item={index} list={list} />
       <span className={styles.roundTag} data-free={free ? "" : undefined}>
         <Icon name={free ? "grip-vertical" : "lock"} size={12} />
         {!small && (free ? "New" : `#${num(rank)} ${where}`)}
@@ -370,6 +385,10 @@ function RoundBoard({ q }: { q: Question }) {
   if (!doc || !rd || !order) return null;
   const s = usePicks.getState();
   const merge = q.stage === "merge";
+  const roundItems = order.flatMap((c) => {
+    const card = rd.cards[c];
+    return card ? [card.item] : [];
+  });
   /** The place under the pointer: the card whose centre is nearest (works across rows). */
   const slotAt = (clientX: number, clientY: number) => {
     const grid = gridRef.current;
@@ -431,6 +450,8 @@ function RoundBoard({ q }: { q: Question }) {
               <RoundCard
                 key={card.item}
                 item={it}
+                index={card.item}
+                list={roundItems}
                 rank={card.rank}
                 place={place + 1}
                 free={c <= rd.free}
@@ -611,7 +632,7 @@ export function ThisOrThis() {
             ] as const
           ).map(([ans, it, arrow, tag, tip]) => (
             <div key={ans} className={styles.narrowSide}>
-              <ZoomPane item={it} />
+              <ZoomPane item={it} index={ans === "b" ? q.item : q.against} />
               <span className={styles.rankTag} data-tip={tip}>
                 {tag}
               </span>

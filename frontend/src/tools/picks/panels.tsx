@@ -147,6 +147,11 @@ export function RankingPanel() {
           rejects and stars already say where it goes. Stop whenever you like; every answer is kept.
         </div>
         <RankChooser compact />
+        <div className={styles.actions}>
+          <Button size="sm" variant="secondary" icon="rows-3" kbd="L" data-tip="Put the pictures in your own order by dragging them, without ranking" onClick={() => s.startLineup()}>
+            Open in Lineup
+          </Button>
+        </div>
       </div>
     );
   }
@@ -268,6 +273,9 @@ export function RankingPanel() {
             Best of each setup
           </Button>
         )}
+        <Button size="sm" variant="secondary" icon="rows-3" kbd="L" data-tip="Your order: drag pictures anywhere; the exports follow it" onClick={() => s.startLineup()}>
+          Open in Lineup
+        </Button>
         <Button
           size="sm"
           variant="ghost"

@@ -4,6 +4,7 @@ import { loadThumb } from "@/lib/thumbs";
 import { useElementSize } from "@/lib/useElementSize";
 import { MAX_NOTE, baseName, burstMembers, nextUndecided, setupOf, pickedCount, roundsLeft, type Doc } from "./logic";
 import { usePicks } from "./store";
+import { CardTools } from "./CardTools";
 import { Thumb } from "./Thumb";
 import { ZoomPane } from "./ZoomPane";
 import styles from "./Picks.module.css";
@@ -63,7 +64,7 @@ export function Loupe() {
   if (!item) return <EmptyState icon="images" title="Nothing here" body="This session has no pictures." />;
   return (
     <div className={styles.stageBody} data-testid="loupe">
-      <ZoomPane item={item} />
+      <ZoomPane item={item} index={cursor} />
       {noting && <NoteField index={cursor} />}
     </div>
   );
@@ -83,7 +84,7 @@ export function Compare() {
       <div className={styles.compareGrid} style={{ gridTemplateColumns: `repeat(${cols}, 1fr)` }}>
         {set.map((i, k) => {
           const it = doc.items[i];
-          return it ? <ZoomPane key={i} item={it} focused={k === focus} onClick={() => usePicks.setState({ compareFocus: k, cursor: i })} /> : null;
+          return it ? <ZoomPane key={i} item={it} index={i} focused={k === focus} onClick={() => usePicks.setState({ compareFocus: k, cursor: i })} /> : null;
         })}
       </div>
       {noting && <NoteField index={set[focus] ?? 0} />}
@@ -125,7 +126,7 @@ export function Narrow() {
           ["b", b, "→"],
         ] as const).map(([side, it, arrow]) => (
           <div key={side} className={styles.narrowSide}>
-            <ZoomPane item={it} />
+            <ZoomPane item={it} index={side === "a" ? pair.a : pair.b} />
             <div className={styles.narrowChoose}>
               <Button variant="primary" size="sm" data-tip={`Keep this one (${arrow}); the other becomes "not this one"`} onClick={() => void usePicks.getState().narrowChoose(side)}>
                 {arrow} This one
@@ -180,7 +181,7 @@ export function Grid() {
       <div key={r} className={styles.gridRow} style={{ top: r * rowH }}>
         {cells.map((i) => {
           const it = doc.items[i];
-          return it ? <Thumb key={i} item={it} size={CELL} current={i === cursor} onClick={() => usePicks.getState().setCursor(i)} onDoubleClick={() => usePicks.setState({ cursor: i, mode: "loupe" })} /> : null;
+          return it ? <Thumb key={i} item={it} index={i} tools={<CardTools item={i} list={setup} />} size={CELL} current={i === cursor} onClick={() => usePicks.getState().setCursor(i)} onDoubleClick={() => usePicks.setState({ cursor: i, mode: "loupe" })} /> : null;
         })}
       </div>,
     );

@@ -7,7 +7,7 @@
  * keys and the document live in elim.ts / store.ts; this file only draws them.
  */
 import { Button, MenuButton, SegmentedControl, Stepper, type MenuItem } from "@/components";
-import { useEffect, useMemo, useRef, useState, type MouseEvent } from "react";
+import { useEffect, useMemo, useRef, useState, type MouseEvent, type PointerEvent, type RefObject } from "react";
 import { useElementSize } from "@/lib/useElementSize";
 import { useLazyThumb } from "@/lib/thumbs";
 import { OneLineBar } from "@/workspace";
@@ -25,11 +25,13 @@ import {
   type ElimState,
   type Heat,
 } from "./elim";
+import { CardTools, LabelDots, MoveGhost } from "./CardTools";
 import { NOT_THIS, baseName, type Doc, type Item } from "./logic";
 import { PEEK_WHEEL_STEP, Peek, clampPeekZoom, peekFits, peekPlacement, pictureAt, useShiftHeld } from "./Peek";
 import { usePicks } from "./store";
 import { fitCards } from "./ThisOrThis";
 import { StateMark, Thumb } from "./Thumb";
+import { caretAt, slotFromRects, useMoveDrag } from "./useMoveDrag";
 import { picksWorkspace } from "./workspace";
 import styles from "./Picks.module.css";
 
@@ -165,7 +167,7 @@ function BreakCard({ elim, state }: { elim: Elim; state: ElimState }) {
           Continue
         </Button>
         {toFinal && (
-          <Button variant="secondary" kbd="F" data-tip="Skip the rest of the merging: the next round is the final" onClick={() => s.elimToFinal()}>
+          <Button variant="secondary" kbd="Shift+F" data-tip="Skip the rest of the merging: the next round is the final" onClick={() => s.elimToFinal()}>
             Go to the final
           </Button>
         )}
@@ -240,6 +242,9 @@ function HeatCard({
   kept,
   focused,
   lens,
+  list,
+  dragging,
+  onDown,
   onMove,
   onLeave,
 }: {
@@ -252,16 +257,77 @@ function HeatCard({
   kept: boolean;
   focused: boolean;
   lens: Hover | null;
+  /** The heat's cards in your order (what the inspector walks). */
+  list: number[];
+  /** This card is one of those being dragged. */
+  dragging: boolean;
+  onDown: (e: PointerEvent<HTMLDivElement>) => void;
   onMove: (e: MouseEvent<HTMLDivElement>, idx: number, item: Item) => void;
   onLeave: () => void;
 }) {
   const [ref, src] = useLazyThumb<HTMLDivElement>(item.path, 512);
   const name = item.camera || baseName(item.path);
+  // The card is a checkbox; its tools sit beside it (never inside a control) at its top edge.
   return (
     <div
-      ref={ref}
-      className={styles.elimCard}
+      className={styles.elimCardWrap}
       style={{ width: w, height: h }}
+      data-card=""
+      data-item={i}
+      data-dragging={dragging ? "" : undefined}
+      onPointerEnter={() => usePicks.getState().setHover(i)}
+      onPointerLeave={() => usePicks.getState().setHover(-1)}
+    >
+      <HeatCardBody
+        refEl={ref}
+        item={item}
+        i={i}
+        idx={idx}
+        kept={kept}
+        focused={focused}
+        lens={lens}
+        src={src}
+        name={name}
+        onDown={onDown}
+        onMove={onMove}
+        onLeave={onLeave}
+      />
+      <CardTools item={i} list={list} />
+    </div>
+  );
+}
+
+function HeatCardBody({
+  refEl,
+  item,
+  i,
+  idx,
+  kept,
+  focused,
+  lens,
+  src,
+  name,
+  onDown,
+  onMove,
+  onLeave,
+}: {
+  refEl: RefObject<HTMLDivElement | null>;
+  item: Item;
+  i: number;
+  idx: number;
+  kept: boolean;
+  focused: boolean;
+  lens: Hover | null;
+  src: string;
+  name: string;
+  onDown: (e: PointerEvent<HTMLDivElement>) => void;
+  onMove: (e: MouseEvent<HTMLDivElement>, idx: number, item: Item) => void;
+  onLeave: () => void;
+}) {
+  return (
+    <div
+      ref={refEl}
+      className={styles.elimCard}
       role="checkbox"
       aria-checked={kept}
       aria-label={`${name}, ${kept ? "in" : "out"}`}
@@ -272,6 +338,7 @@ function HeatCard({
       data-elim-card=""
       data-idx={idx}
       data-testid="elim-card"
+      onPointerDown={onDown}
       onClick={() => {
         usePicks.setState({ elimFocus: idx });
         usePicks.getState().elimToggle(i);
@@ -295,6 +362,9 @@ function HeatCard({
           {kept ? "✓" : "Out"}
         </span>
         <StateMark state={item.state} />
+        <span className={styles.elimDots}>
+          <LabelDots item={i} />
+        </span>
       </div>
       <span className={styles.elimName}>{name}</span>
     </div>
@@ -322,6 +392,24 @@ function useRoundNote(doc: Doc, state: ElimState): string {
 
 const BAR_WIDTHS = { where: 230, heat: 80, quota: 150, kept: 80, allin: 90, allout: 100, undo: 84, stop: 84, more: 64 };
 
+/** Whether `a` holds the same pictures as `b` (any order). */
+function sameCards(a: readonly number[], b: readonly number[]): boolean {
+  if (a.length !== b.length) return false;
+  const set = new Set(b);
+  return a.every((i) => set.has(i));
+}
+
+/** The rectangles of the heat's cards, in drawing order. */
+function cardRects(grid: HTMLElement): DOMRect[] {
+  return Array.from(grid.querySelectorAll<HTMLElement>("[data-elim-card]")).map((el) => el.getBoundingClientRect());
+}
+
+/** Where the insertion caret goes inside the heat's grid for a drop at `slot`. */
+function caretFor(grid: HTMLElement, slot: number): { left: number; top: number; height: number } | null {
+  const g = grid.getBoundingClientRect();
+  return caretAt(cardRects(grid), slot, g, GAP);
+}
+
 function HeatView({ doc, elim, state, heat }: { doc: Doc; elim: Elim; state: ElimState; heat: Heat }) {
   const kept = usePicks((s) => s.elimKept);
   const focus = usePicks((s) => s.elimFocus);
@@ -337,6 +425,9 @@ function HeatView({ doc, elim, state, heat }: { doc: Doc; elim: Elim; state: Eli
   const note = useRoundNote(doc, state);
   const isFinal = heat.stage === "final";
   const n = heat.items.length;
+  // The cards in your order (the store's elimShown), as long as it is this heat's.
+  const shownRaw = usePicks((s) => s.elimShown);
+  const shown = useMemo(() => (sameCards(shownRaw, heat.items) ? shownRaw : heat.items), [shownRaw, heat.items]);
   const overflow = n > MAX_HEAT;
   // clientWidth/Height include the stage's padding; the grid gets what's inside it.
   const pad = useMemo(() => {
@@ -349,6 +440,11 @@ function HeatView({ doc, elim, state, heat }: { doc: Doc; elim: Elim; state: Eli
   const sh = size.height ? Math.max(1, size.height - pad.y) : 500;
   const fit = useMemo(() => fitCards(sw, sh * Math.max(1, Math.ceil(n / MAX_HEAT)), n), [sw, sh, n]);
   const keptSet = useMemo(() => new Set(kept), [kept]);
+  const { drag, start: startDrag } = useMoveDrag({
+    list: shown,
+    itemsFor: (i) => [i],
+    locate: (x, y) => (gridRef.current ? slotFromRects(cardRects(gridRef.current), x, y) : null),
+  });
   const problem = judgeProblem(elim, heat, kept);
   const quota = heat.quota;
   const near = quota > 0 && Math.abs(kept.length - quota) <= quota * 0.25;
@@ -463,7 +559,7 @@ function HeatView({ doc, elim, state, heat }: { doc: Doc; elim: Elim; state: Eli
   const finalOk = !isFinal && canGoToFinal(elim);
   const moreItems = (): MenuItem[] => [
     { id: "skip", label: "Skip to merging (M)", icon: "step-forward", disabled: !skipOk, tip: skipOk ? "Count every set as down to its share and start merging" : "Finish the set you're in first, or you're past the sets", onSelect: () => usePicks.getState().elimSkipToMerge() },
-    { id: "final", label: "Go to the final (F)", icon: "flag", disabled: !finalOk, tip: finalOk ? "The next round is the final" : "Only at the start of a merge round", onSelect: () => usePicks.getState().elimToFinal() },
+    { id: "final", label: "Go to the final (Shift+F)", icon: "flag", disabled: !finalOk, tip: finalOk ? "The next round is the final" : "Only at the start of a merge round", onSelect: () => usePicks.getState().elimToFinal() },
     ...HEAT_SIZES.map((x) => ({
       id: `cards${x}`,
       label: `Cards per heat: ${x}${x === elim.heatSize ? " ✓" : ""}`,
@@ -495,10 +591,11 @@ function HeatView({ doc, elim, state, heat }: { doc: Doc; elim: Elim; state: Eli
   const labels: Record<string, string> = { allin: "All in", allout: "All out", undo: "Undo", stop: "Stop" };
 
   // ---- the peek ----
-  const peekItem = hover ? doc.items[heat.items[hover.idx] ?? -1] : undefined;
+  const peekItem = hover ? doc.items[shown[hover.idx] ?? -1] : undefined;
   const box = hover ? peekPlacement(sw, sh, hover.cx) : null;
   const lens = !!box && !peekFits(box);
-  const showPeek = peekOn && !!hover && !!peekItem && !!box && !lens;
+  const showPeek = peekOn && !!hover && !!peekItem && !!box && !lens && !drag;
+  const caret = drag && gridRef.current ? caretFor(gridRef.current, drag.slot) : null;
 
   return (
     <div className={styles.elim} data-testid="elim">
@@ -544,7 +641,7 @@ function HeatView({ doc, elim, state, heat }: { doc: Doc; elim: Elim; state: Eli
         </Button>
       </div>
       <p className={styles.elimHelp} data-testid="elim-help">
-        {isFinal ? "Choose who goes through." : "Click the ones that go on; the rest are out. Hover to look closer — the wheel zooms, Shift shows it all."}
+        {isFinal ? "Choose who goes through. Drag a card to move it in your order." : "Click the ones that go on; the rest are out. Drag a card into your order; F favorites, V looks closer. Hover to peek — the wheel zooms, Shift shows it all."}
       </p>
       <div className={styles.elimStrip} data-testid="elim-progress">
         {isFinal && (
@@ -600,7 +697,7 @@ function HeatView({ doc, elim, state, heat }: { doc: Doc; elim: Elim; state: Eli
           data-cols={fit.cols}
           data-card-w={fit.width}
         >
-          {heat.items.map((i, idx) => {
+          {shown.map((i, idx) => {
             const it = doc.items[i];
             if (!it) return null;
             return (
@@ -614,14 +711,19 @@ function HeatView({ doc, elim, state, heat }: { doc: Doc; elim: Elim; state: Eli
                 kept={keptSet.has(i)}
                 focused={idx === focus}
                 lens={lens && peekOn && hover?.idx === idx ? hover : null}
+                list={shown}
+                dragging={!!drag && drag.items.includes(i)}
+                onDown={startDrag(i)}
                 onMove={onMove}
                 onLeave={() => setHover((cur) => (cur?.kbd ? cur : null))}
               />
             );
           })}
+          {caret && <span className={styles.moveCaret} style={caret} data-testid="move-caret" aria-hidden />}
         </div>
+        {drag && <MoveGhost drag={drag} />}
         {showPeek && peekItem && box && hover && (
-          <Peek item={peekItem} fx={hover.fx} fy={hover.fy} zoom={peekZoom} box={box} kept={keptSet.has(heat.items[hover.idx] ?? -1)} face={zoomFace} whole={shift} />
+          <Peek item={peekItem} fx={hover.fx} fy={hover.fy} zoom={peekZoom} box={box} kept={keptSet.has(shown[hover.idx] ?? -1)} face={zoomFace} whole={shift} />
         )}
       </div>
     </div>

@@ -1521,3 +1521,445 @@
 .elimCount .elimMeta:has(input) {
   display: inline-flex;
 }
+
+/* ---- Free ranking (docs/specs/picks-free.md): the stage box, card tools, labels, Lineup ---- */
+
+/* The stage's positioned box: the inspector and the label menu overlay it. */
+.stageBox {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
+}
+.stageBox > :first-child {
+  flex: 1 1 0;
+  min-width: 0;
+  min-height: 0;
+}
+
+/* Card tools: on top of a card while it is hovered or holds focus. */
+.cardTools {
+  position: absolute;
+  top: var(--space-1);
+  left: 50%;
+  z-index: 2;
+  display: flex;
+  gap: 1px;
+  padding: 1px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--r-md);
+  background: var(--bg-panel);
+  opacity: 0;
+  pointer-events: none;
+  transform: translateX(-50%);
+  transition: opacity var(--dur-fast) var(--ease-out);
+}
+.cardTools button {
+  width: 20px;
+  height: 20px;
+}
+.cardTools svg {
+  width: 12px;
+  height: 12px;
+}
+[data-card]:hover > .cardTools,
+[data-card]:focus-within > .cardTools {
+  opacity: 1;
+  pointer-events: auto;
+}
+[data-card][data-dragging] > .cardTools {
+  opacity: 0;
+  pointer-events: none;
+}
+
+/* A grid thumbnail with tools beside its button. */
+.thumbWrap {
+  position: relative;
+  display: inline-block;
+  flex: none;
+}
+.thumbDots,
+.elimDots,
+.roundDots {
+  position: absolute;
+  right: var(--space-1);
+  bottom: var(--space-1);
+  display: flex;
+  padding: 0 3px;
+  border-radius: var(--r-sm);
+  background: var(--bg-panel);
+  pointer-events: none;
+}
+.thumbDots:empty,
+.elimDots:empty,
+.roundDots:empty {
+  display: none;
+}
+
+/* Label dots, the heart, the label menu and its manager. */
+.labelDots {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 3px;
+}
+.labelDot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  box-shadow: 0 0 0 1px var(--bg-panel);
+}
+.labelHeart {
+  display: inline-flex;
+  color: var(--label-pink);
+}
+.labelHeart svg {
+  fill: currentcolor;
+}
+.labelMore {
+  color: var(--fg-muted);
+  font-size: var(--text-xs);
+}
+.menuLayer {
+  position: absolute;
+  inset: 0;
+  z-index: 6;
+  pointer-events: none;
+}
+.labelMenu {
+  position: absolute;
+  width: 232px;
+  max-width: calc(100% - var(--space-2));
+  max-height: 100%;
+  padding: var(--space-1);
+  overflow-y: auto;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--r-md);
+  background: var(--bg-raised);
+  box-shadow: var(--shadow-pop);
+  outline: none;
+  pointer-events: auto;
+}
+.labelMenu[data-centered] {
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+}
+.labelMenuTitle {
+  overflow: hidden;
+  padding: var(--space-1) var(--space-2);
+  color: var(--fg-muted);
+  font-size: var(--text-xs);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.labelRow {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  width: 100%;
+  height: var(--row-h);
+  padding: 0 var(--space-2);
+  border: 0;
+  border-radius: var(--r-sm);
+  background: none;
+  color: var(--fg);
+  font-size: var(--text-sm);
+  text-align: left;
+  cursor: pointer;
+}
+.labelRow:hover,
+.labelRow:focus-visible {
+  background: var(--bg-hover);
+}
+.labelSwatch {
+  flex: none;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+}
+.labelName {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.labelCheck {
+  display: inline-flex;
+  flex: none;
+  justify-content: center;
+  width: 14px;
+  color: var(--accent);
+}
+.labelKey {
+  flex: none;
+  width: 12px;
+  color: var(--fg-subtle);
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+  text-align: center;
+}
+.labelNew {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  padding: var(--space-1) var(--space-2);
+}
+.menuProblem {
+  color: var(--danger);
+  font-size: var(--text-xs);
+}
+.manageList {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.manageRow {
+  display: grid;
+  grid-template-columns: minmax(120px, 1fr) auto auto auto;
+  align-items: center;
+  gap: var(--space-2);
+}
+.swatches {
+  display: flex;
+  gap: 3px;
+}
+.swatch {
+  width: 16px;
+  height: 16px;
+  padding: 0;
+  border: 2px solid transparent;
+  border-radius: 50%;
+  cursor: pointer;
+}
+.swatch[aria-pressed="true"] {
+  border-color: var(--fg);
+}
+.manageCount {
+  min-width: 20px;
+  color: var(--fg-muted);
+  font-size: var(--text-xs);
+  text-align: right;
+}
+
+/* The ghost and the insertion caret of a drag to move. */
+.ghost {
+  position: fixed;
+  z-index: 60;
+  width: 64px;
+  height: 64px;
+  border: 2px solid var(--accent);
+  border-radius: var(--r-md);
+  background: var(--bg-inset);
+  box-shadow: var(--shadow-pop);
+  opacity: 0.9;
+  pointer-events: none;
+}
+.ghost img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  border-radius: var(--r-sm);
+}
+.ghostCount {
+  position: absolute;
+  top: -8px;
+  right: -8px;
+  min-width: 20px;
+  padding: 0 5px;
+  border-radius: 10px;
+  background: var(--accent);
+  color: var(--accent-fg);
+  font-size: var(--text-xs);
+  font-weight: 600;
+  line-height: 20px;
+  text-align: center;
+}
+.moveCaret {
+  position: absolute;
+  z-index: 5;
+  width: 3px;
+  border-radius: 2px;
+  background: var(--accent);
+  box-shadow: 0 0 0 1px var(--bg-app);
+  pointer-events: none;
+}
+.elimGrid {
+  position: relative;
+}
+.elimCardWrap {
+  position: relative;
+  flex: none;
+}
+.elimCardWrap > .elimCard {
+  width: 100%;
+  height: 100%;
+}
+.elimCardWrap[data-dragging] {
+  opacity: 0.4;
+}
+
+/* Lineup */
+.lineup {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+  background: var(--bg-inset);
+}
+.lineupStrip {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+  padding: var(--space-1) var(--space-3);
+  border-bottom: 1px solid var(--line);
+}
+.lineupChips {
+  flex: 1;
+  min-width: 0;
+}
+.lineupEnd {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-2);
+}
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  height: var(--control-h-compact);
+  padding: 0 var(--space-2);
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--fg-muted);
+  font-size: var(--text-sm);
+  white-space: nowrap;
+  cursor: pointer;
+}
+.chip:hover {
+  background: var(--bg-hover);
+  color: var(--fg);
+}
+.chip[aria-pressed="true"] {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  color: var(--fg);
+}
+.chipCount {
+  color: var(--fg-subtle);
+  font-variant-numeric: tabular-nums;
+}
+.lineupDiffers {
+  flex: none;
+  margin: 0;
+  padding: var(--space-1) var(--space-3);
+  border-bottom: 1px solid var(--line);
+  color: var(--fg-muted);
+  font-size: var(--text-xs);
+}
+.linkButton {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--accent);
+  font: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+}
+.lineupPlaceForm {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-1) var(--space-3);
+  border-bottom: 1px solid var(--line);
+  color: var(--fg-muted);
+  font-size: var(--text-sm);
+}
+.lineupPlaceInput {
+  width: 72px;
+}
+.lineupScroll {
+  flex: 1;
+  min-height: 0;
+  padding: var(--space-3);
+  overflow-y: auto;
+}
+.lineupInner {
+  position: relative;
+}
+.lineupCard {
+  position: absolute;
+  overflow: hidden;
+  border: 2px solid transparent;
+  border-radius: var(--r-md);
+  background: var(--bg-raised);
+  outline: none;
+  cursor: pointer;
+  user-select: none;
+}
+.lineupCard[data-state="picked"] {
+  border-color: var(--ok);
+}
+.lineupCard[data-state="rejected"] .lineupImg {
+  opacity: 0.4;
+}
+.lineupCard[data-selected] {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+.lineupCard[data-focused] {
+  box-shadow: var(--focus-ring);
+}
+.lineupCard[data-dragging] {
+  opacity: 0.4;
+}
+.lineupImg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+.lineupPlace {
+  position: absolute;
+  bottom: var(--space-1);
+  left: var(--space-1);
+  min-width: 20px;
+  padding: 0 5px;
+  border-radius: var(--r-sm);
+  background: var(--bg-panel);
+  color: var(--fg);
+  font-size: var(--text-xs);
+  font-variant-numeric: tabular-nums;
+  line-height: 18px;
+  text-align: center;
+  pointer-events: none;
+}
+.lineupInfo {
+  position: absolute;
+  right: var(--space-1);
+  bottom: var(--space-1);
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  padding: 0 var(--space-1);
+  border-radius: var(--r-sm);
+  background: var(--bg-panel);
+  line-height: 18px;
+  pointer-events: none;
+}
+.lineupInfo:empty {
+  display: none;
+}

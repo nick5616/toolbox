@@ -1,6 +1,8 @@
-import type { RefObject } from "react";
+import type { ReactNode, RefObject } from "react";
 import { Icon } from "@/components";
 import { useLazyThumb } from "@/lib/thumbs";
+import { LabelDots } from "./CardTools";
+import { usePicks } from "./store";
 import { NOT_THIS, PICKED, REJECTED, SUGGESTED, baseName, type Item } from "./logic";
 import styles from "./Picks.module.css";
 
@@ -31,10 +33,18 @@ export interface ThumbProps {
   current?: boolean;
   onClick?: () => void;
   onDoubleClick?: () => void;
+  /**
+   * The picture's index in the document. With it the thumbnail tells the store
+   * where the pointer is (`setHover`, so keys act on it), shows its label dots
+   * and carries `data-item`.
+   */
+  index?: number;
+  /** Card tools (docs/specs/picks-free.md §7): rendered next to the button, never inside it. */
+  tools?: ReactNode;
 }
 
 /** One lazy thumbnail with its state mark. Only mounted for pictures on screen. */
-export function Thumb({ item, size, current, onClick, onDoubleClick }: ThumbProps) {
+export function Thumb({ item, size, current, onClick, onDoubleClick, index, tools }: ThumbProps) {
   const [ref, src] = useLazyThumb<HTMLElement>(item.path, size * 2);
   const name = item.camera || baseName(item.path);
   const common = {
@@ -60,7 +70,7 @@ export function Thumb({ item, size, current, onClick, onDoubleClick }: ThumbProp
       </span>
     );
   }
-  return (
+  const button = (
     <button
       ref={ref as RefObject<HTMLButtonElement | null>}
       type="button"
@@ -72,5 +82,25 @@ export function Thumb({ item, size, current, onClick, onDoubleClick }: ThumbProp
     >
       {body}
     </button>
+  );
+  if (index === undefined && !tools) return button;
+  // Tools and label dots sit beside the button (a button can't contain buttons).
+  return (
+    <span
+      className={styles.thumbWrap}
+      style={{ width: size, height: size }}
+      data-card=""
+      data-item={index}
+      onPointerEnter={index === undefined ? undefined : () => usePicks.getState().setHover(index)}
+      onPointerLeave={index === undefined ? undefined : () => usePicks.getState().setHover(-1)}
+    >
+      {button}
+      {index !== undefined && size >= 80 && (
+        <span className={styles.thumbDots}>
+          <LabelDots item={index} />
+        </span>
+      )}
+      {tools}
+    </span>
   );
 }
