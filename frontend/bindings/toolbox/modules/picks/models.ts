@@ -74,6 +74,95 @@ export interface Doc {
      * made. A new ranking starts from them, so it never asks them again.
      */
     "known"?: (number[] | null)[] | null;
+
+    /**
+     * Elim is the latest elimination (nil = never started); see
+     * docs/specs/picks-elimination.md.
+     */
+    "elim"?: Elimination | null;
+}
+
+/**
+ * ElimEntry is one judged heat (the pictures shown and the ones that went
+ * out) or a jump (no cards).
+ */
+export interface ElimEntry {
+    "kind": ElimKind;
+    "cards": number[] | null;
+    "out": number[] | null;
+    "at": number;
+}
+
+/**
+ * ElimKind is what an elimination entry is.
+ */
+export enum ElimKind {
+    /**
+     * The Go zero value for the underlying type of the enum.
+     */
+    $zero = "",
+
+    /**
+     * a judged heat
+     */
+    ElimHeatKind = "heat",
+
+    /**
+     * "Skip to merging": every set counts as down to its share
+     */
+    ElimToMerge = "toMerge",
+
+    /**
+     * "Go to the final": the next round is the final
+     */
+    ElimToFinal = "toFinal",
+};
+
+/**
+ * Elimination is an elimination of the session's pictures: every setup is a
+ * cohort halved set round by set round down to its share, then the sets merge
+ * into bigger cohorts that cut less each round, until a final lets Target
+ * through. It is a log of judged heats; the UI derives the schedule by
+ * replaying it (frontend/src/tools/picks/elim.ts), so Undo drops the last
+ * entry. Go only checks it.
+ */
+export interface Elimination {
+    /**
+     * ElimVersion
+     */
+    "version": number;
+
+    /**
+     * Groups are the cohorts at start (item indexes, shooting order): one per
+     * setup, then the ungrouped pictures.
+     */
+    "groups": (number[] | null)[] | null;
+
+    /**
+     * Setups is the Doc.Setups index of each group (-1 = ungrouped).
+     */
+    "setups": number[] | null;
+
+    /**
+     * Target is how many go through at the end (1..total).
+     */
+    "target": number;
+
+    /**
+     * HeatSize is the most cards a heat shows (MinHeat..MaxHeat).
+     */
+    "heatSize": number;
+
+    /**
+     * Entries are the judged heats and jumps, oldest first.
+     */
+    "entries": ElimEntry[] | null;
+    "started": number;
+
+    /**
+     * Done is when the final was judged (Unix ms; 0 = still going).
+     */
+    "done": number;
 }
 
 /**
@@ -266,8 +355,10 @@ export interface PipelineLink {
 export interface Ranking {
     /**
      * Version is RankVersion. A version 1 ranking is one list (Order,
-     * Ranked, Exact over all pictures, no Groups); the UI starts a version 2
-     * one from what it settled.
+     * Ranked, Exact over all pictures, no Groups); the UI starts a new one
+     * from what it settled. Versions 2 and 3 have the same shape (3 only
+     * reads known orders below an exact top differently); a version 2
+     * ranking with an exact top also starts afresh.
      */
     "version": number;
 

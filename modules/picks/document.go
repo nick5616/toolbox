@@ -49,6 +49,51 @@ type Doc struct {
 	// settled (item indexes, best first), carried in when the session was
 	// made. A new ranking starts from them, so it never asks them again.
 	Known [][]int `json:"known,omitempty"`
+	// Elim is the latest elimination (nil = never started); see
+	// docs/specs/picks-elimination.md.
+	Elim *Elimination `json:"elim,omitempty"`
+}
+
+// Elimination is an elimination of the session's pictures: every setup is a
+// cohort halved set round by set round down to its share, then the sets merge
+// into bigger cohorts that cut less each round, until a final lets Target
+// through. It is a log of judged heats; the UI derives the schedule by
+// replaying it (frontend/src/tools/picks/elim.ts), so Undo drops the last
+// entry. Go only checks it.
+type Elimination struct {
+	Version int `json:"version"` // ElimVersion
+	// Groups are the cohorts at start (item indexes, shooting order): one per
+	// setup, then the ungrouped pictures.
+	Groups [][]int `json:"groups"`
+	// Setups is the Doc.Setups index of each group (-1 = ungrouped).
+	Setups []int `json:"setups"`
+	// Target is how many go through at the end (1..total).
+	Target int `json:"target"`
+	// HeatSize is the most cards a heat shows (MinHeat..MaxHeat).
+	HeatSize int `json:"heatSize"`
+	// Entries are the judged heats and jumps, oldest first.
+	Entries []ElimEntry `json:"entries"`
+	Started int64       `json:"started"`
+	// Done is when the final was judged (Unix ms; 0 = still going).
+	Done int64 `json:"done"`
+}
+
+// ElimKind is what an elimination entry is.
+type ElimKind string
+
+const (
+	ElimHeatKind ElimKind = "heat"    // a judged heat
+	ElimToMerge  ElimKind = "toMerge" // "Skip to merging": every set counts as down to its share
+	ElimToFinal  ElimKind = "toFinal" // "Go to the final": the next round is the final
+)
+
+// ElimEntry is one judged heat (the pictures shown and the ones that went
+// out) or a jump (no cards).
+type ElimEntry struct {
+	Kind  ElimKind `json:"kind"`
+	Cards []int    `json:"cards"`
+	Out   []int    `json:"out"`
+	At    int64    `json:"at"`
 }
 
 // Ranking is a ranking of the session's pictures built by asking the user
@@ -150,6 +195,13 @@ const (
 	MaxPool = 24
 	// MaxKnown bounds the pictures named across a session's known orders.
 	MaxKnown = 100000
+	// ElimVersion is the elimination format.
+	ElimVersion = 1
+	// MinHeat and MaxHeat bound how many cards an elimination heat shows.
+	MinHeat = 6
+	MaxHeat = 48
+	// MaxElimEntries bounds an elimination's log.
+	MaxElimEntries = 20000
 )
 
 // NewDoc makes a session over paths (cameras from sheet manifests).
@@ -209,6 +261,30 @@ func (d *Doc) Normalize() {
 			}
 		}
 	}
+	if e := d.Elim; e != nil {
+		if e.Groups == nil {
+			e.Groups = [][]int{}
+		}
+		for i := range e.Groups {
+			if e.Groups[i] == nil {
+				e.Groups[i] = []int{}
+			}
+		}
+		if e.Setups == nil {
+			e.Setups = []int{}
+		}
+		if e.Entries == nil {
+			e.Entries = []ElimEntry{}
+		}
+		for i := range e.Entries {
+			if e.Entries[i].Cards == nil {
+				e.Entries[i].Cards = []int{}
+			}
+			if e.Entries[i].Out == nil {
+				e.Entries[i].Out = []int{}
+			}
+		}
+	}
 	for _, gs := range [][]Group{d.Setups, d.Bursts} {
 		for i := range gs {
 			if gs[i].Items == nil {
@@ -265,7 +341,84 @@ func (d Doc) Validate() error {
 	if msg := checkKnown(d.Known, len(d.Items)); msg != "" {
 		return bad("known", msg)
 	}
+	if d.Elim != nil {
+		if msg := d.Elim.check(len(d.Items), len(d.Setups)); msg != "" {
+			return bad("elim", msg)
+		}
+	}
 	return nil
+}
+
+// check returns what is wrong with an elimination of n pictures in a session
+// with setups setups ("" when nothing). It checks the log's consistency, never
+// the schedule (the UI owns that).
+func (e Elimination) check(n, setups int) string {
+	if e.Version != ElimVersion {
+		return "The elimination was made by another version"
+	}
+	if len(e.Setups) != len(e.Groups) {
+		return "The elimination's sets don't match"
+	}
+	in := map[int]bool{}
+	for g, grp := range e.Groups {
+		if len(grp) == 0 {
+			return "The elimination has an empty set"
+		}
+		for _, i := range grp {
+			if i < 0 || i >= n || in[i] {
+				return "The elimination points at a missing picture"
+			}
+			in[i] = true
+		}
+		if s := e.Setups[g]; s < -1 || s >= setups {
+			return "The elimination points at a missing setup"
+		}
+	}
+	total := len(in)
+	if e.Target < 1 || e.Target > total {
+		return "The elimination's number of picks is out of range"
+	}
+	if e.HeatSize < MinHeat || e.HeatSize > MaxHeat {
+		return "The elimination's heat size is out of range"
+	}
+	if len(e.Entries) > MaxElimEntries {
+		return "The elimination is too long"
+	}
+	out := map[int]bool{}
+	for _, en := range e.Entries {
+		switch en.Kind {
+		case ElimHeatKind:
+			if len(en.Cards) == 0 {
+				return "An elimination heat shows no pictures"
+			}
+			shown := make(map[int]bool, len(en.Cards))
+			for _, i := range en.Cards {
+				if !in[i] || out[i] || shown[i] {
+					return "An elimination heat shows a picture that isn't in it"
+				}
+				shown[i] = true
+			}
+			for _, i := range en.Out {
+				if !shown[i] || out[i] {
+					return "An elimination heat cuts a picture it didn't show"
+				}
+				out[i] = true
+			}
+			if len(out) >= total {
+				return "The elimination left nobody"
+			}
+		case ElimToMerge, ElimToFinal:
+			if len(en.Cards) > 0 || len(en.Out) > 0 {
+				return "An elimination jump can't hold pictures"
+			}
+		default:
+			return fmt.Sprintf("The elimination has an unknown step %q", en.Kind)
+		}
+	}
+	if e.Done > 0 && (len(e.Entries) == 0 || e.Entries[len(e.Entries)-1].Kind != ElimHeatKind) {
+		return "The elimination's final is missing"
+	}
+	return ""
 }
 
 // answersOK reports whether answers is a run of b/w/s letters, rounds

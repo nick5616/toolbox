@@ -7,6 +7,7 @@
  */
 import { create } from "zustand";
 import { engine } from "./adapter";
+import type { ElimOptions, ElimState, Heat } from "./elim";
 import {
   answer as rankAnswerRun,
   answerRound,
@@ -62,7 +63,7 @@ import {
 
 export { MODULE_ID } from "./logic";
 
-export type Mode = "start" | "loupe" | "grid" | "compare" | "narrow" | "rank";
+export type Mode = "start" | "loupe" | "grid" | "compare" | "narrow" | "rank" | "elim";
 export const MAX_COMPARE = 4;
 /** Where "show the whole shoot" is remembered. */
 const SHOOT_KEY = "picks.shootPanel";
@@ -204,6 +205,51 @@ export interface PicksState {
   rankSetups: SetupProgress[];
   /** Ranks setup `g` next (an unfinished setup, before the merge; Undo takes the switch back). FOUNDATION STUB: WP-A implements. */
   rankSetup: (g: number) => void;
+
+  // ---- Elimination (docs/specs/picks-elimination.md §3; FOUNDATION STUBS: WP-A implements) ----
+  /** The heat on screen (nextHeat(doc.elim, elimPrefer)); null at the start screen, a break or when done. */
+  elimHeat: Heat | null;
+  elimState: ElimState | null;
+  /** Kept cards of elimHeat (item indexes). */
+  elimKept: number[];
+  /** The focused card (index into elimHeat.items). */
+  elimFocus: number;
+  /** Grid columns, set by the UI (for ↑/↓). */
+  elimCols: number;
+  /** The chosen set (sets stage) or cohort (merge round); -1 = automatic. */
+  elimPrefer: number;
+  /** The start screen is showing. */
+  elimNew: boolean;
+  /** The break card's key last dismissed ("merge:<j>", "final"). */
+  elimBreakSeen: string;
+  /** Hover peek on (Z; localStorage "picks.elimPeek", default on). */
+  peek: boolean;
+  /** Peek zoom 1..8 (localStorage "picks.elimPeekZoom", default 3). */
+  peekZoom: number;
+  /** Mode "elim": resumes a going elimination, else shows the start screen. */
+  startElimMode: () => void;
+  /** Replaces doc.elim with a new elimination (an edit). */
+  newElim: (o: ElimOptions) => void;
+  elimToggle: (item: number) => void;
+  elimAll: (keep: boolean) => void;
+  /** ±1 / ±elimCols, clamped. */
+  elimMoveFocus: (d: number) => void;
+  /** Sets stage: a group; merge round: a cohort (only between heats). */
+  elimChoose: (cohort: number) => void;
+  /** Judges the heat on screen with elimKept; after the final also applies the result (Ctrl+Z takes it back). */
+  submitHeat: () => void;
+  /** Takes back the last entry; a heat brings back its kept cards. */
+  elimUndo: () => void;
+  /** Dismisses the break card. */
+  elimContinue: () => void;
+  elimSkipToMerge: () => void;
+  elimToFinal: () => void;
+  setElimTarget: (n: number) => void;
+  setElimHeatSize: (n: number) => void;
+  /** Back to the loupe (on the first winner when done); progress stays in the document. */
+  stopElim: () => void;
+  togglePeek: () => void;
+  setPeekZoom: (z: number) => void;
   /** Handles one key of the keyboard map; true when it was used. */
   handleKey: (key: string, mods?: { ctrl?: boolean; shift?: boolean }) => boolean;
 }
@@ -231,6 +277,14 @@ const initial = {
   roundOrder: null as number[] | null,
   roundSel: 0,
   rankSetups: [] as SetupProgress[],
+  elimHeat: null as Heat | null,
+  elimState: null as ElimState | null,
+  elimKept: [] as number[],
+  elimFocus: 0,
+  elimCols: 1,
+  elimPrefer: -1,
+  elimNew: false,
+  elimBreakSeen: "",
 };
 
 /** Where a round's cards start: the ranked ones in order, the picture being placed in the middle of them, the other new ones after it. */
@@ -328,6 +382,25 @@ export const usePicks = create<PicksState>((set, get) => {
   return {
     ...initial,
     shootOpen: readShootPref(),
+    peek: true,
+    peekZoom: 3,
+    // FOUNDATION STUBS (WP-A implements).
+    startElimMode: () => set({ mode: "elim", elimNew: true, noting: false }),
+    newElim: () => undefined,
+    elimToggle: () => undefined,
+    elimAll: () => undefined,
+    elimMoveFocus: () => undefined,
+    elimChoose: () => undefined,
+    submitHeat: () => undefined,
+    elimUndo: () => undefined,
+    elimContinue: () => undefined,
+    elimSkipToMerge: () => undefined,
+    elimToFinal: () => undefined,
+    setElimTarget: () => undefined,
+    setElimHeatSize: () => undefined,
+    stopElim: () => set({ mode: "loupe" }),
+    togglePeek: () => set({ peek: !get().peek }),
+    setPeekZoom: (z) => set({ peekZoom: Math.min(8, Math.max(1, z)) }),
     toggleShoot: () => {
       const on = !get().shootOpen;
       set({ shootOpen: on });
@@ -851,6 +924,15 @@ export interface PicksBridgeValues extends Record<string, unknown> {
   rankDone: boolean;
   roundOrder: number[] | null;
   roundSel: number;
+  elimHeat: Heat | null;
+  elimState: ElimState | null;
+  elimKept: number[];
+  elimFocus: number;
+  elimPrefer: number;
+  elimNew: boolean;
+  elimBreakSeen: string;
+  peek: boolean;
+  peekZoom: number;
 }
 
 export function pickPicksValues(s: PicksState): PicksBridgeValues {
@@ -872,6 +954,15 @@ export function pickPicksValues(s: PicksState): PicksBridgeValues {
     rankDone: s.rankDone,
     roundOrder: s.roundOrder,
     roundSel: s.roundSel,
+    elimHeat: s.elimHeat,
+    elimState: s.elimState,
+    elimKept: s.elimKept,
+    elimFocus: s.elimFocus,
+    elimPrefer: s.elimPrefer,
+    elimNew: s.elimNew,
+    elimBreakSeen: s.elimBreakSeen,
+    peek: s.peek,
+    peekZoom: s.peekZoom,
   };
 }
 

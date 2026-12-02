@@ -7,12 +7,15 @@ export {
 };
 
 export {
+    ElimKind,
     PickState,
     StepMode
 } from "./models.js";
 
 export type {
     Doc,
+    ElimEntry,
+    Elimination,
     ExportOptions,
     ExportResult,
     Group,

@@ -613,9 +613,11 @@ export type {
   WatermarkRef,
 } from "@bindings/modules/unwatermark/models";
 export * as PicksService from "@bindings/modules/picks/service";
-export { PickState, StepMode as PicksStepMode } from "@bindings/modules/picks/models";
+export { ElimKind as PicksElimKind, PickState, StepMode as PicksStepMode } from "@bindings/modules/picks/models";
 export type {
   Doc as PicksDoc,
+  ElimEntry as PicksElimEntry,
+  Elimination as PicksElimination,
   ExportOptions as PicksExportOptions,
   ExportResult as PicksExportResult,
   Group as PicksGroup,
