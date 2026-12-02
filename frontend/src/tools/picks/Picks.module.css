@@ -1540,7 +1540,8 @@
   min-height: 0;
 }
 
-/* Card tools: on top of a card while it is hovered or holds focus. */
+/* Card tools: on top of a card while it is hovered or holds keyboard focus
+   (not mouse focus: a clicked card would keep its tools over its neighbour's). */
 .cardTools {
   position: absolute;
   top: var(--space-1);
@@ -1566,7 +1567,8 @@
   height: 12px;
 }
 [data-card]:hover > .cardTools,
-[data-card]:focus-within > .cardTools {
+[data-card]:focus-visible > .cardTools,
+[data-card]:has(:focus-visible) > .cardTools {
   opacity: 1;
   pointer-events: auto;
 }
@@ -1962,4 +1964,12 @@
 }
 .lineupInfo:empty {
   display: none;
+}
+
+/* A Favorite button that is on: a filled pink heart. */
+.favOn {
+  color: var(--label-pink);
+}
+.favOn svg {
+  fill: currentcolor;
 }

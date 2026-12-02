@@ -194,3 +194,11 @@
   background: var(--accent-soft);
   pointer-events: none;
 }
+
+/* A Favorite button that is on: a filled pink heart. */
+.favOn {
+  color: var(--label-pink);
+}
+.favOn svg {
+  fill: currentcolor;
+}

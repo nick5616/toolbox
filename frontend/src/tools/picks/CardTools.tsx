@@ -53,7 +53,7 @@ export function CardTools({ item, group, list }: CardToolsProps) {
       }}
     >
       <IconButton size="sm" icon="check" label="Mark as pick" data-tip={picked ? "Picked: click to unpick" : "Pick"} kbd="P" pressed={picked} onClick={() => act().togglePick(targets)} />
-      <IconButton size="sm" icon="heart" label="Mark as favorite" data-tip={fav ? "Favorite: click to remove" : "Favorite"} kbd="F" pressed={fav} onClick={() => act().toggleLabelOn(targets, FAV)} />
+      <IconButton size="sm" icon="heart" label="Mark as favorite" data-tip={fav ? "Favorite: click to remove" : "Favorite"} kbd="F" pressed={fav} className={fav ? styles.favOn : undefined} onClick={() => act().toggleLabelOn(targets, FAV)} />
       <IconButton size="sm" icon="x" label="Mark as reject" data-tip={rejected ? "Rejected: click to unreject" : "Reject"} kbd="X" pressed={rejected} onClick={() => act().toggleReject(targets)} />
       <IconButton size="sm" icon="tag" label="Labels…" kbd="T" onClick={() => act().openLabelMenu(targets)} />
       <IconButton size="sm" icon="maximize-2" label="Look closer" kbd="V" onClick={() => (list ? act().openInspect(item, list) : act().openInspect(item))} />

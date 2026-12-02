@@ -69,6 +69,11 @@ describe("view maths", () => {
     expect(toggleFit100(z, D, 0, 0)).toEqual(FIT);
   });
 
+  it("Space on a picture smaller than the box goes to twice the fit scale", () => {
+    const small: Dims = { iw: 300, ih: 200, bw: 900, bh: 600 };
+    expect(toggleFit100(FIT, small, 450, 300).zoom).toBeCloseTo(6);
+  });
+
   it("clamps the pan so the picture never leaves the box", () => {
     const v = clampView({ zoom: 1, cx: -3, cy: 9 }, D);
     expect(v.cx).toBeCloseTo(0.125); // half a box (500) of 4000 px

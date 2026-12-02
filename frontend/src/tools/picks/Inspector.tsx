@@ -97,9 +97,15 @@ export function zoomAbout(view: InspectView, d: Dims, scale: number, px: number,
   return clampView({ zoom: target, cx: (ux - (px - d.bw / 2) / target) / d.iw, cy: (uy - (py - d.bh / 2) / target) / d.ih }, d);
 }
 
-/** Space and double-click: fit -> 100 % at the point, anything else -> fit. */
+/**
+ * Space and double-click: fit -> 100 % at the point (twice the fit scale when
+ * the picture is smaller than the box, so it always gets closer), anything
+ * else -> fit.
+ */
 export function toggleFit100(view: InspectView, d: Dims, px: number, py: number): InspectView {
-  return view.zoom === 0 ? zoomAbout(view, d, 1, px, py) : { zoom: 0, cx: 0.5, cy: 0.5 };
+  if (view.zoom !== 0) return { zoom: 0, cx: 0.5, cy: 0.5 };
+  const fit = fitScale(d);
+  return zoomAbout(view, d, fit >= 1 ? fit * 2 : 1, px, py);
 }
 
 /** Pans by a drag of (dx, dy) box px (the picture follows the pointer). At fit there is nothing to pan. */
@@ -243,6 +249,13 @@ function InspectorBody() {
   }, []);
 
   const setView = (v: InspectView) => usePicks.getState().setInspectView(v);
+
+  // A zoom at or below fit (the "-" key from the store, which can't know the fit scale) is fit.
+  const fitNow = fitScale(dims);
+  const zoomNow = usePicks((st) => st.inspectView.zoom);
+  useEffect(() => {
+    if (ready && zoomNow > 0 && zoomNow <= fitNow * 1.0001) setView({ zoom: 0, cx: 0.5, cy: 0.5 });
+  }, [ready, zoomNow, fitNow]);
 
   // Space: fit <-> 100 % around the pointer. Capture phase + stopPropagation keeps the store's key map out of it.
   useEffect(() => {
@@ -430,7 +443,7 @@ function InspectorBody() {
         <Button size="sm" variant={item.state === REJECTED ? "danger" : "secondary"} icon="x" aria-pressed={item.state === REJECTED} data-tip="Reject" data-tip-kbd="X" onClick={() => s.toggleReject([inspect])}>
           Reject
         </Button>
-        <IconButton icon="heart" label={isFavorite(item) ? "Remove from Favorites" : "Favorite"} kbd="F" size="sm" pressed={isFavorite(item)} onClick={() => s.toggleLabelOn([inspect], "fav")} />
+        <IconButton icon="heart" label={isFavorite(item) ? "Remove from Favorites" : "Favorite"} kbd="F" size="sm" pressed={isFavorite(item)} className={isFavorite(item) ? styles.favOn : undefined} onClick={() => s.toggleLabelOn([inspect], "fav")} />
         <Button size="sm" variant="ghost" icon="tag" data-tip="Labels" data-tip-kbd="T" onClick={() => s.openLabelMenu([inspect])}>
           Labels…
         </Button>
