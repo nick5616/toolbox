@@ -7,7 +7,7 @@ import { StateMark } from "./Thumb";
 import styles from "./Picks.module.css";
 
 /** The whole picture for the loupe: the cached thumbnail at once, then the full image. */
-function useLoupeImage(path: string): string {
+export function useLoupeImage(path: string): string {
   const [url, setUrl] = useState("");
   useEffect(() => {
     let off = false;
