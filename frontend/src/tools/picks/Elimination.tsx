@@ -51,7 +51,7 @@ export function keepFraction(j: number): string {
 
 /** The text of a break card for a merge round or the final. */
 export function breakText(stage: "merge" | "final", round: number, journey: readonly number[], alive: number, target: number): { big: string; line: string } {
-  if (stage === "final") return { big: `The final · ${num(alive)} left`, line: `Choose the ${num(target)} who go through` };
+  if (stage === "final") return { big: `The final · ${num(alive)} left`, line: `Choose the ${num(Math.min(target, alive))} who go through` };
   if (round <= 1) {
     return { big: `Sets done · ${num(journey[0] ?? alive)} → ${num(alive)}`, line: "Now they meet: pairs of sets, about half go on" };
   }
@@ -338,8 +338,15 @@ function HeatView({ doc, elim, state, heat }: { doc: Doc; elim: Elim; state: Eli
   const isFinal = heat.stage === "final";
   const n = heat.items.length;
   const overflow = n > MAX_HEAT;
-  const sw = size.width || 800;
-  const sh = size.height || 500;
+  // clientWidth/Height include the stage's padding; the grid gets what's inside it.
+  const pad = useMemo(() => {
+    if (!stage || typeof getComputedStyle !== "function") return { x: 0, y: 0 };
+    const cs = getComputedStyle(stage);
+    const px = (v: string) => Number.parseFloat(v) || 0;
+    return { x: px(cs.paddingLeft) + px(cs.paddingRight), y: px(cs.paddingTop) + px(cs.paddingBottom) };
+  }, [stage]);
+  const sw = size.width ? Math.max(1, size.width - pad.x) : 800;
+  const sh = size.height ? Math.max(1, size.height - pad.y) : 500;
   const fit = useMemo(() => fitCards(sw, sh * Math.max(1, Math.ceil(n / MAX_HEAT)), n), [sw, sh, n]);
   const keptSet = useMemo(() => new Set(kept), [kept]);
   const problem = judgeProblem(elim, heat, kept);
@@ -471,26 +478,6 @@ function HeatView({ doc, elim, state, heat }: { doc: Doc; elim: Elim; state: Eli
 
   const barItems = [
     where,
-    heat.count > 1 ? (
-      <span key="heat" className={styles.elimMeta} data-testid="elim-heat">
-        Heat {heat.index} of {heat.count}
-      </span>
-    ) : (
-      <span key="heat" />
-    ),
-    isFinal ? (
-      <span key="quota" className={styles.elimMeta} data-testid="elim-quota">
-        Let{" "}
-        <Stepper value={Math.min(elim.target, state.alive.length)} min={1} max={Math.max(1, state.alive.length)} onChange={(v) => usePicks.getState().setElimTarget(v)} aria-label="Let this many through" data-tip="How many pictures go through" /> through
-      </span>
-    ) : (
-      <span key="quota" className={styles.elimMeta} data-testid="elim-quota">
-        Keep about {num(quota)} of {num(n)}
-      </span>
-    ),
-    <span key="kept" className={styles.elimKept} data-near={!isFinal && near ? "" : undefined} data-testid="elim-kept" data-tip={isFinal ? (chose ? `You chose ${num(kept.length)}` : "Kept") : "How many are in; the quota is a guide, not a limit"}>
-      {chose ? `you chose ${num(kept.length)}` : `${num(kept.length)} kept`}
-    </span>,
     <Button key="allin" size="sm" variant="ghost" kbd="I" data-tip="Keep every card in this heat" onClick={() => usePicks.getState().elimAll(true)}>
       All in
     </Button>,
@@ -560,6 +547,37 @@ function HeatView({ doc, elim, state, heat }: { doc: Doc; elim: Elim; state: Eli
         {isFinal ? "Choose who goes through." : "Click the ones that go on; the rest are out. Hover to look closer — the wheel zooms, Shift shows it all."}
       </p>
       <div className={styles.elimStrip} data-testid="elim-progress">
+        {isFinal && (
+          <span className={styles.elimCount}>
+            <span className={styles.elimMeta} data-testid="elim-quota">
+              Let{" "}
+              <Stepper value={Math.min(elim.target, state.alive.length)} min={1} max={Math.max(1, state.alive.length)} onChange={(v) => usePicks.getState().setElimTarget(v)} aria-label="Let this many through" data-tip="How many pictures go through" /> through
+            </span>{" "}
+            ·{" "}
+            <span className={styles.elimKept} data-near={chose ? undefined : ""} data-testid="elim-kept" data-tip={chose ? `You chose to let ${num(Math.min(elim.target, state.alive.length))} through; ${num(kept.length)} are in` : "Exactly as many as you chose"}>
+              {num(kept.length)} kept
+            </span>
+          </span>
+        )}
+        {!isFinal && (
+          <span className={styles.elimCount}>
+            {heat.count > 1 && (
+              <>
+                <span className={styles.elimMeta} data-testid="elim-heat">
+                  Heat {heat.index} of {heat.count}
+                </span>{" "}
+                ·{" "}
+              </>
+            )}
+            <span className={styles.elimMeta} data-testid="elim-quota">
+              Keep about {num(quota)} of {num(n)}
+            </span>{" "}
+            ·{" "}
+            <span className={styles.elimKept} data-near={near ? "" : undefined} data-testid="elim-kept" data-tip="How many are in; the quota is a guide, not a limit">
+              {num(kept.length)} kept
+            </span>
+          </span>
+        )}
         <span className={styles.elimStripText}>
           {state.stage === "sets"
             ? `${num(state.journey[0] ?? 0)} → ${num(state.alive.length)} left · ${plural(state.groups.length, "set")} · ${num(state.groups.filter((g) => g.settled).length)} settled`

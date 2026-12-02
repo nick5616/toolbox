@@ -1505,3 +1505,19 @@
   max-height: 40%;
   overflow-y: auto;
 }
+
+.elimCount {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 0.3em;
+  white-space: nowrap;
+}
+
+.elimCount .elimMeta {
+  display: inline;
+}
+
+.elimCount .elimMeta:has(input) {
+  display: inline-flex;
+}

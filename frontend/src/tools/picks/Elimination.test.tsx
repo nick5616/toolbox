@@ -400,7 +400,7 @@ describe("the final", () => {
     render(<Elimination />);
     expect(screen.getByTestId("elim-help").textContent).toBe("Choose who goes through.");
     expect(screen.getByRole("button", { name: /Let these 4 through/ })).toBeTruthy();
-    expect(screen.getByTestId("elim-kept").textContent).toBe("you chose 4");
+    expect(screen.getByTestId("elim-kept").textContent).toBe("4 kept");
     const stepper = screen.getByRole("spinbutton", { name: "Let this many through" });
     expect(stepper.getAttribute("aria-valuenow")).toBe("3");
     await userEvent.click(screen.getByRole("button", { name: "Increase" }));
@@ -460,7 +460,7 @@ describe("the peek", () => {
     expect(peekPlacement(900, 400, 100)).toEqual({ left: 458, top: 8, width: 434, height: 384 });
     expect(peekPlacement(900, 400, 700)).toEqual({ left: 8, top: 8, width: 434, height: 384 });
     expect(peekFits(peekPlacement(900, 400, 100))).toBe(true);
-    expect(peekFits(peekPlacement(500, 400, 100))).toBe(false);
+    expect(peekFits(peekPlacement(360, 400, 100))).toBe(false);
   });
 
   it("maps the pointer through object-fit: contain", () => {
@@ -518,7 +518,7 @@ describe("the peek", () => {
 
   it("a narrow stage swaps the peek for a 2x lens in the card", () => {
     restore();
-    restore = sized(500, 420);
+    restore = sized(360, 420);
     showHeat({ n: 12 });
     render(<Elimination />);
     const card = screen.getAllByTestId("elim-card")[0]!;

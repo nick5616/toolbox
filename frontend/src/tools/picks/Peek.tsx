@@ -14,7 +14,8 @@ import styles from "./Picks.module.css";
 /** Space around the peek, in px (--space-2). */
 export const PEEK_INSET = 8;
 /** A peek narrower than this becomes the lens. */
-export const PEEK_MIN_WIDTH = 300;
+/** Below this the stage half is too narrow for a useful peek (the card shows a lens instead). */
+export const PEEK_MIN_WIDTH = 180;
 export const PEEK_MIN_ZOOM = 1;
 export const PEEK_MAX_ZOOM = 8;
 export const PEEK_WHEEL_STEP = 1.25;
