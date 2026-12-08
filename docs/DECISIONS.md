@@ -1075,3 +1075,9 @@ Newest last. Format: date — decision — why.
   2. A zoom at or below fit (the store's "-" can't know the fit scale) snaps to fit in the inspector.
   3. Card tools showed on the mouse-focused card as well as the hovered one, overlapping its neighbour on small heat cards. They now show on hover and on keyboard focus only.
   4. The Favorite button is a filled pink heart when on, in the card tools and the inspector.
+
+## Phase 25 approved: Glam, photos only (2026-12-07)
+
+- **Scope:** the user narrowed the first draft ("for photos I've already taken") before approving. Out: Live camera (no camera rule change), videos, hand gestures, Video Editor face effects. All are listed under SPEC §12 "Later".
+- **Q1 (name)** and **Q2 (reshaping)** were settled as proposed: "Glam"; beauty reshaping only in Glam/Doll/Funny looks and Tweak → Shape; Natural never reshapes; no skin-tone controls.
+- **Reactions** to expression ("moods") stay, evaluated per face on the still. The Party collection became **Moods**.
