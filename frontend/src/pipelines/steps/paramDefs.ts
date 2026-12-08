@@ -890,6 +890,18 @@ const BASE: Readonly<Record<string, ParamOverrides>> = {
     "/format": { label: "Format", type: "choice", choices: ch(["same", "Same as the input"], ["jpg", "JPEG"], ["png", "PNG"], ["webp", "WebP"]) },
     "/recipe": { hidden: true },
   },
+  // ── glam.tsx (Phase 25) ──
+  glam: {
+    "/look": { hidden: true },
+    "/lookJson": { hidden: true },
+    "/amount": { label: "Amount", min: 0, max: 1.5, primary: true },
+    "/mix": { label: "Mix a look for each photo", primary: true },
+    "/seed": { label: "Mix seed", min: 0, max: 4294967295 },
+    "/faces": { label: "Faces", type: "choice", choices: ch(["all", "Every face"], ["largest", "The largest face"]) },
+    "/format": { label: "Format", type: "choice", choices: ch(["same", "Same as the input"], ["jpg", "JPEG"], ["png", "PNG"], ["webp", "WebP"]) },
+    "/move": { label: "Make it move" },
+    "/moveSeconds": { label: "Moving photo length (s)", min: 2, max: 10 },
+  },
   // ── selective.tsx (Selective Color) ──
   "selective-color": {
     "/look": { label: "Look", primary: true },
