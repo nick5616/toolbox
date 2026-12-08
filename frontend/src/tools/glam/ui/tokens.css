@@ -1,0 +1,176 @@
+/*
+ * Glam's design language "Candy" (Phase 25 SPEC §7.1). Bespoke tokens scoped to the tool's root:
+ * <div data-design="glam">. Every colour in Glam's UI comes from this file. Look art and look colours are
+ * data and exempt.
+ *
+ * Light is "Candy": cream paper, bubble-gum pink, lilac and mint. Dark is "After-party": deep plum with neon
+ * pink and cyan. As in Paint+ and Flipbook, the app's data-theme wins and the system preference is the fallback.
+ *
+ * The app's own tokens (--bg-*, --fg*, --accent*, --line*) are re-pointed at the --gl-* ones inside the root, so
+ * the kit's buttons, sliders, switches and menus wear the same colours without a copy of each.
+ */
+
+[data-design="glam"] {
+  /* surfaces */
+  --gl-bg: #fff6ec;
+  --gl-panel: #fffaf4;
+  --gl-raised: #ffffff;
+  --gl-inset: #fbeadf;
+  --gl-stage: #f6e4dc;
+  --gl-scrim: rgba(74, 44, 74, 0.34);
+
+  /* text */
+  --gl-ink: #4a2c4a;
+  --gl-ink-dim: #7a557a;
+  --gl-ink-faint: #a58aa3;
+
+  /* candy */
+  --gl-pink: #ff6fa8;
+  --gl-pink-strong: #d92f7e;
+  --gl-pink-soft: rgba(255, 111, 168, 0.18);
+  --gl-on-pink: #ffffff;
+  --gl-lilac: #a98bff;
+  --gl-lilac-soft: rgba(169, 139, 255, 0.2);
+  --gl-mint: #4fcfa4;
+  --gl-mint-ink: #0b6a4c;
+  --gl-mint-soft: rgba(79, 207, 164, 0.2);
+  --gl-warn: #a35a00;
+  --gl-warn-soft: rgba(255, 176, 64, 0.22);
+  --gl-danger: #c92a4b;
+  --gl-danger-soft: rgba(201, 42, 75, 0.14);
+
+  /* lines and states */
+  --gl-line: rgba(122, 70, 120, 0.16);
+  --gl-line-strong: rgba(122, 70, 120, 0.3);
+  --gl-hover: rgba(255, 111, 168, 0.12);
+  --gl-active: rgba(255, 111, 168, 0.22);
+  --gl-focus: #7a4dff;
+
+  /* sticker cards: a white rim and a soft drop shadow */
+  --gl-rim: #ffffff;
+  --gl-rim-w: 3px;
+  --gl-card-shadow: 0 3px 8px rgba(122, 60, 110, 0.22);
+  --gl-card-shadow-up: 0 8px 16px rgba(122, 60, 110, 0.3);
+  --gl-glow: 0 0 0 transparent;
+  --gl-shimmer-a: rgba(255, 111, 168, 0.08);
+  --gl-shimmer-b: rgba(255, 111, 168, 0.3);
+
+  /* shape and motion */
+  --gl-r-card: 14px;
+  --gl-r-pill: 999px;
+  --gl-wobble: 2deg;
+  --gl-fade: 120ms;
+  --gl-bounce: 260ms;
+  --gl-stagger: 20ms;
+
+  /* the app's tokens, re-pointed so the kit primitives wear Candy */
+  --bg-app: var(--gl-bg);
+  --bg-sidebar: var(--gl-panel);
+  --bg-panel: var(--gl-panel);
+  --bg-raised: var(--gl-raised);
+  --bg-hover: var(--gl-hover);
+  --bg-active: var(--gl-active);
+  --bg-inset: var(--gl-inset);
+  --line: var(--gl-line);
+  --line-strong: var(--gl-line-strong);
+  --fg: var(--gl-ink);
+  --fg-muted: var(--gl-ink-dim);
+  --fg-subtle: var(--gl-ink-dim);
+  --fg-faint: var(--gl-ink-faint);
+  --accent: var(--gl-pink-strong);
+  --accent-fg: var(--gl-on-pink);
+  --accent-soft: var(--gl-pink-soft);
+  --ok: var(--gl-mint-ink);
+  --ok-soft: var(--gl-mint-soft);
+  --warn: var(--gl-warn);
+  --warn-soft: var(--gl-warn-soft);
+  --danger: var(--gl-danger);
+  --danger-soft: var(--gl-danger-soft);
+  --pop-border: var(--gl-line-strong);
+  --focus-ring: 0 0 0 2px var(--gl-panel), 0 0 0 4px var(--gl-focus);
+}
+
+/* dark: After-party */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) [data-design="glam"] {
+    --gl-bg: #1b0f26;
+    --gl-panel: #261536;
+    --gl-raised: #321c46;
+    --gl-inset: #170b20;
+    --gl-stage: #12081a;
+    --gl-scrim: rgba(0, 0, 0, 0.55);
+    --gl-ink: #fde9ff;
+    --gl-ink-dim: #cfa9dc;
+    --gl-ink-faint: #8f6ea1;
+    --gl-pink: #ff4fa3;
+    --gl-pink-strong: #ff6fb6;
+    --gl-pink-soft: rgba(255, 79, 163, 0.22);
+    --gl-on-pink: #2a0618;
+    --gl-lilac: #b79cff;
+    --gl-lilac-soft: rgba(183, 156, 255, 0.22);
+    --gl-mint: #4ff0c0;
+    --gl-mint-ink: #6df3cc;
+    --gl-mint-soft: rgba(79, 240, 192, 0.18);
+    --gl-warn: #ffc56b;
+    --gl-warn-soft: rgba(255, 197, 107, 0.18);
+    --gl-danger: #ff7a95;
+    --gl-danger-soft: rgba(255, 122, 149, 0.18);
+    --gl-line: rgba(255, 190, 240, 0.14);
+    --gl-line-strong: rgba(255, 190, 240, 0.28);
+    --gl-hover: rgba(255, 79, 163, 0.16);
+    --gl-active: rgba(255, 79, 163, 0.28);
+    --gl-focus: #4ff0ff;
+    --gl-rim: #ff8fcb;
+    --gl-card-shadow: 0 0 10px rgba(255, 79, 163, 0.45);
+    --gl-card-shadow-up: 0 0 18px rgba(79, 240, 255, 0.7);
+    --gl-glow: 0 0 14px rgba(79, 240, 255, 0.55);
+    --gl-shimmer-a: rgba(79, 240, 255, 0.06);
+    --gl-shimmer-b: rgba(79, 240, 255, 0.28);
+  }
+}
+
+:root[data-theme="dark"] [data-design="glam"] {
+  --gl-bg: #1b0f26;
+  --gl-panel: #261536;
+  --gl-raised: #321c46;
+  --gl-inset: #170b20;
+  --gl-stage: #12081a;
+  --gl-scrim: rgba(0, 0, 0, 0.55);
+  --gl-ink: #fde9ff;
+  --gl-ink-dim: #cfa9dc;
+  --gl-ink-faint: #8f6ea1;
+  --gl-pink: #ff4fa3;
+  --gl-pink-strong: #ff6fb6;
+  --gl-pink-soft: rgba(255, 79, 163, 0.22);
+  --gl-on-pink: #2a0618;
+  --gl-lilac: #b79cff;
+  --gl-lilac-soft: rgba(183, 156, 255, 0.22);
+  --gl-mint: #4ff0c0;
+  --gl-mint-ink: #6df3cc;
+  --gl-mint-soft: rgba(79, 240, 192, 0.18);
+  --gl-warn: #ffc56b;
+  --gl-warn-soft: rgba(255, 197, 107, 0.18);
+  --gl-danger: #ff7a95;
+  --gl-danger-soft: rgba(255, 122, 149, 0.18);
+  --gl-line: rgba(255, 190, 240, 0.14);
+  --gl-line-strong: rgba(255, 190, 240, 0.28);
+  --gl-hover: rgba(255, 79, 163, 0.16);
+  --gl-active: rgba(255, 79, 163, 0.28);
+  --gl-focus: #4ff0ff;
+  --gl-rim: #ff8fcb;
+  --gl-card-shadow: 0 0 10px rgba(255, 79, 163, 0.45);
+  --gl-card-shadow-up: 0 0 18px rgba(79, 240, 255, 0.7);
+  --gl-glow: 0 0 14px rgba(79, 240, 255, 0.55);
+  --gl-shimmer-a: rgba(79, 240, 255, 0.06);
+  --gl-shimmer-b: rgba(79, 240, 255, 0.28);
+}
+
+/* no motion at all under prefers-reduced-motion */
+@media (prefers-reduced-motion: reduce) {
+  [data-design="glam"] {
+    --gl-wobble: 0deg;
+    --gl-fade: 0ms;
+    --gl-bounce: 0ms;
+    --gl-stagger: 0ms;
+  }
+}
