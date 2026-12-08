@@ -211,6 +211,12 @@ import {
   Unlink,
   MoveHorizontal,
   Rows3,
+  Gem,
+  Flower,
+  Cat,
+  Laugh,
+  Smile,
+  Snowflake,
 } from "lucide-react";
 
 /** Static map: only these icons end up in the bundle. */
@@ -298,6 +304,12 @@ const icons = {
   tags: Tags,
   plus: Plus,
   sparkles: Sparkles,
+  gem: Gem,
+  flower: Flower,
+  cat: Cat,
+  laugh: Laugh,
+  smile: Smile,
+  snowflake: Snowflake,
   layers: Layers,
   camera: Camera,
   "sliders-horizontal": SlidersHorizontal,
