@@ -1,11 +1,2 @@
-/** Particle shapes (≥ 16; SPEC §5.5). Owned by W3. */
-import type { ParticleShape } from "../types";
-
-export const PARTICLE_SHAPES: readonly ParticleShape[] = [
-  { id: "dot", label: "Dot", glsl: "float sdf_dot(vec2 p) { return length(p) - 1.0; }" },
-];
-
-const byId = new Map(PARTICLE_SHAPES.map((s) => [s.id, s]));
-export function particleShape(id: string): ParticleShape | undefined {
-  return byId.get(id);
-}
+/** Particle shapes (17; SPEC §5.5), in the order of `PARTICLE_IDS`. Owned by W3. */
+export { PARTICLE_SHAPES, particleShape, particleGlsl, sdfName, shapeIndex } from "./shapes.glsl";
