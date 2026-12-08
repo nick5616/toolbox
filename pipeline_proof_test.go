@@ -29,6 +29,7 @@ import (
 	"toolbox/modules/flipbook"
 	focusmod "toolbox/modules/focus"
 	"toolbox/modules/gif"
+	"toolbox/modules/glam"
 	"toolbox/modules/grade"
 	"toolbox/modules/imagebatch"
 	"toolbox/modules/lanshare"
@@ -126,6 +127,7 @@ func TestEveryToolIsAPipelineStep(t *testing.T) {
 		func() error { return editstudio.Register(reg, editstudio.New(editstudio.Config{})) },
 		func() error { return captions.Register(reg, captions.New(captions.Config{})) },
 		func() error { return grade.Register(reg, grade.New(grade.Config{})) },
+		func() error { return glam.Register(reg, glam.New(glam.Config{})) },
 		func() error { _, err := mediaindex.Register(reg, mediaindex.Deps{}); return err },
 	} {
 		if err := register(); err != nil {

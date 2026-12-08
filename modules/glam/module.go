@@ -25,6 +25,7 @@ func Accepts() []string { return slices.Clone(media.ImageExtensions()) }
 // Config wires the module (wiring_glam.go).
 type Config struct {
 	Broker     *viz.RenderBroker                  // renders, finding faces and Mix happen in the main window
+	Host       Host                               // overrides Broker (tests)
 	MediaURL   func(path string) (string, error)  // MediaService.URLFor (models, face data, staged photos)
 	Resolve    func(depID string) (string, error) // ffmpeg (WebP, Make it move)
 	ModelsDir  string                             // <models>; the models live in <models>/glam
