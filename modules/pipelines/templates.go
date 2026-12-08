@@ -51,7 +51,7 @@ func Templates() []core.PipelineTemplate {
 		foreignVideo(), receipts(), lecture(), beforeSharing(), musicVideo(), readingList(),
 		readItToMe(), audiobook(), tightLecture(), podcastPolish(), cameraRoll(), shopShots(), storyboard(),
 		meetingMinutes(), linkToNotes(), highlightReel(), reactionGIF(), narratedSlideshow(), songEverything(), verticalCut(),
-		sendToMyComputer(), musicSession(), pomodoro(), morningDeepWork(), sampleThenMake(), proofsToPicks(), photoStopMotion(),
+		sendToMyComputer(), musicSession(), pomodoro(), morningDeepWork(), sampleThenMake(), proofsToPicks(), photoStopMotion(), glamPartyPack(),
 	}
 	for i := range all {
 		all[i].Group = templateGroups[all[i].ID]
@@ -73,8 +73,8 @@ var templateGroups = map[string]string{
 	TplPodcastPolish: core.TemplateGroupPractical, TplCameraRoll: core.TemplateGroupPractical, TplShopShots: core.TemplateGroupPractical,
 	TplStoryboard: core.TemplateGroupPractical, TplMeetingMinutes: core.TemplateGroupPractical, TplLinkToNotes: core.TemplateGroupPractical,
 	TplSendToMyComputer: core.TemplateGroupPractical, TplProofsToPicks: core.TemplateGroupPractical,
-	TplPhotoStopMotion: core.TemplateGroupCool,
-	TplMusicSession:    core.TemplateGroupPractical, TplPomodoro: core.TemplateGroupPractical, TplDeepWork: core.TemplateGroupPractical,
+	TplPhotoStopMotion: core.TemplateGroupCool, TplGlamPartyPack: core.TemplateGroupCool,
+	TplMusicSession: core.TemplateGroupPractical, TplPomodoro: core.TemplateGroupPractical, TplDeepWork: core.TemplateGroupPractical,
 	TplSampleAndMake: core.TemplateGroupCool,
 }
 

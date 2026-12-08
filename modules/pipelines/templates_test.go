@@ -8,6 +8,7 @@ import (
 	"testing"
 	"toolbox/modules/compress"
 	"toolbox/modules/flipbook"
+	"toolbox/modules/glam"
 	"toolbox/modules/picks"
 	"toolbox/modules/sheetsplit"
 
@@ -78,6 +79,7 @@ var strictDecoders = map[string]func(json.RawMessage) error{
 	sheetsplit.ModuleID: decodes[sheetsplit.StepOptions],
 	picks.ModuleID:      decodes[picks.StepOptions],
 	flipbook.ModuleID:   decodes[flipbook.StepOptions],
+	glam.ModuleID:       decodes[glam.StepOptions],
 	compress.ModuleID:   decodes[compress.Options],
 	stVideoStudio:       decodes[editstudio.AssembleRequest],
 	stEditStudio:        decodes[editstudio.BeatRequest],
@@ -143,7 +145,7 @@ func TestTemplatesShape(t *testing.T) {
 		TplForeignVideo, TplReceipts, TplLecture, TplBeforeSharing, TplMusicVideo, TplReadingList,
 		TplReadItToMe, TplAudiobook, TplTightLecture, TplPodcastPolish, TplCameraRoll, TplShopShots, TplStoryboard,
 		TplMeetingMinutes, TplLinkToNotes, TplHighlightReel, TplReactionGIF, TplNarratedSlideshow, TplSongEverything, TplVerticalCut, TplSendToMyComputer,
-		TplMusicSession, TplPomodoro, TplDeepWork, TplSampleAndMake, TplProofsToPicks, TplPhotoStopMotion}
+		TplMusicSession, TplPomodoro, TplDeepWork, TplSampleAndMake, TplProofsToPicks, TplPhotoStopMotion, TplGlamPartyPack}
 	tpls := Templates()
 	if len(tpls) != len(want) {
 		t.Fatalf("%d templates, want %d", len(tpls), len(want))
