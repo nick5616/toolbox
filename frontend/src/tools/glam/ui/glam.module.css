@@ -1,0 +1,1030 @@
+/* Glam's layout and components. Colours come only from ui/tokens.css (--gl-*). */
+
+.root {
+  height: 100%;
+  min-height: 0;
+  display: flex;
+  background: var(--gl-bg);
+  color: var(--gl-ink);
+  font-family: var(--font-ui);
+  position: relative;
+  overflow: hidden;
+}
+
+.center {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+/* ---- header ---- */
+
+.headName {
+  font-weight: 700;
+  color: var(--gl-ink);
+  max-width: 28ch;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.headLook {
+  color: var(--gl-ink-dim);
+  font-size: var(--text-sm);
+  max-width: 26ch;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.headSpacer {
+  flex: 1;
+}
+.saving {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 140px;
+  font-size: var(--text-sm);
+  color: var(--gl-pink-strong);
+}
+.savingBar {
+  flex: 1;
+  height: 6px;
+  border-radius: var(--gl-r-pill);
+  background: var(--gl-pink-soft);
+  overflow: hidden;
+}
+.savingFill {
+  height: 100%;
+  background: var(--gl-pink);
+  transition: width var(--gl-fade) linear;
+}
+
+/* ---- rail ---- */
+
+.rail {
+  width: 72px;
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: var(--space-2) 0;
+  background: var(--gl-panel);
+  border-right: 1px solid var(--gl-line);
+  overflow: hidden;
+  min-height: 0;
+}
+@media (max-width: 1100px), (max-height: 640px) {
+  .rail {
+    width: 56px;
+  }
+}
+.railBtn {
+  flex: none;
+  width: 40px;
+  height: 40px;
+  border-radius: var(--gl-r-pill);
+  border: 2px solid transparent;
+  background: var(--gl-raised);
+  color: var(--gl-ink-dim);
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  box-shadow: var(--gl-card-shadow);
+  transition: transform var(--gl-fade) ease-out, background var(--gl-fade) ease-out;
+}
+.railBtn:hover {
+  background: var(--gl-hover);
+  transform: scale(1.06) rotate(calc(var(--gl-wobble) * -1));
+}
+.railBtn:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
+}
+.railBtnOn {
+  background: var(--gl-pink);
+  color: var(--gl-on-pink);
+  border-color: var(--gl-rim);
+  box-shadow: var(--gl-card-shadow-up);
+}
+.railBtnOn:hover {
+  background: var(--gl-pink);
+}
+.railSpacer {
+  flex: 1;
+  min-height: 0;
+}
+.popWrap {
+  position: relative;
+  flex: none;
+}
+.pop {
+  position: absolute;
+  left: calc(100% + 8px);
+  bottom: 0;
+  z-index: 40;
+  min-width: 190px;
+  max-height: 60vh;
+  overflow: auto;
+  padding: var(--space-2);
+  background: var(--gl-raised);
+  border: 1px solid var(--gl-line-strong);
+  border-radius: var(--gl-r-card);
+  box-shadow: var(--gl-card-shadow-up);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.popItem {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: 6px var(--space-2);
+  border: 0;
+  border-radius: var(--r-md);
+  background: transparent;
+  color: var(--gl-ink);
+  cursor: pointer;
+  text-align: left;
+  font: inherit;
+  font-size: var(--text-sm);
+}
+.popItem:hover,
+.popItem:focus-visible {
+  background: var(--gl-hover);
+  outline: none;
+}
+.popItemOn {
+  background: var(--gl-active);
+  font-weight: 700;
+}
+
+/* ---- stage ---- */
+
+.stageWrap {
+  flex: 1;
+  min-height: 0;
+  position: relative;
+  background: var(--gl-stage);
+  overflow: hidden;
+}
+.stageArea {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+}
+.frame {
+  position: relative;
+  overflow: hidden;
+  border-radius: var(--r-md);
+  background: var(--gl-inset);
+  box-shadow: var(--gl-card-shadow);
+}
+.veil {
+  position: absolute;
+  inset: 0;
+  background: var(--gl-stage);
+  pointer-events: none;
+  opacity: 0;
+  animation: veil var(--gl-fade) ease-out;
+}
+@keyframes veil {
+  from {
+    opacity: 0.55;
+  }
+  to {
+    opacity: 0;
+  }
+}
+.before {
+  position: absolute;
+  inset: 0;
+}
+.beforeTag {
+  position: absolute;
+  left: var(--space-2);
+  bottom: var(--space-2);
+  padding: 2px 10px;
+  border-radius: var(--gl-r-pill);
+  background: var(--gl-raised);
+  color: var(--gl-ink);
+  font-size: var(--text-xs);
+  font-weight: 700;
+  box-shadow: var(--gl-card-shadow);
+}
+.shimmer {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(100deg, transparent 20%, var(--gl-shimmer-b) 50%, transparent 80%);
+  background-size: 220% 100%;
+  animation: shimmer 1.4s linear infinite;
+}
+@keyframes shimmer {
+  from {
+    background-position: 120% 0;
+  }
+  to {
+    background-position: -120% 0;
+  }
+}
+.topLeft,
+.topRight {
+  position: absolute;
+  top: var(--space-2);
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  z-index: 3;
+  max-width: calc(100% - var(--space-4));
+}
+.topLeft {
+  left: var(--space-2);
+}
+.topRight {
+  right: var(--space-2);
+}
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 26px;
+  padding: 0 10px;
+  border-radius: var(--gl-r-pill);
+  border: 2px solid var(--gl-rim);
+  background: var(--gl-raised);
+  color: var(--gl-ink);
+  font: inherit;
+  font-size: var(--text-sm);
+  font-weight: 600;
+  cursor: pointer;
+  box-shadow: var(--gl-card-shadow);
+  white-space: nowrap;
+}
+.chip:hover {
+  background: var(--gl-hover);
+}
+.chip:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
+}
+.chipOn {
+  background: var(--gl-pink);
+  color: var(--gl-on-pink);
+}
+.chipOn:hover {
+  background: var(--gl-pink);
+}
+.chipNote {
+  cursor: default;
+  background: var(--gl-warn-soft);
+  color: var(--gl-ink);
+}
+.chipBusy {
+  cursor: default;
+  background: var(--gl-lilac-soft);
+}
+.bigBtn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 32px;
+  padding: 0 14px;
+  border-radius: var(--gl-r-pill);
+  border: 2px solid var(--gl-rim);
+  background: var(--gl-raised);
+  color: var(--gl-ink);
+  font: inherit;
+  font-weight: 700;
+  font-size: var(--text-sm);
+  cursor: pointer;
+  user-select: none;
+  box-shadow: var(--gl-card-shadow);
+}
+.bigBtn:hover {
+  background: var(--gl-hover);
+}
+.bigBtn:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
+}
+.bigBtnOn {
+  background: var(--gl-pink);
+  color: var(--gl-on-pink);
+}
+.amount {
+  position: absolute;
+  left: 50%;
+  bottom: var(--space-3);
+  transform: translateX(-50%);
+  z-index: 3;
+  width: min(380px, calc(100% - var(--space-6)));
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: 4px var(--space-3);
+  border-radius: var(--gl-r-pill);
+  border: 2px solid var(--gl-rim);
+  background: var(--gl-raised);
+  box-shadow: var(--gl-card-shadow);
+  font-size: var(--text-sm);
+  font-weight: 700;
+}
+.amount > div {
+  flex: 1;
+}
+.stageNote {
+  position: absolute;
+  inset: auto var(--space-4) 56px;
+  z-index: 3;
+  display: flex;
+  justify-content: center;
+}
+.preparing {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  color: var(--gl-ink-dim);
+  font-size: var(--text-sm);
+  gap: var(--space-2);
+}
+
+/* ---- bottom: stack, photos and the carousel ---- */
+
+.bottom {
+  flex: none;
+  border-top: 1px solid var(--gl-line);
+  background: var(--gl-panel);
+  min-width: 0;
+}
+.barRow {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 34px;
+  padding: 4px var(--space-3);
+  overflow: hidden;
+  white-space: nowrap;
+}
+.stackChips {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  overflow: hidden;
+}
+.stackLabel {
+  color: var(--gl-ink-dim);
+  font-size: var(--text-xs);
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+.stackChip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 24px;
+  padding: 0 4px 0 10px;
+  border-radius: var(--gl-r-pill);
+  background: var(--gl-lilac-soft);
+  border: 1px solid var(--gl-line-strong);
+  font-size: var(--text-sm);
+  font-weight: 600;
+  cursor: grab;
+}
+.stackChip:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
+}
+.stackChipOver {
+  background: var(--gl-active);
+}
+.chipX {
+  display: grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--gl-ink-dim);
+  cursor: pointer;
+  padding: 0;
+}
+.chipX:hover {
+  background: var(--gl-active);
+  color: var(--gl-ink);
+}
+.stackNote {
+  color: var(--gl-warn);
+  font-size: var(--text-xs);
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.edited {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--gl-pink-strong);
+  font-size: var(--text-sm);
+  font-weight: 700;
+}
+.barBtn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 26px;
+  padding: 0 10px;
+  border-radius: var(--gl-r-pill);
+  border: 1px solid var(--gl-line-strong);
+  background: var(--gl-raised);
+  color: var(--gl-ink);
+  font: inherit;
+  font-size: var(--text-sm);
+  font-weight: 600;
+  cursor: pointer;
+}
+.barBtn:hover {
+  background: var(--gl-hover);
+}
+.barBtn:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
+}
+.lastRow {
+  padding: 0 var(--space-3) 4px;
+}
+.carousel {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0 var(--space-2) var(--space-2);
+}
+.scroll {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  gap: var(--space-3);
+  padding: 8px 6px 6px;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scroll-snap-type: x proximity;
+  scrollbar-width: thin;
+}
+.arrow {
+  flex: none;
+  width: 28px;
+  height: 56px;
+  border: 0;
+  border-radius: var(--gl-r-pill);
+  background: transparent;
+  color: var(--gl-ink-dim);
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+}
+.arrow:hover {
+  background: var(--gl-hover);
+  color: var(--gl-ink);
+}
+.arrow:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
+}
+.emptyList {
+  flex: 1;
+  padding: var(--space-4);
+  color: var(--gl-ink-dim);
+  font-size: var(--text-sm);
+  text-align: center;
+}
+
+/* ---- look cards: die-cut stickers ---- */
+
+.card {
+  position: relative;
+  flex: none;
+  width: 88px;
+  scroll-snap-align: center;
+  transform-origin: 50% 80%;
+  animation: bounceIn var(--gl-bounce) cubic-bezier(0.3, 1.6, 0.5, 1) both;
+  animation-delay: calc(var(--i, 0) * var(--gl-stagger));
+}
+@keyframes bounceIn {
+  from {
+    opacity: 0;
+    transform: translateY(14px) scale(0.9);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+.cardMain {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 4px;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--gl-ink);
+  font: inherit;
+  cursor: pointer;
+  text-align: center;
+}
+.cardMain:focus-visible {
+  outline: none;
+}
+.cardMain:focus-visible .thumb {
+  box-shadow: var(--focus-ring);
+}
+.thumb {
+  position: relative;
+  display: block;
+  width: 100%;
+  aspect-ratio: 4 / 5;
+  border-radius: var(--gl-r-card);
+  border: var(--gl-rim-w) solid var(--gl-rim);
+  background: var(--gl-inset);
+  box-shadow: var(--gl-card-shadow);
+  overflow: hidden;
+  transition: transform var(--gl-fade) ease-out, box-shadow var(--gl-fade) ease-out;
+}
+.thumb img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.card:hover .thumb {
+  transform: rotate(var(--gl-wobble)) scale(1.04);
+}
+.card:nth-child(even):hover .thumb {
+  transform: rotate(calc(var(--gl-wobble) * -1)) scale(1.04);
+}
+.cardOn .thumb {
+  transform: translateY(-4px);
+  box-shadow: var(--gl-card-shadow-up), 0 0 0 2px var(--gl-pink);
+}
+.cardOn:hover .thumb {
+  transform: translateY(-4px) rotate(var(--gl-wobble)) scale(1.04);
+}
+.cardName {
+  font-size: var(--text-xs);
+  font-weight: 700;
+  line-height: 1.2;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.cardOn .cardName {
+  color: var(--gl-pink-strong);
+}
+.thumbWait {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(100deg, var(--gl-shimmer-a) 20%, var(--gl-shimmer-b) 50%, var(--gl-shimmer-a) 80%);
+  background-size: 220% 100%;
+  animation: shimmer 1.4s linear infinite;
+}
+.noFace {
+  position: absolute;
+  left: 5px;
+  bottom: 5px;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--gl-warn);
+  border: 2px solid var(--gl-rim);
+}
+.cardActs {
+  position: absolute;
+  top: 5px;
+  right: 5px;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  opacity: 0;
+  transition: opacity var(--gl-fade) ease-out;
+}
+.card:hover .cardActs,
+.card:focus-within .cardActs,
+.cardActsOn {
+  opacity: 1;
+}
+.cardAct {
+  width: 22px;
+  height: 22px;
+  display: grid;
+  place-items: center;
+  border: 0;
+  border-radius: 50%;
+  background: var(--gl-raised);
+  color: var(--gl-ink-dim);
+  cursor: pointer;
+  padding: 0;
+  box-shadow: var(--gl-card-shadow);
+}
+.cardAct:hover {
+  color: var(--gl-pink-strong);
+}
+.cardAct:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
+}
+.cardActFav {
+  color: var(--gl-pink-strong);
+}
+
+/* ---- empty state ---- */
+
+.empty {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  place-items: center;
+  padding: var(--space-4);
+}
+.emptyBox {
+  width: min(520px, 100%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-6) var(--space-4);
+  border: 3px dashed var(--gl-line-strong);
+  border-radius: 28px;
+  background: var(--gl-panel);
+  text-align: center;
+}
+.emptyBox h2 {
+  margin: 0;
+  font-size: var(--text-xl);
+  color: var(--gl-pink-strong);
+}
+.emptyBox p {
+  margin: 0;
+  color: var(--gl-ink-dim);
+}
+.emptyActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  justify-content: center;
+}
+.sparkleBig {
+  color: var(--gl-pink);
+}
+.gate:empty {
+  display: none;
+}
+.gate {
+  padding: var(--space-2) var(--space-3) 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+/* ---- Tweak, Photos, Made: drawer content ---- */
+
+.drawer {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-width: 0;
+}
+.editedBar {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  flex-wrap: wrap;
+  padding: var(--space-2);
+  border-radius: var(--gl-r-card);
+  background: var(--gl-pink-soft);
+  font-size: var(--text-sm);
+  font-weight: 700;
+}
+.editedBar span {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.section {
+  border: 1px solid var(--gl-line);
+  border-radius: var(--gl-r-card);
+  background: var(--gl-raised);
+  overflow: hidden;
+}
+.sectionHead {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: 6px var(--space-2);
+}
+.sectionTitle {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  border: 0;
+  background: transparent;
+  color: var(--gl-ink);
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+  text-align: left;
+  padding: 2px;
+}
+.sectionTitle:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
+  border-radius: var(--r-sm);
+}
+.sectionSummary {
+  color: var(--gl-ink-faint);
+  font-size: var(--text-xs);
+  font-weight: 500;
+  margin-left: auto;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.sectionBody {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-2);
+  border-top: 1px solid var(--gl-line);
+}
+.row {
+  display: grid;
+  grid-template-columns: 92px 1fr;
+  align-items: center;
+  gap: var(--space-2);
+  font-size: var(--text-sm);
+  min-width: 0;
+}
+.rowLabel {
+  color: var(--gl-ink-dim);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.subHead {
+  color: var(--gl-ink-dim);
+  font-size: var(--text-xs);
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+.swatches {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+}
+.swatch {
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  border: 2px solid var(--gl-rim);
+  box-shadow: 0 0 0 1px var(--gl-line-strong);
+  cursor: pointer;
+  padding: 0;
+}
+.swatch:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
+}
+.swatchOn {
+  box-shadow: 0 0 0 2px var(--gl-pink-strong);
+}
+.colorInput {
+  width: 26px;
+  height: 22px;
+  padding: 0;
+  border: 1px solid var(--gl-line-strong);
+  border-radius: var(--r-sm);
+  background: transparent;
+  cursor: pointer;
+}
+.artGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(56px, 1fr));
+  gap: 6px;
+  max-height: 180px;
+  overflow: auto;
+  padding: 2px;
+}
+.artItem {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: 4px 2px;
+  border: 2px solid transparent;
+  border-radius: var(--r-md);
+  background: var(--gl-inset);
+  color: var(--gl-ink-dim);
+  font: inherit;
+  font-size: 10px;
+  cursor: pointer;
+  min-width: 0;
+}
+.artItem:hover {
+  background: var(--gl-hover);
+}
+.artItem:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
+}
+.artItemOn {
+  border-color: var(--gl-pink);
+  color: var(--gl-ink);
+}
+.artItem canvas {
+  width: 40px;
+  height: 40px;
+}
+.artLabel {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.item {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-2);
+  border-radius: var(--r-md);
+  background: var(--gl-inset);
+}
+.itemHead {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-size: var(--text-sm);
+  font-weight: 700;
+}
+.itemHead span {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.moodRow {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.moodChips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.moodChip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 24px;
+  padding: 0 8px;
+  border-radius: var(--gl-r-pill);
+  border: 1px solid var(--gl-line-strong);
+  background: var(--gl-raised);
+  color: var(--gl-ink-dim);
+  font: inherit;
+  font-size: var(--text-xs);
+  font-weight: 600;
+  cursor: pointer;
+}
+.moodChip:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
+}
+.moodChipOn {
+  background: var(--gl-mint-soft);
+  color: var(--gl-mint-ink);
+  border-color: var(--gl-mint);
+}
+.moodChipSet {
+  border-style: dashed;
+}
+.hint {
+  color: var(--gl-ink-dim);
+  font-size: var(--text-xs);
+  line-height: 1.4;
+}
+.photoGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(84px, 1fr));
+  gap: var(--space-2);
+}
+.photo {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--gl-ink);
+  font: inherit;
+  cursor: pointer;
+  text-align: center;
+  min-width: 0;
+}
+.photoImg {
+  display: block;
+  aspect-ratio: 1;
+  border-radius: var(--gl-r-card);
+  border: var(--gl-rim-w) solid var(--gl-rim);
+  background: var(--gl-inset) center / cover no-repeat;
+  box-shadow: var(--gl-card-shadow);
+}
+.photo:focus-visible .photoImg {
+  box-shadow: var(--focus-ring);
+}
+.photoOn .photoImg {
+  box-shadow: 0 0 0 2px var(--gl-pink), var(--gl-card-shadow-up);
+}
+.photoName {
+  font-size: 10px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.photoLook {
+  font-size: 10px;
+  color: var(--gl-pink-strong);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.photoX {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+}
+.checkList {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  max-height: 260px;
+  overflow: auto;
+  border: 1px solid var(--gl-line);
+  border-radius: var(--r-md);
+  padding: 4px;
+}
+.checkItem {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: 3px 6px;
+  border-radius: var(--r-sm);
+  font-size: var(--text-sm);
+  cursor: pointer;
+}
+.checkItem:hover {
+  background: var(--gl-hover);
+}
+.checkGroup {
+  padding: 6px 6px 2px;
+  color: var(--gl-ink-faint);
+  font-size: var(--text-xs);
+  font-weight: 700;
+  text-transform: uppercase;
+}
+.dialogBody {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+.madeList {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.mixBar {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: 0 var(--space-3) 4px;
+  font-size: var(--text-sm);
+  color: var(--gl-ink-dim);
+}
+.mixBar > div {
+  width: 160px;
+}
