@@ -1,8 +1,8 @@
 /**
- * The RenderHost's "glam-mix" answer (SPEC §9): a mixed look for a pipeline step. Wave 0 stub; W4 implements it
- * with glam/mix.ts mixLook.
+ * The RenderHost's "glam-mix" answer (SPEC §9): a mixed look for a pipeline step, from glam/mix.ts mixLook.
  */
-import type { GlamLook } from "../types";
+import { mixLook } from "../mix";
+import { COLLECTIONS, type CollectionId, type GlamLook } from "../types";
 
 /** core/viz.GlamMixPlan as the host receives it. */
 export interface GlamMixRequest {
@@ -11,6 +11,9 @@ export interface GlamMixRequest {
   wildness: number;
 }
 
-export function answerGlamMix(_req: GlamMixRequest): GlamLook {
-  throw new Error("Mix isn't built yet");
+export function answerGlamMix(req: GlamMixRequest): GlamLook {
+  const known = new Set<string>(COLLECTIONS);
+  const collections = (req.collections ?? []).filter((c): c is CollectionId => known.has(c));
+  const wildness = Number.isFinite(req.wildness) ? req.wildness : 0.5;
+  return mixLook(req.seed >>> 0, collections.length ? { collections, wildness } : { wildness });
 }
