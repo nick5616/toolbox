@@ -10,6 +10,7 @@ import (
 	"context"
 	"encoding/json"
 	"slices"
+	"sync"
 
 	"toolbox/core"
 	"toolbox/core/media"
@@ -39,6 +40,8 @@ type Config struct {
 // core.Chainable).
 type Module struct {
 	cfg Config
+
+	dirLocks sync.Map // photo cache dir → *sync.Mutex: one stager per photo at a time
 }
 
 // New makes the module.

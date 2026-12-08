@@ -81,6 +81,13 @@ func (m *Module) ensureStage(ctx context.Context, input string) (stage, error) {
 	if err != nil {
 		return stage{}, err
 	}
+	// Two callers (the view's FaceState and a job, or two FaceStates) must not
+	// stage the same photo at once: on Windows the second rename onto a stage
+	// another reader has open fails with "Access is denied".
+	lk, _ := m.dirLocks.LoadOrStore(dir, &sync.Mutex{})
+	mu := lk.(*sync.Mutex)
+	mu.Lock()
+	defer mu.Unlock()
 	for _, ext := range []string{".jpg", ".png"} {
 		p := filepath.Join(dir, stageBaseName+ext)
 		if f, err := os.Open(p); err == nil {
