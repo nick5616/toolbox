@@ -197,8 +197,30 @@ describe("createFinder", () => {
     };
     const f = createFinder({ faces, parts, encodePng: noPng });
     const out = await f.find(photo(3000, 2000));
-    expect(call).toBe(5);
+    expect(call).toBe(1 + 4 + 9); // the whole photo, 2 × 2 tiles, then 3 × 3
     expect(out.data.faces).toHaveLength(1);
+  });
+
+  it("looks again on 3 × 3 tiles when every face is small (group photos)", async () => {
+    let call = 0;
+    const faces: FaceModel = {
+      detect: () => {
+        call++;
+        if (call === 1) return [rawBox(0.1, 0.1, 0.22, 0.25)]; // small (12 % wide), from the whole photo
+        if (call === 2) return [rawBox(0.5, 0.5, 0.62, 0.65)]; // another face in the first tile
+        return [];
+      },
+    };
+    const out = await createFinder({ faces, parts, encodePng: noPng }).find(photo(3000, 2000));
+    expect(call).toBe(1 + 9);
+    expect(out.data.faces).toHaveLength(2);
+  });
+
+  it("doesn't tile when a face is big", async () => {
+    let call = 0;
+    const faces: FaceModel = { detect: () => (call++, [rawBox(0.3, 0.2, 0.7, 0.7)]) };
+    await createFinder({ faces, parts, encodePng: noPng }).find(photo(3000, 2000));
+    expect(call).toBe(1);
   });
 
   it("returns no faces and still a parts map when nothing is found anywhere", async () => {

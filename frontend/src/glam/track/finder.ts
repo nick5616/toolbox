@@ -142,15 +142,22 @@ export function mergeFaces(faces: readonly Face[], max: number): Face[] {
 
 /** The 4 overlapping tiles (top-left, top-right, bottom-left, bottom-right). */
 export function tileRegions(): Rect[] {
-  const s = TILE_SIZE;
-  const o = 1 - s;
-  return [
-    { x: 0, y: 0, w: s, h: s },
-    { x: o, y: 0, w: s, h: s },
-    { x: 0, y: o, w: s, h: s },
-    { x: o, y: o, w: s, h: s },
-  ];
+  return gridTiles(2, TILE_SIZE);
 }
+
+/** n × n overlapping tiles of `size` (fraction of the photo), evenly spaced edge to edge. */
+export function gridTiles(n: number, size: number): Rect[] {
+  const step = n > 1 ? (1 - size) / (n - 1) : 0;
+  const out: Rect[] = [];
+  for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) out.push({ x: c * step, y: r * step, w: size, h: size });
+  return out;
+}
+
+/**
+ * Faces narrower than this (fraction of the photo's width) are "small": the face model looks at a 128 px copy of
+ * what it's given, so a group photo's faces need tiles (QA: 3 of 7 faces found in a crew photo without them).
+ */
+export const SMALL_FACE = 0.2;
 
 export function clampMaxFaces(n: number | undefined): number {
   const v = Math.floor(n ?? MAX_FACES);
@@ -267,8 +274,13 @@ export function createFinder(deps: FinderDeps): Finder {
       let found = deps.faces.detect(img.image, max).map((r) => mapFace(r, whole));
       check(run.signal);
 
-      if (found.length === 0) {
-        const tiles = tileRegions();
+      // No face, or only small ones: look again on tiles (2 × 2 when nothing was found, then 3 × 3 for small faces).
+      const small = found.length === 0 || Math.max(...found.map((f) => f.box[2])) < SMALL_FACE;
+      if (small && found.length < max) {
+        // Very small faces (a crew photo: ≈ 5 % of the width) need 4 × 4 tiles to reach the model's ≈ 20 px minimum.
+        const tiny = found.length > 0 && Math.max(...found.map((f) => f.box[2])) < 0.09;
+        const fine = tiny ? gridTiles(4, 0.32) : gridTiles(3, 0.42);
+        const tiles = found.length === 0 ? [...tileRegions(), ...fine] : fine;
         for (const [i, t] of tiles.entries()) {
           const ti = photo.draw(t, FACE_MAX_SIDE);
           for (const r of deps.faces.detect(ti.image, max)) found.push(mapFace(r, t));
