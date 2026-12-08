@@ -30,7 +30,7 @@ precision highp sampler2D;
 uniform vec2 u_dir; uniform float u_rad; uniform float u_sig;
 void main() {
   vec4 c = texture(u_src, uv);
-  float gc = sqrt(max(luma(c.rgb), 0.0));
+  vec3 gc = sqrt(max(c.rgb, 0.0));
   float stepPx = max(u_rad / 6.0, 0.5);
   vec3 acc = c.rgb; float wsum = 1.0;
   for (int i = 1; i <= 6; i++) {
@@ -39,8 +39,8 @@ void main() {
     for (int sg = 0; sg < 2; sg++) {
       vec2 off = u_dir * (stepPx * fi) * (sg == 0 ? 1.0 : -1.0);
       vec3 s = texture(u_src, uv + off).rgb;
-      float dg = (sqrt(max(luma(s), 0.0)) - gc) / u_sig;
-      float w = ws * exp(-dg * dg);
+      vec3 dg = (sqrt(max(s, 0.0)) - gc) / u_sig;
+      float w = ws * exp(-dot(dg, dg));
       acc += s * w; wsum += w;
     }
   }
@@ -113,7 +113,7 @@ void main() {
 function create(ctx: PostContext): PostInstance {
   const gl = ctx.gl;
   const blit = new Blit(ctx);
-  const A = new Scratch(gl), B = new Scratch(gl);
+  const A = new Scratch(gl, 0.5), B = new Scratch(gl, 0.5);
   let stats: Target | null = null;
   let bil: Program | null = null;
   let stp: Program | null = null;
@@ -143,7 +143,7 @@ function create(ctx: PostContext): PostInstance {
       let blurTex: WebGLTexture = input.tex;
       if (smooth > 0) {
         const boxH = Math.max(...d.p.faces.map((x) => x.box[3]));
-        const rad = Math.max(2, Math.min(24, 0.012 * boxH * output.h * (0.6 + smooth)));
+        const rad = Math.max(1, Math.min(12, 0.006 * boxH * output.h * (0.6 + smooth)));
         const sig = 0.05 + 0.1 * smooth;
         bil ??= new Program(gl, FULLSCREEN_VS, PASS_HEAD + BILATERAL);
         const a = A.get(output.w, output.h), b = B.get(output.w, output.h);

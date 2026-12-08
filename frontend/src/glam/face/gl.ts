@@ -123,7 +123,7 @@ export class GlamGL {
       if (old.t.uv.w === w && old.t.uv.h === h) t = old.t;
       else this.disposeMesh(old.t);
     }
-    t ??= { uv: new Target(this.gl, w, h, true), open: new Target(this.gl, w, h, true) };
+    t ??= { uv: new Target(this.gl, w, h, true), open: new Target(this.gl, w, h, false) };
     this.drawer ??= new MeshDrawer(this.gl);
     this.drawer.draw(faces, t);
     this.meshes.push({ key, t });
