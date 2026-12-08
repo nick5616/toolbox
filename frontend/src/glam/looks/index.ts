@@ -1,8 +1,23 @@
 /**
- * The built-in looks (SPEC §6) and the collections' labels. FROZEN exports since Wave 0; W4 fills the
- * collections (one file per collection) to ≥ 174 looks.
+ * The built-in looks (SPEC §6) and the collections' labels. FROZEN exports since Wave 0; one file per
+ * collection (174 looks).
  */
 import type { CollectionId, GlamLook } from "../types";
+import { ART_LOOKS } from "./art";
+import { BOOTH_LOOKS } from "./booth";
+import { DOLL_LOOKS } from "./doll";
+import { DREAMY_LOOKS } from "./dreamy";
+import { EYES_LOOKS } from "./eyes";
+import { FANTASY_LOOKS } from "./fantasy";
+import { FUNNY_LOOKS } from "./funny";
+import { GLAM_LOOKS } from "./glam";
+import { HAIR_LOOKS } from "./hair";
+import { KAWAII_LOOKS } from "./kawaii";
+import { MOODS_LOOKS } from "./moods";
+import { NATURAL_LOOKS } from "./natural";
+import { SEASONS_LOOKS } from "./seasons";
+import { SOFT_LOOKS } from "./soft";
+import { Y2K_LOOKS } from "./y2k";
 
 export interface CollectionInfo {
   id: CollectionId;
@@ -30,13 +45,10 @@ export const COLLECTION_INFO: readonly CollectionInfo[] = [
   { id: "booth", label: "Booth & frames", icon: "frame", blurb: "Photo strips, instant photos and stickers" },
 ];
 
-/** Wave 0 example; W4 replaces this list with the collections' files. */
-const EXAMPLE: GlamLook = {
-  v: 1, id: "fresh-face", name: "Fresh Face", collection: "natural", blurb: "Light smoothing and even skin", tags: ["natural"],
-  skin: { smooth: 0.35, even: 0.3, glow: 0.15, keepTexture: 0.5, body: false },
-};
-
-export const BUILT_IN_LOOKS: readonly GlamLook[] = [EXAMPLE];
+export const BUILT_IN_LOOKS: readonly GlamLook[] = [
+  ...NATURAL_LOOKS, ...GLAM_LOOKS, ...SOFT_LOOKS, ...DOLL_LOOKS, ...Y2K_LOOKS, ...KAWAII_LOOKS, ...FANTASY_LOOKS, ...HAIR_LOOKS,
+  ...EYES_LOOKS, ...FUNNY_LOOKS, ...MOODS_LOOKS, ...SEASONS_LOOKS, ...DREAMY_LOOKS, ...ART_LOOKS, ...BOOTH_LOOKS,
+];
 
 export function builtInLook(id: string): GlamLook | undefined {
   return BUILT_IN_LOOKS.find((l) => l.id === id);
