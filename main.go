@@ -314,6 +314,7 @@ func run() error {
 	vizAnalyzer := viz.NewAnalyzer(filepath.Join(paths.CacheDir, "visualizer"), paths.ModelsDir, engine, chatSvc)
 	vizBroker := viz.NewRenderBroker(emitter, mediaAPI.URLFor, vizLabDir)
 	paintLab := newPaintLabSink(filepath.Join(paths.TmpDir, "paintlab"), appOrigins()) // dev-only (TOOLBOX_PAINTLAB=1)
+	glamLab := newGlamLabSink(filepath.Join(paths.TmpDir, "glamlab"), appOrigins())    // dev-only (TOOLBOX_GLAMLAB=1)
 	vizBroker.SetAppOrigins(appOrigins()...)
 	visualizerMod, err := visualizer.Register(reg, vizAnalyzer, vizBroker, engine, chatSvc, depSvc.Resolve,
 		paths.ModelsDir, filepath.Join(paths.CacheDir, "visualizer"))
@@ -747,6 +748,9 @@ func run() error {
 				if paintLab.handle(msg, origin.Origin) {
 					return
 				}
+				if glamLab.handle(msg, origin.Origin) {
+					return
+				}
 				vizBroker.HandleRawMessage(msg, origin.Origin, origin.TopOrigin)
 			}
 		},
@@ -1016,6 +1020,9 @@ func devtoolsArgs(sandboxed bool) []string {
 
 func startURL() string {
 	if u := paintLabURL(); u != "" { // dev-only PaintLab (Phase 19)
+		return u
+	}
+	if u := glamLabURL(); u != "" { // dev-only GlamLab (Phase 25)
 		return u
 	}
 	if os.Getenv("TOOLBOX_VIZLAB") == "1" && os.Getenv("TOOLBOX_VIEW") == "vizlab" { // dev-only lab (SPEC.md §11.4)

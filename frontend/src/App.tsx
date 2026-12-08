@@ -30,6 +30,7 @@ const RenderHost = lazy(load.renderHost);
 const SetupView = lazy(() => load.setup().then((m) => ({ default: m.SetupView })));
 const VizLab = lazy(() => import("@/viz/lab/VizLab"));
 const PaintLab = lazy(() => import("@/paint/paintlab/PaintLab"));
+const GlamLab = lazy(() => import("@/glam/lab/GlamLab"));
 
 /** Starts downloading what this window kind needs first. Resolves when it has (failures are left to the lazy components). */
 function preloadWindow(w: WindowIdentity): Promise<unknown> {
@@ -108,6 +109,8 @@ export function App() {
       return quiet(<VizLab />);
     case "paintlab":
       return quiet(<PaintLab />);
+    case "glamlab":
+      return quiet(<GlamLab />);
     case "popup":
       return quiet(<PopupShell view={win.view} />);
     case "tool":
