@@ -43,12 +43,14 @@ export const bearEars = sticker({
 });
 
 export const puppyEars = sticker({
-  id: "puppy-ears", label: "Puppy ears", group: "Ears", defaults: ["#b98253", "#8a5a37"], anchorY: 0.5,
+  // A pair drawn at the square's far edges: placed once on the "ears" anchor at ≈ 1.5 face widths, the ears hang
+  // beside the face (QA: ears drawn inside the square sat on the cheeks).
+  id: "puppy-ears", label: "Puppy ears", group: "Ears", defaults: ["#b98253", "#8a5a37"], anchorY: 0.4, pair: true,
   art(p, c) {
     sym(p, () => {
-      p.body(smooth([[24, 18], [10, 26], [4, 52], [6, 80], [16, 92], [28, 80], [34, 50], [34, 24]]), c[0] as string);
-      p.fill(smooth([[22, 28], [13, 36], [10, 56], [13, 78], [20, 80], [24, 56]]), c[1] as string, 0.55);
-      p.shine(24, 28, 2.4, 8, 10, 0.4);
+      p.body(smooth([[14.4, 18], [5.7, 26], [2, 52], [3.2, 80], [9.4, 92], [16.9, 80], [20.6, 50], [20.6, 24]]), c[0] as string);
+      p.fill(smooth([[13.2, 28], [7.6, 36], [5.7, 56], [7.6, 78], [11.9, 80], [14.4, 56]]), c[1] as string, 0.55);
+      p.shine(14.4, 28, 2.4, 6, 10, 0.4);
     });
   },
 });

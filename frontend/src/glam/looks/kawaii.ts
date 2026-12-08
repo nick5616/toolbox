@@ -30,7 +30,7 @@ export const KAWAII_LOOKS: GlamLook[] = [
   mk(C, "Puppy", "Floppy ears, a wet nose and a tongue when you open wide", ["puppy", "dog", "ears"], {
     skin: skin(0.3, 0.2, 0.1),
     makeup: { blush: blush("#ffa38f", "apple", 0.35) },
-    stickers: [stk("puppy-ears", "ears", 1, { colors: ["#c8956b"], motion: "wiggle" }), stk("puppy-nose", "nose", 0.55)],
+    stickers: [stk("puppy-ears", "ears", 1.5, { colors: ["#c8956b"], motion: "wiggle" }), stk("puppy-nose", "nose", 0.55)],
     reactions: [react("mouth-open", { sticker: stk("puppy-tongue", "mouth", 0.8) })],
   }),
   mk(C, "Fox", "Pointed orange ears, whiskers and a sly nose", ["fox", "ears", "orange"], {

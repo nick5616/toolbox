@@ -197,7 +197,7 @@ export function anchorPoints(anchor: Anchor, g: FaceGeo): AnchorPoint[] {
   const pair = (a: V2, b: V2): AnchorPoint[] => [out(g, a, sideVisibility(g.yaw, -1), false), out(g, b, sideVisibility(g.yaw, 1), true)];
   switch (anchor) {
     case "head-top":
-      return [out(g, add(lerp2(isoAt(g, LM.glabella), isoAt(g, LM.foreheadTop), 0.4), g.up, 0.5 * h))];
+      return [out(g, add(lerp2(isoAt(g, LM.glabella), isoAt(g, LM.foreheadTop), 0.4), g.up, 0.32 * h))];
     case "forehead":
       return [out(g, lerp2(isoAt(g, LM.glabella), isoAt(g, LM.foreheadTop), 0.4))];
     case "brows":

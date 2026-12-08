@@ -15,12 +15,14 @@ function edge(p: UV, c: UV, rx: number, ry: number): number {
 export const mermaidScales = paint({
   id: "mermaid-scales", label: "Mermaid scales", group: "Creatures", defaults: ["#7fe3d6", "#b79cff"],
   draw(b, c) {
-    const pitch = 0.036;
-    for (const cx of [0.27, 0.73]) {
+    // Temples and cheekbones only (QA: a wider patch reached the nose and the mouth).
+    const pitch = 0.03;
+    const cy = 0.56;
+    for (const cx of [0.19, 0.81]) {
       for (let row = -5; row <= 5; row++) {
-        for (let col = -6; col <= 6; col++) {
-          const p: UV = [cx + col * pitch + (row % 2 ? pitch / 2 : 0), 0.46 + row * pitch * 0.62];
-          const k = edge(p, [cx, 0.46], 0.2, 0.15);
+        for (let col = -5; col <= 5; col++) {
+          const p: UV = [cx + col * pitch + (row % 2 ? pitch / 2 : 0), cy + row * pitch * 0.62];
+          const k = edge(p, [cx, cy], 0.12, 0.1);
           if (k <= 0) continue;
           const [x, y] = b.at(p);
           const r = b.len(pitch * 0.62);

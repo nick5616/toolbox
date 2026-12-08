@@ -60,14 +60,14 @@ describe("an upright, frontal face", () => {
     expect(y("eyes")).toBeLessThan(y("nose"));
     for (const a of ["head-top", "forehead", "brows", "nose", "mouth", "chin", "face", "around-head", "shoulders"] as const) expect(one(a, g).x).toBeCloseTo(0.5, 2);
   });
-  it("puts the head top above the hairline by about half a face height", () => {
+  it("puts the head top above the hairline by about a quarter of a face height (on top of the hair)", () => {
     const top = pos(LM.foreheadTop)[1] as number;
     const hairline = geo().pts[LM.foreheadTop * 2 + 1] as number;
     const ht = one("head-top", g).y;
     expect(ht).toBeLessThan(hairline);
     const faceH = g.faceHeight * g.aspect; // isotropic = photo-height units
-    expect((hairline - ht) / faceH).toBeGreaterThan(0.3);
-    expect((hairline - ht) / faceH).toBeLessThan(0.7);
+    expect((hairline - ht) / faceH).toBeGreaterThan(0.12);
+    expect((hairline - ht) / faceH).toBeLessThan(0.4);
     expect(top).toBeGreaterThan(0);
   });
   it("gives paired anchors left-then-right, mirrored on the right, fully visible", () => {
