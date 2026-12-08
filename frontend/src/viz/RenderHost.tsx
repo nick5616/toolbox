@@ -77,7 +77,7 @@ export function routeRender(
   forceJpeg = false,
   deps?: SingleDeps,
 ): void {
-  if (d.kind === "composition" || d.kind === "recipe" || d.kind === "still") {
+  if (d.kind === "composition" || d.kind === "recipe" || d.kind === "still" || d.kind === "glam-faces" || d.kind === "glam-mix") {
     const run: SingleRun = { token: d.token, abort: new AbortController() };
     singles.set(d.token, run);
     void import("./edit/headless")

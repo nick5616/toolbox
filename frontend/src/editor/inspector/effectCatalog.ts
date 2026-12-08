@@ -12,6 +12,8 @@ export interface EffectInfo {
   label: string;
   description: string;
   category: EffectCategory;
+  /** Phase 25: compiled by a tool (Glam) and kept out of the picker (they need a photo's face data). */
+  hidden?: true;
 }
 
 export const EFFECT_CATALOG: Record<PostType, EffectInfo> = {
@@ -66,6 +68,16 @@ export const EFFECT_CATALOG: Record<PostType, EffectInfo> = {
   chromatic: { label: "Chromatic aberration", description: "Splits the red, green and blue channels apart.", category: "Glitch" },
   glitch: { label: "Glitch", description: "Torn blocks, shifted lines and colour splits.", category: "Glitch" },
   slice: { label: "Slice shift", description: "Horizontal bands that slide sideways.", category: "Glitch" },
+  // Glam (Phase 25): compiled from a look with the photo's faces; never offered in the picker.
+  glamshape: { label: "Glam face shape", description: "Reshapes faces (Glam).", category: "Distort", hidden: true },
+  glamskin: { label: "Glam skin", description: "Soft, even skin that keeps its texture (Glam).", category: "Colour & light", hidden: true },
+  glamhair: { label: "Glam hair colour", description: "Recolours hair (Glam).", category: "Colour & light", hidden: true },
+  glammakeup: { label: "Glam makeup", description: "Lips, blush, shadow, liner and lashes (Glam).", category: "Stylize", hidden: true },
+  glameyes: { label: "Glam eye colour", description: "Iris colour, catchlights and brighter whites (Glam).", category: "Stylize", hidden: true },
+  glampaint: { label: "Glam face paint", description: "Designs painted onto the face (Glam).", category: "Stylize", hidden: true },
+  glamstickers: { label: "Glam stickers", description: "Ears, crowns and glasses that sit on the head (Glam).", category: "Stylize", hidden: true },
+  glamfx: { label: "Glam sparkles", description: "Sparkles, hearts and light (Glam).", category: "Blur & glow", hidden: true },
+  glamframe: { label: "Glam frame", description: "Frames and borders (Glam).", category: "Stylize", hidden: true },
   // Never offered (stateful)
   feedback: { label: "Feedback", description: "Trails from the previous frame (not available in edits).", category: "Glitch" },
 };

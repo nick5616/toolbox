@@ -1081,3 +1081,19 @@ Newest last. Format: date — decision — why.
 - **Scope:** the user narrowed the first draft ("for photos I've already taken") before approving. Out: Live camera (no camera rule change), videos, hand gestures, Video Editor face effects. All are listed under SPEC §12 "Later".
 - **Q1 (name)** and **Q2 (reshaping)** were settled as proposed: "Glam"; beauty reshaping only in Glam/Doll/Funny looks and Tweak → Shape; Natural never reshapes; no skin-tone controls.
 - **Reactions** to expression ("moods") stay, evaluated per face on the still. The Party collection became **Moods**.
+
+## Phase 25 spike S1 and Wave 0 (2026-12-07)
+
+- **Pins (S1, nothing guessed):**
+  - `@mediapipe/tasks-vision` **1.3.0** (Apache-2.0, exact in package.json). It ships a module-worker WebAssembly variant (`vision_wasm_module_internal.{js,wasm}`, ≈ 15 MB) next to the classic one; `FilesetResolver.forVisionTasks(base, useModule)` picks it. Glam bundles only what it uses.
+  - `face_landmarker.task` float16 v1, 3,758,596 bytes, sha256 `64184e22…bc9ff`; `selfie_multiclass_256x256.tflite` float32 v1, 16,371,837 bytes, sha256 `c6748b12…e0e0` (storage.googleapis.com/mediapipe-models; `/1/` and `/latest/` are byte-identical today). Pack size 20,130,433 bytes.
+  - Canonical face model: google-ai-edge/mediapipe @ `a908d668c730`, sha256 `8bac8044…e618`: 468 vertices, 468 UVs, 898 triangles; every vertex maps to exactly one UV (OBJ `v/vt` indices differ, but consistently). `frontend/scripts/glam-mesh.mjs` generates `glam/face/mesh.ts` (888 of 898 triangles counter-clockwise from the front; the rest are near-edge slivers).
+  - Whether tasks-vision runs in a WebView2 module worker with the GPU delegate is checked by W1 in the app (fallback: the main thread, as the spec allows).
+- **Face geometry travels in pass params, not an aux texture** (amends SPEC §5.1): `compileGlam` bakes each pass's faces (points already warped, pose, box, angles, inter-eye distance) into the pass's `layer` JSON. Why: no async face loading inside the clip renderer, thumbnails and exports get the same data trivially, and the editor's per-post params already carry ≤ 64 KiB strings (points travel as base64 Float32 x,y: ≈ 5 KB per face, ≤ 31 KB for 6 faces).
+- **parts.png holds RGB masks** (R hair, G skin with 1 face / 0.5 body, B person), not grey class numbers (amends §4.3): map textures are sampled linearly and decoded by `createImageBitmap`, so class numbers would blend into wrong classes at edges and an alpha channel would be premultiplied away. It's bound by its own `partsUniforms` (`GLSL_PARTS`) so `auxUniforms`' fixed texture units don't move.
+- **Stored clips may hold 16 effects** (`MAX_STORED_EFFECTS`); the editor still lets people add 8 (`MAX_EFFECTS`). A full Glam look is up to 9 face passes plus the colour look's posts.
+- **Glam passes are in `POST_TYPES` but hidden** from the editor's picker (`EffectInfo.hidden`): they need a photo's face data. Each declares `layer` (free text), `amount` (0..1.5) and `rate` (motion speed for `f.integral`).
+- **`GlamPlan`** carries `FaceData` and `Parts` paths and the photo's `Date` (for a frame's `{date}`); there's no `TimeMs`: "Make it move" gets time from the edit timeline like every render.
+- **`glam` doesn't split inputs** (`SplitInputs` off, `MaxInputs` 4): `GlamService.Enqueue` submits one job per photo itself, and a photo strip is one job with 2–4 inputs.
+- **`GlamService` additions:** `FaceState` also returns the staged copy's size and the photo's date; `ExportLookJSON` exports any look (built-in, edited or mixed), not only saved ones.
+- **Pre-existing:** `GradeView.test.tsx` "writes a .cube only when the baker exists…" fails on main before Phase 25 (checked with the Phase 25 changes stashed); `core/packs` `TestInstallSkipsPresentAndSharesComponents` is occasionally flaky.

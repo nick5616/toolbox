@@ -39,7 +39,7 @@ export function buildEntries(types: readonly PostType[], withStacks: boolean, la
   for (const cat of EFFECT_CATEGORIES) {
     for (const t of types) {
       const info = EFFECT_CATALOG[t];
-      if (info.category !== cat) continue;
+      if (info.category !== cat || info.hidden) continue;
       out.push({ id: `type:${t}`, label: label(t), description: info.description, group: cat, make: () => [makeEffect(t)], count: 1 });
     }
   }

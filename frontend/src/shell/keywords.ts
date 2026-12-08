@@ -47,6 +47,7 @@ export const TOOL_KEYWORDS: Record<string, string[]> = {
   unwatermark: ["watermark", "logo", "remove", "proofs", "stamp", "clean", "inpaint"],
   picks: ["choose", "select", "favourites", "favorites", "shortlist", "cull", "proofs", "photographer", "edits", "rate", "rank", "ranking", "this or that", "compare"],
   flipbook: ["animation", "animate", "stop motion", "stop-motion", "flipbook", "frame by frame", "onion skin", "rotoscope", "gif", "doodle", "cartoon", "draw", "flip"],
+  glam: ["beauty", "filter", "filters", "face filter", "makeup", "selfie", "cute", "kawaii", "stickers", "cat ears", "sparkle", "glow up", "hair colour", "hair color", "eye colour", "face paint", "photo booth"],
 };
 
 /** Words for one tool (frontend map plus any the descriptor carries). */

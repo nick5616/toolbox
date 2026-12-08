@@ -7,6 +7,7 @@
  * EditEngine as the preview draws the frame, so the export matches it.
  */
 import { applyGradePlan, type GradePlanJson } from "@/grade/plan";
+import { applyGlamPlan, loadPlanFaces, type GlamPlanJson } from "@/glam/plan";
 import { loadAnalysis, type Analysis } from "../analysis";
 import { EditFrameProvider } from "../frames/provider";
 import { GLUnavailableError } from "../gl/core";
@@ -57,6 +58,18 @@ export async function runEdit(plan: PlanForWorker, forceJpeg: boolean, io: LoopI
       throw new RenderError("The look couldn't be applied", e instanceof Error ? e.message : String(e));
     }
   }
+  // Phase 25 (Glam, "Make it move"): the plan's look is compiled onto the first picture clip with the photo's faces.
+  let files: { streams: typeof edit.streams; images: typeof edit.images } = { streams: edit.streams, images: edit.images };
+  const glam = (plan as PlanForWorker & { glam?: GlamPlanJson }).glam;
+  if (glam) {
+    try {
+      const applied = applyGlamPlan(project, glam, await loadPlanFaces(glam), files);
+      project = applied.project as typeof project;
+      files = applied.files;
+    } catch (e) {
+      throw new RenderError("The look couldn't be applied", e instanceof Error ? e.message : String(e));
+    }
+  }
   // No analysis (a Video Editor project) renders against an empty one: curves read 0, no markers.
   const hasAnalysis = Boolean(plan.analysis.audioJsonUrl && plan.analysis.featuresUrl);
   const analysis: Analysis = hasAnalysis
@@ -65,12 +78,12 @@ export async function runEdit(plan: PlanForWorker, forceJpeg: boolean, io: LoopI
   if (io.flow.cancelled) return void io.post({ type: "cancelled" });
 
   const markers = hasAnalysis && project.song ? deriveMarkers(analysis, project.markers, { startMs: project.song.startMs, endMs: project.song.endMs }) : [];
-  const provider = new EditFrameProvider({ files: { streams: edit.streams, images: edit.images }, mode: "export" });
+  const provider = new EditFrameProvider({ files, mode: "export" });
   let engine: EditEngine | null = null;
   try {
     // Stream lengths first, so clips hold their last frame exactly.
-    const streamFrames = await provider.loadIndexes(Object.keys(edit.streams));
-    const compiled = compileEdit({ project, analysis, markers, files: { streams: edit.streams, images: edit.images } }, { width: plan.width, height: plan.height, fps: plan.fps, streamFrames });
+    const streamFrames = await provider.loadIndexes(Object.keys(files.streams));
+    const compiled = compileEdit({ project, analysis, markers, files }, { width: plan.width, height: plan.height, fps: plan.fps, streamFrames });
     const canvas = new OffscreenCanvas(plan.width, plan.height);
     try {
       engine = new EditEngine(canvas, { width: plan.width, height: plan.height, fps: plan.fps, seed: project.seed, quality: "full", inWorker: true });

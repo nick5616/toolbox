@@ -103,6 +103,41 @@ type RenderPlan struct {
 	// first clip's effects (frontend/src/grade compileRecipe: one compiler).
 	Still *StillPlan `json:"still"`
 	Grade *GradePlan `json:"grade"`
+
+	// Phase 25 (Glam, SPEC §8.4). Glam, with Edit (and Still for a picture),
+	// asks the host to compile a Glam look onto the first picture clip
+	// (frontend/src/glam/plan.ts applyGlamPlan: the preview's compiler).
+	// GlamFaces and GlamMix are headless requests answered with one JSON file.
+	Glam      *GlamPlan      `json:"glam"`
+	GlamFaces *GlamFacesPlan `json:"glamFaces"`
+	GlamMix   *GlamMixPlan   `json:"glamMix"`
+}
+
+// GlamPlan is a Glam look to compile onto the edit's first picture clip.
+// FaceData and Parts are paths (URLs once the plan is written); "" = no face
+// found / no parts map.
+type GlamPlan struct {
+	LookJSON string  `json:"lookJson"` // frontend/src/glam/types.ts GlamLook (stack merged)
+	Amount   float64 `json:"amount"`   // 0..1.5
+	Seed     uint32  `json:"seed"`
+	Faces    string  `json:"faces"`    // "all" | "largest" | "picked:0,2"
+	FaceData string  `json:"faceData"` // faces.json
+	Parts    string  `json:"parts"`    // parts.png
+	Date     string  `json:"date"`     // the photo's date for a frame's {date} ("2026-12-07")
+}
+
+// GlamFacesPlan asks the host to find the faces in a staged photo. The reply
+// is {"faces": <faces.json object>, "partsPng": "<base64>"}.
+type GlamFacesPlan struct {
+	Image    string `json:"image"`    // path (URL once written)
+	MaxFaces int    `json:"maxFaces"` // 1..6
+}
+
+// GlamMixPlan asks the host for a mixed look; the reply is the look's JSON.
+type GlamMixPlan struct {
+	Seed        uint32   `json:"seed"`
+	Collections []string `json:"collections"`
+	Wildness    float64  `json:"wildness"` // 0..1
 }
 
 // StillPlan renders one frame of the plan's Edit.

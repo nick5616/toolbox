@@ -46,6 +46,8 @@ export const POST_TYPES = [
   "pixelate", "halftone", "posterize", "duotone", "mono", "colorpop", "vhs", "letterbox", "lightleak", "speedlines", "sharpen", "outline",
   // Phase 21: keys (E4) and Color Grader passes (G1): gradelook is the whole colour chain of a look.
   "chromakey", "lumakey", "gradelook", "halation", "edgeglow", "depthfog", "tiltshift",
+  // Phase 25 (Glam): face passes, compiled by glam/compile.ts; not offered in the editor's picker (yet).
+  "glamshape", "glamskin", "glamhair", "glammakeup", "glameyes", "glampaint", "glamstickers", "glamfx", "glamframe",
 ] as const;
 export type PostType = (typeof POST_TYPES)[number];
 

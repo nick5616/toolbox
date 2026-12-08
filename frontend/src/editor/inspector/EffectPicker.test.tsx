@@ -16,7 +16,10 @@ describe("picker entries", () => {
   it("lists the stacks first, then every allowed effect under its category", () => {
     const e = buildEntries(CLIP_POST_TYPES, true, label, make);
     expect(e[0]?.group).toBe(STACKS_GROUP);
-    expect(e.filter((x) => x.id.startsWith("type:")).map((x) => x.id.slice(5)).sort()).toEqual([...CLIP_POST_TYPES].sort());
+    // Every allowed effect except the hidden ones (Glam's face passes need a photo's face data).
+    const offered = CLIP_POST_TYPES.filter((t) => !EFFECT_CATALOG[t].hidden);
+    expect(offered.length).toBeLessThan(CLIP_POST_TYPES.length);
+    expect(e.filter((x) => x.id.startsWith("type:")).map((x) => x.id.slice(5)).sort()).toEqual([...offered].sort());
     expect(e.find((x) => x.label === "Anime hit")?.count).toBe(4);
   });
 

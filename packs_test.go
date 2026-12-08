@@ -27,6 +27,7 @@ import (
 	"toolbox/modules/flipbook"
 	focusmod "toolbox/modules/focus"
 	"toolbox/modules/gif"
+	"toolbox/modules/glam"
 	"toolbox/modules/grade"
 	"toolbox/modules/imagebatch"
 	"toolbox/modules/lanshare"
@@ -83,6 +84,7 @@ func TestEveryToolIsInOnePack(t *testing.T) {
 		func() error { return unwatermark.Register(reg, unwatermark.New(unwatermark.Deps{Dir: t.TempDir()})) },
 		func() error { return picks.Register(reg, picks.New(picks.Deps{})) },
 		func() error { return flipbook.Register(reg, flipbook.New(flipbook.Deps{})) },
+		func() error { return glam.Register(reg, glam.New(glam.Config{})) },
 		func() error {
 			rt, err := lan.New(lan.Config{Dir: t.TempDir()})
 			if err != nil {

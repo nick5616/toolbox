@@ -22,7 +22,7 @@ import type { Program } from "../gl/core";
 import type { FrameImage, FrameKey, FrameProvider } from "../frames/types";
 import { imageSize, isClosed, uploadFrameImage } from "../frames/upload";
 
-export type AuxKind = "depth" | "subject" | "people" | "spots";
+export type AuxKind = "depth" | "subject" | "people" | "spots" | "parts";
 
 /** Where a clip's maps come from. */
 export interface ClipAux {
@@ -33,6 +33,11 @@ export interface ClipAux {
   people?: { matte: string } | { still: string };
   /** Selective Color's spot map (RGB: selections 0..2), a picture's PNG: EditFiles image `s:<clip id>`. */
   spots?: { still: string };
+  /**
+   * Phase 25 (Glam): the photo's parts map, a picture's PNG (EditFiles image `g:<clip id>`): RGB masks, R hair,
+   * G skin (1 face, 0.5 body), B person. Bound by `partsUniforms` (not by `auxUniforms`, whose units are fixed).
+   */
+  parts?: { still: string };
 }
 
 /** Uniform names a pass with `needs` can read. */
@@ -41,6 +46,7 @@ export const AUX_UNIFORMS = {
   subject: { tex: "u_subject", has: "u_hasSubject" },
   people: { tex: "u_people", has: "u_hasPeople" },
   spots: { tex: "u_spots", has: "u_hasSpots" },
+  parts: { tex: "u_parts", has: "u_hasParts" },
 } as const;
 
 /** GLSL helpers every aux-reading pass can include. */
@@ -81,6 +87,8 @@ export interface AuxBinding {
   subject?: AuxTex | null;
   people?: AuxTex | null;
   spots?: AuxTex | null;
+  /** Phase 25: Glam's parts map (partsUniforms). */
+  parts?: AuxTex | null;
   /**
    * Frame → map coordinates: the map is sampled at `vec2(u, 1 - v) * (sx, sy) + (ox, oy)` for a frame uv (u, v)
    * (v up). The default (1, 1, 0, 0) is right when the clip fills the frame at its own aspect, as in Color
@@ -163,11 +171,12 @@ export function auxRefs(aux: ClipAux | undefined): AuxRefs {
   const out: AuxRefs = {};
   if (!aux) return out;
   // A `still` that already is an EditFiles key (`a:`, `d:` or `m:` prefix) is used as it is (clipAuxOf does that).
-  const still = (s: string): AuxRef => ({ key: /^[adms]:/.test(s) ? s : `a:${s}`, image: true });
+  const still = (s: string): AuxRef => ({ key: /^[admsg]:/.test(s) ? s : `a:${s}`, image: true });
   if (aux.depth) out.depth = "stream" in aux.depth ? { key: `d:${aux.depth.stream}`, image: false } : still(aux.depth.still);
   if (aux.subject) out.subject = "matte" in aux.subject ? { key: `m:${aux.subject.matte}`, image: false } : still(aux.subject.still);
   if (aux.people) out.people = "matte" in aux.people ? { key: `m:${aux.people.matte}`, image: false } : still(aux.people.still);
   if (aux.spots) out.spots = still(aux.spots.still);
+  if (aux.parts) out.parts = still(aux.parts.still);
   return out;
 }
 
@@ -210,6 +219,7 @@ export function clipAuxOf(
     }
   }
   if (clip.id && `s:${clip.id}` in files.images) aux.spots = { still: `s:${clip.id}` };
+  if (clip.id && `g:${clip.id}` in files.images) aux.parts = { still: `g:${clip.id}` };
   return aux;
 }
 
@@ -252,5 +262,29 @@ export class AuxTextureCache {
 export function resolveAux(cache: AuxTextureCache, aux: ClipAux | undefined, frame: number, frames: FrameProvider, uv?: AuxBinding["uv"]): AuxBinding {
   const refs = auxRefs(aux);
   const get = (r: AuxRef | undefined): AuxTex | null => (r ? cache.texFor(r.image ? frames.image(r.key) : frames.frame({ stream: r.key, frame: Math.max(0, frame) })) : null);
-  return { depth: get(refs.depth), subject: get(refs.subject), people: get(refs.people), spots: get(refs.spots), uv };
+  return { depth: get(refs.depth), subject: get(refs.subject), people: get(refs.people), spots: get(refs.spots), parts: get(refs.parts), uv };
+}
+
+// ---- Phase 25 (Glam): the parts map ----
+
+/** GLSL for passes that read the parts map (with GLSL_AUXST's u_auxUV / auxST in scope). */
+export const GLSL_PARTS = `
+uniform sampler2D u_parts; uniform float u_hasParts;
+// x hair, y skin (1 face, 0.5 body), z person; no map = no hair, no skin, everyone a person
+vec3 partsAt(vec2 p) { return u_hasParts > 0.5 ? textureLod(u_parts, auxST(p), 0.0).rgb : vec3(0.0, 0.0, 1.0); }
+float hairAt(vec2 p) { return partsAt(p).x; }
+float faceSkinAt(vec2 p) { return smoothstep(0.7, 0.9, partsAt(p).y); }
+float skinAt(vec2 p) { return smoothstep(0.2, 0.4, partsAt(p).y); }
+float personAt(vec2 p) { return partsAt(p).z; }
+`;
+
+/** Binds the parts map to `unit` of a program that declares GLSL_AUXST + GLSL_PARTS, and sets u_auxUV. */
+export function partsUniforms(gl: WebGL2RenderingContext, p: Program, unit: number): void {
+  const a = bound.get(gl);
+  const t = a?.parts;
+  p.tex(AUX_UNIFORMS.parts.tex, unit, t ? t.tex : dummy(gl));
+  p.f1(AUX_UNIFORMS.parts.has, t ? 1 : 0);
+  const uv = a?.uv ?? [1, 1, 0, 0];
+  p.f4("u_auxUV", uv[0], uv[1], uv[2], uv[3]);
+  gl.activeTexture(gl.TEXTURE0);
 }

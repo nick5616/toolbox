@@ -296,7 +296,7 @@ func TestStatusStates(t *testing.T) {
 	if ff.State != core.ComponentMissing || ff.DownloadBytes != 114_768_076 || ff.DiskBytes != 210_680_000 {
 		t.Errorf("ffmpeg %+v", ff)
 	}
-	if !slices.Equal(ff.Packs, []string{"media", "music", "image", "edit", "speech", "search", "color", "captions"}) {
+	if !slices.Equal(ff.Packs, []string{"media", "music", "image", "edit", "speech", "search", "color", "glam", "captions"}) {
 		t.Errorf("ffmpeg packs %v", ff.Packs)
 	}
 

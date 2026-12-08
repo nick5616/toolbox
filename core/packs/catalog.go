@@ -155,6 +155,11 @@ func Components() []ComponentSpec {
 			Sizes: same(Size{Download: 99_060_839, Disk: 99_060_839}),
 		},
 		{
+			ID: "glam-faces", Name: "Glam face models (MediaPipe)", Href: "https://ai.google.dev/edge/mediapipe/solutions/vision/face_landmarker", License: "Apache-2.0",
+			Kind: core.ComponentModel, Module: "glam", Preset: "glam-faces",
+			Sizes: same(Size{Download: 20_130_433, Disk: 20_130_433}),
+		},
+		{
 			ID: "kokoro-voices", Name: "Kokoro voices", Href: "https://huggingface.co/hexgrad/Kokoro-82M", License: "Apache-2.0",
 			Kind: core.ComponentModel, Module: "tts", Preset: "kokoro",
 			Sizes: same(Size{Download: 120_575_669, Disk: 120_575_669}),
@@ -351,6 +356,12 @@ func Catalog() []PackSpec {
 			Description: "Color Grader for pictures and videos, with a depth model for near and far grades, and Selective Color with click-to-select",
 			Components:  []string{"ffmpeg", "engine", "depth-v2s", "matte-select"},
 			Unlocks:     []Unlock{{Module: "grade", Needs: []string{"ffmpeg"}}, {Module: "selective-color", Needs: []string{"ffmpeg"}}},
+		},
+		{
+			ID: "glam", Name: "Glam", Icon: "sparkles",
+			Description: "Cute looks for your photos: soft skin, makeup, eye and hair colour, face paint, stickers, sparkles and frames, with the faces found on this computer",
+			Components:  []string{"ffmpeg", "glam-faces"},
+			Unlocks:     []Unlock{{Module: "glam", Needs: []string{"glam-faces"}}},
 		},
 		{
 			ID: "captions", Name: "Caption Writer", Icon: "message-square-quote",

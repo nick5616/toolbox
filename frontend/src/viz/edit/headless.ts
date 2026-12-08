@@ -18,11 +18,14 @@ import { renderCompositionBytes, type RenderedComposition } from "@/composer/exp
 import { loadAnalysis, type Analysis, type AnalysisUrls } from "../analysis";
 import { RenderError } from "../worker/transport";
 import { SingleReply } from "./hostReply";
+import type { GlamPlanJson } from "@/glam/plan";
+import type { GlamFacesRequest } from "@/glam/host/faces";
+import type { GlamMixRequest } from "@/glam/host/mix";
 
 /** The plan Go writes for a headless request (core/viz.PlanForWorker). */
 export interface SinglePlan {
   /** "edit" + still: one frame of an edit (Phase 21 §E3.5). */
-  kind: "composition" | "recipe" | "edit";
+  kind: "composition" | "recipe" | "edit" | "glam-faces" | "glam-mix";
   width: number;
   height: number;
   analysis: { audioJsonUrl: string; featuresUrl: string; textJsonUrl: string };
@@ -32,6 +35,10 @@ export interface SinglePlan {
   edit?: { projectJson: string; streams: Record<string, { url: string; indexUrl: string }>; images: Record<string, string> };
   still?: { atMs: number; format: "png" | "jpg" | "webp"; quality: number };
   grade?: { recipeJson: string; wild: number; spotsJson?: string };
+  /** Phase 25: with kind "edit" (a Glam look), and the two Glam requests. */
+  glam?: GlamPlanJson;
+  glamFaces?: GlamFacesRequest;
+  glamMix?: GlamMixRequest;
 }
 
 /** What a request needs from the outside (replaced in tests). */
@@ -109,7 +116,26 @@ export async function runSingle(run: SingleRun, planUrl: string, invoke: (msg: s
       // Phase 21 §E3.5: one frame of an edit at full size, with plan.grade compiled onto the first clip.
       fallback = "The picture couldn't be drawn";
       const { renderStill } = await import("./still");
-      await renderStill({ width: plan.width, height: plan.height, analysis: plan.analysis, edit: plan.edit, still: plan.still, grade: plan.grade }, reply, signal, { loadAnalysis: deps.loadAnalysis });
+      await renderStill({ width: plan.width, height: plan.height, analysis: plan.analysis, edit: plan.edit, still: plan.still, grade: plan.grade, glam: plan.glam }, reply, signal, { loadAnalysis: deps.loadAnalysis });
+      return;
+    }
+    if (plan.kind === "glam-faces" && plan.glamFaces) {
+      // Phase 25: find the faces in a staged photo (glam/host/faces.ts).
+      fallback = "The faces couldn't be found";
+      reply.start("json", 0, 0);
+      const { answerGlamFaces } = await import("@/glam/host/faces");
+      const out = await answerGlamFaces(plan.glamFaces, signal);
+      if (signal.aborted) return reply.cancelled();
+      reply.file(new TextEncoder().encode(JSON.stringify(out)));
+      return;
+    }
+    if (plan.kind === "glam-mix" && plan.glamMix) {
+      // Phase 25: a mixed look for a pipeline step (glam/host/mix.ts).
+      fallback = "The look couldn't be mixed";
+      reply.start("json", 0, 0);
+      const { answerGlamMix } = await import("@/glam/host/mix");
+      const look = answerGlamMix(plan.glamMix);
+      reply.file(new TextEncoder().encode(JSON.stringify(look)));
       return;
     }
     throw new RenderError("Unknown render request", plan.kind);

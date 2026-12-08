@@ -6,6 +6,7 @@
  * Grader pictures, the Video Editor's "Still frame" and the pipeline step.
  */
 import { applyGradePlan, type GradePlanJson } from "@/grade/plan";
+import { applyGlamPlan, loadPlanFaces, type GlamPlanJson } from "@/glam/plan";
 import { loadAnalysis, type Analysis } from "../analysis";
 import { EditFrameProvider } from "../frames/provider";
 import { GLUnavailableError } from "../gl/core";
@@ -26,6 +27,8 @@ export interface StillRequest {
   edit: { projectJson: string; streams: Record<string, { url: string; indexUrl: string }>; images: Record<string, string> };
   still: { atMs: number; format: "png" | "jpg" | "webp"; quality: number };
   grade?: GradePlanJson;
+  /** Phase 25: a Glam look (glam/plan.ts). */
+  glam?: GlamPlanJson;
 }
 
 /** A user-facing message when the size can't be drawn, else null. `maxTexture` is the GPU's limit (Infinity = unknown). */
@@ -60,11 +63,20 @@ export async function renderStill(req: StillRequest, reply: SingleReply, signal:
   reply.start(req.still.format, req.width, req.height);
 
   let project = parseProject(req.edit.projectJson);
-  const files = { streams: req.edit.streams, images: req.edit.images };
+  let files = { streams: req.edit.streams, images: req.edit.images };
   if (req.grade) {
     try {
       const applied = applyGradePlan(project, req.grade, files);
       project = applied.project as typeof project;
+    } catch (e) {
+      throw new RenderError("The look couldn't be applied", e instanceof Error ? e.message : String(e));
+    }
+  }
+  if (req.glam) {
+    try {
+      const applied = applyGlamPlan(project, req.glam, await loadPlanFaces(req.glam), files);
+      project = applied.project as typeof project;
+      files = applied.files;
     } catch (e) {
       throw new RenderError("The look couldn't be applied", e instanceof Error ? e.message : String(e));
     }

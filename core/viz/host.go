@@ -22,6 +22,8 @@ const (
 	hostComposition                  // one PNG or JPEG
 	hostRecipe                       // one JSON document
 	hostStill                        // one PNG/JPEG/WebP frame of an edit (Phase 21)
+	hostGlamFaces                    // one JSON document: the faces found in a photo (Phase 25)
+	hostGlamMix                      // one JSON document: a mixed Glam look (Phase 25)
 )
 
 func (p RenderPlan) hostKind() hostKindT {
@@ -32,6 +34,10 @@ func (p RenderPlan) hostKind() hostKindT {
 		return hostRecipe
 	case p.Still != nil:
 		return hostStill
+	case p.GlamFaces != nil:
+		return hostGlamFaces
+	case p.GlamMix != nil:
+		return hostGlamMix
 	}
 	return hostStream
 }
@@ -45,6 +51,10 @@ func (k hostKindT) eventKind() string {
 		return "recipe"
 	case hostStill:
 		return "still"
+	case hostGlamFaces:
+		return "glam-faces"
+	case hostGlamMix:
+		return "glam-mix"
 	}
 	return ""
 }
@@ -57,7 +67,7 @@ func (p RenderPlan) singleEncoder() string {
 			return "png"
 		}
 		return "jpg"
-	case hostRecipe:
+	case hostRecipe, hostGlamFaces, hostGlamMix:
 		return "json"
 	case hostStill:
 		switch p.Still.Format {
@@ -116,6 +126,33 @@ func (b *RenderBroker) BuildEdit(ctx context.Context, job *core.JobContext, r Re
 	raw, err := os.ReadFile(out.Path)
 	if err != nil {
 		return "", fmt.Errorf("read recipe result: %w", err)
+	}
+	_ = os.Remove(out.Path)
+	return string(raw), nil
+}
+
+// FindFaces asks the main window to find the faces in a staged photo
+// (Phase 25 Glam) and returns its JSON reply: {"faces": …, "partsPng": …}.
+func (b *RenderBroker) FindFaces(ctx context.Context, job *core.JobContext, g GlamFacesPlan) (string, error) {
+	if g.Image == "" {
+		return "", core.ValidationError("No picture to look at", nil)
+	}
+	return b.singleJSON(ctx, job, RenderPlan{FPS: 1, Mode: ModeOpaque, GlamFaces: &g})
+}
+
+// MixLook asks the main window for a mixed Glam look and returns its JSON.
+func (b *RenderBroker) MixLook(ctx context.Context, job *core.JobContext, g GlamMixPlan) (string, error) {
+	return b.singleJSON(ctx, job, RenderPlan{FPS: 1, Mode: ModeOpaque, GlamMix: &g})
+}
+
+func (b *RenderBroker) singleJSON(ctx context.Context, job *core.JobContext, plan RenderPlan) (string, error) {
+	out, err := b.render(ctx, job, plan)
+	if err != nil {
+		return "", err
+	}
+	raw, err := os.ReadFile(out.Path)
+	if err != nil {
+		return "", fmt.Errorf("read render result: %w", err)
 	}
 	_ = os.Remove(out.Path)
 	return string(raw), nil

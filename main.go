@@ -61,6 +61,7 @@ import (
 	"toolbox/modules/flipbook"
 	focusmod "toolbox/modules/focus"
 	"toolbox/modules/gif"
+	"toolbox/modules/glam"
 	"toolbox/modules/grade"
 	"toolbox/modules/imagebatch"
 	"toolbox/modules/lanshare"
@@ -497,6 +498,12 @@ func run() error {
 		return err
 	}
 	// --- end Phase 22 ---
+	// --- Phase 25: Glam ---
+	glamMod := newGlamModule(paths, vizBroker, mediaAPI.URLFor, depSvc.Resolve, libraryDir, db)
+	if err := glam.Register(reg, glamMod); err != nil {
+		return err
+	}
+	// --- end Phase 25 ---
 	defer searchIdx.Close()
 	captionsMod := captions.New(captions.Config{
 		Vision: chatSvc, Hints: searchIdx, Sink: searchIdx, Emitter: emitter, Resolve: depSvc.Resolve, LibraryDir: libraryDir,
@@ -629,6 +636,7 @@ func run() error {
 			editMod.PruneCache,     // cache/editstudio (30 days, 10 GB)
 			paintMod.PruneTmp,      // tmp/paint (Lab crops and results)
 			gradeMod.PruneCache,    // cache/grade (30 days, 5 GB)
+			glamMod.PruneCache,     // cache/glam (60 days, 2 GB)
 		} {
 			if ctx.Err() != nil {
 				return
@@ -704,6 +712,7 @@ func run() error {
 			application.NewServiceWithOptions(unwatermark.NewService(jobs, proofs.unwm), opts),
 			application.NewServiceWithOptions(picks.NewService(jobs, proofs.picks), opts),
 			application.NewServiceWithOptions(flipbook.NewService(jobs, flipbookMod), opts),
+			application.NewServiceWithOptions(glam.NewService(jobs, glamMod), opts),
 			application.NewServiceWithOptions(subtitles.NewService(jobs, subtitlesMod), opts),
 			application.NewServiceWithOptions(audiocleanup.NewService(jobs, cleanupMod), opts),
 			application.NewServiceWithOptions(lyricvideo.NewService(jobs), opts),

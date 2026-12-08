@@ -661,3 +661,20 @@ export type {
   ToolInfo as OutsideToolInfo,
 } from "@bindings/core/outside/models";
 export type { ModulesChanged, OutsideChoice, OutsideInfo, OutsideOption } from "@bindings/core/models";
+
+// ── Phase 25: Glam ──
+export * as GlamService from "@bindings/modules/glam/service";
+export { Action as GlamAction } from "@bindings/modules/glam/models";
+export type {
+  Compare as GlamCompare,
+  FacePick as GlamFacePick,
+  FaceState as GlamFaceState,
+  Grid as GlamGrid,
+  ModelURLs as GlamModelURLs,
+  MoodInfo as GlamMoodInfo,
+  Move as GlamMove,
+  Options as GlamOptions,
+  SavedLook as GlamSavedLook,
+  StepOptions as GlamStepOptions,
+  Strip as GlamStrip,
+} from "@bindings/modules/glam/models";

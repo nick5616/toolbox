@@ -29,6 +29,9 @@ type PlanForWorker struct {
 	Recipe      *RecipePlan      `json:"recipe,omitempty"`
 	Still       *StillPlan       `json:"still,omitempty"` // Phase 21: with Edit (Kind "edit")
 	Grade       *GradePlan       `json:"grade,omitempty"`
+	Glam        *GlamPlan        `json:"glam,omitempty"`      // Phase 25: with Edit
+	GlamFaces   *GlamFacesPlan   `json:"glamFaces,omitempty"` // Kind "glam-faces"
+	GlamMix     *GlamMixPlan     `json:"glamMix,omitempty"`   // Kind "glam-mix"
 }
 
 type workerEdit struct {
@@ -93,6 +96,20 @@ func buildWorkerPlan(plan RenderPlan, urlFor func(string) (string, error)) (Plan
 			r.Sources = []RecipeSource{}
 		}
 		w.Recipe = &r
+	case plan.GlamFaces != nil:
+		w.Kind = "glam-faces"
+		g := *plan.GlamFaces
+		if g.Image, err = conv(g.Image); err != nil {
+			return w, fmt.Errorf("glam image url: %w", err)
+		}
+		w.GlamFaces = &g
+	case plan.GlamMix != nil:
+		w.Kind = "glam-mix"
+		g := *plan.GlamMix
+		if g.Collections == nil {
+			g.Collections = []string{}
+		}
+		w.GlamMix = &g
 	}
 	if plan.Edit != nil {
 		w.Kind = "edit"
@@ -120,6 +137,16 @@ func buildWorkerPlan(plan RenderPlan, urlFor func(string) (string, error)) (Plan
 		if plan.Grade != nil {
 			g := *plan.Grade
 			w.Grade = &g
+		}
+		if plan.Glam != nil {
+			g := *plan.Glam
+			if g.FaceData, err = conv(g.FaceData); err != nil {
+				return w, fmt.Errorf("face data url: %w", err)
+			}
+			if g.Parts, err = conv(g.Parts); err != nil {
+				return w, fmt.Errorf("parts url: %w", err)
+			}
+			w.Glam = &g
 		}
 	}
 	return w, nil

@@ -51,6 +51,11 @@ function parseJSON(raw: string, what: string, problems: string[]): unknown {
 export const MAX_KEYS = 64;
 export const MAX_MODS = 4;
 export const MAX_EFFECTS = 8;
+/**
+ * Phase 25: the most effects a stored clip may hold. The editor still lets people add MAX_EFFECTS; tools that
+ * compile looks (Glam: up to 9 face passes plus a colour look) may write more.
+ */
+export const MAX_STORED_EFFECTS = 16;
 export const MAX_MASKS = 4;
 export const MAX_PATH_POINTS = 32;
 export const MAX_TRANSITION_MS = 2000;
@@ -304,7 +309,7 @@ function parsePosts(raw: string, what: string, allowed: readonly PostType[]): Pa
   if (!Array.isArray(v)) return done([], [...problems, `${what}: not a list`]);
   const out: EditPost[] = [];
   const ids = new Set<string>();
-  for (const [i, p] of v.slice(0, MAX_EFFECTS).entries()) {
+  for (const [i, p] of v.slice(0, MAX_STORED_EFFECTS).entries()) {
     const w = `${what}[${i}]`;
     if (!isObj(p) || typeof p.id !== "string" || !p.id || ids.has(p.id)) {
       problems.push(`${w}: invalid effect`);
@@ -347,7 +352,7 @@ function parsePosts(raw: string, what: string, allowed: readonly PostType[]): Pa
     }
     out.push({ id: p.id, type, enabled: p.enabled !== false, params });
   }
-  if (v.length > MAX_EFFECTS) problems.push(`${what}: at most ${MAX_EFFECTS} effects`);
+  if (v.length > MAX_STORED_EFFECTS) problems.push(`${what}: at most ${MAX_STORED_EFFECTS} effects`);
   return done(out, problems);
 }
 
