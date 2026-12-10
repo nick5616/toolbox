@@ -1,5 +1,5 @@
 /** The Terminal tab (SPEC §9.3): live run view, transcript, Take the wheel, project shell. Frozen props. */
-import { takePendingWheel } from "./keys";
+import { takePendingWheel, WHEEL_EVENT } from "./keys";
 import { modeLabel } from "@/foundry/selectors";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Button, IconButton, MenuButton, SegmentedControl, Select, toast } from "@/components";
@@ -62,6 +62,13 @@ export function TerminalTab({ item }: { item: FoundryItem }) {
   // "Take the wheel" from the chamber's header (or T) lands here.
   useEffect(() => {
     if (!session && takePendingWheel(item.id)) void takeWheel();
+  });
+  useEffect(() => {
+    const onWheel = () => {
+      if (!useRunSelection.getState().sessions[item.id] && takePendingWheel(item.id)) void takeWheel();
+    };
+    window.addEventListener(WHEEL_EVENT, onWheel);
+    return () => window.removeEventListener(WHEEL_EVENT, onWheel);
   });
   const handBack = async (closePty: boolean) => {
     if (closePty && session) await FoundryService.PtyClose(session.ptyId).catch(() => undefined);

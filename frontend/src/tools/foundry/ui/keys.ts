@@ -28,7 +28,11 @@ let pendingWheel = "";
 /** Asks the item's terminal tab to take the wheel once it is on screen (the chamber's button, T). */
 export function askTakeWheel(id: string): void {
   pendingWheel = id;
+  window.dispatchEvent(new CustomEvent(WHEEL_EVENT, { detail: { id } }));
 }
+
+/** The DOM event a mounted terminal tab listens to for "Take the wheel". */
+export const WHEEL_EVENT = "foundry:wheel";
 
 /** True once for a pending "Take the wheel" on this item. */
 export function takePendingWheel(id: string): boolean {
