@@ -192,3 +192,20 @@ export function priorityForMove(queued: readonly FoundryItem[], id: string, inde
   if (at === from) return null;
   return priorityBetween(rest[at - 1]?.priority, rest[at]?.priority);
 }
+
+/** A permission mode as people say it ("default" is a read-only run: Read, Grep, Glob). */
+export function modeLabel(mode: string): string {
+  switch (mode) {
+    case "bypassPermissions":
+      return "Bypass";
+    case "acceptEdits":
+      return "Accept edits";
+    case "auto":
+      return "Auto";
+    case "default":
+    case "plan":
+      return "Read-only";
+    default:
+      return mode;
+  }
+}

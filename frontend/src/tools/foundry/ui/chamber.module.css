@@ -1,7 +1,7 @@
 .chamber {
   position: relative;
-  flex: none;
-  width: clamp(380px, 42%, 520px);
+  flex: 1 1 0;
+  min-width: 440px;
   min-width: 0;
   min-height: 0;
   display: flex;
@@ -16,7 +16,7 @@
   top: 0;
   right: 0;
   bottom: 0;
-  width: min(560px, 92%);
+  width: min(680px, 92%);
   z-index: 5;
   background: var(--fd-stone-2);
   box-shadow: -18px 0 36px -12px var(--fd-scrim), inset 1px 0 0 var(--fd-etch-strong);

@@ -1,4 +1,5 @@
 /** The Terminal tab (SPEC §9.3): live run view, transcript, Take the wheel, project shell. Frozen props. */
+import { modeLabel } from "@/foundry/selectors";
 import { useMemo, useRef, useState } from "react";
 import { Button, IconButton, MenuButton, SegmentedControl, Select, toast } from "@/components";
 import { FoundryService, type FoundryItem, type FoundryRunRecord } from "@/lib/api";
@@ -147,52 +148,56 @@ export function TerminalTab({ item }: { item: FoundryItem }) {
 
   return (
     <div className={styles.tab}>
-      <header className={styles.head}>
-        <Select<string> size="sm" aria-label="Run" className={styles.picker} value={run.id} options={options} onChange={(v) => select(item.id, v)} />
-        <Chip tone={runStatusTone(run.status)}>{runStatusLabel(run.status)}</Chip>
-        {run.billing && (
-          <Chip tone={run.billing === "api" ? "sunstone" : "pearl"} title={run.billing === "api" ? "Billed to your API key" : "Covered by your plan"}>
-            {run.billing}
-          </Chip>
-        )}
-        {run.mode && <Chip title="Permission mode">{run.mode}</Chip>}
-        {run.effort && <Chip title="Effort">{run.effort}</Chip>}
-        <span className={styles.spacer} />
-        <SegmentedControl<View>
-          size="sm"
-          aria-label="View"
-          value={view}
-          onChange={setView}
-          options={[
-            { value: "live", label: "Live" },
-            { value: "transcript", label: "Transcript" },
-          ]}
-        />
-        {running && (
-          <Button size="sm" variant="danger" icon="square" onClick={() => void cancelRun()}>
-            Cancel run
+      <div className={styles.headWrap}>
+        <header className={styles.head}>
+          <Select<string> size="sm" aria-label="Run" className={styles.picker} value={run.id} options={options} onChange={(v) => select(item.id, v)} />
+          <Chip tone={runStatusTone(run.status)}>{runStatusLabel(run.status)}</Chip>
+          <span className={styles.meta}>
+            {run.billing && (
+              <Chip tone={run.billing === "api" ? "sunstone" : "pearl"} title={run.billing === "api" ? "Billed to your API key" : "Covered by your plan"}>
+                {run.billing}
+              </Chip>
+            )}
+            {run.mode && <Chip title="Permission mode">{modeLabel(run.mode)}</Chip>}
+            {run.effort && <Chip title="Effort">{run.effort}</Chip>}
+          </span>
+          <span className={styles.spacer} />
+          <SegmentedControl<View>
+            size="sm"
+            aria-label="View"
+            value={view}
+            onChange={setView}
+            options={[
+              { value: "live", label: "Live" },
+              { value: "transcript", label: "Transcript" },
+            ]}
+          />
+          {running && (
+            <Button size="sm" variant="danger" icon="square" onClick={() => void cancelRun()}>
+              Cancel run
+            </Button>
+          )}
+          <Button size="sm" variant="primary" icon="hand" collapsible onClick={() => void takeWheel()} title="Pause this item and work in the session yourself">
+            Take the wheel
           </Button>
-        )}
-        <Button size="sm" variant="primary" icon="hand" onClick={() => void takeWheel()} title="Pause this item and work in the session yourself">
-          Take the wheel
-        </Button>
-        {view === "live" && (
-          <>
-            <IconButton size="sm" icon="copy" label="Copy output" onClick={() => void copyText(outputText(), { what: "output" })} />
-            <IconButton size="sm" icon="download" label="Save output as…" onClick={() => void saveTextAs(outputText(), `${item.id}-${run.kind}.txt`)} />
-          </>
-        )}
-        <MenuButton
-          label="More"
-          icon="ellipsis"
-          size="sm"
-          variant="ghost"
-          items={() => [
-            { id: "sys", label: "Open in system terminal", icon: "external-link", onSelect: () => void systemTerminal() },
-            { id: "shell", label: "Project shell", icon: "folder-open", onSelect: () => void openShell() },
-          ]}
-        />
-      </header>
+          {view === "live" && (
+            <>
+              <IconButton size="sm" icon="copy" label="Copy output" onClick={() => void copyText(outputText(), { what: "output" })} />
+              <IconButton size="sm" icon="download" label="Save output as…" onClick={() => void saveTextAs(outputText(), `${item.id}-${run.kind}.txt`)} />
+            </>
+          )}
+          <MenuButton
+            label="More"
+            icon="ellipsis"
+            size="sm"
+            variant="ghost"
+            items={() => [
+              { id: "sys", label: "Open in system terminal", icon: "external-link", onSelect: () => void systemTerminal() },
+              { id: "shell", label: "Project shell", icon: "folder-open", onSelect: () => void openShell() },
+            ]}
+          />
+        </header>
+      </div>
       <div className={styles.body}>
         {view === "live" ? (
           <>

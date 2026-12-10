@@ -17,6 +17,23 @@
   overflow: hidden;
 }
 
+.headWrap {
+  flex: none;
+  container: toolbar-compact / inline-size;
+}
+
+.meta {
+  display: contents;
+}
+
+/* A narrow chamber keeps the picker, the view switch and the actions; the run's
+   billing, mode and effort are also on the Runs tab and in the run's first line. */
+@container toolbar-compact (max-width: 620px) {
+  .meta {
+    display: none;
+  }
+}
+
 .picker {
   min-width: 140px;
   max-width: 280px;

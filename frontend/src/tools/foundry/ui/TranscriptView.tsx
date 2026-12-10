@@ -1,4 +1,5 @@
 /** A run's transcript.jsonl as a structured list (SPEC §9.3): search, tool calls with expandable input/output, copy and save. */
+import { modeLabel } from "@/foundry/selectors";
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Icon, TextField } from "@/components";
 import { FoundryService } from "@/lib/api";
@@ -66,7 +67,7 @@ function Row({ row }: { row: TranscriptRow }) {
       return (
         <div className={styles.init}>
           <Chip tone="ichor">{row.model || "model"}</Chip>
-          {row.mode && <Chip>{row.mode}</Chip>}
+          {row.mode && <Chip title="Permission mode">{modeLabel(row.mode)}</Chip>}
           {row.session && <span className={styles.session}>session {row.session}</span>}
         </div>
       );

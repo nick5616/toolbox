@@ -244,7 +244,9 @@ function SpecReview({ item, latest: rawLatest }: { item: FoundryItem; latest: Fo
     <div className={styles.root} data-version={spec.version}>
       <div className={styles.barWrap}>
         <div className={styles.bar} role="toolbar" aria-label="Spec">
-          <Select<string> size="sm" aria-label="Spec version" value={String(spec.version)} options={versionOptions} onChange={(v) => setSelected(Number(v) === latest.version ? null : Number(v))} />
+          <span className={styles.fixed}>
+            <Select<string> size="sm" aria-label="Spec version" value={String(spec.version)} options={versionOptions} onChange={(v) => setSelected(Number(v) === latest.version ? null : Number(v))} />
+          </span>
           {spec.size && (
             <Chip tone="ichor" title="Size">
               {spec.size.toUpperCase()}
@@ -271,16 +273,6 @@ function SpecReview({ item, latest: rawLatest }: { item: FoundryItem; latest: Fo
           <Button size="sm" icon="download" collapsible onClick={() => void exportCopy()}>
             Save a copy…
           </Button>
-          {atGate && (
-            <>
-              <Button size="sm" variant="secondary" icon="undo-2" disabled={sendBlock !== ""} title={sendBlock || "Send the spec back to Opus with your notes"} onClick={() => void sendBack()} loading={busy === "send"}>
-                Send back
-              </Button>
-              <Button size="sm" variant="primary" icon="check" disabled={approveBlock !== ""} title={approveBlock || "Approve this spec and start building"} onClick={() => void approve()} loading={busy === "approve"}>
-                Approve
-              </Button>
-            </>
-          )}
         </div>
       </div>
 
@@ -404,6 +396,17 @@ function SpecReview({ item, latest: rawLatest }: { item: FoundryItem; latest: Fo
           )}
         </div>
       </div>
+      {atGate && (
+        <div className={styles.decide} role="group" aria-label="Your decision">
+          <span className={styles.decideHint}>{approveBlock || "Approve to start building, or pin notes and send it back."}</span>
+          <Button size="sm" variant="secondary" icon="undo-2" disabled={sendBlock !== ""} title={sendBlock || "Send the spec back to Opus with your notes"} onClick={() => void sendBack()} loading={busy === "send"}>
+            Send back
+          </Button>
+          <Button size="sm" variant="primary" icon="check" disabled={approveBlock !== ""} title={approveBlock || "Approve this spec and start building"} onClick={() => void approve()} loading={busy === "approve"}>
+            Approve
+          </Button>
+        </div>
+      )}
     </div>
   );
 }

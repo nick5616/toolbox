@@ -1,4 +1,5 @@
 /** The Runs tab (SPEC §8.2): every run of the item, with time, tokens, cache share and cost. Frozen props. */
+import { modeLabel } from "@/foundry/selectors";
 import { useEffect, useMemo, useState } from "react";
 import { IconButton } from "@/components";
 import type { FoundryItem, FoundryRunRecord } from "@/lib/api";
@@ -98,7 +99,7 @@ export function RunsTab({ item }: { item: FoundryItem }) {
                   </td>
                   <td className={styles.mono}>{r.model || "—"}</td>
                   <td>{r.effort || "—"}</td>
-                  <td>{r.mode || "—"}</td>
+                  <td>{r.mode ? modeLabel(r.mode) : "—"}</td>
                   <td>{r.billing ? <Chip tone={r.billing === "api" ? "sunstone" : "pearl"}>{r.billing}</Chip> : "—"}</td>
                   <td>{started(r.startedAt)}</td>
                   <td className={styles.num}>{duration(runWallMs(r, now))}</td>
