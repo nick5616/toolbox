@@ -1,6 +1,10 @@
 package foundry
 
-import "io"
+import (
+	"io"
+
+	"toolbox/core/foundry/claims/claimfs"
+)
 
 // HookArg is the argument that makes the Toolbox binary run the hook
 // (main.go checks it before anything else, SPEC §0.4).
@@ -16,8 +20,9 @@ const (
 
 // RunHook is the PreToolUse hook (SPEC §6.4): reads Claude Code's hook JSON
 // on stdin, allows (exit 0), denies (exit 2 with the reason on stderr) or
-// holds while the project is quiet. It never touches the DB or Wails.
-// Wave 0 stub (allows everything); F3 implements it.
+// holds while the project is quiet. It never touches the DB or Wails. The
+// logic lives in claimfs (shared with the claim ledger, and free of this
+// package so there is no import cycle).
 func RunHook(stdin io.Reader, stderr io.Writer, getenv func(string) string) int {
-	return 0
+	return claimfs.RunHook(stdin, stderr, getenv)
 }
