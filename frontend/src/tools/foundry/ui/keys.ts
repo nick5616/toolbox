@@ -23,6 +23,19 @@ export const TAB_KEYS: Record<string, ChamberTab> = { "1": "spec", "2": "termina
 export const SEND_BACK_EVENT = "foundry:sendback";
 
 let pendingSendBack = "";
+let pendingWheel = "";
+
+/** Asks the item's terminal tab to take the wheel once it is on screen (the chamber's button, T). */
+export function askTakeWheel(id: string): void {
+  pendingWheel = id;
+}
+
+/** True once for a pending "Take the wheel" on this item. */
+export function takePendingWheel(id: string): boolean {
+  if (!pendingWheel || pendingWheel !== id) return false;
+  pendingWheel = "";
+  return true;
+}
 
 /** Asks the item's spec/check tab to focus its note box: now if it is mounted, else when it next renders. */
 export function askSendBack(id: string): void {

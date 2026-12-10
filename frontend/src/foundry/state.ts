@@ -318,7 +318,8 @@ export function subscribeFoundry(): () => void {
         if (e.removed?.length) s().dropItems(e.removed);
         if (e.ids?.length) void s().refreshItems(e.ids);
       }),
-      on("foundry:projects", () => void s().refreshProjects()),
+      // A new repos folder (from anywhere) changes the settings too.
+      on("foundry:projects", () => void Promise.all([s().refreshProjects(), s().refreshSettings()])),
       on("foundry:status", (st) => s().setStatus(st)),
       on("foundry:run", (r) => s().putRun(r)),
     ];

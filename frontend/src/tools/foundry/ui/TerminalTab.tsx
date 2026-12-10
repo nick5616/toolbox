@@ -1,6 +1,7 @@
 /** The Terminal tab (SPEC §9.3): live run view, transcript, Take the wheel, project shell. Frozen props. */
+import { takePendingWheel } from "./keys";
 import { modeLabel } from "@/foundry/selectors";
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Button, IconButton, MenuButton, SegmentedControl, Select, toast } from "@/components";
 import { FoundryService, type FoundryItem, type FoundryRunRecord } from "@/lib/api";
 import { toAppError } from "@/lib/errors";
@@ -58,6 +59,10 @@ export function TerminalTab({ item }: { item: FoundryItem }) {
       fail("Couldn't take the wheel", e);
     }
   };
+  // "Take the wheel" from the chamber's header (or T) lands here.
+  useEffect(() => {
+    if (!session && takePendingWheel(item.id)) void takeWheel();
+  });
   const handBack = async (closePty: boolean) => {
     if (closePty && session) await FoundryService.PtyClose(session.ptyId).catch(() => undefined);
     try {
@@ -177,7 +182,7 @@ export function TerminalTab({ item }: { item: FoundryItem }) {
               Cancel run
             </Button>
           )}
-          <Button size="sm" variant="primary" icon="hand" collapsible onClick={() => void takeWheel()} title="Pause this item and work in the session yourself">
+          <Button size="sm" variant="secondary" icon="hand" collapsible onClick={() => void takeWheel()} title="Pause this item and work in the session yourself">
             Take the wheel
           </Button>
           {view === "live" && (
