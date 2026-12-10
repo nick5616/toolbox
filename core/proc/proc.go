@@ -21,13 +21,25 @@ type Spec struct {
 	Path string
 	Args []string
 	Dir  string
-	// Env is appended to os.Environ().
+	// Env is appended to os.Environ() (or, with ReplaceEnv, is the whole
+	// environment).
 	Env []string
+	// ReplaceEnv makes Env the child's complete environment instead of
+	// appending to the parent's. Unset keeps the usual behaviour.
+	ReplaceEnv bool
 	// OnStdout/OnStderr are called once per line (split on \n, \r\n or a bare
 	// \r), with the terminator removed. Empty lines are skipped. The two
 	// callbacks may run concurrently with each other, never with themselves.
 	OnStdout func(line string)
 	OnStderr func(line string)
+}
+
+// environ is the child's environment.
+func (s Spec) environ() []string {
+	if s.ReplaceEnv {
+		return append([]string(nil), s.Env...)
+	}
+	return append(os.Environ(), s.Env...)
 }
 
 // Result describes a finished process.
@@ -52,7 +64,7 @@ const waitDelay = 5 * time.Second
 func Run(ctx context.Context, s Spec) (Result, error) {
 	cmd := exec.CommandContext(ctx, s.Path, s.Args...)
 	cmd.Dir = s.Dir
-	cmd.Env = append(os.Environ(), s.Env...)
+	cmd.Env = s.environ()
 	configure(cmd)
 	cmd.Cancel = func() error { return killTree(cmd) }
 	cmd.WaitDelay = waitDelay

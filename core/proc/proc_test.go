@@ -39,6 +39,9 @@ func TestHelperProcess(t *testing.T) {
 		fmt.Printf("pids %d %d\n", os.Getpid(), child.Process.Pid)
 		time.Sleep(time.Minute)
 		os.Exit(0)
+	case "env":
+		fmt.Printf("outer=%s\n", os.Getenv("PROC_OUTER"))
+		os.Exit(0)
 	case "sleep":
 		time.Sleep(time.Minute)
 		os.Exit(0)
@@ -230,5 +233,28 @@ func TestStartKillKillsTree(t *testing.T) {
 			}
 			time.Sleep(50 * time.Millisecond)
 		}
+	}
+}
+
+func TestReplaceEnv(t *testing.T) {
+	t.Setenv("PROC_OUTER", "parent")
+	run := func(replace bool) string {
+		var got string
+		s := helper("env")
+		s.ReplaceEnv = replace
+		if replace {
+			s.Env = append(s.Env, "SystemRoot="+os.Getenv("SystemRoot"))
+		}
+		s.OnStdout = func(l string) { got = l }
+		if _, err := Run(context.Background(), s); err != nil {
+			t.Fatal(err)
+		}
+		return got
+	}
+	if got := run(false); got != "outer=parent" {
+		t.Errorf("appended env: %q", got)
+	}
+	if got := run(true); got != "outer=" {
+		t.Errorf("replaced env kept the parent's variable: %q", got)
 	}
 }
