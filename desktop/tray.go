@@ -12,6 +12,7 @@ import (
 	"github.com/wailsapp/wails/v3/pkg/application"
 
 	"toolbox/core"
+	"toolbox/core/foundry"
 	"toolbox/core/lan"
 	"toolbox/core/workspace"
 )
@@ -60,6 +61,7 @@ func (t *tray) start() {
 		core.EventVaultState, // --- vault (VA1) ---
 		lan.EventState,       // --- local file transfer (Phase 13) ---
 		workspace.EventChanged,
+		foundry.EventStatus, // Phase 26
 	} {
 		t.s.o.App.Event.On(name, func(*application.CustomEvent) { t.refresh() })
 	}
@@ -132,6 +134,9 @@ func (t *tray) state() trayState {
 		}
 	}
 	st.NeedYou, st.NeedYouName = t.s.pipelinesNeedYou()
+	if o.Foundry != nil {
+		st.FoundryRunning, st.FoundryNeedYou = o.Foundry()
+	}
 	if eng := t.s.focusEngine(); eng != nil {
 		focusTray(&st, eng, time.Now())
 	}
@@ -241,6 +246,8 @@ func (t *tray) handler(id string, st trayState) func(*application.Context) {
 			_ = s.ShowMain(NavigateFocus)
 		case id == itemFocusStart:
 			s.startLastFocus()
+		case id == itemFoundry:
+			_ = s.ShowMain("foundry")
 		case id == itemPipelines:
 			_ = s.ShowMain(NavigatePipelineRuns)
 		case strings.HasPrefix(id, itemWorkspace):

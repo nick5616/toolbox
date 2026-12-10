@@ -56,6 +56,9 @@ type Options struct {
 	Lan LanReceiver
 	// Focus is optional; the tray shows the session and the quit gate asks for friction (Phase 18).
 	Focus FocusEngine
+	// Foundry is optional: running agents and items waiting for the user
+	// (the tray's "Foundry: 3 running · 1 needs you", Phase 26).
+	Foundry func() (running, needYou int)
 	// --- end vault ---
 	// --- workspaces (Phase 21) ---
 	// WorkspaceName is the open workspace's name ("" = Personal).

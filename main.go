@@ -599,10 +599,11 @@ func run() error {
 	// Phase 24: outside tools register in the chores below; from here on
 	// registry changes reach the UI (modules:changed).
 	outsideTools := newOutsideTools(reg, jobs, paths.SupportDir, emitter, focusEng)
-	foundrySvc, err := newFoundry(reg)
+	foundryW, err := newFoundry(reg, db, paths, emitter, boot.Sandboxed)
 	if err != nil {
 		return err
 	}
+	defer foundryW.Stop()
 	reg.Live()
 	// Start-up chores wait until the window's page is running (or a few
 	// seconds), so they don't compete with WebView2 for CPU and disk: the
@@ -627,6 +628,7 @@ func run() error {
 		if err := outsideTools.Load(ctx); err != nil { // tools.json only, no subprocesses
 			slog.Warn("outside tools", "err", err)
 		}
+		foundryW.Start(ctx) // Phase 26: DB state + interrupted runs resume
 		// Phase 20: Smart search returns at once (it reconciles 60 s later, then
 		// runs idle-only batches), so it starts before the slow cache prunes.
 		if err := searchIdx.Start(ctx); err != nil {
@@ -718,7 +720,7 @@ func run() error {
 			application.NewServiceWithOptions(focusSvc, opts),
 			application.NewServiceWithOptions(tts.NewService(jobs, ttsMod), opts),
 			application.NewServiceWithOptions(outsidetool.NewService(outsideTools), opts),
-			application.NewServiceWithOptions(foundrySvc, opts),
+			application.NewServiceWithOptions(foundryW.svc, opts),
 			application.NewServiceWithOptions(imagebatch.NewService(jobs, depSvc.Resolve, paths.TmpDir), opts),
 			application.NewServiceWithOptions(sheetsplit.NewService(jobs, proofs.split), opts),
 			application.NewServiceWithOptions(unwatermark.NewService(jobs, proofs.unwm), opts),
@@ -840,6 +842,7 @@ func run() error {
 	shell := desktop.New(desktop.Options{
 		App: app, Main: win, Settings: settings, Jobs: jobs, Outputs: db, Emitter: emitter,
 		Clipboard: clipHistory, Vault: vaultAPI, Lan: lanRT, Focus: focusEng,
+		Foundry:         func() (int, int) { st := foundryW.eng.Status(); return st.Running, st.NeedsYou },
 		WorkspaceName:   tooltipWorkspace(boot),
 		Workspaces:      func() []workspace.Info { l, _ := wsSvc.List(); return l },
 		SwitchWorkspace: wsSvc.Switch,

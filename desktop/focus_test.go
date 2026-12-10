@@ -155,3 +155,21 @@ func TestFocusTrayAndStart(t *testing.T) {
 		t.Fatalf("unsupported: %+v", ts)
 	}
 }
+
+func TestFoundryTrayLabel(t *testing.T) {
+	for _, c := range []struct {
+		run, need int
+		want      string
+	}{{0, 0, ""}, {3, 0, "Foundry: 3 running"}, {0, 2, "Foundry: 2 need you"}, {3, 1, "Foundry: 3 running · 1 needs you"}} {
+		if got := foundryLabel(c.run, c.need); got != c.want {
+			t.Errorf("%d/%d: %q", c.run, c.need, got)
+		}
+	}
+	found := false
+	for _, it := range trayModel(trayState{FoundryNeedYou: 1}) {
+		found = found || it.ID == itemFoundry
+	}
+	if !found {
+		t.Error("no Foundry line")
+	}
+}

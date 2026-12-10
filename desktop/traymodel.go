@@ -25,6 +25,7 @@ const (
 	itemLanStart   = "lan-start"
 	itemPipelines  = "pipelines"
 	itemFocus      = "focus"
+	itemFoundry    = "foundry"
 	itemFocusStart = "focus-start"
 	itemSep        = "-"
 	itemWorkspace  = "ws:" // + workspace ID
@@ -49,6 +50,9 @@ type trayState struct {
 	FocusLeft      string // "42 min left"
 	FocusStartName string // last profile name when idle ("" = no item)
 	NeedYouName    string // the first such run's name
+	// --- foundry (Phase 26) ---
+	FoundryRunning int
+	FoundryNeedYou int
 	// --- local file transfer (Phase 13) ---
 	LanListening bool   // receiving is on
 	LanAlias     string // this computer's alias
@@ -94,6 +98,9 @@ func trayModel(s trayState) []trayItem {
 			label = s.NeedYouName + " needs you"
 		}
 		m = append(m, item(itemPipelines, label), trayItem{ID: itemSep, Separator: true})
+	}
+	if l := foundryLabel(s.FoundryRunning, s.FoundryNeedYou); l != "" {
+		m = append(m, item(itemFoundry, l), trayItem{ID: itemSep, Separator: true})
 	}
 	m = append(m, item(itemOpen, "Open Toolbox"))
 	switch {
@@ -177,4 +184,22 @@ func displayAccelerator(accel string, mac bool) string {
 		}
 	}
 	return strings.Join(parts, "+")
+}
+
+// foundryLabel is the tray line for Foundry ("" when it is idle).
+func foundryLabel(running, needYou int) string {
+	parts := []string{}
+	if running > 0 {
+		parts = append(parts, fmt.Sprintf("%d running", running))
+	}
+	switch {
+	case needYou == 1:
+		parts = append(parts, "1 needs you")
+	case needYou > 1:
+		parts = append(parts, fmt.Sprintf("%d need you", needYou))
+	}
+	if len(parts) == 0 {
+		return ""
+	}
+	return "Foundry: " + strings.Join(parts, " · ")
 }
