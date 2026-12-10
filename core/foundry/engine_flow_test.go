@@ -133,6 +133,8 @@ func TestSpecInRepoIsCommitted(t *testing.T) {
 	h.start()
 	h.add("Make it better")
 	h.waitStage("F-1", StageSpecReview)
+	// the approval writes the doc into the repo; the repo sees it as a new file
+	h.git.setStatus("docs/foundry/F-1-spec-for-f-1.md")
 	h.approve("F-1")
 	doc := filepath.Join(h.repo, "docs", "foundry", "F-1-spec-for-f-1.md")
 	b, err := os.ReadFile(doc)
@@ -140,7 +142,6 @@ func TestSpecInRepoIsCommitted(t *testing.T) {
 		t.Fatalf("spec doc: %v %q", err, b)
 	}
 	// the doc is part of the item's touched files, so the first commit takes it
-	h.git.setStatus("src/f1.txt", "docs/foundry/F-1-spec-for-f-1.md")
 	h.waitStage("F-1", StageYourCheck)
 	cs := h.git.commitList()
 	if len(cs) != 1 || !reflect.DeepEqual(cs[0].Paths, []string{"docs/foundry/F-1-spec-for-f-1.md", "src/f1.txt"}) {

@@ -2,7 +2,6 @@ package foundry
 
 import (
 	"sort"
-	"time"
 
 	"toolbox/core/foundry/agent"
 )
@@ -73,7 +72,7 @@ func (e *Engine) gate(set Settings) bool {
 	if set.Paused || !e.depsKnown || !e.claudeOK || !e.gitOK {
 		return false
 	}
-	if time.Now().Before(e.coolUntil) {
+	if e.now().Before(e.coolUntil) {
 		return false
 	}
 	return true
