@@ -150,7 +150,7 @@ func (e *Engine) onTriageResult(st *itemState, ar *activeRun, res agent.Result) 
 	if tr.Size == SizeXS && !st.it.Quick {
 		st.it.Quick = true
 	}
-	if t := strings.TrimSpace(tr.Title); t != "" && len([]rune(firstLineTitle(st.it.Request))) >= maxTitle && len([]rune(st.it.Title)) <= maxTitle {
+	if t := stripItemID(strings.TrimSpace(tr.Title), st.it.ID); t != "" && len([]rune(firstLineTitle(st.it.Request))) >= maxTitle && len([]rune(st.it.Title)) <= maxTitle {
 		st.it.Title = trimTo(t, maxTitle)
 	}
 }
@@ -222,7 +222,7 @@ func (e *Engine) onSpecResult(st *itemState, ar *activeRun, res agent.Result) {
 	if ar.kind == agent.KindQuickSpec {
 		by = "sonnet"
 	}
-	sp := Spec{Version: it.SpecVersion + 1, By: by, Title: sr.Title, Summary: sr.Summary, Markdown: sr.Markdown,
+	sp := Spec{Version: it.SpecVersion + 1, By: by, Title: stripItemID(sr.Title, it.ID), Summary: sr.Summary, Markdown: sr.Markdown,
 		Acceptance: sr.Acceptance, ManualTests: sr.ManualTests, Files: sr.Files, Size: sr.Size, Questions: sr.Questions,
 		Notes: []ReviewNote{}, CreatedAt: e.nowMs()}
 	if err := e.writeSpec(it.ID, sp); err != nil {
@@ -431,3 +431,20 @@ func (e *Engine) retroInput(req retroReq) (PromptInput, *itemState) {
 }
 
 var _ = context.Background
+
+// stripItemID drops a leading "F-12: " (or "F-12 - ") the model copied from
+// the prompt: the ID is shown next to every title already.
+func stripItemID(title, id string) string {
+	t := strings.TrimSpace(title)
+	if id == "" || !strings.HasPrefix(strings.ToUpper(t), strings.ToUpper(id)) {
+		return t
+	}
+	if len(t) > len(id) && t[len(id)] >= '0' && t[len(id)] <= '9' {
+		return t // F-12 isn't F-1
+	}
+	rest := strings.TrimLeft(t[len(id):], " :-–—")
+	if rest == "" {
+		return t
+	}
+	return rest
+}
