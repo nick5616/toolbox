@@ -1,0 +1,88 @@
+.scroller {
+  height: 100%;
+  min-height: 120px;
+  overflow: auto;
+  border-radius: var(--fd-radius-sm);
+  background: var(--fd-inset);
+  font-family: var(--font-mono);
+  font-size: 12px;
+}
+.scroller:focus-visible {
+  outline: 2px solid var(--fd-ichor);
+  outline-offset: -2px;
+}
+
+.sizer {
+  position: relative;
+  min-width: max-content;
+}
+
+.window {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  will-change: transform;
+}
+
+.hunk,
+.line {
+  display: flex;
+  height: 19px;
+  line-height: 19px;
+  white-space: pre;
+}
+
+.hunk {
+  padding: 0 10px;
+  color: var(--fd-aether-ink);
+  background: var(--fd-aether-soft);
+}
+
+.no {
+  flex: none;
+  width: var(--gutter);
+  padding: 0 6px;
+  box-sizing: content-box;
+  text-align: right;
+  color: var(--fd-text-faint);
+  user-select: none;
+}
+
+.mark {
+  flex: none;
+  width: 2ch;
+  text-align: center;
+  user-select: none;
+}
+
+.code {
+  flex: 1;
+  padding-right: 12px;
+  color: var(--fd-text);
+}
+
+.line[data-kind="add"] {
+  background: var(--fd-verdigris-soft);
+}
+.line[data-kind="add"] .mark {
+  color: var(--fd-verdigris-ink);
+}
+.line[data-kind="del"] {
+  background: var(--fd-ember-soft);
+}
+.line[data-kind="del"] .mark {
+  color: var(--fd-ember-ink);
+}
+.line[data-kind="note"] .code {
+  color: var(--fd-text-faint);
+  font-style: italic;
+}
+
+.note {
+  margin: 0;
+  padding: 16px;
+  color: var(--fd-text-dim);
+  background: var(--fd-inset);
+  border-radius: var(--fd-radius-sm);
+}

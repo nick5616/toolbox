@@ -1,0 +1,22 @@
+.host {
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  padding: 6px 8px;
+  box-sizing: border-box;
+  background: var(--fd-inset);
+  border-radius: var(--fd-radius-sm);
+  overflow: hidden;
+}
+
+.host :global(.xterm) {
+  height: 100%;
+}
+
+.host :global(.xterm-viewport) {
+  background: transparent !important;
+}
+
+.host:focus-within {
+  box-shadow: 0 0 0 1px var(--fd-ichor), 0 0 10px var(--fd-ichor-glow);
+}
