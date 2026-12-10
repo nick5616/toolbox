@@ -1,0 +1,4 @@
+{"type":"system","subtype":"init","session_id":"{{session}}","model":"{{model}}","permissionMode":"default","apiKeySource":"none","claude_code_version":"fake-1.0","tools":[]}
+{"type":"rate_limit_event","rate_limit_info":{"status":"rejected","resetsAt":4102444800,"rateLimitType":"five_hour","overageStatus":"rejected","isUsingOverage":false},"session_id":"{{session}}"}
+{"type":"assistant","message":{"role":"assistant","model":"{{model}}","content":[{"type":"text","text":"The plan's limit was reached."}]},"session_id":"{{session}}"}
+{"type":"result","subtype":"error_during_execution","is_error":true,"session_id":"{{session}}","result":"You've hit your usage limit.","total_cost_usd":0.01,"num_turns":1,"duration_ms":900,"terminal_reason":"rate_limited","errors":["Claude usage limit reached"],"usage":{"input_tokens":3,"output_tokens":20},"modelUsage":{"{{model}}":{"costUSD":0.01}},"permission_denials":[]}
