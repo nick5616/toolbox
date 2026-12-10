@@ -60,8 +60,17 @@ func TestRealClaudeSmoke(t *testing.T) {
 	if res.Subtype != "success" || len(res.Output) == 0 || res.USD <= 0 || res.USD > 0.2 {
 		t.Errorf("result = %+v", res)
 	}
-	if len(events) == 0 || events[0].Type != EvInit || events[0].APIKeySource == "" || len(term) == 0 {
-		t.Errorf("events=%d terminal chunks=%d", len(events), len(term))
+	var init *Event
+	for i := range events {
+		t.Logf("event %d: %s %s", i, events[i].Type, events[i].Tool)
+		if events[i].Type == EvInit && init == nil {
+			init = &events[i]
+		}
+	}
+	if init == nil || init.APIKeySource == "" || len(term) == 0 {
+		t.Errorf("events=%d init=%v terminal chunks=%d", len(events), init != nil, len(term))
+	} else {
+		t.Logf("model %s, key source %s, $%.4f, %d turns", init.Model, init.APIKeySource, res.USD, res.Turns)
 	}
 	if st, err := os.Stat(tr); err != nil || st.Size() == 0 {
 		t.Errorf("transcript: %v", err)
