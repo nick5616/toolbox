@@ -33,6 +33,7 @@ type Service struct {
 	f    foundry.Factory
 	term Terminals
 	dlg  Dialogs
+	open Opener
 }
 
 // NewService builds the service.
