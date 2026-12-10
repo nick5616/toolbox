@@ -8,6 +8,7 @@ package fixture
 import (
 	"bytes"
 	"context"
+	"errors"
 	"fmt"
 	"os"
 	"os/exec"
@@ -113,13 +114,17 @@ func Make(dir, kind string) (string, error) {
 	if err := runGit(abs, "init", "-q", "-b", "main"); err != nil {
 		return "", err
 	}
-	for _, kv := range [][2]string{
-		{"user.name", "Foundry Fixture"}, {"user.email", "fixture@example.invalid"},
-		{"commit.gpgsign", "false"}, {"core.autocrlf", "false"}, {"core.safecrlf", "false"},
-	} {
-		if err := runGit(abs, "config", "--local", kv[0], kv[1]); err != nil {
-			return "", err
-		}
+	// Identity and housekeeping settings go straight into the fixture repo's
+	// own config file (no process per setting); the user's config is untouched.
+	cfg := "[user]\n\tname = Foundry Fixture\n\temail = fixture@example.invalid\n[commit]\n\tgpgsign = false\n" +
+		"[core]\n\tautocrlf = false\n\tsafecrlf = false\n[gc]\n\tauto = 0\n[maintenance]\n\tauto = false\n"
+	f, err := os.OpenFile(filepath.Join(abs, ".git", "config"), os.O_APPEND|os.O_WRONLY, 0o644)
+	if err != nil {
+		return "", err
+	}
+	_, werr := f.WriteString(cfg)
+	if err := errors.Join(werr, f.Close()); err != nil {
+		return "", err
 	}
 	if err := runGit(abs, "add", "-A"); err != nil {
 		return "", err
