@@ -100,8 +100,14 @@ func permissionMode(m string) string {
 	return m
 }
 
-// buildArgs is the argv after the program (never a shell string).
-func buildArgs(s Spec) []string {
+// buildArgs is the argv after the program (never a shell string), with the
+// system prompt inline.
+func buildArgs(s Spec) []string { return buildArgsFile(s, "") }
+
+// buildArgsFile is buildArgs with the system prompt in a file
+// (--append-system-prompt-file, checked against the real CLI 2.1.341): a
+// brief plus the playbook can pass Windows' 32k command-line limit.
+func buildArgsFile(s Spec, systemFile string) []string {
 	a := []string{"-p", "--input-format", "stream-json", "--output-format", "stream-json", "--verbose"}
 	if s.Model != "" {
 		a = append(a, "--model", s.Model)
@@ -136,7 +142,10 @@ func buildArgs(s Spec) []string {
 	a = append(a, denyList(s)...)
 	a = append(a, "--strict-mcp-config", "--disable-slash-commands",
 		"--setting-sources", "project,local", "--exclude-dynamic-system-prompt-sections")
-	if s.SystemAppend != "" {
+	switch {
+	case systemFile != "":
+		a = append(a, "--append-system-prompt-file", systemFile)
+	case s.SystemAppend != "":
 		a = append(a, "--append-system-prompt", s.SystemAppend)
 	}
 	if len(s.Schema) > 0 {
@@ -201,6 +210,24 @@ func buildEnv(parent []string, s Spec) []string {
 	return append(out, s.Env...)
 }
 
+// writeSystemFile writes the system prompt next to the transcript (the run's
+// own folder in the workspace) and returns its path; "" keeps it inline (no
+// transcript folder, or a short prompt).
+func writeSystemFile(s Spec) (string, error) {
+	if s.SystemAppend == "" || s.Transcript == "" || len(s.SystemAppend) < 2048 {
+		return "", nil
+	}
+	dir := filepath.Dir(s.Transcript)
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		return "", fmt.Errorf("writing the system prompt: %w", err)
+	}
+	p := filepath.Join(dir, "system.md")
+	if err := os.WriteFile(p, []byte(s.SystemAppend), 0o644); err != nil {
+		return "", fmt.Errorf("writing the system prompt: %w", err)
+	}
+	return p, nil
+}
+
 // ---- interactive -----------------------------------------------------------
 
 func (c *claudeCode) InteractiveArgs(s Spec) ([]string, []string, error) {
@@ -261,7 +288,11 @@ func (c *claudeCode) Start(ctx context.Context, s Spec) (Run, error) {
 	if s.Dir == "" {
 		return nil, errors.New("starting claude: no project folder")
 	}
-	args := buildArgs(s)
+	systemFile, err := writeSystemFile(s)
+	if err != nil {
+		return nil, err
+	}
+	args := buildArgsFile(s, systemFile)
 	if runtime.GOOS == "windows" && commandLineLen(c.path, args) > maxCommandLine {
 		return nil, fmt.Errorf("starting claude: the command line is too long for Windows (%d characters); shorten the brief or the schema", commandLineLen(c.path, args))
 	}
