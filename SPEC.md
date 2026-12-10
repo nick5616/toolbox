@@ -1,1029 +1,658 @@
-# Toolbox — Phase 25 Spec: Glam (cute looks for your photos)
+# Toolbox — Phase 26 Spec: Foundry (a software factory for your repos)
 
-Status: **approved** (2026-12-07). The first draft, which also had a live camera and video, was narrowed the same day to photos you've already taken. Q1 and Q2 were settled as proposed (see DECISIONS). Phase 24 (Outside tools) is archived in `docs/specs/phase-24.md`. Every earlier rule still holds unless §0 changes it. That includes:
+Status: **approved** (2026-12-10). Q1–Q7 settled at approval (§18): the name stays, the permission mode is per project and defaults to bypass, checkpoint commits, specs committed in the repo, real smoke runs allowed, embedded terminal plus system terminal, and billing is your Max plan first, then your API key (§5.10). Phase 25 (Glam) is archived in `docs/specs/phase-25.md`. Every earlier rule still holds unless §0 changes it. That includes:
 - every tool standing on its own, and every sidebar tool being a pipeline step;
 - the file contract (`ResultRow`, Reveal/Open/Save a copy);
 - accessibility, 960 × 600, light/dark;
 - the performance rules and workspace isolation;
-- the engine determinism rules (`viz/`): no `Math.random`, `Date` or `performance.now` in render code.
+- every subprocess through `core/proc`, every slow thing cancellable.
 
-**What you asked for:** "a tool for just filters for beauty and like tiktok on steroids like sooooo many different cute filters and we can go crazy like all the way", and then: "for photos I've already taken, I want some cute looks".
+**What you asked for:** "an ultra-efficient software factory that produces better output, faster, easier, and cheaper using strong ai principles and the latest research continuously evolving. make it a tool. and make it headless but then you can show the terminal within the tool too." Your repos folder is read in full, there's a queue of features, all parallel work happens on one branch, each item belongs to a project and moves through a lifecycle (Opus spec → you review → Sonnet builds → Haiku runs the tests → you check the manual test cases → send back or approve → deploy → done), specs show in a custom markdown renderer, and it should feel like "a compiler for your AI-based coding" in a design language of "glowy pretty colors like an ancient alien machine beyond our understanding".
 
-**The answer in one paragraph:** **Glam** (module `glam`) puts cute looks on photos you already have. You drop in photos and it finds every face on this computer: 478 points per face, the expression (smiling, winking, mouth open…) and how the head is turned, plus where the hair and skin are. Then you flick through **174 looks in 15 collections**, each shown as a live thumbnail of *your* photo. A look can bring any of these:
-- soft skin that keeps pores and freckles;
-- makeup;
-- eye and hair colour;
-- face paint;
-- stickers (ears, crowns, glasses…) that sit on the head at its angle;
-- sparkles and hearts;
-- colour looks (the Color Grader's, reused);
-- frames.
-
-Some looks react to the photo: smiling faces get hearts, a wink gets a star. You can also:
-- stack up to 4 looks;
-- roll a random new look with the dice;
-- tweak anything and save your own looks;
-- save one photo or all of them, make a grid of one photo in many looks, make a before/after, a photo strip, or "Make it move" (a short looping clip where the sparkles move).
-
-No camera, no video, nothing leaves the machine, and no AI-generated images: every effect is shader maths and art drawn by our own code.
+**The answer in one paragraph:** **Foundry** (module `foundry`) is a headless factory that lives in Toolbox's Go backend and keeps working with the window closed. You point it at your repos folder once; it scans every repo (no AI, no tokens) into **projects** with their stack, test and build commands. You drop feature requests into a **queue**. Each **item** flows through **stages** that Foundry schedules like a compiler schedules passes: Opus writes a **spec** (with acceptance criteria and manual test cases), you review it in a spec-aware markdown view and approve or send it back with notes pinned to paragraphs, Sonnet **builds** it with tests, Haiku **verifies** (runs the tests and triages failures into small fix tickets for Sonnet), you **check** the manual test cases (works / doesn't / note) and send back or approve, then Foundry **deploys** with the project's own command and marks it **done**. Every agent is Claude Code running headless (`claude -p … --output-format stream-json`) through `core/proc`. Every run's live terminal shows inside the tool, and you can "take the wheel" of any run in a real terminal pane. Parallel items share **one working tree on one branch**; a small Foundry hook keeps two agents from editing the same file at once and holds edits while tests run. Everything is measured (cost, tokens, cache hits, time, first-pass success, send-backs, collisions) in the **Ledger**, and the **Playbook** (the prompts and principles each stage runs on) is versioned, learns lessons from your send-backs, and can be updated from new research by a **Scout** run you approve. It looks like an ancient alien machine: obsidian, glyph rings, and light that pulses through conduits as work flows ("**Obelisk**", §8).
 
 ---
 
-## 0. Rule amendments (approved 2026-12-07)
+## 0. Rule amendments (need your OK)
 
-**0.1 Glam is a bespoke tool.** Under the "Bespoke tools" rule (Paint+ and Flipbook so far), Glam gets its own design language, "**Candy**" (§7.1):
-- tokens under `[data-design="glam"]` in `tools/glam/ui/tokens.css`;
-- components in `tools/glam/ui/**`;
-- its own layout and motion.
+**0.1 Foundry is a bespoke tool.** Under the "Bespoke tools" rule (Paint+, Flipbook, Glam so far), Foundry gets its own design language, "**Obelisk**" (§8.1):
+- tokens under `[data-design="foundry"]` in `tools/foundry/ui/tokens.css`;
+- components in `tools/foundry/ui/**`;
+- its own layout and motion, and a **Studio mode** (hides the shell's sidebar and top bar).
 
-It keeps everything the rule says it keeps: accessibility, 960 × 600, light/dark, colours from (its own) tokens, the kit's file contract and the global affordances.
+It keeps what the rule says it keeps: accessibility, 960 × 600, light/dark, colours from (its own) tokens, the kit's file contract and the global affordances.
 
-**0.2 Originality.** "Like TikTok" is a vibe, not a source. Glam has:
-- **no names** of other apps, their filter products or their branded effects. A test fails on a list of them in Glam's code and strings (§11.1);
-- **no third-party art.** Every sticker, face-paint design, particle and frame is drawn by our own code (`glam/art/**`: vector paths and procedural shaders). Emoji fonts are never rasterised: they're licensed per platform and look different on Windows and macOS.
+**0.2 Toolbox runs AI coding agents in your repos** (new App rule, next to "Toolbox runs programs the user registers").
+- **Where:** only inside the **repos folder you choose** in Foundry's setup, and only in a project you have **armed** (a click per project; §4.2). Reading (the scan) covers every repo in the folder; writing happens only in armed projects.
+- **What runs:** the Claude Code CLI you installed (`claude`, found on PATH or set in Foundry's settings), always with an absolute path, always through `core/proc` (hidden, tree-killed on cancel), with cwd = the project folder. Never a shell string.
+- **What an agent may do** (§6.3): the project's **permission mode**, shown on the project card and in every run header, chosen when you arm it: **Bypass** (default, `bypassPermissions`: any command), **Accept edits** (`acceptEdits` + the project's **allow list** of Bash commands; everything else denied without asking, `--permission-prompts none`) or **Auto** (`auto`). Spec runs always use `plan` (read-only). The mode, allow list and commands are approved per project like an outside tool's command (an approval hash; any change asks again). In every mode agents **never** run `git commit/push/reset/checkout/switch/stash/rebase/merge/clean/worktree` (a deny list the CLI enforces even in bypass, plus the hook): Foundry does all git writes itself, because the tree is shared.
+- **What Foundry does to your repos:** commits on the branch that's checked out (never creates, switches or deletes branches, never pushes, never rewrites history), and only the files its items changed (§7). Reverting an abandoned item is a new `git revert` commit, on your click.
+- **Deploy** runs the project's deploy command, which **you write** as an argv and approve (approval hash, like outside tools). It runs only when you click Deploy on an approved item (or in a pipeline you made). Foundry has no built-in deploy targets.
+- **Network:** the agents talk to Anthropic through the CLI's own login (subscription or API key; Foundry never reads or stores credentials). The Scout (§10.4) may search the web, only when you start it or turn its schedule on. Foundry opens **no listener**.
 
-**0.3 Faces stay private** (a new App rule).
-- **Face data stays local.** Face points, expression readings and hair/skin maps are computed on this machine. They are stored only per photo in `cache/glam/` (§4.3), never in the DB, never in Smart search, never in job options or logs, and never sent anywhere.
-- **Glam never identifies anyone.** There's no recognition, no face embeddings and no matching across photos. Face numbers (0, 1, 2…) only mean "the faces in this photo, largest first".
-- **"Forget faces"** (Glam → More) deletes every Glam face file; per photo, "Forget this photo's faces" does the same for one photo.
+**0.3 Outside the workspace on purpose.** Workspace isolation (Phase 21 §A6b) covers Toolbox's own data, and it still does: Foundry's database rows, transcripts, specs, playbook and caches live in the workspace (`<support>/foundry/`). Your repos and Claude Code's own home (`~/.claude`, its session files) are the tools' homes, as with outside tools (Phase 24 §0.2); Foundry reads them and writes repos only as §0.2 says.
 
-**0.4 Glam finds faces in the webview, not in the AI engine.** The face finder is Google's MediaPipe Tasks for Web (`@mediapipe/tasks-vision`, Apache-2.0), running as WebAssembly and WebGL in the webview:
-- **Why there:** it's fast, small, and means Glam needs **no AI engine** (no Python, no torch). Its pack is FFmpeg plus about 20 MB of models.
-- **The WebAssembly files** are bundled by Vite from the pinned npm package and loaded lazily, only by Glam and the render host (startup JS is unchanged).
-- **The models** are pinned, sha256-verified downloads into `<models>/glam/` through `core.ModelProvider`, like every other model. The webview reads them through `MediaService` URLs (`fetchAll`). Nothing self-downloads.
+**0.4 One small helper process mode.** The Toolbox binary gets a second entry point, `toolbox foundry-hook`, that Claude Code calls as a `PreToolUse` hook (§6.4). It reads one JSON object on stdin, checks or takes a file claim in `<support>/foundry/claims/`, and exits. It never opens a window, takes the workspace lock, touches the DB, or starts Wails. `main.go` checks for it before anything else.
 
-  | Model | What for | Size |
-  |---|---|---|
-  | `face_landmarker.task` (v2, with blendshapes) | faces, expressions, head angle | ≈ 3.6 MB |
-  | `selfie_multiclass_256x256.tflite` | hair / face skin / body skin / clothes / background | ≈ 16 MB |
+**0.5 Development safety** (added to "Safety rules" in CLAUDE.md):
+- **Never run a real agent against the user's repos while developing.** Tests and sandbox QA use the **fake agent** (`TOOLBOX_FOUNDRY_FAKE_AGENT=1`, honoured only in a sandboxed run; it replays scripted stream-json and makes scripted edits) and fixture repos generated under `.dev/foundry/repos/`.
+- The **one real smoke run** (if you allow it, Q5) uses a throwaway repo under `.dev/foundry/smoke/`, Haiku only, `--max-budget-usd 1`.
+- Never run a real deploy command while developing.
 
-  Spike S1 pins the exact URLs and hashes from the official model storage; nothing is guessed.
-- **The canonical face mesh** (triangles and texture coordinates, from MediaPipe's `canonical_face_model.obj`, Apache-2.0, pinned commit) is converted once into `glam/face/mesh.ts` and credited in About → Licences.
+**Not amended:** no listener; no telemetry; inputs (your request text files) are never modified; Foundry never touches a repo outside the folder you chose.
 
 ---
 
 ## 1. Goals and non-goals
 
 **Goals**
-1. **Sooo many cute looks.** At least 174 built-in looks in 15 collections (§6), each made of layers anyone can tweak, plus Mix, Stack, saved looks and look files.
-2. **Pretty, not plastic.** Smoothing keeps pores, edges and freckles (texture control). Makeup follows the face, keeps the skin's texture under it and sits at the head's angle.
-3. **Fun that goes all the way.** Stickers placed with the head's angle, face paint mapped onto the face surface, warps, sparkles, looks that react to the expression in the photo, and "Make it move".
-4. **The export matches the preview**, because both run the same passes on the same face data.
-5. **A complete tool on its own:** batch, before/after, look grids, photo strips, Save a copy, Library history. On top of that it has a pipeline step.
-6. **Fast.** Switching looks on a photo in ≤ 150 ms; look thumbnails computed only for cards on screen (§5.6).
+1. **One place to run AI coding** for every repo you have: a queue of features across projects, each going spec → review → build → verify → your check → deploy → done, with you deciding only at the three gates (spec, check, deploy).
+2. **Cheaper and faster than doing it by hand in a terminal**, by construction (§5 "the optimiser"): deterministic work never costs tokens, the right model for each pass, prompt-cache-friendly contexts, session reuse on fixes, specs computed ahead while you review, budgets that stop runaway loops.
+3. **Better output:** spec-first with acceptance criteria and manual test cases, tests written with the feature, a fix loop driven by triaged failures, your send-back notes pinned to exact spec paragraphs or test cases, and lessons that carry into the next item.
+4. **Headless:** the factory runs in Go, keeps going with the window closed (tray), and resumes after a restart. The UI is a window onto it.
+5. **See every agent:** a live terminal per run inside the tool, the full transcript afterwards, and "Take the wheel" to drive any run's Claude Code session yourself in a real terminal pane.
+6. **Parallel on one branch** (the experiment you asked for), made workable by file claims and a quiet lock, and **measured** so you can judge it (collisions, waits, cross-item test failures in the Ledger).
+7. **Continuously evolving:** a versioned Playbook; lessons proposed from every send-back and accepted by you; a Scout that reads recent research and Claude Code changes and proposes Playbook edits with sources; the Ledger compares Playbook versions on real numbers.
+8. **A spec view that fits specs:** our own markdown renderer with acceptance criteria as chips, file pills, manual test cards, and comment pins on any block.
+9. **An alien machine** that is still a calm, accessible Toolbox tool (§8).
 
-**Design principles (for every look and control)**
-- **Glam never changes skin tone.** It has no "whiten", "lighten" or "tan the skin" control and no look does it:
-  - smoothing and evening keep each person's own local colour;
-  - contour and highlight are relative to the person's own skin, never a fixed colour;
-  - colour looks apply to the whole picture, never to skin alone.
-- **Natural means natural.** The Natural collection has no reshaping. Reshaping lives in Glam, Doll and Funny looks and in Tweak → Shape, where it is labelled for what it is.
-- **"Hold to compare"** is always one press away (button and `\`).
-
-**Non-goals (this phase)**
-- **The camera.** Glam never turns on the camera or microphone.
-- **Videos** (Glam on video clips, and face effects in the Video Editor): §12, later.
-- **Hand gestures** (peace sign → confetti): later.
-- Generative or AI-restyled looks ("make me anime" models). Toon and anime-style looks are procedural (§6, Art & toon).
-- Recognising people or remembering faces across photos.
-- Body reshaping and background replacement (Background Remover already exists; "Sticker Me" uses the hair/skin map only for a cut-out border).
-- 3D model stickers. Stickers are flat art placed with the head's angle (2.5D).
-- Glam in the demo.
+**Non-goals (v1)**
+- **Branches, worktrees, pull requests, pushes.** One branch, as you asked (§7). A deploy command may push if you write it so; Foundry itself never does.
+- **Other agent runtimes or models** (OpenAI, local models, the Agent SDK in-process). The runner is an interface (§6.1), so another runtime could be added later.
+- **Items spanning several repos.** One item → one project. Split cross-repo features into items.
+- **Cloud sessions** (`--cloud`, remote control) and background Claude sessions (`--bg`). Foundry owns its processes.
+- **Auto-approving your gates.** Every item stops at spec review and your check; deploy is a click (a pipeline can automate deploy, §11).
+- **Building or running the apps in your repos for you** beyond their test/build/deploy commands. Manual checks are yours.
+- **A Foundry CLI** (`toolbox foundry add …`). Proposed for later (§14).
 
 ---
 
 ## 2. Concepts and words
 
-- **Look:** a named set of **layers** (§3). Built-in looks belong to a **collection**. Saved looks are "Mine".
-- **Amount:** one master slider per look, 0–150 % (default 100 %), that scales every layer's strength.
-- **Stack:** up to 4 looks layered into one effective look (§3.3).
-- **Mix:** a look made from parts of built-in looks by a seeded dice roll (§3.4).
-- **Face data:** what Glam found in a photo, kept in `cache/glam/<photo key>/` (§4.3):
-  - **faces:** per face, 478 points, 52 expression readings and the head's 4 × 4 pose matrix;
-  - **parts:** a class map with background, hair, body skin, face skin, clothes and other.
-- **Mood:** a 0..1 reading per face from the expression or the head's angle: smile, mouth open, eyes closed, wink, brows up, kiss, cheek puff, head tilt. A **reaction** is a look layer that shows only when a face's mood is on (§4.2).
+- **Repos folder.** The folder you point Foundry at (e.g. `C:\Users\nickb\repos`). Every direct child folder is a **repo**; `.zip` files and non-folders are ignored; nested repos aren't searched.
+- **Project.** A repo Foundry knows: its scan (stack, commands, docs), your settings for it, and whether it's **armed** (may be written to).
+- **Item** (`F-<n>`, numbered per workspace). One feature request in one project, with its spec, runs, commits, checks and cost.
+- **Stage.** Where an item is in its lifecycle (§3). **Gate:** a stage that waits for you (spec review, your check, deploy).
+- **Run.** One Claude Code process for one stage of one item (spec, build, verify, fix, rework, retro, critic, scout). It has a model, effort, a session ID, a transcript, usage and cost.
+- **Brief.** The deterministic context pack Foundry builds per project (repo map, commands, docs digests, lessons), stable for a given HEAD so the prompt cache reuses it (§5.2).
+- **Playbook.** The versioned prompts and principles each kind of run follows (§10).
+- **Claim.** A lock on one file path held by one active item while it edits (§6.4).
+- **Quiet.** A per-project lock that holds agents' edits while tests or a deploy run on a still tree (§6.4).
+- **Ledger.** The measurements (§10.3).
 
 ---
 
-## 3. The look (frozen after Wave 0)
+## 3. The lifecycle
 
-### 3.1 Types (`frontend/src/glam/types.ts`)
+### 3.1 Stages (frozen after Wave 0)
 
-```ts
-export const GLAM_LOOK_VERSION = 1;
-export type CollectionId =
-  | "natural" | "glam" | "soft" | "doll" | "y2k" | "kawaii" | "fantasy" | "hair"
-  | "eyes" | "funny" | "moods" | "seasons" | "dreamy" | "art" | "booth";
-export type Hex = string; // "#rrggbb", validated
-
-export interface GlamLook {
-  v: 1;
-  id: string;                 // [a-z0-9-]{1,48}; saved looks "mine-<base36>"
-  name: string;               // 1..40 chars
-  collection: CollectionId | "mine";
-  blurb: string;              // ≤ 80 chars, one line ("Pink cat ears, whiskers and a button nose")
-  tags: string[];             // ≤ 8, [a-z0-9-]{1,20}; used by search and Mix
-  skin?: SkinLayer;
-  shape?: ShapeLayer;
-  makeup?: MakeupLayer;
-  eyes?: EyesLayer;
-  hair?: HairLayer;
-  paint?: PaintItem[];        // ≤ 6
-  stickers?: StickerItem[];   // ≤ 8
-  color?: ColorLayer;
-  fx?: FxItem[];              // ≤ 6
-  frame?: FrameLayer;
-  reactions?: Reaction[];     // ≤ 6
-}
-
-export interface SkinLayer {
-  smooth: number;       // 0..1  edge-aware smoothing on face skin
-  even: number;         // 0..1  reduces redness and blotches towards the person's own mean (never shifts it)
-  glow: number;         // 0..1  dewy highlights on the high planes of the face
-  keepTexture: number;  // 0..1  (default 0.5) how much pore-scale detail is added back
-  body: boolean;        // also smooth body skin (neck, arms) from the parts map
-}
-
-export interface ShapeLayer {   // every field -1..1, 0 = unchanged; missing = 0
-  eyes?: number; faceSlim?: number; jaw?: number; chin?: number; nose?: number;
-  lips?: number; smile?: number; forehead?: number; head?: number; cheeks?: number;
-  mirror?: "off" | "left" | "right";  // symmetric face from one side
-  wobble?: number;                    // 0..1 jelly motion (only moves in "Make it move")
-}
-
-export interface MakeupLayer {
-  lips?: { color: Hex; color2?: Hex; finish: "matte" | "satin" | "gloss" | "shimmer" | "ombre"; amount: number };
-  blush?: { color: Hex; placement: "apple" | "draped" | "nose" | "heart" | "lifted"; amount: number };
-  shadow?: { colors: Hex[]; style: "wash" | "smoky" | "cut-crease" | "halo" | "graphic"; amount: number; shimmer: number }; // colors 1..3
-  liner?: { color: Hex; style: "tight" | "wing" | "puppy" | "cat" | "graphic" | "glitter"; amount: number };
-  lashes?: { style: "natural" | "doll" | "spiky"; amount: number };
-  brows?: { color?: Hex; fill: number; lift: number };     // lift -1..1 (a shape warp limited to the brows)
-  contour?: { amount: number };                              // relative darkening of the person's own skin
-  highlight?: { amount: number; color?: Hex };               // color tints the sheen only (champagne, pink, holo)
-}
-
-export type IrisStyle = "tint" | "solid" | "ring" | "galaxy" | "heart" | "star" | "slit" | "glow";
-export interface EyesLayer {
-  iris?: { color: Hex; color2?: Hex; style: IrisStyle; amount: number };
-  sparkle: number;   // 0..1 catchlights
-  brighten: number;  // 0..0.5 eye whites only (reddish veins reduced), never the iris or skin
-}
-
-export interface HairLayer {
-  color: Hex; color2?: Hex;
-  style: "solid" | "ombre" | "rainbow" | "highlights" | "roots" | "galaxy";
-  amount: number; shine: number;
-}
-
-export interface PaintItem {      // a design mapped onto the face surface (canonical UV)
-  design: PaintId;                 // see glam/art/paint/index.ts (≥ 30 designs)
-  colors: Hex[];                   // 1..3
-  finish: "matte" | "shimmer" | "glitter" | "neon";
-  opacity: number;                 // 0..1
-  seed?: number;                   // designs with randomness (freckles, gems)
-}
-
-export type Anchor =
-  | "head-top" | "forehead" | "brows" | "eyes" | "left-eye" | "right-eye" | "nose" | "cheeks"
-  | "left-cheek" | "right-cheek" | "mouth" | "chin" | "ears" | "face" | "around-head" | "shoulders";
-export interface StickerItem {
-  art: StickerId;                  // glam/art/stickers/index.ts (≥ 60)
-  anchor: Anchor;                  // paired anchors (cheeks, ears, eyes) place a mirrored pair
-  scale: number;                   // 0.2..3, in face widths × art's natural size
-  offset?: [number, number];       // face units (1 = inter-eye distance), x right, y down
-  colors?: Hex[];                  // 0..3 recolour slots of the art
-  motion: "none" | "bob" | "wiggle" | "spin" | "pulse" | "float"; // only moves in "Make it move"
-  behind: boolean;                 // hidden where the person (parts map ≠ background) is in front
-}
-
-export interface ColorLayer {      // the Color Grader's looks, reused as is
-  look?: string;                   // a Color Grader built-in look id, or…
-  recipe?: GradeRecipe;            // …an inline recipe (saved looks keep the recipe)
-  wild: number;                    // 0..1
-}
-
-export type FxKind =
-  | "sparkles" | "hearts" | "stars" | "petals" | "snow" | "confetti" | "bubbles" | "bokeh"
-  | "embers" | "leaves" | "butterflies" | "glitter-dust" | "rainbow" | "lasers"
-  | "light-leak" | "halation" | "haze" | "lens-flare" | "film-dust" | "flash";
-export type Emitter = "screen" | "around-head" | "mouth" | "eyes" | "highlights" | "cheeks";
-export interface FxItem {
-  kind: FxKind; emit: Emitter;
-  amount: number;                  // 0..1 density / strength
-  size: number;                    // 0.25..4 relative
-  speed: number;                   // 0..3 relative ("Make it move" only)
-  colors?: Hex[];                  // 0..4 (else the kind's default palette)
-  seed?: number;
-}
-
-export interface FrameLayer {
-  kind: FrameId;                   // glam/art/frames/index.ts (≥ 12)
-  colors?: Hex[];
-  text?: string;                   // ≤ 40 chars; "{date}" → the photo's date (EXIF, else file date)
-}
-
-export type Mood = "smile" | "mouth-open" | "eyes-closed" | "wink" | "brows-up" | "kiss" | "cheek-puff" | "head-tilt";
-export interface Reaction {        // shows only on faces whose mood is on
-  when: Mood;
-  fx?: FxItem;
-  sticker?: StickerItem;
-}
-
-export type PaintId = string;      // validated against the art registry
-export type StickerId = string;
-export type FrameId = string;
+```
+queued ─▶ speccing ─▶ spec-review ─┬─▶ building ─▶ verifying ─┬─▶ your-check ─┬─▶ ready ─▶ deploying ─▶ done
+             ▲     (Opus)  (you)   │   (Sonnet)    (Haiku)    │      (you)    │  (you)                     
+             └──── send back ──────┘       ▲   fixing ◀───────┘ fail          │
+                                           │  (Sonnet, resumes the build)     │
+                                           └────────── reworking ◀────────────┘ send back
+                                                       (Sonnet, resumes)
+any stage ─▶ paused | abandoned          a run error ─▶ stuck (needs you)
 ```
 
-Ranges are validated by `glam/validate.ts`, and an out-of-range value is an error, never a clamp. Go only checks the version, the size (≤ 64 KiB as JSON), `id` and `name`. The TS validator is the authority. Shared vectors live in `core/testdata/glam-looks.json` (valid and invalid examples; Go and vitest both run them).
-
-### 3.2 Amount
-
-`applyAmount(look, a)` with `a` from 0 to 1.5 returns a look whose numeric strengths are multiplied by `a`:
-- strengths are `amount`, `opacity`, `smooth/even/glow`, shape fields, `sparkle`, `brighten`, `wild` and fx `amount`;
-- each result is clamped to its range;
-- sizes, speeds, colours, anchors and counts don't change.
-
-At 0 the look is an exact identity, apart from the frame, which an Amount of 0 also removes.
-
-### 3.3 Stack (`glam/merge.ts`)
-
-`stackLooks(looks)` (1–4 looks, later looks on top) gives one effective look:
-- **`skin`:** the maximum of each field; `body` is true if any look has it.
-- **`shape`:** sum of each field, clamped to −1..1; the last look's `mirror` that isn't "off"; the maximum `wobble`.
-- **`makeup`:** per item (lips, blush, …), the later look's item replaces the earlier one.
-- **`eyes` and `hair`:** the later look's layer replaces the earlier one.
-- **`paint`, `stickers`, `fx`, `reactions`:** concatenated, keeping the **last** N when over the cap. A note under the Stack chips says "Stack is full: the oldest stickers were dropped".
-- **`color` and `frame`:** the later one wins.
-
-The stack is shown as chips, can be reordered by drag or keyboard, and is saved with a saved look as its merged result.
-
-### 3.4 Mix (`glam/mix.ts`)
-
-`mixLook(seed, { collections?, wildness })` builds a look from the built-ins' own layers, so every part is a part we already designed:
-- **The parts:** pick a palette from `glam/palettes.ts` (40 named palettes), then 3–6 slots from skin/makeup/eyes/hair/paint/stickers/color/fx/frame/reactions, weighted by `wildness`. Each slot takes its layer from a random built-in in the allowed collections, and colours are remapped into the palette.
-- **The random source** is `mulberry32(seed)` only.
-- **Determinism:** the same seed and arguments always give the same look. The dice button rolls a new seed. A mixed look is named from the palette and its main ingredient ("Peach Kitty #7f3a").
-
----
-
-## 4. Finding faces
-
-### 4.1 Finder (`frontend/src/glam/track/`)
-
-- **`mediapipe.ts`:** loads tasks-vision lazily.
-  - The WebAssembly comes from Vite `?url` imports of the pinned package's `wasm/` files, passed to `FilesetResolver` as explicit loader and binary paths.
-  - The models come from `GlamService.ModelURLs()` → `fetchAll` → `modelAssetBuffer`.
-  - It uses the GPU delegate and falls back to CPU, logged once.
-- **`finder.ts`:** `createFinder({ maxFaces 1..6 })` gives `find(img: ImageBitmap) → FaceData`, in IMAGE mode.
-  - **Faces:** landmarks, blendshapes and pose matrices. Faces are sorted largest first and numbered 0..n−1.
-  - **Big photos:** the face model runs on the photo scaled to ≤ 2048 px on the long side. When no face is found there, it tries again on 4 overlapping tiles (for small faces in group shots), and merges duplicates by box IoU ≥ 0.3.
-  - **Parts map:** the segmenter runs once on the whole photo (256 × 256 model input). For each face it runs again on a head crop: the face box × 2.6, square, clamped. The results are combined into one class map at ≤ 1024 px on the long side, so hair edges hold up.
-- **Where it runs:** in a worker (`track/worker.ts`) when S1 finds tasks-vision works in a WebView2 worker; otherwise on the main thread of the window doing the work (logged in DECISIONS). It runs in two places:
-  - the Glam view, for the photo on screen;
-  - the main window's RenderHost (plan kind `glam-faces`, §8.4), for jobs and pipeline steps.
-
-### 4.2 Moods (`glam/track/moods.ts`, pure)
-
-Per face, 0..1:
-
-| Mood | Reading |
-|---|---|
-| `smile` | `mean(mouthSmileLeft, mouthSmileRight)` |
-| `mouth-open` | `jawOpen` |
-| `eyes-closed` | `min(eyeBlinkLeft, eyeBlinkRight)` |
-| `wink` | `|eyeBlinkLeft − eyeBlinkRight|`, gated by max > 0.6 |
-| `brows-up` | `browInnerUp` |
-| `kiss` | `mouthPucker` |
-| `cheek-puff` | `cheekPuff` |
-| `head-tilt` | `clamp(|roll| / 25°, 0, 1)` from the pose |
-
-A mood is **on** at ≥ 0.5. A reaction draws on the faces whose mood is on. Tweak → Faces shows each face's moods as chips, and you can switch a mood on or off by hand per face. Your override is kept with the face data (§4.3), e.g. "count this as a smile".
-
-### 4.3 Face data on disk
-
-- **Where:** `cache/glam/<photoKey>/`, with `photoKey` = a hash of path + size + mtime (as `cache/visualizer`):
-  - `faces.json`;
-  - `parts.png` (8-bit grey, values 0..5);
-  - `stage.<ext>`: the oriented, HEIC-converted copy the renders read (≤ 8192 px, as Color Grader's `stagePicture`).
-- **`faces.json`** (frozen after Wave 0; `glam/track/format.ts` and `modules/glam/facedata.go`):
-
-  ```json
-  { "v": 1, "w": 4032, "h": 3024, "models": { "face": "<sha 12>", "parts": "<sha 12>" },
-    "faces": [ { "box": [x, y, w, h], "score": 0.97,
-                 "pts": "<base64 of f32[1434]: x, y in 0..1 of the photo, z relative>",
-                 "shapes": "<base64 of f32[52] in MediaPipe's order>",
-                 "pose": [16 numbers, column-major],
-                 "moods": { "smile": true } } ],
-    "parts": "parts.png", "createdMs": 0 }
-  ```
-
-  `moods` holds only your overrides. Limits: ≤ 6 faces, ≤ 1 MiB. Anything else counts as corrupt: the file is deleted and found again, with one log line.
-- **Shared vectors:** `core/testdata/glam-faces.json` (Go and vitest read and write the same examples).
-- **Saving from the view:** the Glam view finds faces itself, then saves them with `GlamService.SaveFaces(path, facesJson, partsPngBase64)`. Go validates the data and writes it atomically. Jobs reuse it. When it's missing, jobs ask the RenderHost (§8.3).
-- **Pruning:** at start, in the deferred chores: older than 60 days, then oldest first above 2 GB. Forget faces deletes `cache/glam/`.
-
----
-
-## 5. Rendering
-
-### 5.1 One renderer
-
-- **The engine:** Glam renders on the editor's `EditEngine`, like the Color Grader: a look compiles into **editor effects** (`EditPost[]`) on a one-clip edit of the staged photo. The same compiled effects draw:
-  - the Stage preview;
-  - the look thumbnails;
-  - the still export (`RenderPlan.Still`);
-  - "Make it move" (the edit worker's video stream over a still clip).
-- **The plan:** `glam/plan.ts` `applyGlamPlan(project, plan, files)` is to Glam what `applyGradePlan` is to the grader: it compiles the look with the same `compileGlam` the preview uses and puts the posts and the face data on the first picture clip. It's called from `viz/edit/still.ts` and `viz/edit/worker.ts`.
-- **Face data in passes:** `ClipAux` gains `faces?: { data: string }` (a `faces.json` URL; its `parts.png` is loaded alongside). The clip renderer binds:
-  - `u_faces`: an RGBA32F data texture, 480 texels × faces (points, then pose, then box);
-  - `u_faceCount`;
-  - `u_parts`: the class map as R8, nearest.
-
-  The GLSL helpers live in `GLSL_FACES`. `AuxKind` gains `"faces"` and `"parts"`. This extends the frozen aux contract; the extension is logged in DECISIONS.
-
-### 5.2 Compile (`glam/compile.ts`, pure)
-
-`compileGlam(look, amount, faceData, seed)` returns `{ posts: EditPost[]; needs: AuxKind[]; dropped: string[] }`. It emits, in this order:
-
-| # | Pass (`viz/post/…`) | From | Needs |
+| Stage | Who | What happens | Leaves when |
 |---|---|---|---|
-| 1 | `glamshape` | `shape`, `makeup.brows.lift` | faces |
-| 2 | `glamskin` | `skin`, `makeup.contour`, `makeup.highlight` | faces, parts |
-| 3 | `glamhair` | `hair` | parts (faces for the head crop weighting) |
-| 4 | `glammakeup` | `makeup` (lips, blush, shadow, liner, lashes, brows fill) | faces |
-| 5 | `glameyes` | `eyes` | faces |
-| 6 | `glampaint` | `paint` | faces |
-| 7 | `gradelook` (+ gates, via `compileRecipe`) | `color` | — |
-| 8 | `glamstickers` | `stickers`, reaction stickers | faces (parts for `behind`) |
-| 9 | `glamfx` | `fx`, reaction fx | faces per emitter |
-| 10 | `glamframe` | `frame` | parts for "sticker-border" |
+| `queued` | — | waits for a spec slot (§5.4) | a slot frees |
+| `speccing` | Opus (`--permission-mode plan`, read-only tools) | reads the brief and the code it needs, writes the spec as structured output (§3.3) | spec valid → `spec-review`; invalid twice → `stuck` |
+| `spec-review` | **you** | read, edit, pin notes; Approve or Send back | Approve → `building`; Send back → `speccing` (new version, same Opus session resumed) |
+| `building` | Sonnet (`acceptEdits`, allow list) | implements the spec **and its tests**, reports touched files, test command and any manual-test changes as structured output | done → `verifying` |
+| `verifying` | Haiku (read + test commands only) | under the project's **quiet**, runs the tests, triages failures into fix tickets (structured) | all pass → checkpoint commit → (optional critic) → `your-check`; failures → `fixing` |
+| `fixing` | Sonnet (resumes the build session) | fixes the tickets only | → `verifying`; after `maxFixLoops` (3) failures the next fix is escalated to Opus once; still failing → `stuck` |
+| `your-check` | **you** | manual test cards: Works / Doesn't / Skip + note; also see diff and commits | Approve → `ready`; Send back → `reworking` |
+| `reworking` | Sonnet (resumes the build session) | fixes what you marked, with your notes | → `verifying` |
+| `ready` | **you** | approved, waiting for Deploy (or Done when the project has no deploy command) | Deploy → `deploying`; Mark done → `done` |
+| `deploying` | Foundry (your command) | waits for the project to settle (§7.4), runs the deploy argv | exit 0 → `done`; else `stuck` with the log |
+| `done` | — | retro run (Haiku) proposes lessons; toast | — |
+| `paused` | you | stops scheduling; a running run is cancelled and resumes later from its session | Resume → back to the stage it left |
+| `abandoned` | you | cancels runs, releases claims; optional **Revert its commits** | — |
+| `stuck` | — | something needs you (error text + hint + the run's terminal); counts in Needs you | Retry / Edit spec / Take the wheel / Abandon |
 
-- **Shape first:** the warp runs before everything else, and every later pass reads landmarks through the same warp (the CPU-side forward map, §5.3). Makeup lands on the warped face.
-- **Which faces:** reactions are resolved per face at compile time from the moods (with your overrides). The face pick (All / Largest / chosen faces) limits every face layer.
-- **Missing data:** a layer whose needs the photo lacks (no face found) is dropped and named in `dropped`. The UI shows one chip: "No face found — face layers are off".
-- **Params:** every glam pass has two params:
-  - `layer`: a JSON string of its layer slice, packed into a data texture once per distinct string, like `gradelook`'s `table`;
-  - `amount`: a number 0..1.5.
+Gates and `stuck` items count in **Needs you** (the top-bar pill, sidebar dot, tray label "Foundry: 2 need you").
 
-  `"{}"` / amount 0 is an exact identity (tested).
-
-### 5.3 Face geometry (`glam/face/`, pure TS, shared by all passes)
-
-- **`mesh.ts`:** generated from the canonical model: 468 vertices' UVs and the triangle list (898 triangles in the canonical model; S1 confirms), plus the 10 iris points.
-- **`regions.ts`:** named landmark index sets: face oval, lips (outer/inner), eyes and eyelids (upper/lower), irises, brows, nose bridge/tip/wings, cheekbones, apples of the cheeks, temples, forehead, jaw, chin. Plus UV masks per region, rasterised once into a 1024 × 1024 RGBA "region atlas" (lips, eye area, brows, cheeks, contour bands) by `regionAtlas.ts`.
-- **`anchors.ts`:** sticker and emitter anchors from landmarks plus the pose:
-  - `head-top` comes from the forehead points pushed out along the face's up vector by 0.55 face heights;
-  - `ears` are approximated from the temple and jaw corners pushed out along the face's side vector;
-  - scale is in face units: 1 unit = the inter-eye distance.
-- **`pose.ts`:** yaw, pitch and roll from the matrix. Stickers sit at the head's angle (2.5D). Paired anchors fade out one side when it's turned away (|yaw| > 50°).
-- **`warp.ts`:** builds the shape layer into ≤ 24 **local warps** per face. Each warp is one of:
-  - a radial scale: eyes, lips, nose, head;
-  - a directional pull: face slim, jaw, chin, forehead, smile corners, brows.
-
-  Each warp has a centre, radius, direction and strength, with smooth falloff (`(1 − r²)³`). Rules:
-  - **No folding:** each warp's strength is clamped so the displacement's gradient stays below 0.6, and the sum is re-checked on a sample grid (property test).
-  - **Background stays put:** nothing moves beyond 1.6 × the face box.
-  - **Mirror:** builds a symmetric face by warping the other half onto the reflected landmarks (left/right of the face's midline from the pose).
-  - **Wobble:** a time-varying sum of the same warps; at time 0 (a saved photo) it's the identity.
-  - **Outputs:** the pass gets the warps as uniforms (inverse map, solved per pixel with 3 fixed-point iterations). Other passes get `forwardPoints(pts, warps)` for the warped landmarks.
-- **`meshDraw.ts`:** draws the face mesh in image space with per-vertex canonical UVs, into an offscreen target (RGBA16F) per face. Makeup and paint sample their designs in UV space through it. Lips and eyes have their own polygons for crisp inner edges (mouth opening and eyeball are cut out).
-
-### 5.4 The passes (what each draws)
-
-All passes follow the existing post rules: premultiplied linear HDR in and out, `PASS_HEAD`, deterministic (`ctx.rng(key)` only), and `f.integral` for anything that moves at a speed (only "Make it move" has time).
-
-- **`glamskin`:** a guided filter (radius scales with face size) inside the face-skin mask. The mask is the parts map's face skin ∩ the face oval, minus the eyes, brows, lips and nostrils, feathered.
-  - **Texture:** `keepTexture` adds back high-pass detail.
-  - **Even:** pulls chroma variance towards the face's own mean chroma in OKLab. Luminance mean is preserved, so tone isn't shifted. Tested on the reference math.
-  - **Glow:** a soft sheen on the forehead, nose bridge and cheekbones, modulated by the photo's own luminance.
-  - **Contour / highlight:** multiply / screen of the person's own skin colour in the contour bands and on the high points.
-  - **`body`:** extends smoothing to the body-skin class.
-- **`glamhair`:** recolours hair-class pixels in OKLab:
-  - target hue and chroma, keeping the original luminance structure; dark hair is lifted just enough that the colour shows (capped);
-  - `ombre` and `roots` run along the head's up axis, from the top of the hair mask to its bottom;
-  - `rainbow` and `galaxy` sample a procedural gradient or noise in head space;
-  - `highlights` are noise strands along the hair's flow, from the structure tensor of the image;
-  - `shine` is an anisotropic sheen;
-  - mask edges are refined with a joint bilateral upsample of the class map on the photo.
-- **`glammakeup`:** colour blends that keep the skin's texture:
-  - **lips:** a multiply/overlay mix by finish; `gloss` adds a specular from the photo's luminance plus the light direction from the pose; `shimmer` adds seeded glints; `ombre` blends `color` → `color2` from outer to inner;
-  - **blush:** placements are UV-space shapes;
-  - **shadow:** styles are UV-space gradients between the lid crease and the lash line;
-  - **liner:** shapes are drawn in UV space, extended past the outer corner for wing and cat;
-  - **lashes:** procedural strands along the upper eyelid points, thickened by style;
-  - **brows fill:** fills the brow region with hair-like strokes in the brow colour (default: the brows' own colour, darkened slightly).
-- **`glameyes`:** iris recolour inside the iris circle (from the iris points) ∩ the eyelid opening; nothing for closed eyes.
-  - styles are procedural; `heart`, `star` and `slit` shape the pupil;
-  - `sparkle` places catchlights on the pose's light side;
-  - `brighten` works on the eye whites only (the eyelid opening minus the iris), lifting luminance a little and reducing red.
-- **`glampaint`:** each `PaintItem` samples its design from the paint atlas (§5.5) in canonical UV through `meshDraw`. Finishes:
-  - `shimmer`: glints;
-  - `glitter`: seeded flakes;
-  - `neon`: an emissive glow, a blurred copy added on top.
-- **`glamstickers`:** sprites from the sticker atlas, placed at anchors with the pose's rotation and a perspective squash from yaw/pitch. `behind` multiplies by (1 − person mask), where the person mask is the parts map ≠ background. `motion` only moves in "Make it move".
-- **`glamfx`:** particles drawn with `QuadBatch` SDF shapes and atlas sprites.
-  - **Emitters:** screen, around-head (a ring in head space), mouth (out along the face's forward vector, projected), eyes (lasers are beams), highlights (bright spots of the photo) and cheeks.
-  - **Placement:** seeded per (emitter, face number). A still is a frozen moment of the same particle system "Make it move" plays.
-  - **Light kinds** (light-leak, halation, haze, lens-flare, film-dust, flash) reuse the existing posts' shaders through their exported GLSL where those exist (`halation`, `lightleak`, `glow`) instead of copying them.
-- **`glamframe`:** frames drawn from the frame atlas plus text in the app's bundled UI fonts (`viz/text`). **`sticker-border`** is a die-cut white outline around the person from the parts map, on a pastel background. The photo strip layout is done at export (§7.5), not by this pass.
-
-### 5.5 Art (`glam/art/`)
-
-- **What it is:** all art is our own, drawn by code:
-  - `stickers/*.ts`, `paint/*.ts` and `frames/*.ts` each export `{ id, label, slots: number, draw(ctx: OffscreenCanvasRenderingContext2D, size, colors) }`, using Path2D, gradients and procedural patterns;
-  - particles are SDF shapes in GLSL (`fx/shapes.glsl.ts`).
-- **Atlases:** rasterised at first use into atlases: stickers 512 px per item, paint designs 1024 × 1024 in canonical UV, frames at the output's size per render.
-  - Atlases are cached per page by (id, colours).
-  - The rasterisation is deterministic for a given machine. GlamLab goldens are per machine, like VizLab's.
-- **Minimum counts:** 60 stickers, 30 paint designs, 16 particle shapes, 12 frames, listed in each folder's `index.ts`. Every built-in look's references must exist (test).
-- **Planned sets:**
-  - **Stickers:** cat ears, bunny ears, bear ears, puppy ears + nose + tongue, fox ears, deer ears, frog hat, chick, bow, flower crown, leaf crown, halo, devil horns, unicorn horn, butterfly clips, star clips, heart clips, crown, tiara, party hat, beanie, sunglasses (×4 styles), heart glasses, star glasses, nerd glasses, whiskers, pink nose, freckle hearts, hearts (×3), stars (×3), sparkle cluster, cloud, rainbow, moon, sun, speech bubbles "yay!"/"omg"/"cute", wings (fairy, angel, bat), antlers, snowflake, pumpkin, ghost, bat, Santa hat, bunny nose, panda patches, blush stickers, kiss mark, cherries, strawberry, mushroom, daisy, sakura, lightning, exclamation, question, music notes, "zzz", and more.
-  - **Paint:** freckles (natural, star, heart, gold), glitter tears, rhinestone gems, butterfly mask, mermaid scales, galaxy cheeks, constellation, moon brow, tiger stripes, cat face, skeleton, sugar flowers, pierrot tear, rainbow cheeks, holo highlighter, frost lace, war-paint stripes, dragon scales, leaf vines, petals, stars across the nose, heart on the cheek, lightning bolt, sequins, pearl dots, spiderweb, pumpkin cheeks, snowflake cheeks, hearts under the eyes.
-  - **Frames:** Polaroid, film strip, scrapbook with tape, heart vignette, Y2K window, chrome bubble, trading card, magazine cover, postcard, date stamp, sticker border, knit (winter).
-
-### 5.6 Performance budgets (checked by GlamLab)
-
-| What | Target (Windows dev box) |
-|---|---|
-| Find faces, 12 MP photo, 1 face | ≤ 1.5 s (first photo of a session ≤ 4 s with model load) |
-| Look switch, 12 MP photo, preview at window size | ≤ 150 ms to the new frame |
-| Look thumbnails | cards on screen only, ≤ 4 in flight, from a ≤ 512 px stage, cached per (look, amount, photo) |
-| Save, 12 MP photo, heaviest look | ≤ 3 s |
-| Make it move, 5 s at 1080p30 | ≤ 15 s |
-
-If a budget isn't met, record the measured number in DECISIONS and say what was done about it.
-
----
-
-## 6. Built-in looks (`glam/looks/<collection>.ts`)
-
-**How they're built and checked:**
-- Each look is data (`GlamLook`), with a name and a blurb.
-- Built-ins validate, have unique IDs and names, and every collection has ≥ 10 looks (tests).
-- They are reviewed visually in GlamLab sheets (§11.3), and tuned there until each one looks good on the QA faces.
-- The ingredients below are the brief for each look, not a straitjacket.
-
-**Natural glow** (`natural`, no shape):
-- Fresh Face: light smooth, even.
-- No-Makeup Makeup: smooth, tinted lip, brushed brows.
-- Dewy: glow .6.
-- Sun-Kissed: warm colour look, light freckles, nose blush.
-- Clean Girl: glow, gloss lip, brows.
-- Soft Focus: light halation.
-- Morning Light: soft light leak.
-- Rosy: apple blush.
-- Glass Skin: glow .8, highlight.
-- Peachy: peach blush and lip.
-- Matte Velvet: matte skin, satin lip.
-- Golden Hour: warm look, highlight, lens flare.
-
-**Full glam** (`glam`):
-- Red Carpet: red matte lip, wing, contour.
-- Smoky Night: smoky shadow, nude lip.
-- Cut Crease: two-tone shadow, lashes.
-- Nude Gloss.
-- Berry Stain.
-- Bronze Goddess: bronze shadow, highlight, warm look.
-- Siren Eyes: cat liner, slim .2.
-- Old Hollywood: red lip, wing, mono look with the lips kept red.
-- Disco Glam: shimmer lip, glitter liner, sparkles.
-- Champagne: champagne highlight and shadow.
-- Plum Noir.
-- Coral Pop.
-
-**Soft & pastel** (`soft`):
-- Strawberry Milk.
-- Cloud Nine: haze, pastel look.
-- Peach Fuzz.
-- Lavender Haze.
-- Cotton Candy: pink-blue ombre hair, blush.
-- Bunny Blush: draped blush, small bunny ears.
-- Marshmallow.
-- Baby Blue.
-- Mint Choco.
-- Sakura: petals, pink look.
-- Honey Glow.
-- Dreamy Doll: eyes .2, doll lashes.
-
-**Doll & porcelain** (`doll`):
-- Porcelain: smooth .7, rosy lip.
-- Big-Eye Doll: eyes .45, iris sparkle.
-- Button Nose: nose −.4, blush.
-- Rosebud Lips: lips −.2, ombre lip.
-- Lash Queen.
-- Painted Freckles.
-- Music Box: doll lashes, pastel look, frame.
-- Cameo: soft vignette, rose lip.
-- Tea Party: heart blush, bow.
-- Pinafore.
-
-**Y2K & sparkle** (`y2k`):
-- Chrome Heart: chrome frame, glitter.
-- Butterfly Clips.
-- Lip Gloss Era.
-- Frosted: frosted blue shadow.
-- Bling: sparkles on highlights.
-- Pixel Babe: pixel frame.
-- Star Freckles.
-- Glitter Bomb.
-- Iridescent: holo highlighter paint.
-- Flip Phone: low-fi look, date stamp.
-- Rhinestones: gem paint.
-- Disco Ball: bokeh, glitter dust.
-
-**Kawaii** (`kawaii`):
-- Kitty: cat ears, whiskers, pink nose.
-- Bunny.
-- Bear Cub.
-- Puppy: ears, nose, tongue when the mouth is open.
-- Fox.
-- Fawn: deer ears, spot freckles.
-- Froggy: frog hat.
-- Chick.
-- Hamster: cheeks +.4, blush.
-- Panda: eye patches.
-- Big Bow.
-- Heart Eyes: heart irises, floating hearts.
-- Angel: halo, glow.
-- Little Devil: horns, red iris ring.
-
-**Fantasy** (`fantasy`):
-- Fairy: gold freckles, sparkles, wings behind.
-- Mermaid: scales, teal hair, bubbles.
-- Galaxy Skin: galaxy cheeks, star irises.
-- Unicorn: horn, rainbow hair.
-- Moon Child: moon brow, silver freckles.
-- Ice Queen: frost lace, icy irises, snow.
-- Fire Spirit: embers, amber irises.
-- Forest Nymph: leaf crown, vines.
-- Celestial: constellation.
-- Vampire: red irises, dark lip, haze (no skin change).
-- Dragon: dragon scales, slit irises.
-- Siren of the Deep: dark teal look, glowing irises.
-
-**Hair colour** (`hair`):
-- Pastel Pink.
-- Lilac.
-- Ocean Blue.
-- Mint.
-- Cherry Red.
-- Copper.
-- Platinum.
-- Blue-Black.
-- Rainbow.
-- Sunset Ombre.
-- Galaxy Ombre.
-- Peekaboo Highlights.
-
-**Eye colour** (`eyes`):
-- Ice Blue.
-- Emerald.
-- Amethyst.
-- Honey.
-- Storm Grey.
-- Galaxy.
-- Heart Pupils.
-- Star Pupils.
-- Cat Eye.
-- Glow Ring.
-
-**Funny** (`funny`):
-- Bug Eyes: eyes 1.
-- Tiny Face: head −.6.
-- Bobblehead: head +.8.
-- Long Face.
-- Wide Face.
-- Mega Smile.
-- Fish Lips.
-- Alien: big dark irises, forehead +.6, green paint.
-- Squish.
-- Mirror Twin: mirror left.
-- Jelly: wobble .8 (wiggles in "Make it move").
-- Big Nose.
-
-**Moods** (`moods`, react to each face's expression):
-- Smile Hearts: smile → hearts around the head.
-- Kiss Kiss: kiss → a heart stream from the lips.
-- Rainbow Mouth: mouth open → a rainbow.
-- Wink Star: wink → a star and sparkle.
-- Sleepy: eyes closed → "zzz", moon and stars.
-- Surprise!: brows up → "!" sticker and burst.
-- Cheeky: cheek puff → blush bubbles.
-- Giggles: smile + mouth open → confetti.
-- Tilted Halo: head tilt → a tilted halo and sparkles.
-- Laser Eyes: brows up → lasers from the eyes.
-- Sweet Pea: smile → flower crown; otherwise a single daisy.
-- Party Face: any mood → party hat and confetti.
-
-**Seasons** (`seasons`):
-- Snow Day.
-- Cozy Winter: knit frame, snow, rosy.
-- Twinkle Lights: coloured bokeh.
-- Spring Blossom.
-- Summer Sun: sunglasses, light leak, freckles.
-- Beach Day: sunglasses, bubbles.
-- Autumn Leaves.
-- Pumpkin Spice.
-- Spooky: bats, fog, dark lip.
-- Skeleton paint.
-- Valentine: hearts, red lip.
-- New Year: party hat, confetti, sparkle frame.
-
-**Dreamy & film** (`dreamy`, using the Color Grader's looks):
-- Disposable: flash, date stamp.
-- Instant Photo: Polaroid frame, faded.
-- Super 8.
-- Halation Dream.
-- Haze.
-- Lens Bloom.
-- Bokeh Night.
-- Rainbow Leak.
-- Film Noir.
-- Vintage Rose.
-- 35mm.
-- Hazy Summer.
-
-**Art & toon** (`art`, procedural, using the existing posts: outline, posterize, halftone, mono, duotone, pixelate):
-- Comic.
-- Sketch.
-- Watercolour.
-- Pop Art.
-- Neon Outline.
-- Pastel Crayon.
-- Pixel.
-- Risograph.
-- Cel Shade.
-- Ink Wash.
-
-**Booth & frames** (`booth`):
-- Photo Strip.
-- Instant.
-- Scrapbook.
-- Sticker Me: sticker border on pastel.
-- Heart Frame.
-- Film Strip.
-- Cover Star: magazine frame, headline text.
-- Trading Card.
-- Retro Window.
-- Postcard.
-
----
-
-## 7. The tool
-
-### 7.1 Design language "Candy" (`tools/glam/ui/`)
-
-- **Light ("Candy"):** cream paper background, bubble-gum pink and lilac accents, mint for success, soft inner shadows. Look cards are die-cut stickers: a rounded rectangle with a 3 px white rim and a soft drop shadow.
-- **Dark ("After-party"):** a deep plum background, neon pink and cyan accents, the same sticker cards with a glowing rim.
-- **Type:** the app's UI font, with rounded weights for collection names.
-- **Motion:**
-  - cards wobble 2° on hover;
-  - the stage cross-fades 120 ms on look change;
-  - the collection switch bounces cards in (staggered 20 ms).
-
-  All motion is off with `prefers-reduced-motion`.
-- **Tokens:** every colour is a `--gl-*` token in `tokens.css`. Look art and look colours are data and exempt.
-
-### 7.2 Layout
-
-```
-┌ ToolHeader (portalled): Glam · undo/redo · More · [Save ▾] ─────────────────┐
-│ rail │                       Stage (edge to edge)                     │
-│ ♥ ⟲  │   face chips (if > 1 face) ········· [Hold to compare] [Tweak]  │
-│ 🌿 💄 │                                                                 │
-│ ...  │              ─ Amount ●──────── 100 % ─                          │
-│ 🎲   ├─────────────────────────────────────────────────────────────────┤
-│ Mine │  Stack: [Kitty ×] [Sakura ×] +      Photos (12) ▸                │
-│      │  ‹ [card][card][card][card][card][card][card][card] ›          │
-└──────┴─────────────────────────────────────────────────────────────────┘
-```
-
-- **Rail (72 px; 56 px when narrow):** Favourites, Recent, the 15 collections (round candy icons with tooltips), Mix (dice), Mine. It never scrolls. When it can't fit, collections overflow into a "More collections" popover.
-- **Look carousel:** live thumbnails of *your* photo in each look of the collection, with the name under each.
-  - Click applies the look; ♥ favourites it (on hover/focus); "+" stacks it.
-  - ←/→ moves between looks, like swiping. ↑/↓ changes collection.
-  - The selected card is raised. A look whose face layers were dropped shows a small "no face" dot.
-- **Stack chips** appear above the carousel when the stack has more than one look. You can drag to reorder and × to remove.
-- **Photos (n):** a click-in with the photos you added (thumbnails). Choosing one switches the Stage. Each photo remembers its own look until you save. "Same look for all" applies the current look to every photo.
-- **Tweak:** a click-in drawer (right) with one section per layer: Skin, Shape, Makeup, Eyes, Hair, Face paint, Stickers, Colour, Sparkle (fx), Frame, Moods, Faces.
-  - Each section has an on/off switch and a few controls: sliders, swatches (palette plus a picker) and art pickers (grids of the art, drawn in the current colours).
-  - **Faces:** which faces get the look (All / Largest / pick by chip); each face's moods with on/off overrides; "Forget this photo's faces".
-  - Changing anything makes the look "Edited: <name>", with **Save as my look** and **Reset**.
-- **Hold to compare:** while the button or `\` is held, the Stage shows the original.
-- **Save ▾:**
-  - **Save** (the default): this photo in its look;
-  - **Save all photos** (each in its own look);
-  - **Look grid…**;
-  - **Make it move…**;
-  - **Before / after…**;
-  - **Photo strip…** (2–4 photos).
-- **More:** Import look…, Export look…, Forget faces, Open the Glam folder in the Library.
-- **Results:** the "Made" click-in lists this session's and earlier results (`ResultRow`: drag, Send to, Reveal, Open, Save a copy). After an export, `LastExport` shows in the bar.
-
-### 7.3 States
-
-| State | What shows |
-|---|---|
-| No photo | Candy empty state: a drop zone ("Drop your photos"), **Add photos**, **From Library**, and the tagline "Hundreds of cute looks for your photos. All on this computer." |
-| Pack missing | one `DepsGate` banner: "Glam needs its face models (≈ 20 MB) and FFmpeg" → install the Glam pack |
-| Finding faces | the Stage shows the photo with non-face layers live and a shimmer "Finding faces…". Cards show their non-face layers until the faces are ready |
-| No face found | chip "No face found — face layers are off" (colour, sparkles and frames still apply). Tweak → Faces explains: faces must be ≥ 48 px and mostly facing the camera |
-| Saving | the Save button turns into progress with Cancel; the job also shows in the tray |
-| Error | the kit's error banner with the AppError's message and hint |
-
-### 7.4 Keyboard
-
-| Key | Does |
-|---|---|
-| ← / → | previous / next look |
-| ↑ / ↓ | previous / next collection |
-| `\` (hold) | compare with the original |
-| `[` / `]` | Amount −/+ 10 % |
-| F | favourite the look |
-| M | Mix (new roll) |
-| T | open Tweak |
-| Mod+S | Save |
-| Mod+O | add photos |
-
-All keys are listed in the "?" overlay and as palette commands.
-
-### 7.5 Exports (all are `glam` jobs, §8.2)
-
-| Export | Output |
-|---|---|
-| Save | same format as the photo by default (JPEG/PNG/WebP choice; HEIC saves as JPEG); metadata copied as Color Grader does (`copyMetadata`), at full resolution (≤ 8192 px) |
-| Look grid | one photo through 4–16 chosen looks (the current stack plus picks from a checklist), a grid PNG/JPEG with optional names under each tile |
-| Make it move | a 2–10 s seamless loop (`.mp4`, and optionally a `.gif` through the FFmpeg palette as `gif` does). Sparkles, stickers' motion, wobble and glitter animate; the loop seam is hidden by rendering t ∈ [0, T) with the particles warmed up from −8 s |
-| Before / after | side by side or a diagonal split |
-| Photo strip | 2–4 photos stacked into a 2 × 6 in strip at 600 dpi (1200 × 3600), with the frame's text at the bottom |
-
-Names:
-- Save, Make it move and Before / after: `<photo name> — <look name>.<ext>`, made unique;
-- Look grid: `<photo name> — look grid.<ext>`;
-- Photo strip: `Photo strip <date>.<ext>`.
-
-Folders:
-- `<library>/Glam/` for results;
-- `Glam/Grids/` for look grids;
-- `Glam/Moving/` for Make it move.
-
-Lineage is recorded with `OutputFrom`. Glam never changes your photos: it always writes new files.
-
-### 7.6 Saved looks and look files
-
-- **Saved looks** live in `<support>/glam/looks.json`, at most 200 (`GlamService.Looks/SaveLook/RenameLook/DeleteLook`). Names are unique; saving with a taken name asks to replace.
-- **Look files:** **Export look…** writes `<name>.glamlook`, the look's JSON plus `{"app":"toolbox-glam","v":1}`. **Import look…** reads one or more of those files: ≤ 64 KiB each, validated, and an ID clash gets a new ID.
-- **Favourites and Recent** (the last 24) are kept in module state (`SetModuleState`). So is the open session: the photos and each one's look.
-
----
-
-## 8. Go side
-
-### 8.1 Module (`modules/glam/`)
-
-- **`glam`** (sidebar tool): name "Glam", icon `sparkles`, category Photo.
-  - Accepts jpg, jpeg, png, webp, heic, heif, tif, tiff and bmp.
-  - Requires `ffmpeg` (WebP, Make it move); the models come through `ModelProvider`.
-  - `OutputSubdir` is "Glam". It's `Interactive` for single-photo jobs.
-
-### 8.2 Options (`options.go`)
+### 3.2 Item (Go, `core/foundry/types.go`, frozen after Wave 0)
 
 ```go
-type Action string
-const (
-    ActionSave    Action = ""        // one photo in its look
-    ActionGrid    Action = "grid"
-    ActionMove    Action = "move"
-    ActionCompare Action = "compare"
-    ActionStrip   Action = "strip"   // 2–4 inputs in one job
-)
+type Stage string // queued, speccing, spec-review, building, verifying, fixing,
+                  // your-check, reworking, ready, deploying, done, paused, abandoned, stuck
 
-type Options struct {
-    Action   Action   `json:"action,omitempty"`
-    LookJSON string   `json:"lookJson"`        // the effective look (stack merged), ≤ 64 KiB
-    Amount   float64  `json:"amount"`          // 0..1.5
-    Seed     uint32   `json:"seed"`
-    Faces    FacePick `json:"faces"`
-    Format   string   `json:"format"`          // "same" | "jpg" | "png" | "webp"
-    Grid     *Grid    `json:"grid,omitempty"`    // LooksJSON 4..16, Cols 2..4, Labels
-    Move     *Move    `json:"move,omitempty"`    // Seconds 2..10, GIF bool
-    Compare  *Compare `json:"compare,omitempty"` // Layout "side" | "split"
-    Strip    *Strip   `json:"strip,omitempty"`   // Text string
+type Item struct {
+    ID          string    `json:"id"`          // "F-12"
+    ProjectID   string    `json:"projectId"`
+    Title       string    `json:"title"`       // first line of the request; Opus may refine
+    Request     string    `json:"request"`     // markdown, as you wrote it
+    Priority    float64   `json:"priority"`    // queue order (fractional, drag to reorder)
+    Stage       Stage     `json:"stage"`
+    PausedFrom  Stage     `json:"pausedFrom,omitempty"`
+    Quick       bool      `json:"quick"`       // Sonnet writes a short spec (§5.6)
+    Spec        *Spec     `json:"spec"`        // latest version; older ones on disk
+    SpecVersion int       `json:"specVersion"`
+    Checks      []ManualTest `json:"checks"`   // your-check cards (from the spec, updated by the build)
+    Round       int       `json:"round"`       // rework rounds so far
+    FixLoops    int       `json:"fixLoops"`    // in the current round
+    BuildSession string   `json:"buildSession"`// Claude Code session reused by fix/rework
+    SpecSession  string   `json:"specSession"`
+    Commits     []string  `json:"commits"`     // full SHAs, oldest first
+    Touched     []string  `json:"touched"`     // repo-relative paths this item changed
+    Cost        Cost      `json:"cost"`
+    Playbook    string    `json:"playbook"`    // playbook version hash at speccing
+    Problem     *core.AppError `json:"problem,omitempty"` // when stuck
+    CreatedAt, UpdatedAt, DoneAt int64
 }
-type FacePick struct {
-    Mode string `json:"mode"` // "all" | "largest" | "picked"
-    IDs  []int  `json:"ids"`  // face numbers (picked)
+
+type Cost struct {
+    USD        float64 `json:"usd"`        // as reported by the CLI (notional on a subscription)
+    InTokens   int64   `json:"inTokens"`
+    OutTokens  int64   `json:"outTokens"`
+    CacheRead  int64   `json:"cacheRead"`
+    CacheWrite int64   `json:"cacheWrite"`
+    WallMs     int64   `json:"wallMs"`
 }
 ```
 
-"Save all photos" submits one job per photo, each with that photo's look.
-
-### 8.3 Run
-
-1. Stage the photo (`stage.<ext>`, as Color Grader's `stagePicture`).
-2. Get the face data. Use the cache when it's there. Otherwise ask the RenderHost with plan kind `glam-faces`, which returns the `faces.json` + `parts.png` in one JSON reply (`{"faces": {...}, "partsPng": "<base64>"}`). Then validate it and cache it.
-3. Render through a RenderPlan with `Edit` (a one-clip edit of the stage), `Glam` and:
-   - **Save:** `Still`. The host writes the file; Go copies the metadata and registers the output.
-   - **Grid:** one `Still` per look into TempDir, then a pure-Go composite.
-   - **Move:** a stream plan over a still clip of `Seconds`, then FFmpeg into mp4 (+ GIF).
-   - **Compare:** `Still` plus the original, composited in pure Go.
-   - **Strip:** pure Go, plus the frame text drawn by a `Still` of the strip canvas through the host.
-
-With no window open, jobs and steps that need the RenderHost wait with `core.ErrWaiting("Open Toolbox to render")`, as Composer's do.
-
-### 8.4 Plan types (`core/viz/types.go`, added in Wave 0)
+### 3.3 Spec (structured output; `--json-schema` from `core/foundry/schema/spec.json`)
 
 ```go
-// GlamPlan applies a Glam look to the edit's first picture clip
-// (frontend/src/glam/plan.ts applyGlamPlan: the preview's compiler).
-type GlamPlan struct {
-    LookJSON string  `json:"lookJson"`
-    Amount   float64 `json:"amount"`
-    Seed     uint32  `json:"seed"`
-    Faces    string  `json:"faces"`     // "all" | "largest" | "picked:0,2"
-    FaceData string  `json:"faceData"`  // faces.json path → URL when the plan is written ("" = none found)
-    TimeMs   int64   `json:"timeMs"`    // 0 for stills
+type Spec struct {
+    Version     int          `json:"version"`
+    Title       string       `json:"title"`
+    Summary     string       `json:"summary"`     // ≤ 3 sentences
+    Markdown    string       `json:"markdown"`    // the full spec: Goal, Non-goals, Design, Files, Tests, Risks
+    Acceptance  []Criterion  `json:"acceptance"`  // id "A1".., text, automated bool (a test proves it)
+    ManualTests []ManualTest `json:"manualTests"` // id "M1".., title, steps[], expected
+    Files       []string     `json:"files"`       // expected to change (claims are pre-taken from this, §6.4)
+    Size        string       `json:"size"`        // xs | s | m | l | xl
+    Questions   []string     `json:"questions"`   // things Opus couldn't decide; shown at the top of the review
+    Notes       []ReviewNote `json:"notes"`       // your pinned notes on the version you sent back
 }
-// GlamFacesPlan asks the host to find faces in a staged photo (single JSON reply).
-type GlamFacesPlan struct {
-    Image    string `json:"image"`
-    MaxFaces int    `json:"maxFaces"` // 6
+
+type ManualTest struct {
+    ID, Title  string
+    Steps      []string
+    Expected   string
+    Result     string `json:"result"` // untested | works | broken | skipped
+    Note       string `json:"note"`
+    Round      int    `json:"round"`  // round the result was given in
 }
-// GlamMixPlan asks the host for a mixed look (single JSON reply: the look).
-type GlamMixPlan struct {
-    Seed        uint32   `json:"seed"`
-    Collections []string `json:"collections"`
-    Wildness    float64  `json:"wildness"`
+
+type ReviewNote struct {
+    Anchor string `json:"anchor"` // block id from the renderer (§9.2), "A3", "M2" or "" (whole spec)
+    Quote  string `json:"quote"`  // ≤ 200 chars of the block, so the note survives re-rendering
+    Text   string `json:"text"`
 }
 ```
 
-- `RenderPlan` gains `Glam *GlamPlan` (with `Edit` and `Still`, or with `Edit` for a stream), `GlamFaces *GlamFacesPlan` and `GlamMix *GlamMixPlan` (each alone).
-- `hostKind()` maps those two to the new single-reply kinds `"glam-faces"` and `"glam-mix"`, answered like `recipe`.
-- `RenderStart.Kind` gains both. RenderHost handles them with `glam/track/finder.ts` and `glam/mix.ts`.
+Specs are stored as `<support>/foundry/items/<F-n>/spec.v<k>.json` (+ `.md`), so older versions can be diffed. You may edit the markdown and the cards directly in review; your edits become the next version (`by: "you"`).
 
-### 8.5 Service (`service.go`, `GlamService`)
+---
+
+## 4. Repos and projects
+
+### 4.1 Scan (`core/foundry/scan`, pure Go, no AI, no tokens)
+
+For each direct child folder of the repos folder:
+- **git:** is it a repo (`git rev-parse`), current branch, HEAD, dirty file count, remotes' names (never URLs in the UI beyond the host), last commit time. A folder that isn't a repo is listed as "not a git repo" with **Initialise git** (on click, `git init` + nothing else).
+- **stack** from manifests: `go.mod`, `package.json` (+ lockfile → npm/pnpm/yarn/bun), `pyproject.toml`/`requirements.txt` (uv/pip), `Cargo.toml`, `*.csproj`/`*.sln`, `Assets/` + `ProjectSettings/` (Unity), `pom.xml`/`build.gradle`, `Gemfile`, plain HTML.
+- **commands** (suggested, you can edit): test (`go test ./...`, `npm test` / the `test` script, `uv run pytest`, `cargo test`, `dotnet test`…), build, lint/typecheck, dev. From scripts and Taskfile/Makefile targets named `test|check|lint|build|typecheck`.
+- **docs:** `CLAUDE.md`, `AGENTS.md`, `README*`, `SPEC.md`, `docs/` index — sizes and digests, not copies.
+- **size:** tracked file count and bytes (from `git ls-files`), largest folders; ignored and binary files are skipped.
+
+Scans are cached per `(path, HEAD, dirty hash)` in `<support>/foundry/scan/<project>.json`; a rescan is cheap and runs on open, on item start, and on "Rescan". Bounded fan-out (`core/par`, 6). A scan never writes inside a repo.
+
+### 4.2 Project (frozen after Wave 0)
 
 ```go
-Defaults() Options
-Enqueue(paths []string, opts Options) ([]core.Job, error)
-FaceState(path string) (FaceState, error)                         // {state: ready|missing, faces: n, moods per face, facesUrl, partsUrl, stageUrl}
-SaveFaces(path, facesJSON, partsPNGBase64 string) error            // validated, atomic
-SetMood(path string, face int, mood string, on *bool) error        // nil = back to automatic
-ModelURLs() (ModelURLs, error)                                     // MediaService URLs of the two models; CodeDependencyMissing when not installed
-Looks() ([]SavedLook, error); SaveLook(SavedLook) (SavedLook, error); RenameLook(id, name string) error; DeleteLook(id string) error
-ImportLooks(paths []string) ([]SavedLook, error); ExportLook(id, path string) error
-ForgetFaces(path string) error                                     // "" = all
-StepShape() StepOptions
+type Project struct {
+    ID        string   `json:"id"`        // slug of the folder name, unique
+    Name      string   `json:"name"`
+    Path      string   `json:"path"`      // absolute; shown through displayPath
+    Armed     bool     `json:"armed"`     // may Foundry write here
+    Scan      Scan     `json:"scan"`
+    TestCmd   []string `json:"testCmd"`   // argv
+    BuildCmd  []string `json:"buildCmd"`
+    LintCmd   []string `json:"lintCmd"`
+    DeployCmd []string `json:"deployCmd"` // empty = no deploy, items end with Mark done
+    Mode      string   `json:"mode"`      // bypassPermissions (default) | acceptEdits | auto
+    AllowBash []string `json:"allowBash"` // Claude Code permission rules, e.g. "Bash(npm test:*)"; used in acceptEdits
+    Approval  string   `json:"approval"`  // hash of Mode + DeployCmd + AllowBash + TestCmd/BuildCmd/LintCmd; "" = not approved
+    Models    StageModels `json:"models"` // overrides of the global defaults (§5.3)
+    Parallel  int      `json:"parallel"`  // max concurrent build-side runs here (default 2)
+    SpecInRepo bool    `json:"specInRepo"`// commit the approved spec as docs/foundry/F-n-<slug>.md (default on, Q4)
+    Hidden    bool     `json:"hidden"`
+}
 ```
 
-`SavedLook` is `{id, name, lookJson, createdMs}`. The staged copy is made by `FaceState` when missing (fast; the same `stagePicture`).
+**Arming a project** shows, in one sheet: the folder, the branch items will commit to, the **permission mode** (three cards: Bypass, Accept edits, Auto, each with one line on what it allows), the allow list (used by Accept edits) (one rule per line, editable), the test/build/lint/deploy commands as argv chips, and "Agents run as you and can change any file in this folder. Foundry commits what they change to `<branch>`." Arm records `Approval`; editing any of those fields disarms until approved again (the same rule as outside tools).
 
-### 8.6 Other Go changes
-
-- **`modules/glam/models.go`:** two pinned `{file, url, sha256, bytes}` presets, `FetchModel` (Go downloads with sha verification; no engine involved). The pack component is `glam-faces` ("Glam face models", Apache-2.0).
-- **`core/packs/catalog.go`:** the new pack **Glam** (`glam`, icon `sparkles`), with components `ffmpeg` and `glam-faces`. It unlocks `glam` (needs `glam-faces`).
-- **main.go wiring:** `wiring_glam.go` (register, service, deferred `PruneCache`).
-- **CLAUDE.md:** a new "Glam (Phase 25)" section, plus the "Faces stay private" App rule.
+**Default allow list** (from the scan): the test, build and lint commands; `git status`, `git diff`, `git log`, `git show`, `git ls-files`, `git blame`; the package manager's read-only commands (`npm ls`, `go list`, `go vet`, `uv run pytest`, `cargo check`…). **Always denied** whatever the list says (`--disallowedTools`): `Bash(git commit:*)`, `Bash(git push:*)`, `Bash(git reset:*)`, `Bash(git checkout:*)`, `Bash(git switch:*)`, `Bash(git stash:*)`, `Bash(git rebase:*)`, `Bash(git merge:*)`, `Bash(git clean:*)`, `Bash(git worktree:*)`, `Bash(rm -rf:*)`, `Bash(curl:*)`, `Bash(wget:*)`, `WebFetch`, `WebSearch` (Scout excepted).
 
 ---
 
-## 9. Pipeline step and template
+## 5. The optimiser (why it's cheaper, faster and better than a terminal)
 
-- **Step `glam`** ("Give photos a Glam look"). Accepts pictures; produces role `glammed`; one job per photo.
-- **StepOptions:**
+This is the "compiler" part: each item is a program, the stages are passes, and Foundry does the scheduling, caching and cost control you'd otherwise do by hand. Each rule here is testable and shows up in the Ledger.
 
-  ```go
-  { Look string; LookJSON string /* resolved by the step editor, hidden */; Amount float64;
-    Mix bool; MixCollections []string; Seed uint32 /* takes {vars} */;
-    Faces string; Format string; Move bool; MoveSeconds int }
-  ```
+### 5.1 Deterministic first
+Anything that doesn't need judgement never costs tokens: scanning, the brief, running test commands for the pre-check (§5.7), git, diffs, file claims, cost accounting, deploy. Agents get facts handed to them instead of rediscovering them.
 
-  With `Mix` on, each photo gets `mixLook(seed + itemIndex, …)` through the host's `glam-mix`. Without a window, it waits as other render steps do.
-- **StepUI** (`pipelines/steps/glam.tsx`): a look picker (collections and Mine, thumbnails of a built-in sample card, not of your photos), Amount, Mix with collection checkboxes, Faces, Format, Make it move. Param overrides go in `paramDefs.ts`.
-- **Template 34, "Glam party pack":** Glam (Mix from Kawaii + Moods + Y2K, a different look per photo) → Zip, with a run parameter "Collections".
+### 5.2 The brief (context engineering)
+Per project and HEAD, Foundry writes `<support>/foundry/briefs/<project>/<head>.md` (≤ 6 000 tokens, measured with a 4-chars-per-token estimate):
+1. project card: stack, commands, branch, conventions found in `CLAUDE.md`/`AGENTS.md` (their first 2 000 tokens, verbatim);
+2. **repo map**: the tracked tree folded to the folders that matter (≤ 400 lines), with top-level symbol names for Go/TS/JS/Python/C#/Rust files under 200 KB (regex-based, not a parser), ranked by recent churn;
+3. accepted **lessons** for this project and global ones (§10.2);
+4. the **active items** in this project and their claimed files ("someone else is working on these").
 
----
+The brief goes in `--append-system-prompt` **after** the Playbook's stable stage prompt, and the CLI runs with `--exclude-dynamic-system-prompt-sections`, so every run in the same project at the same HEAD shares a cached prefix. Item 4 (active items) changes often, so it's put in the first user message, not the system prompt.
 
-## 10. Errors and edge cases
+### 5.3 The right model for each pass (defaults; per project and per item overridable)
 
-| Case | Behaviour |
-|---|---|
-| Models not installed | `ModelURLs` returns `CodeDependencyMissing`; the view shows the DepsGate; jobs fail fast with the install hint |
-| WebGL2 or the GPU delegate fails | CPU delegate (slower, logged); if WebGL2 itself is missing, `GLUnavailableError` → "Glam needs graphics acceleration" |
-| No face / face too small (< 48 px) / side view | face layers dropped, chip shown; colour, sparkles and frames still apply |
-| > 6 faces | the 6 largest are found; chip "6 of the faces" |
-| Something in front of the face (a hand, a cup) | the face mesh carries on underneath; makeup may draw over it. Accepted |
-| Sunglasses / closed eyes | eye layers skip faces whose eyes aren't visible (closed by the mood reading; iris not found) |
-| HEIC / huge photos | staged like grade (≤ 8192), EXIF orientation applied |
-| Corrupt face data | deleted and found again once; second failure → `AppError{code:"glam.faces"}` "Couldn't read the faces in this photo" |
-| Saved looks file corrupt | renamed to `looks.broken-<ts>.json`, empty list, one toast |
-| Look file invalid | "This isn't a Glam look (or it's from a newer version)" |
-| Disk full | the usual job error with hint |
-
----
-
-## 11. Tests and acceptance
-
-### 11.1 Automated
-
-- **Go (`modules/glam`, `core/viz`, `core/packs`, main):**
-  - options validation table;
-  - face data validation plus vectors and the corrupt-input limits;
-  - `SaveFaces` atomicity, `SetMood`, cache layout, prune (age and size);
-  - looks store (cap, unique names, rename, delete, import/export, corrupt file);
-  - planning for each action, and `ErrWaiting` without a host;
-  - Move's FFmpeg argv (fake FFmpeg via re-exec);
-  - `Chainable` (Describe, Prepare, Mix through a fake host);
-  - the pack catalog (every non-hidden module in one pack);
-  - `TestEveryToolIsAPipelineStep` and `workspace_isolation_test` pass.
-- **TS (vitest):**
-  - **`validate`:** shared vectors, every built-in valid, ≥ 174 looks, every collection ≥ 10, unique IDs and names, all art references exist, Natural has no `shape`;
-  - **`applyAmount`:** 0 = identity apart from the frame, clamping;
-  - **`stackLooks`:** each merge rule, caps;
-  - **`mixLook`:** deterministic per seed, within caps, the palette applied;
-  - **`compileGlam`:** order, dropped layers without faces, reactions per face mood and overrides, face pick, identity at `{}`;
-  - **face geometry on synthetic faces:** the canonical mesh is posed by known yaw/pitch/roll and projected. Tests cover anchors, pose angles, region sets, and that `mesh.ts` has valid indices;
-  - **warps:** a property test of no fold-over (Jacobian > 0 on a grid) for random shape layers, nothing moving beyond 1.6 × the face box, identity at 0;
-  - **reference maths:** skin "even" keeps the mean luminance and mean chroma; hair recolour keeps luminance order;
-  - **moods:** readings and thresholds;
-  - **face data format:** round-trip and vectors;
-  - **`GlamView`:** empty, missing pack, finding faces, no face, several photos with a look each, keyboard, Hold to compare, Tweak edits → "Edited", Save as my look, mood overrides, `ResultRow`/`LastExport`;
-  - **the step editor and `everyTool.test.tsx`;**
-  - **`architecture.test.ts`:** `src/glam/` never imports `src/tools/`; `tools/glam` imports no other tool;
-  - **originality:** no banned names (other apps and their branded effects) in `src/glam/**`, `src/tools/glam/**` and `modules/glam/**`;
-  - **no camera:** nothing under `src/glam/**` or `src/tools/glam/**` calls `getUserMedia` or `MediaRecorder`;
-  - **`iconNames.test.ts`.**
-
-### 11.2 What can't be tested without a GPU
-
-The passes' GL code is checked in GlamLab (§11.3). Their maths has a CPU reference in `glam/math/*.ts`, kept line by line equal to the GLSL like `grade/math.ts`.
-
-### 11.3 GlamLab (dev only)
-
-- **Run:** `TOOLBOX_GLAMLAB=1 TOOLBOX_VIEW=glamlab bin/toolbox.exe`, with the sandbox env vars.
-- **Inputs:** the QA photos (§11.4), with faces found by the lab on first run. Plus a **synthetic mannequin**: a face drawn by our code from the canonical mesh, with face data injected from the posed mesh. It needs no detector, so it works anywhere.
-- **Output:** every look in every collection on every photo, written to `<support>/tmp/glamlab/`:
-  - `sheet-<collection>-<photo>.png`;
-  - `hash.json` (goldens per machine);
-  - `times.json` (find, switch, save, move);
-  - `tone.json` (the skin-tone check of acceptance item 4);
-  - `done.json`.
-- **Narrowing:** `TOOLBOX_GLAMLAB_ONLY=<look id>`, `TOOLBOX_GLAMLAB_PHOTO=<name>`.
-
-### 11.4 QA photos (never committed)
-
-- `frontend/scripts/glam-qa-fixtures.mjs` downloads a pinned set of **public-domain portraits** into `.dev/glam-qa/`, with URLs and sha256 in the script. The portraits are works of the US federal government, e.g. NASA astronaut portraits. The set has at least 6 people of different skin tones, ages and hair, 2 with glasses, 1 smiling with an open mouth, and 1 group photo with 3+ faces.
-- Nothing from these goes into the repo, a committed screenshot or the demo. QA screenshots stay in `.dev/`. Your own photos are never used for development or tests.
-
-### 11.5 Acceptance (sandbox app, 1180 × 720 and 960 × 600, light and dark)
-
-1. **Install:** install the Glam pack from the DepsGate; both models verify.
-2. **Speed:** drop a portrait. Faces are found within the budget, the carousel shows the face in looks, and ←/→ switches looks at ≤ 150 ms each.
-3. **Kawaii:** Kitty, Bunny and Heart Eyes sit right on all 6 QA faces, including tilted heads (GlamLab sheets reviewed).
-4. **Beauty:** at Amount 100 % Natural looks keep pores and freckles. "Hold to compare" works. Skin tone is unchanged: the mean OKLab L, a, b of the face-skin mask moves ≤ 2 % for every Natural look on every QA photo (`tone.json`).
-5. **Moods:** Smile Hearts shows on the smiling face and not on the others in the group photo; turning a mood on by hand adds it.
-6. **Group photo:** all faces get the look; Faces → Largest limits it; a picked face chip limits it.
-7. **Tweak:** change the lip colour and hair, then Save as my look. It appears in Mine, exports as `.glamlook` and imports back.
-8. **Stack and Mix:** stack Sakura + Kitty + Disposable. Mix 10 rolls gives 10 different, valid looks; the same seed gives the same look.
-9. **Exports:** Save, Save all photos (12 photos, each with its own look), Look grid (9 looks), Make it move (5 s mp4 + gif, loops seamlessly), Before / after and Photo strip all work, with `ResultRow` actions and Library lineage. The original photos are byte-identical afterwards.
-10. **Saved matches preview:** the saved file matches the preview at the same size (mean difference ≤ 1/255).
-11. **Pipeline:** template 34 on a folder of 5 QA photos gives 5 different looks plus a zip; the step waits "Open Toolbox to render" with no window.
-12. **Privacy:** Forget faces empties `cache/glam/`. No face data is in the DB or in job options and logs.
-13. **Shell:** Glam passes the polish rules and the "stands on its own" five points with no other tool open.
-
----
-
-## 12. Later (not in this phase)
-
-- **Glam on videos**, and face effects in the Video Editor (face data per frame, smoothing, looks reacting over time).
-- **A live selfie camera** (needs a camera rule change, like Flipbook's).
-- **Hand gestures** (peace sign → confetti) with MediaPipe's gesture model (≈ 8 MB).
-- 3D stickers (glTF hats and glasses).
-- Background swaps per look (using Background Remover's model).
-- Glam on macOS: everything is designed to work there (WKWebView has WebGL2 and WebAssembly), but QA on the Mac happens when you're on it. DECISIONS will say what was checked where.
-
----
-
-## 13. Work packages
-
-| WP | Owner | Depends on | Files |
+| Run | Model | Effort | Budget cap (`--max-budget-usd`) |
 |---|---|---|---|
-| **S1 Spike** | architect | — | `.dev/` only. tasks-vision in WebView2 (worker vs main thread, GPU vs CPU, timings for both models on 12 MP photos); pin the npm version, model URLs and sha256; generate `glam/face/mesh.ts` from the canonical model at a pinned commit; findings into DECISIONS |
-| **W0 Foundation** | architect | S1 | `glam/types.ts` (frozen), `glam/track/format.ts` + `modules/glam/facedata.go` + vectors, `core/viz` plan types + host kinds, `ClipAux` faces/parts + `GLSL_FACES` helper signatures + `AuxKind` additions, `POST_TYPES` + `effectCatalog` entries for the 9 glam passes (identity stubs registered; a "Face" category hidden from the editor's picker), `applyGlamPlan` call sites in `still.ts`/`worker.ts` (stub), the module skeleton (Descriptor, Options, Service signatures), the pack entry and model presets, bindings, `lib/api.ts` re-exports, CLAUDE.md + the faces rule, the art registry interfaces (`glam/art/*/index.ts` with 1 example each) |
-| **W1 Face finder** | builder | W0 | `glam/track/**` (mediapipe loader, finder with tiles and head crops, moods, format impl, worker), `viz/RenderHost.tsx` handling of `glam-faces` and `glam-mix` |
-| **W2 Face passes** | builder | W0 | `glam/face/**`, `glam/math/**`, `viz/post/glam{shape,skin,hair,makeup,eyes,paint}.ts`, `viz/edit/clipAux.ts` binding of faces/parts (below the frozen contract) |
-| **W3 Art, stickers, sparkles, frames** | builder | W0 | `glam/art/**` (≥ 60 stickers, ≥ 30 paint designs, ≥ 16 particle shapes, ≥ 12 frames), `viz/post/glam{stickers,fx,frame}.ts` |
-| **W4 Looks** | builder | W0 | `glam/{compile,merge,mix,validate,amount,palettes,plan}.ts`, `glam/looks/**` (174 looks, first pass; tuned in W8) |
-| **W5 Go module** | builder | W0 | `modules/glam/**` (save/grid/move/compare/strip, face data store + cache + prune, looks store, models, pipeline.go), `wiring_glam.go`, main.go hook, `modules/pipelines/templates_glam.go` |
-| **W6 Tool UI** | builder | W0 (+ W1/W4 for the real preview; builds against fakes first) | `tools/glam/**` (Candy design, workspace, carousel and thumbnails, Tweak, Stack, Photos, exports, results), `tools/index.ts` line, `shell/keywords.ts` entry |
-| **W7 Step UI** | builder | W5 | `pipelines/steps/glam.tsx`, `paramDefs.ts` entry |
-| **W8 GlamLab, QA, look tuning** | architect (+ a builder for tuning rounds) | all | `glam/lab/**`, `glamlab.go`, fixtures script, sheet reviews, budget checks, DECISIONS |
+| spec | `opus` (claude-opus-5-5) | high | 3 |
+| spec, quick items | `sonnet` | medium | 1 |
+| build | `sonnet` (claude-sonnet-5-5) | medium (high for size l/xl) | 6 |
+| fix / rework | `sonnet`, resumed session | medium | 3 |
+| fix escalation (after 3 failed loops) | `opus`, forked from the build session (`--resume … --fork-session`) | high | 4 |
+| verify | `haiku` (claude-haiku-5-5) | low | 0.5 |
+| critic (optional, §5.8) | `sonnet` | medium | 1 |
+| retro | `haiku` | low | 0.2 |
+| scout | `opus` | high | 3 |
 
-W1–W5 run in parallel after W0. W6 starts after W0 against the frozen types and fakes, and wires in the real pieces as they merge. W7 follows W5.
+Aliases (`opus`, `sonnet`, `haiku`) are passed so the CLI uses the latest of each family; Settings shows the full IDs it resolved (from the stream's `init` event). `--fallback-model` is set to the next family down for build and verify. All caps are settings; the **per-item cap** (default $15) and **daily cap** (default $40) stop scheduling with a Needs-you "budget reached" that you can raise.
+
+### 5.4 Scheduling
+- One event loop in Go (`core/foundry.Engine`), like the pipeline Runner: never blocks in callbacks.
+- Slots: `maxAgents` (default 4) concurrent runs overall; `project.Parallel` (default 2) build-side runs (build/fix/rework) per project; spec runs don't count against the project limit; verify runs are serialized per project (they take the quiet).
+- **Spec-ahead:** specs for queued items run while you review others, up to `specAhead` (default 3) unreviewed specs per project, so approving one starts its build at once and the next spec is already waiting.
+- Priority order, then age. Items blocked on a claim (§6.4) yield their slot.
+- Runs that would exceed the daily cap don't start.
+
+### 5.5 Reuse instead of re-reading
+Fix and rework runs `--resume` the build session (its context and cache are already warm); spec send-backs resume the spec session. A resumed run gets only the delta: fix tickets, your notes, the diff since its last turn. Sessions that grow past 70 % of the context window are compacted by the CLI (`--autocompact auto`).
+
+### 5.6 Quick items
+An item marked **Quick** (or sized `xs` by a one-line Haiku triage when added, which you can override) gets its spec from Sonnet at medium effort with a short template (Goal, Change, Tests, 1–3 manual tests). It still stops at spec review.
+
+### 5.7 Verify cheaply
+Before the Haiku run, Foundry runs the project's test command itself (`core/proc`, under the quiet, timeout 15 min). If it exits 0 and the build reported its tests, verify passes **without a model call**; Haiku is only started when something failed, and gets the command, the exit code and the failing output only (tests' names plus ±40 lines around each failure, ≤ 8 000 tokens), plus the list of files other active items have dirty. Haiku's structured result:
+
+```json
+{"passed": false,
+ "tickets": [{"id":"T1","test":"TestParseDate","file":"core/date.go","cause":"…","fix":"…","owner":"mine|other:F-14|flaky"}],
+ "rerun": ["go test ./core/ -run TestParseDate"]}
+```
+
+Tickets owned by another item (it's mid-edit on the files that broke) are not sent to Sonnet: the item waits for that item's next checkpoint, then re-verifies (counted as a **collision** in the Ledger). `flaky` tickets re-run once.
+
+### 5.8 Critic (optional, off by default; on by default for size `l`/`xl`)
+After verify passes, Sonnet reads the item's diff against the spec's acceptance criteria and returns `{ok, findings[]}`. Findings marked `must` go back through one fix loop; the rest show as notes in your check.
+
+### 5.9 Stops that save money
+- The same failing test after 2 fix loops with no change in its output → escalate (§5.3), not a third identical loop.
+- A run with no file edit and no tool use for 20 turns → cancelled as stalled → `stuck`.
+- `--max-turns` per run kind (spec 60, build 200, fix 80, verify 30).
+- Cancelled or failed runs keep their session for Take the wheel / Retry.
+
+### 5.10 Billing: your Max plan first, then your API key (Q7)
+- Runs use the CLI's own login (your Claude Max subscription): Foundry starts them with `ANTHROPIC_API_KEY` **removed** from the environment.
+- When a run ends because the plan's usage limit is reached (the CLI's error/rate-limit event; spike S1 pins its shape and the reset time if given), Foundry marks the plan **resting until <reset>** (or 1 h if unknown, re-probed with the next run after that), resumes the interrupted run and starts every new run with your **API key** in `ANTHROPIC_API_KEY`. When the reset passes, new runs go back to the plan.
+- The key comes from **Settings → Billing**: "Use ANTHROPIC_API_KEY from my environment" or a pasted key stored in `<support>/foundry/secrets/api-key` (0600; never in the DB, settings JSON, logs, transcripts or events; the UI shows only its last 4 characters; Remove deletes it). No key → runs wait with Needs you "Your plan is resting until 15:00. Add an API key to keep going."
+- Every run records `billing: plan | api` (from the stream's `init` event, `apiKeySource`). **Budget caps count API spend only** (real money): per item $15, per day $40. Plan runs show their notional cost separately ("on plan") in the Ledger.
+- The header shows the current source: "Max plan" (pearl) or "API · $3.20 today" (sunstone).
 
 ---
 
-## 14. Questions (settled at approval, 2026-12-07)
+## 6. Agents
 
-- **Q1. Name:** "Glam", as proposed.
-- **Q2. Reshaping:** as proposed. Beauty reshaping is allowed in Glam and Doll looks and in Tweak → Shape; Natural never reshapes; there are no skin-tone controls anywhere.
+### 6.1 Runner (`core/foundry/agent`)
+
+```go
+type Runner interface {
+    Start(ctx context.Context, r RunSpec) (Run, error) // returns once the process is up
+}
+type RunSpec struct {
+    Kind         RunKind      // spec, build, fix, rework, verify, critic, retro, scout, triage
+    ItemID       string
+    Dir          string       // project folder (cwd)
+    Model, Effort string
+    Resume       string       // session to resume ("" = new, with a fresh --session-id)
+    Fork         bool
+    SystemAppend string       // playbook stage prompt + brief
+    Prompt       string       // first user message (stdin, stream-json input)
+    Schema       []byte       // --json-schema (structured result)
+    Allow, Deny  []string
+    PermissionMode string     // plan | acceptEdits
+    MaxBudgetUSD float64
+    MaxTurns     int
+}
+type Run interface {
+    Events() <-chan Event     // parsed stream-json: Init, Text, Thinking(summary only), ToolUse, ToolResult, Result, Error
+    Terminal() <-chan []byte  // the same stream rendered as ANSI for the terminal pane (§9.3)
+    Cancel()                  // interrupt via stdin control, then tree-kill after 5 s
+    Wait() (Result, error)    // Result: session ID, usage, USD, structured output, is_error, turns
+}
+```
+
+**Claude Code backend** (`agent/claudecode.go`) runs:
+
+```
+<claude> -p --output-format stream-json --input-format stream-json --verbose
+  --model <m> --effort <e> --session-id <uuid> | --resume <id> [--fork-session]
+  --permission-mode <mode> --permission-prompts none
+  --allowedTools <…> --disallowedTools <…>
+  --append-system-prompt <…> --exclude-dynamic-system-prompt-sections
+  --json-schema <…> --max-budget-usd <n> --max-turns <n>
+  --settings <json: the Foundry PreToolUse hook>
+  --name "F-12 build"
+```
+
+with cwd = the project, `TMP/TEMP/TMPDIR` = the workspace tmp, and the environment otherwise inherited (so the CLI finds its own login). The prompt is written to stdin as one stream-json user message, which also lets Cancel send an interrupt. Unknown stream event types are logged and skipped (the CLI evolves). **Spike S1** pins: the exact stream-json shapes for this CLI version (`system/init`, `assistant`, `user` tool results, `result` with `total_cost_usd`, `usage`, `structured_output`), that `--json-schema` + `--resume` work together, how an interrupt is sent on stream-json stdin, and whether `--effort`/`--fallback-model` behave in `-p`. Anything that differs is recorded in DECISIONS and adapted here.
+
+**Fake backend** (`agent/fake.go`): reads a script (`core/foundry/agent/testdata/*.jsonl`: events, delays, file edits to apply, a structured result) and plays it. Used by every test and by sandbox QA (`TOOLBOX_FOUNDRY_FAKE_AGENT=1`, sandbox only; scripts chosen by item title keywords so QA can drive every path: pass, fail-then-fix, stuck, collision).
+
+**Claude Code detection** (`core/deps` Spec `claude-code`, `AllowSystem` only, never managed): found on PATH (`claude`, `claude.exe`, `claude.cmd`) or at the path set in settings; version from `claude --version` (checked when Foundry opens, never at boot). Minimum version: the one spike S1 tested with. Git likewise (`git`). Missing → Foundry's DepsGate with the install hint and a link-free instruction ("Install Claude Code, then sign in once in a terminal: `claude`").
+
+### 6.2 Prompts
+Every run gets: the Playbook's stage prompt (§10.1) + the brief (§5.2) in the system prompt; the item, its spec (as markdown, plus the criteria and cards as JSON) and the stage's task in the first message. Prompts are built by pure functions in `core/foundry/prompt` with golden tests.
+
+### 6.3 Permissions per run kind
+
+| Kind | Mode | Tools |
+|---|---|---|
+| spec, critic, retro, scout | `plan` | Read, Grep, Glob, LS, read-only git; scout adds WebSearch, WebFetch |
+| build, fix, rework | the project's mode | everything the mode allows (Accept edits: file tools + the allow list) |
+| verify | the project's mode | Read, Grep, Bash; Edit/Write/MultiEdit/NotebookEdit denied |
+
+Subagents (`Task`/`Agent`) are allowed in build runs and inherit the same limits. MCP servers are not loaded (`--strict-mcp-config` with an empty config).
+
+### 6.4 One branch, many hands: claims and quiet
+
+The hook (§0.4) is registered for `Edit|Write|MultiEdit|NotebookEdit` and for `Bash` (to catch write-like commands on the allow list, e.g. formatters). Claude Code passes `session_id`, `tool_name` and `tool_input`; the environment carries `FOUNDRY_ITEM`, `FOUNDRY_SUPPORT` and `FOUNDRY_PROJECT_DIR`.
+
+- **Claims:** `<support>/foundry/claims/<project>/<sha1(path)>.json` = `{item, path, since}`, created with `O_EXCL`. A file claimed by the same item → allow. Claimed by another active item → **deny** (exit 2) with: "`src/app.ts` is being changed by F-14 (Add dark mode). Work on other files first; try this one again later." Unclaimed → claim, allow. Paths outside the project → deny.
+- **Pre-claims:** when a build starts, Foundry claims the spec's `Files` that are free; files held by others are listed in the build prompt as "busy".
+- **Release:** at each checkpoint commit (§7.2), on abandon, and on a run's crash (the engine releases claims whose item has no live run after 30 s).
+- **Waiting:** if a build is denied the same file 3 times, the engine pauses it at its next turn (`waiting` on `F-14`, shown in the item) and resumes the session when the claim is released, with "`src/app.ts` is free now."
+- **Deadlock:** two items waiting on each other → the newer one yields: its claims on the contested files are released and it resumes after the older one's checkpoint. Logged as a collision.
+- **Quiet:** while a verify or deploy runs, `<support>/foundry/claims/<project>/.quiet` exists; the hook **holds** (polls every 500 ms, up to 10 min; hook timeout 660 s) any edit in that project, so tests run on a still tree. Reads are never held.
+- The hook binary path is `os.Executable()`; it finishes in < 50 ms when nothing waits (a test measures it).
+
+---
+
+## 7. Git on one branch
+
+### 7.1 Rules
+- Foundry works on whatever branch is checked out when the item **starts building**; it records it. If the branch changed when it's time to commit, the item goes `stuck` ("You switched `wizard-wars` to `experiment`; commit F-12 there, or switch back?").
+- A repo in the middle of a merge, rebase, cherry-pick or bisect → no new build-side runs there until it's finished (checked each scheduling tick with `git rev-parse --git-path`).
+- Foundry never stages files it didn't record as touched; your own uncommitted changes stay yours. If one of your dirty files is in a spec's `Files`, the review shows "You have uncommitted changes in `x.ts`" (and the build prompt says so).
+- All git commands for one repo go through one mutex in the engine (git's index lock).
+
+### 7.2 Checkpoint commits
+When an item's verify passes, Foundry commits **only that item's touched files** (from the stream's tool uses plus `git status` changes inside claimed paths, including new and deleted files):
+
+```
+git add -A -- <touched…>
+git commit -m "<title> (F-12)" -m "<spec summary>" -m "Foundry-Item: F-12" -m "Foundry-Round: 1" -- <touched…>
+```
+
+(`--no-verify` is never used: the repo's own hooks run, and a hook failure makes the item `stuck` with its output.) Then its claims are released. Rework rounds make more commits; the item lists them all. With `SpecInRepo` on, the approved spec is included as `docs/foundry/F-12-<slug>.md` in the first commit.
+
+### 7.3 Abandon and revert
+Abandon cancels runs, releases claims and asks: **Keep its commits** / **Revert its commits** (`git revert --no-edit <commits newest first>`, one commit "Revert F-12"; a conflict aborts the revert and shows the files). Uncommitted edits of an abandoned item are listed with **Discard these changes** (`git restore --source=HEAD --staged --worktree -- <files>`, only files the item touched and nobody else claims) or **Keep them**.
+
+### 7.4 Deploy
+- Needs: item `ready`, project `DeployCmd` approved.
+- **Settle:** no new build-side runs start in the project; running ones finish their current run to a checkpoint (or you click **Deploy anyway**, which lists the other items' uncommitted files). Then the quiet is taken and the argv runs through `core/proc` with cwd = the project (timeout 30 min, Cancel), its output in the item's terminal.
+- Several `ready` items in a project can be deployed together (**Deploy all ready**): one deploy, all go `done`.
+- Success records the HEAD it deployed.
+
+---
+
+## 8. The look: "Obelisk"
+
+### 8.1 Design language (`tools/foundry/ui/`)
+**Feeling:** an artefact older than us that still works. Dark stone, inlaid lines of living light, glyphs that mean something precise, slow breathing motion. Calm when idle; work makes it glow.
+
+- **Materials:** `--fd-void` (near-black blue, the page), `--fd-stone` and `--fd-stone-2` (raised obsidian panels with a 1 px inner highlight, never a border inside a border), `--fd-etch` (hairlines, 8 % white).
+- **Lights** (each stage family has one; used for glows, conduits and glyphs, never for body text): `--fd-ichor` cyan (spec), `--fd-aether` violet (build), `--fd-verdigris` green (verify / passing), `--fd-sunstone` gold (needs you), `--fd-ember` coral (stuck / broken), `--fd-pearl` (done, a quiet white-blue). Each has `-glow` (the same hue at 35 % for `box-shadow`/`drop-shadow`) and `-ink` (a darker shade that passes 4.5:1 as text on stone).
+- **Light theme ("Alabaster"):** pale bone stone, the lights become engraved, saturated inks with a soft inner glow; contrast rules the same.
+- **Type:** the app's UI font for text; the app's mono for IDs, paths, glyph labels and the terminal. No new font files.
+- **Glyphs** (`ui/glyphs.tsx`, our own SVG paths): one per stage (a ring with marks; the number of marks is the stage's order), per run kind, and for gates. Each has an `aria-label`; glyphs are never the only label.
+- **Motion:** idle ≤ 1 breath per 4 s; running stages send pulses along conduits (CSS only, transform/opacity); a gate opening blooms once. All motion stops under `prefers-reduced-motion` (glows stay).
+- **Texture:** a faint procedural noise and concentric "rune ring" background drawn once to a canvas by our code (no images), dimmed under content.
+
+### 8.2 Layout (1180 × 720; Studio mode on by default, toggle in the header)
+
+```
+┌ header: ⌬ Foundry · Needs you (2) · $3.41 today · ▮▮▮▯ 3/4 agents · [Inscribe +] [Ledger] [Playbook] [⚙] [Studio] ┐
+├ Reliquary (projects, 220) ┬ Conduit (stage strip: 13 glyph nodes joined by a light line, counts)          ┤
+│ ◉ toolbox        2 ●      ├────────────────────────────────────────────────────────────┬───────────────────┤
+│ ◉ wizard-wars    1        │ Queue (item cells, ≈ 44 px)                                │ Chamber (item)    │
+│ ○ tierlistify  (unarmed)  │ ◈ F-14 Add dark mode     wizard-wars  building ▮▮▯ $0.82   │ tabs: Spec ·      │
+│ …                         │ ◇ F-12 Export to CSV     toolbox     your check ✦          │ Terminal · Checks │
+│ [Rescan]                  │ …                                                          │ · Changes · Runs  │
+└───────────────────────────┴────────────────────────────────────────────────────────────┴───────────────────┘
+```
+
+- **Reliquary:** projects (armed ones lit), item counts, "needs you" dot; Rescan; the repos folder name at the top (Change…). Filter by clicking a project; a "not a git repo" project shows dimmed.
+- **Conduit:** a horizontal strip of stage nodes; each shows its count; light flows along the line toward stages with running items; clicking a node filters the queue. At 960 px it collapses to the 5 families (Spec, Build, Verify, You, Done) with counts.
+- **Queue:** Needs you first (gold edge), then running, then queued by priority (drag to reorder; keyboard Alt+↑/↓). Each cell: stage glyph, ID, title, project, stage text, a run's live activity ("editing `src/app.ts`", "running tests"), cost, and a progress hint for loops ("fix 2/3"). Done items fold into "Done today (5)".
+- **Chamber** (the selected item; at ≤ 1100 px it overlays from the right; Esc closes):
+  - **Spec** — the spec view (§9.2) with Approve / Send back on the gate.
+  - **Terminal** — the live terminal of the current run, a run picker, Take the wheel (§9.3).
+  - **Checks** — the manual test cards (§9.4).
+  - **Changes** — the item's commits and uncommitted touched files; a unified diff per file (our own diff view, virtualised); Open in editor (`proc.Launch` of the file with its default app).
+  - **Runs** — every run: kind, model, effort, time, tokens (cache read share), cost, result; open transcript.
+- **Inscribe** (Mod+N, and an always-visible field at the bottom of the queue at ≥ 720 px tall): project picker (last used), a multi-line request, Quick toggle. Pasting a markdown list or several paragraphs offers "Add 4 items". Drop `.md`/`.txt` files onto the queue → one item each (the file's text; the file isn't changed).
+
+### 8.3 States
+- **First run:** an empty obelisk with one line, "Point me at your repos", and **Choose repos folder…** (native folder pick + "from Library" is not offered, it's outside the library). Then the scan animates projects into the Reliquary.
+- **Deps missing:** DepsGate (Claude Code / Git).
+- **No armed project:** the Inscribe field explains "Arm a project to start" and arms it inline.
+- **Budget reached / paused factory:** a sunstone banner with Raise / Resume.
+- **Empty queue:** "Nothing in the forge. Inscribe a feature." (tagline only here).
+- **Window closed:** the factory keeps running; the tray shows "Foundry: 3 running · 1 needs you".
+
+### 8.4 Keyboard
+`Mod+N` inscribe, `J/K` next/previous item, `Enter` open chamber, `1–5` chamber tabs, `A` approve (on a gate, with a confirm on deploy), `S` send back (focuses the note box), `P` pause/resume item, `T` take the wheel, `.` pause the whole factory, `?` the shortcuts overlay. All buttons have tooltips; nothing is colour-only.
+
+---
+
+## 9. The spec view, the terminal and checks
+
+### 9.1 Our own markdown (`frontend/src/foundry/md/`, no dependency)
+A small CommonMark subset parser to an AST (pure TS, tested against a vector file `core/testdata/foundry-md.json`), then React nodes — **never `innerHTML`**:
+- headings, paragraphs, emphasis/strong/code/strike, links (shown with their target on hover; clicking opens in the system browser through `proc.Launch` only after a confirm), ordered/unordered/task lists, block quotes, tables (with alignment), fenced code, thematic breaks;
+- **code blocks** with a small tokeniser for go, ts/tsx/js, py, json, sh, css, md, diff (keywords, strings, comments, numbers), copy button;
+- **callouts** `> [!NOTE] / [!RISK] / [!DECISION] / [!QUESTION]` rendered as glowing tablets;
+- **file pills:** inline code that matches a path in the project's tracked files becomes a pill (claimed-by-whom on hover; Open in editor);
+- **spec blocks:** the spec's acceptance criteria render as chips (`A1` … with an "automated" mark), manual tests as cards, `Questions` at the top as sunstone tablets with an answer box (answers become review notes);
+- **anchors:** every block gets a stable id (`h2:design/p:3`, a path of heading slugs and indices) used for pinned notes.
+
+### 9.2 Reviewing a spec
+- Hover any block → a pin; click → note box. Pinned notes show in the margin (narrow: below the block) and in a "Notes (3)" summary.
+- **Edit** switches the markdown to a text editor (plain `<textarea>` with mono font; preview side by side at ≥ 1100 px).
+- **Approve** (spec gate) → `building`. **Send back** (needs at least one note or answer) → `speccing` with the notes.
+- **Versions:** a v1/v2/v3 picker and "What changed" (a block-level diff: added/removed/changed blocks highlighted).
+- Size, files, est. cost (from the Ledger's median for that size and project) shown in a one-line header.
+- **Save a copy…** (the markdown), **Copy**, **Reveal** (the spec file in the support dir).
+
+### 9.3 Terminal
+- **Live view:** xterm.js (`@xterm/xterm` + `@xterm/addon-fit`, MIT; the one new npm dependency, loaded lazily by Foundry only). It shows the run rendered as a terminal: a header line (model, effort, session), assistant text, tool calls as one dim line each (`⟡ Edit src/app.ts (+12 −3)`, `⟡ Bash npm test`), tool results folded to their first 3 lines (expandable in the transcript view), hook denials in ember, the result line with tokens and cost. Bytes reach the webview as `foundry:term` events (`{runId, seq, data}` base64, batched per 50 ms, ≤ 64 KiB per event); a late viewer asks for `FoundryService.TermBacklog(runId, fromSeq)` (the last 2 MiB per run kept in memory; the full transcript is on disk).
+- **Transcript view:** the run's `transcript.jsonl` as a structured list (search, jump to tool calls, copy).
+- **Take the wheel:** pauses the item (its run is cancelled cleanly) and opens an **interactive** Claude Code session on that run's session (`claude --resume <id>` with the same tools and hook) in a real terminal inside the pane, through a pseudo-terminal (`core/pty`: ConPTY on Windows via `golang.org/x/sys/windows`, `github.com/creack/pty` on macOS). Keys go to `FoundryService.PtyWrite`, resizes to `PtyResize`, output over `foundry:pty` events; nothing listens. **Hand back** ends the interactive session and resumes the item from that session's state (Foundry re-reads touched files from git status). **Open in system terminal** is the alternative (`proc.Launch` of Windows Terminal / Terminal.app with the same command line).
+- A plain project **shell** (PowerShell / zsh in the project folder) is also available from the chamber's terminal menu, for your own commands.
+
+### 9.4 Checks (your check gate)
+- One card per manual test: title, numbered steps, expected; buttons **Works** (verdigris), **Doesn't** (ember; opens a note), **Skip**; a note field; paste an image into the note (saved to `<support>/foundry/items/<F-n>/shots/`, shown to the agent by path).
+- Above the cards: what was built (the build's summary), the acceptance chips with which tests prove them, the critic's notes, a **Run it** button for the project's dev command (`proc.Launch` in a system terminal; never inside Foundry's PTY by default so it outlives the review).
+- **Approve** needs every card marked (Skip counts). **Send back** needs at least one Doesn't or a general note; the rework prompt gets the broken cards, notes, shots and the build's own summary.
+- Cards from earlier rounds keep their results; cards a rework touched are reset to untested.
+
+---
+
+## 10. Playbook, lessons, Ledger, Scout
+
+### 10.1 Playbook (`modules/foundry/playbook/`, embedded; overrides in `<support>/foundry/playbook/`)
+Markdown files, one per run kind (`spec.md`, `build.md`, `fix.md`, `rework.md`, `verify.md`, `critic.md`, `retro.md`, `scout.md`, `triage.md`) plus `principles.md` (shared). The version is a hash of the effective files. The default principles (written in W8, each with a one-line why):
+- spec-first, acceptance criteria that a test can prove, manual tests for what tests can't;
+- read before writing; follow the repo's conventions and its `CLAUDE.md`;
+- the smallest change that meets the spec; no drive-by refactors;
+- tests first or with the change; never weaken or delete a test to make it pass;
+- report uncertainty instead of guessing; ask in `Questions` at spec time;
+- other items work in this tree at the same time: touch only what the spec needs; if a file is busy, do other parts first;
+- never commit, push, switch branches or stash; Foundry does git;
+- keep output short: summaries in the structured result, not prose.
+
+**Playbook view:** the files with the renderer, Edit (override), Reset to default, and the version history with each version's Ledger numbers.
+
+### 10.2 Lessons
+After `done`, after each send-back and after each `stuck`, a retro run (Haiku) reads the item's notes, tickets and outcome and proposes ≤ 3 lessons: `{scope: project|global, text, evidence}`. They wait in **Playbook → Lessons** (a sunstone count); you Accept, Edit or Dismiss. Accepted lessons go into the brief (§5.2) — the project's or all projects' — capped at 30 per scope (oldest folded into a "Older lessons" summary by Haiku on your click). Lessons are data in `<support>/foundry/lessons.json`.
+
+### 10.3 Ledger
+- Per item, project, model, run kind, playbook version and day: USD, tokens, **cache-read share**, wall time, runs, fix loops, send-backs (spec and check), first-pass rate (no fix loop and no rework), collisions, claim waits, time waiting for you.
+- Headline tiles: today's spend, this week's features done, median cost and time per feature by size, first-pass rate, cache share. A small chart of cost/feature per week (per the `dataviz` rules: tokens only, accessible).
+- **Version compare:** pick two playbook versions → the same tiles side by side with item counts (and "too few items" under 5).
+- Export CSV (Save a copy…).
+
+### 10.4 Scout (the "latest research" loop)
+- **Scout** (button in Playbook; optional schedule weekly/monthly, off by default) starts an Opus run with WebSearch/WebFetch that reads the current playbook and the Ledger summary and looks for: new Claude Code CLI features and flags, new model releases, and recent research or engineering write-ups on agentic coding (spec-driven development, context engineering, test-driven agents, verification, cost control).
+- It returns proposals: `{title, change (a diff to a playbook file or a setting), why, sources[{title,url}], expected effect}`. They show as cards with sources (links confirm before opening). Accept applies the diff as a new playbook version; nothing changes without you.
+- A proposal to change a setting the app doesn't have (e.g. a new CLI flag) is shown as "needs a Toolbox update" with the note, and can be copied.
+
+---
+
+## 11. Pipeline step and template
+
+- **Step "Queue features"** (`foundry` job module, Chainable): accepts `.md`/`.txt` files and text; options `project` (choice), `split` (`file` | `list` — one item per file, or one per top-level list item/paragraph), `quick` (toggle), `waitUntil` (`queued` | `ready` | `done`). Produces the input files unchanged (role `requests`) and variables `{items}` (IDs, comma-separated), `{titles}`. With `waitUntil` ≠ `queued` the step returns `core.ErrWaitingForYou("F-12, F-13 are waiting for your review")` while any item waits on a gate, `ErrWaiting` while they're running, and finishes when all reach the stage. Never auto-approves.
+- **Step "Deploy ready items"** (`foundry-deploy`, hidden companion via `core.StepProvider`): option `project`; deploys every `ready` item there (§7.4); produces the deploy log as a `.txt` output.
+- **Template 33 "Feature inbox":** watch a folder of `.md` requests → Queue features (wait until ready) → Deploy ready items. Ships with the folder and project empty and the watch off.
+- StepUIs in `pipelines/steps/foundry.tsx`; parameter labels in `paramDefs.ts`.
+
+---
+
+## 12. Go side
+
+### 12.1 Packages
+- `core/foundry/` — types (§3.2, §4.2), `Engine` (event loop, scheduler, stage machine, budgets), `Store` interface, claims, prompts (`prompt/`), schemas (`schema/*.json`, embedded), scan (`scan/`), brief (`brief/`), git ops (`git/`: status, touched-file attribution, commit, revert, restore — argv only, through `core/proc`), ledger maths. No Wails, no modules.
+- `core/foundry/agent/` — `Runner`, Claude Code backend, stream-json parser (tolerant), ANSI renderer, fake backend.
+- `core/pty/` — `Open(ctx, argv, dir, env, cols, rows) (PTY, error)`; Windows ConPTY, macOS creack/pty; tree-killed on close.
+- `core/store/foundry.go` + migration `0014_foundry.sql`: tables `foundry_projects`, `foundry_items`, `foundry_runs` (id, item, kind, model, effort, session, status, started/ended, usage and cost columns, result JSON, transcript path), `foundry_ledger_day` (rollups), `foundry_seq` (item numbers). Specs, transcripts, shots, briefs, claims, lessons and playbook overrides are files under `<support>/foundry/`.
+- `modules/foundry/` — module (`ModuleID = "foundry"`, category `ai`, icon `hexagon`, `Interactive`), options, pipeline step, `FoundryService`, playbook files (embed), wiring in `wiring_foundry.go`. Module jobs exist only for the pipeline steps and deploy; agent runs are the engine's own (they aren't Toolbox jobs: they're long, resumable, and have their own tray). The job tray shows one synthetic line "Foundry · 3 running" that opens the tool.
+- `main.go` — `foundry-hook` entry point first thing (§0.4); engine start in deferred chores (never before the window); stop on quit (running runs are cancelled cleanly and resume at next start).
+
+### 12.2 Service (`FoundryService`, typed for the bindings)
+`Settings/SetSettings`, `ChooseReposFolder`, `Rescan`, `Projects`, `SaveProject`, `ArmProject(id, approvalHash)`, `InitGit(id)`, `Items(filter)`, `Item(id)`, `AddItems([]NewItem)`, `SetPriority`, `SetQuick`, `ApproveSpec(id, version)`, `SendBackSpec(id, notes)`, `SaveSpecEdit(id, markdown, cards)`, `MarkCheck(id, checkId, result, note)`, `AttachShot(id, checkId, pngBase64)`, `ApproveCheck`, `SendBackCheck(id, note)`, `Deploy(ids, anyway bool)`, `MarkDone`, `Pause/Resume(id)`, `PauseFactory/ResumeFactory`, `Abandon(id, revert, discard)`, `Retry(id)`, `Runs(itemId)`, `Transcript(runId, offset, limit)`, `TermBacklog(runId, fromSeq)`, `Diff(itemId, path)`, `TakeWheel(itemId) (ptyId)`, `HandBack(itemId)`, `OpenShell(projectId) (ptyId)`, `PtyWrite/PtyResize/PtyClose`, `OpenInSystemTerminal(itemId)`, `Ledger(range, groupBy)`, `Playbook`, `SavePlaybookFile`, `ResetPlaybookFile`, `Lessons`, `DecideLesson`, `StartScout`, `ScoutProposals`, `DecideProposal`, `ExportSpec(id, version, dest)`.
+
+Events: `foundry:items` (changed item IDs, batched 100 ms), `foundry:run` (run status/activity), `foundry:term`, `foundry:pty`, `foundry:needs` (count), `foundry:budget`.
+
+### 12.3 Settings (key `foundry`)
+`reposFolder`, `claudePath`, `maxAgents` 4, `specAhead` 3, `dailyUSD` 40, `itemUSD` 15, `models`/`efforts`/`caps` per run kind (§5.3), `critic` (`off|large|always`, default `large`), `maxFixLoops` 3, `escalate` true, `scout` (`off|weekly|monthly`), `studio` true.
+
+---
+
+## 13. Frontend
+
+- `frontend/src/foundry/` — no React in `md/` (parser, tokeniser, anchors, block diff) and `ansi/`; `state.ts` (zustand store fed by events; selectors stable), `api` re-exports through `@/lib/api`.
+- `frontend/src/tools/foundry/` — `FoundryView.tsx` (default export), `ui/` (tokens.css, glyphs, Conduit, Reliquary, Queue, Chamber, SpecView, Terminal (xterm wrapper, lazy), ChecksView, ChangesView, RunsView, Ledger, Playbook, Inscribe, ArmSheet, Settings).
+- Workspace: `defineWorkspace` with parts `foundry.queue`, `foundry.chamber`, `foundry.terminal` (pop-out a live terminal to its own window; the replica reads the backlog and subscribes to `foundry:term`).
+- Palette commands: Inscribe feature, Open Needs you, Pause factory, Rescan repos, Open Ledger, Run Scout.
+- Icons: `hexagon` and any new lucide names registered in `components/Icon.tsx`.
+- Standing on its own (the five points): results are commits and specs — the Changes tab names the repo, branch and commit, with Reveal (the project folder), Open (file in its default app), Save a copy (spec, diff as `.patch`, transcript); past items in "Done" with search; completion toast with "Open item" when an item reaches a gate or `done` (even while Foundry is on screen, for items not in the chamber).
+
+---
+
+## 14. Later (not in this phase)
+- A Foundry CLI (`toolbox foundry add|list|approve`) for scripts and other terminals.
+- Isolation modes per project (worktree per item) if one-branch collisions turn out costly — the Ledger will tell.
+- Other runtimes (Agent SDK in-process, local models for triage).
+- Cross-repo items; PR mode for repos with a remote; preview deploys per item.
+- Visual checks (screenshots of a running app attached to cards automatically).
+
+---
+
+## 15. Errors and edge cases
+- **CLI not signed in / rate limited / overloaded:** the result's error is mapped to `stuck` with the CLI's message and a hint ("Run `claude` once in a terminal to sign in"); rate limits back off (1, 5, 15 min) before `stuck`; the factory pauses new runs while rate-limited.
+- **CLI output changed shape:** unknown events are skipped; a run with no `result` event → `stuck` ("Claude Code ended without a result; see the terminal").
+- **Structured output invalid** (schema mismatch): one retry in the same session ("Your result didn't match the schema: …"), then `stuck`.
+- **Repo deleted/moved:** project shows "missing"; its items pause.
+- **Huge repos** (> 50 000 tracked files): the repo map is cut to top folders; the scan says so.
+- **Binary or generated files touched** (e.g. lockfiles): committed like any touched file; `node_modules`, build output and ignored files never are (git ignores them).
+- **Item touched a file you were editing** (dirty before the build): its commit includes your edits to that file too → the build prompt and the check say so in advance; to avoid it, the scheduler won't start a build whose spec `Files` include your dirty files unless you click "Build anyway".
+- **Toolbox quits mid-run:** runs are cancelled (interrupt, then tree-kill), claims stay (owned by the item) and the run resumes from its session at the next start (`--resume`, "You were interrupted; continue.").
+- **Two Toolbox workspaces pointing at the same repos folder:** claims are per workspace; the second workspace's arming warns "Another workspace has Foundry items in this repo" (a marker file in `<support>` listing armed paths is checked across `workspaces.json`).
+- **Deploy command fails:** `stuck` with the log; Retry or Mark done.
+- **Hook not reachable** (binary moved by an update): the hook command is the absolute path at run start; a missing hook makes the CLI fail the tool call → `stuck` with "Restart Toolbox".
+
+---
+
+## 16. Tests and acceptance
+
+### 16.1 Automated
+- **Go** (`go test ./core/foundry/... ./core/pty/... ./modules/foundry/...`):
+  - stage machine: every transition in §3.1 table-tested, including pause/resume from each stage, send-backs, escalation, stuck/retry, abandon with revert/discard;
+  - scheduler: slots, per-project limits, spec-ahead, priority, budget stops, verify serialization;
+  - claims: the hook binary (re-exec helper) allows/denies/claims/holds under quiet, < 50 ms, path escape denied, stale claims released, deadlock yield;
+  - stream-json parser against recorded fixtures from spike S1 (and fuzzed for robustness); cost/usage accounting;
+  - command lines: the Claude Code argv per run kind (no shell, absolute paths, disallowed list always present, `--permission-prompts none`);
+  - git (against temp repos created in `t.TempDir()`): touched-file attribution, commit only touched files with the user's own dirty file left alone, revert, restore, branch-changed and merge-in-progress detection, repo hooks honoured;
+  - scan: fixtures for each stack; brief size cap; determinism (same HEAD → same bytes);
+  - approval hash changes disarm; deploy only when approved and ready;
+  - end-to-end with the fake runner: two items in one fixture repo in parallel, one collision, one fix loop, one send-back, both done with correct commits;
+  - pipeline step: `waitUntil` waits, variables, `TestEveryToolIsAPipelineStep`;
+  - workspace isolation and architecture tests pass (no home dirs, `core` without Wails).
+- **Vitest:** md parser vectors (`foundry-md.json`), anchors stable across edits, block diff, tokeniser; ANSI renderer; Queue ordering and Needs-you selectors; ChecksView gating (approve needs all marked); SpecView notes pin/unpin; tokens-only CSS check; architecture test (`src/foundry/` never imports `src/tools/`); xterm loaded lazily (not in startup chunks).
+- **Not tested with a real model** except spike S1 and the final smoke run (Q5, approved).
+
+### 16.2 Spike S1 (Wave 0, architect)
+On this machine's CLI: record stream-json fixtures for a spec-like run (plan mode, `--json-schema`), an edit run with an allow list and a denied command, a PreToolUse hook deny and a hold, a resume with `--fork-session`, an interrupt over stream-json stdin, and `--max-budget-usd` stopping a run. Also: the `init` event's `apiKeySource` with and without `ANTHROPIC_API_KEY`, and whether `--disallowedTools` is enforced under `bypassPermissions`. All in a throwaway repo under `.dev/foundry/spike/`, Haiku only, total ≤ $1 (Q5 approved).
+
+### 16.3 Acceptance (sandbox app with the fake agent, 1180 × 720 and 960 × 600, light and dark)
+1. First run: choose `.dev/foundry/repos/`; five fixture repos appear with stacks and commands; arming one shows the exact allow list and branch.
+2. Inscribe 3 items in one project and 1 in another; specs appear ahead (spec-ahead 3); the conduit shows flow.
+3. Review a spec: pin two notes, send back; v2 arrives with "What changed"; approve.
+4. Two builds in one repo at once; a collision is denied in the terminal (ember line), the item waits, then resumes; Ledger counts it.
+5. A verify fails → Haiku tickets → fix → passes → checkpoint commit with only that item's files (checked with `git show --stat`); your own dirty file isn't in it.
+6. Your check: mark one card Doesn't with a note and a pasted image → rework → cards reset → approve.
+7. Deploy (fixture command writes a marker file in the fixture repo): settles, runs, done; toast with Open item.
+8. Take the wheel opens an interactive PTY (fake agent in interactive mode echoes keys); Hand back resumes.
+9. Close the window: runs continue (tray label updates); reopen: the state is current. Quit mid-run and restart: the run resumes.
+10. Abandon with revert: one revert commit; claims gone.
+11. Ledger tiles, version compare and CSV export; Playbook edit makes a new version; a lesson accepted appears in the next brief.
+12. Every screen at 960 × 600 without page scroll; keyboard-only path through a whole item; reduced motion stops pulses.
+
+---
+
+## 17. Work packages
+
+Wave 0 (architect, sequential, on main): archive Phase 25 (done in this draft), spike S1, `core/foundry/types.go` + schemas + `Store` interface + migration 0014, the `foundry-hook` entry point stub in `main.go`, `core/deps` specs (`claude-code`, `git`), module + service skeleton with every method signature, bindings, `tools/foundry/ui/tokens.css` skeleton and glyph list, fixture repos generator (`go run ./core/foundry/fixture/gen <dir>`), DECISIONS, CLAUDE.md section.
+
+| # | Package | Owns | Depends on |
+|---|---|---|---|
+| F1 | Engine: stage machine, scheduler, budgets, ledger rollups, store impl | `core/foundry/engine*.go`, `ledger.go`, `core/store/foundry.go` | W0 |
+| F2 | Agent runner: Claude Code backend, stream parser, ANSI renderer, fake backend + scripts | `core/foundry/agent/**` | W0 |
+| F3 | Repos: scan, brief, git ops, claims + hook logic, deploy runner | `core/foundry/{scan,brief,git,claims}/**`, `hook.go` | W0 |
+| F4 | PTY + terminal plumbing (service methods, events, system-terminal launch) | `core/pty/**`, `modules/foundry/pty.go` | W0 |
+| F5 | Obelisk UI shell: tokens, glyphs, Reliquary, Conduit, Queue, Inscribe, Arm sheet, settings, states | `tools/foundry/ui/{tokens.css,glyphs,Reliquary,Conduit,Queue,Inscribe,Arm*,Settings*}*`, `FoundryView.tsx`, `src/foundry/state.ts` | W0 |
+| F6 | Markdown renderer + SpecView (notes, edit, versions, questions) | `src/foundry/md/**`, `tools/foundry/ui/Spec*` | W0 |
+| F7 | Terminal UI (xterm wrapper, backlog, transcript, PTY), Changes and Runs tabs | `tools/foundry/ui/{Terminal,Transcript,Changes,Runs,Diff}*`, `src/foundry/ansi/**` | F4 interfaces (W0) |
+| F8 | Checks gate, Ledger, Playbook, Lessons, Scout UI; pipeline steps + StepUI + template | `tools/foundry/ui/{Checks,Ledger,Playbook,Lessons,Scout}*`, `modules/foundry/pipeline.go`, `pipelines/steps/foundry.tsx` | W0 |
+| F9 | Prompts and Playbook content, schemas' golden tests, retro/scout/triage/critic run logic | `core/foundry/prompt/**`, `modules/foundry/playbook/**` | F2 types (W0) |
+
+F1–F9 all start after Wave 0 (they meet only at the frozen types and service signatures). Integration (architect): wiring, bindings regen, the fake-agent end-to-end in the sandbox app, the acceptance pass, Obelisk polish, DECISIONS.
+
+---
+
+## 18. Questions (settled at approval, 2026-12-10)
+1. **Name:** Foundry, look "Obelisk".
+2. **Permissions:** per-project mode, surfaced on the card, the arm sheet and every run header; default **Bypass**; Accept edits and Auto offered. Git writes stay denied in every mode.
+3. **Commits:** checkpoint commits each time tests pass; revert on abandon.
+4. **Specs in the repo:** on by default (`docs/foundry/F-n-<slug>.md`), per-project toggle.
+5. **Real smoke runs:** yes (Haiku, `.dev/`, ≤ $1).
+6. **Terminal:** embedded PTY plus "Open in system terminal".
+7. **Billing:** the Max plan first, then the API key (§5.10); caps apply to API spend.
