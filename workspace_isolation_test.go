@@ -16,14 +16,15 @@ import (
 func TestNoGlobalDirsOutsideWorkspace(t *testing.T) {
 	forbidden := regexp.MustCompile(`os\.(UserConfigDir|UserHomeDir|UserCacheDir|TempDir)\(|core\.DefaultLibraryDir\(|\bDefaultLibraryDir\(|Getenv\("(APPDATA|LOCALAPPDATA|USERPROFILE|HOME|TEMP|TMP|TMPDIR)"\)`)
 	allow := map[string]string{
-		"core/paths.go":            "resolves the global support dir and Personal's default library",
-		"core/workspace/":          "resolves which workspace to open",
-		"core/deps/detect.go":      "read-only: finds system-installed tools",
-		"core/focus/policy.go":     "read-only: the OS's own folders",
-		"modules/focus/apps.go":    "read-only: lists installed apps",
-		"main.go":                  "boot: resolves the workspace and the Personal default library",
-		"desktop/autostart.go":     "the OS login item",
-		"workspace_isolation_test": "this test",
+		"core/paths.go":              "resolves the global support dir and Personal's default library",
+		"core/workspace/":            "resolves which workspace to open",
+		"core/deps/detect.go":        "read-only: finds system-installed tools",
+		"core/focus/policy.go":       "read-only: the OS's own folders",
+		"modules/focus/apps.go":      "read-only: lists installed apps",
+		"main.go":                    "boot: resolves the workspace and the Personal default library",
+		"desktop/autostart.go":       "the OS login item",
+		"core/foundry/agent/find.go": "read-only: finds the user's installed Claude Code",
+		"workspace_isolation_test":   "this test",
 	}
 	skipDir := map[string]bool{".git": true, ".dev": true, ".claude": true, "node_modules": true, "frontend": true, "sidecar": true, "bin": true, "build": true, "workspaces": true, "demoAssets": true, "demo": true}
 	var bad []string

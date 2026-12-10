@@ -85,7 +85,7 @@ type fakePTY struct {
 	code   int
 }
 
-func newFake() *fakePTY {
+func newFakePTY() *fakePTY {
 	pr, pw := io.Pipe()
 	return &fakePTY{pr: pr, pw: pw, exit: make(chan struct{})}
 }
@@ -124,7 +124,7 @@ func testTerms(t *testing.T, rec *ptyRec, f func() *fakePTY) *TerminalManager {
 
 func TestChunksBase64AndExit(t *testing.T) {
 	rec := &ptyRec{}
-	fp := newFake()
+	fp := newFakePTY()
 	tm := testTerms(t, rec, func() *fakePTY { return fp })
 	id, err := tm.Open([]string{"/x"}, nil, "", 100, 30)
 	if err != nil || len(id) != 16 {
@@ -157,7 +157,7 @@ func TestChunksBase64AndExit(t *testing.T) {
 
 func TestBigOutputSplitsAt32KiB(t *testing.T) {
 	rec := &ptyRec{}
-	fp := newFake()
+	fp := newFakePTY()
 	tm := testTerms(t, rec, func() *fakePTY { return fp })
 	id, _ := tm.Open([]string{"/x"}, nil, "", 0, 0)
 	big := strings.Repeat("a", 100<<10)
@@ -175,7 +175,7 @@ func TestBigOutputSplitsAt32KiB(t *testing.T) {
 func TestCapAndUnknownIDs(t *testing.T) {
 	rec := &ptyRec{}
 	var fakes []*fakePTY
-	tm := testTerms(t, rec, func() *fakePTY { f := newFake(); fakes = append(fakes, f); return f })
+	tm := testTerms(t, rec, func() *fakePTY { f := newFakePTY(); fakes = append(fakes, f); return f })
 	var ids []string
 	for i := 0; i < 8; i++ {
 		id, err := tm.Open([]string{"/x"}, nil, "", 80, 24)
