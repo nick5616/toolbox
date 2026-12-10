@@ -1,0 +1,68 @@
+# Principles
+
+PRINCIPLES BODY
+
+---
+
+# escalate
+
+PLAYBOOK BODY escalate.md
+
+---
+
+# Project brief
+
+# demo
+
+Stack: node. Tests: npm test.
+
+=====USER=====
+# Item F-12: Add dark mode
+
+## Approved spec (v2)
+
+## Goal
+
+Let the user pick a dark theme.
+
+## Files
+
+- `src/theme.ts`
+
+### Acceptance criteria (JSON)
+
+[{"id":"A1","text":"Choosing Dark sets data-theme=dark on the root.","automated":true},{"id":"A2","text":"The choice survives a reload.","automated":false}]
+
+### Manual tests (JSON)
+
+[{"id":"M1","title":"Switch theme","steps":["Open Settings","Pick Dark"],"expected":"The window turns dark."}]
+
+### Expected files
+
+src/theme.ts
+src/theme.test.ts
+
+## Failing tickets
+
+[{"id":"T1","test":"TestTheme","file":"src/theme.ts","cause":"wrong attribute","fix":"set data-theme","owner":"mine"}]
+
+## Failing output (tail)
+
+```
+--- FAIL: TestTheme
+    theme_test.go:10: got light
+```
+
+## Busy files
+
+F-14 is changing these; leave them or do them last: src/app.ts, src/sidebar.ts
+
+Project test command: `npm test -- -t "dark mode"`
+
+Previous fix attempts did not work. Find the root cause before changing anything.
+
+Finish by returning the structured result.
+
+=====SCHEMA=====
+{"type":"object","properties":{"summary":{"type":"string"},"touched":{"type":"array","items":{"type":"string"}},"testCmd":{"type":"array","items":{"type":"string"}},"tests":{"type":"array","items":{"type":"string"}},"manualTests":{"type":"array","items":{"type":"object","properties":{"id":{"type":"string"},"title":{"type":"string"},"steps":{"type":"array","items":{"type":"string"}},"expected":{"type":"string"}},"required":["id","title","steps","expected"],"additionalProperties":false}},"blocked":{"type":"string"}},"required":["summary","touched","testCmd","tests","manualTests","blocked"],"additionalProperties":false}
+

@@ -1,0 +1,47 @@
+# Principles
+
+PRINCIPLES BODY
+
+---
+
+# rework
+
+PLAYBOOK BODY rework.md
+
+---
+
+# Project brief
+
+# demo
+
+Stack: node. Tests: npm test.
+
+=====USER=====
+# Item F-12: Add dark mode
+
+## Sent back (rework round 1)
+
+### M1 Switch theme
+1. Open Settings
+2. Pick Dark
+Expected: The window turns dark.
+What the person saw: Only the sidebar changed.
+Screenshot: C:/shots/1.png
+
+## General note
+
+Also the title bar.
+
+## Busy files
+
+F-14 is changing these; leave them or do them last: src/app.ts, src/sidebar.ts
+
+Project test command: `npm test -- -t "dark mode"`
+
+Fix what was marked broken, as the notes say.
+
+Finish by returning the structured result.
+
+=====SCHEMA=====
+{"type":"object","properties":{"summary":{"type":"string"},"touched":{"type":"array","items":{"type":"string"}},"testCmd":{"type":"array","items":{"type":"string"}},"tests":{"type":"array","items":{"type":"string"}},"manualTests":{"type":"array","items":{"type":"object","properties":{"id":{"type":"string"},"title":{"type":"string"},"steps":{"type":"array","items":{"type":"string"}},"expected":{"type":"string"}},"required":["id","title","steps","expected"],"additionalProperties":false}},"blocked":{"type":"string"}},"required":["summary","touched","testCmd","tests","manualTests","blocked"],"additionalProperties":false}
+

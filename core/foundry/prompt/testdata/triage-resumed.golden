@@ -1,0 +1,30 @@
+# Principles
+
+PRINCIPLES BODY
+
+---
+
+# triage
+
+PLAYBOOK BODY triage.md
+
+---
+
+# Project brief
+
+# demo
+
+Stack: node. Tests: npm test.
+
+=====USER=====
+Request:
+
+Please add a dark mode to the app.
+
+Return a title of at most 80 characters and a size (xs, s, m, l, xl).
+
+Finish by returning the structured result.
+
+=====SCHEMA=====
+{"type":"object","properties":{"title":{"type":"string"},"size":{"type":"string","enum":["xs","s","m","l","xl"]}},"required":["title","size"],"additionalProperties":false}
+

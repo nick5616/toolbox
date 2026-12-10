@@ -1,0 +1,49 @@
+# Principles
+
+PRINCIPLES BODY
+
+---
+
+# retro
+
+PLAYBOOK BODY retro.md
+
+---
+
+# Project brief
+
+# demo
+
+Stack: node. Tests: npm test.
+
+=====USER=====
+# Item F-12: Add dark mode
+
+## What happened
+
+Outcome: building
+Spec versions: 2; rework rounds: 1; fix loops: 2
+
+Notes from the person:
+- on A2 ("The choice survives a reload."): Say where it is stored.
+- answer to Q1: Yes, use localStorage.
+- whole spec: Keep it small.
+- general: Also the title bar.
+
+Tickets:
+- T1 TestTheme (src/theme.ts): wrong attribute
+
+Cards sent back:
+- M1 Switch theme: Only the sidebar changed.
+
+## Existing lessons (do not repeat)
+
+- [project] Run npm run gen after editing api/*.ts.
+
+Propose lessons, or none.
+
+Finish by returning the structured result.
+
+=====SCHEMA=====
+{"type":"object","properties":{"lessons":{"type":"array","items":{"type":"object","properties":{"scope":{"type":"string","enum":["project","global"]},"text":{"type":"string"},"evidence":{"type":"string"}},"required":["scope","text","evidence"],"additionalProperties":false}}},"required":["lessons"],"additionalProperties":false}
+

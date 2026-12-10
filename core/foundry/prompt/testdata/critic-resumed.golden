@@ -1,0 +1,43 @@
+# Principles
+
+PRINCIPLES BODY
+
+---
+
+# critic
+
+PLAYBOOK BODY critic.md
+
+---
+
+# Project brief
+
+# demo
+
+Stack: node. Tests: npm test.
+
+=====USER=====
+# Item F-12: Add dark mode
+
+## Spec summary
+
+A theme switch in Settings.
+
+## Acceptance criteria
+
+[{"id":"A1","text":"Choosing Dark sets data-theme=dark on the root.","automated":true},{"id":"A2","text":"The choice survives a reload.","automated":false}]
+
+## Diff
+
+```
+diff --git a/src/theme.ts b/src/theme.ts
++const dark = true
+```
+
+Review the diff against the criteria. Read-only.
+
+Finish by returning the structured result.
+
+=====SCHEMA=====
+{"type":"object","properties":{"ok":{"type":"boolean"},"findings":{"type":"array","items":{"type":"object","properties":{"must":{"type":"boolean"},"file":{"type":"string"},"text":{"type":"string"}},"required":["must","file","text"],"additionalProperties":false}}},"required":["ok","findings"],"additionalProperties":false}
+

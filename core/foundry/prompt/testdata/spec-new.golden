@@ -1,0 +1,56 @@
+# Principles
+
+PRINCIPLES BODY
+
+---
+
+# spec
+
+PLAYBOOK BODY spec.md
+
+---
+
+# Project brief
+
+# demo
+
+Stack: node. Tests: npm test.
+
+=====USER=====
+# Item F-12: Add dark mode
+
+## Request
+
+Please add a dark mode to the app.
+
+## Note from the person
+
+Also the title bar.
+
+## Previous version (v2)
+
+## Goal
+
+Let the user pick a dark theme.
+
+## Files
+
+- `src/theme.ts`
+
+## Review notes to address
+
+- on A2 ("The choice survives a reload."): Say where it is stored.
+- answer to Q1: Yes, use localStorage.
+- whole spec: Keep it small.
+
+## Other items in this project right now
+
+- F-14 (building) Rework the sidebar: src/sidebar.ts, src/app.ts
+
+Write the spec.
+
+Finish by returning the structured result.
+
+=====SCHEMA=====
+{"type":"object","properties":{"title":{"type":"string"},"summary":{"type":"string"},"markdown":{"type":"string"},"acceptance":{"type":"array","items":{"type":"object","properties":{"id":{"type":"string"},"text":{"type":"string"},"automated":{"type":"boolean"}},"required":["id","text","automated"],"additionalProperties":false}},"manualTests":{"type":"array","items":{"type":"object","properties":{"id":{"type":"string"},"title":{"type":"string"},"steps":{"type":"array","items":{"type":"string"}},"expected":{"type":"string"}},"required":["id","title","steps","expected"],"additionalProperties":false}},"files":{"type":"array","items":{"type":"string"}},"size":{"type":"string","enum":["xs","s","m","l","xl"]},"questions":{"type":"array","items":{"type":"string"}}},"required":["title","summary","markdown","acceptance","manualTests","files","size","questions"],"additionalProperties":false}
+
