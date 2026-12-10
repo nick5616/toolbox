@@ -381,7 +381,7 @@ function unescape(s: string): string {
 }
 
 function parseDest(s: string, p: number): { href: string; end: number } | null {
-  const n = s.length;
+  const n = Math.min(s.length, p + 2100); // a link target is never longer; keeps hostile input linear
   let i = p;
   while (i < n && isSpace(s[i])) i++;
   let href = "";
