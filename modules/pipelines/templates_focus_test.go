@@ -17,7 +17,7 @@ func focusOnly(tpl core.PipelineTemplate) bool {
 
 // builtInOnly: templates whose steps are all built-in tools need no pack.
 func builtInOnly(tpl core.PipelineTemplate) bool {
-	return tpl.ID == TplProofsToPicks
+	return tpl.ID == TplProofsToPicks || tpl.ID == TplFeatureInbox
 }
 
 func focusOpts(t *testing.T, s core.PipelineStep) focusmod.StepOptions {

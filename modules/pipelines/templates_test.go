@@ -8,6 +8,7 @@ import (
 	"testing"
 	"toolbox/modules/compress"
 	"toolbox/modules/flipbook"
+	"toolbox/modules/foundry"
 	"toolbox/modules/glam"
 	"toolbox/modules/picks"
 	"toolbox/modules/sheetsplit"
@@ -49,43 +50,45 @@ import (
 
 // strictDecoders decode a tool step's options the way its module will.
 var strictDecoders = map[string]func(json.RawMessage) error{
-	stDownloader:        decodes[downloader.Options],
-	stTrimmer:           decodes[trimmer.StepOptions],
-	stSubtitles:         decodes[subtitles.StepOptions],
-	stAudioCleanup:      decodes[audiocleanup.StepOptions],
-	stTranscribe:        decodes[transcribe.Options],
-	stStems:             decodes[stems.Options],
-	stBPMKey:            decodes[bpmkey.Options],
-	stMIDI:              decodes[midi.Options],
-	stLyricVideo:        decodes[lyricvideo.StepOptions],
-	stBGRemover:         decodes[bgremove.Options],
-	stUpscaler:          decodes[upscale.Options],
-	stConverter:         decodes[converter.Options],
-	stPDF:               decodes[pdf.StepOptions],
-	stOCR:               decodes[ocr.Options],
-	stVault:             decodes[vault.StepOptions],
-	stRedact:            decodes[redact.StepOptions],
-	stVisualizer:        decodes[visualizer.StepOptions],
-	stDocuments:         decodes[documents.Options],
-	stArchiver:          decodes[archiver.Options],
-	stTTS:               decodes[tts.StepOptions],
-	stScenes:            decodes[scenes.StepOptions],
-	stGIF:               decodes[gif.StepOptions],
-	stSilence:           decodes[silence.StepOptions],
-	stImageBatch:        decodes[imagebatch.StepOptions],
-	stLanShare:          decodes[lanshare.StepOptions],
-	stOrganize:          decodes[organize.Options],
-	stClipboard:         decodes[clipboard.StepOptions],
-	sheetsplit.ModuleID: decodes[sheetsplit.StepOptions],
-	picks.ModuleID:      decodes[picks.StepOptions],
-	flipbook.ModuleID:   decodes[flipbook.StepOptions],
-	glam.ModuleID:       decodes[glam.StepOptions],
-	compress.ModuleID:   decodes[compress.Options],
-	stVideoStudio:       decodes[editstudio.AssembleRequest],
-	stEditStudio:        decodes[editstudio.BeatRequest],
-	stPostBuilder:       decodes[posts.StepOptions],
-	stPhotoCompose:      decodes[composer.StepOptions],
-	stFocus:             decodes[focusmod.StepOptions],
+	stDownloader:           decodes[downloader.Options],
+	stTrimmer:              decodes[trimmer.StepOptions],
+	stSubtitles:            decodes[subtitles.StepOptions],
+	stAudioCleanup:         decodes[audiocleanup.StepOptions],
+	stTranscribe:           decodes[transcribe.Options],
+	stStems:                decodes[stems.Options],
+	stBPMKey:               decodes[bpmkey.Options],
+	stMIDI:                 decodes[midi.Options],
+	stLyricVideo:           decodes[lyricvideo.StepOptions],
+	stBGRemover:            decodes[bgremove.Options],
+	stUpscaler:             decodes[upscale.Options],
+	stConverter:            decodes[converter.Options],
+	stPDF:                  decodes[pdf.StepOptions],
+	stOCR:                  decodes[ocr.Options],
+	stVault:                decodes[vault.StepOptions],
+	stRedact:               decodes[redact.StepOptions],
+	stVisualizer:           decodes[visualizer.StepOptions],
+	stDocuments:            decodes[documents.Options],
+	stArchiver:             decodes[archiver.Options],
+	stTTS:                  decodes[tts.StepOptions],
+	stScenes:               decodes[scenes.StepOptions],
+	stGIF:                  decodes[gif.StepOptions],
+	stSilence:              decodes[silence.StepOptions],
+	stImageBatch:           decodes[imagebatch.StepOptions],
+	stLanShare:             decodes[lanshare.StepOptions],
+	stOrganize:             decodes[organize.Options],
+	stClipboard:            decodes[clipboard.StepOptions],
+	sheetsplit.ModuleID:    decodes[sheetsplit.StepOptions],
+	picks.ModuleID:         decodes[picks.StepOptions],
+	flipbook.ModuleID:      decodes[flipbook.StepOptions],
+	glam.ModuleID:          decodes[glam.StepOptions],
+	compress.ModuleID:      decodes[compress.Options],
+	stVideoStudio:          decodes[editstudio.AssembleRequest],
+	stEditStudio:           decodes[editstudio.BeatRequest],
+	stPostBuilder:          decodes[posts.StepOptions],
+	stPhotoCompose:         decodes[composer.StepOptions],
+	stFocus:                decodes[focusmod.StepOptions],
+	foundry.ModuleID:       decodes[foundry.JobOptions],
+	foundry.DeployModuleID: decodes[foundry.DeployOptions],
 }
 
 func decodes[T any](raw json.RawMessage) error {
@@ -95,19 +98,20 @@ func decodes[T any](raw json.RawMessage) error {
 
 // toolVars are the variables each tool step defines (SPEC.md §4.3).
 var toolVars = map[string][]string{
-	stDownloader:  {"title", "url"},
-	stBPMKey:      {"bpm", "bpm_exact", "key", "key_short", "camelot"},
-	stTranscribe:  {"transcript", "transcript_timed", "language"},
-	stOCR:         {"text"},
-	stLanShare:    {"device"},
-	stSubtitles:   {"subtitles", "language"},
-	stMIDI:        {"notes"},
-	stTTS:         {"voice"},
-	stSilence:     {"removed_s", "kept_s"},
-	stScenes:      {"scene", "scene_total"},
-	stOrganize:    {"folder"},
-	stPostBuilder: {"post_folder", "caption"},
-	stFocus:       {"focus_ends", "focus_minutes", "focus_profile"},
+	stDownloader:     {"title", "url"},
+	stBPMKey:         {"bpm", "bpm_exact", "key", "key_short", "camelot"},
+	stTranscribe:     {"transcript", "transcript_timed", "language"},
+	stOCR:            {"text"},
+	stLanShare:       {"device"},
+	stSubtitles:      {"subtitles", "language"},
+	stMIDI:           {"notes"},
+	stTTS:            {"voice"},
+	stSilence:        {"removed_s", "kept_s"},
+	stScenes:         {"scene", "scene_total"},
+	stOrganize:       {"folder"},
+	stPostBuilder:    {"post_folder", "caption"},
+	stFocus:          {"focus_ends", "focus_minutes", "focus_profile"},
+	foundry.ModuleID: {"items", "titles"},
 }
 
 var builtinVars = []string{"item", "name", "ext", "role", "n", "date", "time", "pipeline"}
@@ -145,7 +149,7 @@ func TestTemplatesShape(t *testing.T) {
 		TplForeignVideo, TplReceipts, TplLecture, TplBeforeSharing, TplMusicVideo, TplReadingList,
 		TplReadItToMe, TplAudiobook, TplTightLecture, TplPodcastPolish, TplCameraRoll, TplShopShots, TplStoryboard,
 		TplMeetingMinutes, TplLinkToNotes, TplHighlightReel, TplReactionGIF, TplNarratedSlideshow, TplSongEverything, TplVerticalCut, TplSendToMyComputer,
-		TplMusicSession, TplPomodoro, TplDeepWork, TplSampleAndMake, TplProofsToPicks, TplPhotoStopMotion, TplGlamPartyPack}
+		TplMusicSession, TplPomodoro, TplDeepWork, TplSampleAndMake, TplProofsToPicks, TplPhotoStopMotion, TplGlamPartyPack, TplFeatureInbox}
 	tpls := Templates()
 	if len(tpls) != len(want) {
 		t.Fatalf("%d templates, want %d", len(tpls), len(want))
