@@ -1,0 +1,123 @@
+/** Builders for tests: complete Foundry items, projects, settings and status values (the generated types have many fields). */
+import { FoundryStage, type FoundryItem, type FoundryProject, type FoundrySettings, type FoundryStatus } from "@/lib/api";
+
+export function mkItem(id: string, stage: FoundryStage, extra: Partial<FoundryItem> = {}): FoundryItem {
+  return {
+    id,
+    projectId: "p1",
+    title: `Title of ${id}`,
+    request: `Request for ${id}`,
+    priority: Number(id.replace(/\D/g, "")) || 1,
+    stage,
+    pausedFrom: FoundryStage.$zero,
+    waiting: "",
+    quick: false,
+    spec: null,
+    specVersion: 1,
+    checks: [],
+    round: 0,
+    fixLoops: 0,
+    escalated: false,
+    buildSession: "",
+    specSession: "",
+    branch: "main",
+    commits: [],
+    touched: [],
+    summary: "",
+    critic: [],
+    cost: { usd: 0, planUsd: 0, apiUsd: 0, runs: 0, inTokens: 0, outTokens: 0, cacheRead: 0, cacheWrite: 0, wallMs: 0 },
+    playbook: "",
+    problem: null,
+    deployedHead: "",
+    createdAt: 1000,
+    updatedAt: 1000,
+    doneAt: 0,
+    ...extra,
+  };
+}
+
+export function mkProject(id: string, extra: Partial<FoundryProject> = {}): FoundryProject {
+  return {
+    id,
+    name: id,
+    path: `C:\\repos\\${id}`,
+    armed: true,
+    missing: false,
+    scan: {
+      isGit: true,
+      branch: "main",
+      head: "abc123",
+      dirty: 0,
+      dirtyFiles: [],
+      busy: "",
+      remotes: [],
+      lastCommit: 0,
+      stack: ["go"],
+      testCmd: ["go", "test", "./..."],
+      buildCmd: ["go", "build", "./..."],
+      lintCmd: [],
+      devCmd: [],
+      docs: [],
+      files: 10,
+      bytes: 1000,
+      topFolders: [],
+      truncated: false,
+      scannedAt: 0,
+      fingerprint: "",
+    },
+    mode: "bypassPermissions",
+    testCmd: [],
+    buildCmd: [],
+    lintCmd: [],
+    devCmd: [],
+    deployCmd: [],
+    allowBash: [],
+    approval: "",
+    models: { models: {}, efforts: {}, caps: {} },
+    parallel: 2,
+    specInRepo: true,
+    hidden: false,
+    updatedAt: 0,
+    ...extra,
+  };
+}
+
+export function mkSettings(extra: Partial<FoundrySettings> = {}): FoundrySettings {
+  return {
+    reposFolder: "C:\\repos",
+    claudePath: "",
+    maxAgents: 4,
+    specAhead: 3,
+    dailyUsd: 40,
+    itemUsd: 15,
+    defaults: { models: {}, efforts: {}, caps: {} },
+    critic: "large",
+    maxFixLoops: 3,
+    escalate: true,
+    scout: "off",
+    studio: true,
+    apiKeySource: "",
+    apiKeyHint: "",
+    paused: false,
+    ...extra,
+  };
+}
+
+export function mkStatus(extra: Partial<FoundryStatus> = {}): FoundryStatus {
+  return {
+    running: 0,
+    maxAgents: 4,
+    needsYou: 0,
+    queued: 0,
+    todayUsd: 0,
+    todayApiUsd: 0,
+    billing: "plan",
+    planRestsUntil: 0,
+    paused: false,
+    budgetHit: "",
+    ready: true,
+    problem: "",
+    proposedLessons: 0,
+    ...extra,
+  };
+}

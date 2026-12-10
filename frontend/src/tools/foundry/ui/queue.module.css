@@ -107,6 +107,28 @@
   box-shadow: -6px 0 14px -8px var(--fd-ember-glow);
 }
 
+/* A gate opening blooms once: a soft light that swells and fades (transform and opacity only). */
+.cell[data-needs="true"]::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  opacity: 0;
+  background: radial-gradient(ellipse at 12% 50%, var(--fd-sunstone-glow), transparent 70%);
+  animation: bloom 1.4s ease-out 1;
+}
+
+.cell[data-needs="true"][data-tone="ember"]::after {
+  background: radial-gradient(ellipse at 12% 50%, var(--fd-ember-glow), transparent 70%);
+}
+
+@keyframes bloom {
+  0% { opacity: 0; transform: scale(0.92); }
+  35% { opacity: 1; transform: scale(1); }
+  100% { opacity: 0; transform: scale(1.08); }
+}
+
 .cell[data-drop="before"] {
   box-shadow: 0 -2px 0 0 var(--fd-ichor);
 }

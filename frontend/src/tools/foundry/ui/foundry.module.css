@@ -92,12 +92,6 @@
   position: relative;
 }
 
-@keyframes bloom {
-  0% { box-shadow: 0 0 0 0 var(--fd-sunstone-glow); }
-  60% { box-shadow: 0 0 22px 6px var(--fd-sunstone-glow); }
-  100% { box-shadow: 0 0 0 0 transparent; }
-}
-
 @keyframes breathe {
   0%, 100% { opacity: 0.72; }
   50% { opacity: 1; }

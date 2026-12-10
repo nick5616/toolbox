@@ -71,7 +71,16 @@ export function useFoundryKeys({ model, forge, overlay }: { model: QueueModel; f
   useShortcut(KEYS.inscribe, () => useFoundryView.getState().openInscribe(), { when: forge, allowInInputs: true });
   useShortcut(KEYS.next, (e) => walk(e, 1), keyOpts);
   useShortcut(KEYS.prev, (e) => walk(e, -1), keyOpts);
-  useShortcut(KEYS.open, (e) => act1(e, () => useFoundryView.getState().setChamberOpen(true)), keyOpts);
+  useShortcut(
+    KEYS.open,
+    (e) =>
+      act1(e, () => {
+        useFoundryView.getState().setChamberOpen(true);
+        // Move focus into the chamber (on its open tab) once it is on screen.
+        requestAnimationFrame(() => document.getElementById(`fd-tab-${useFoundry.getState().tab}`)?.focus());
+      }),
+    keyOpts,
+  );
   useShortcut(KEYS.approve, (e) => act1(e, (it) => approveGate(it, useFoundry.getState().projects[it.projectId])), keyOpts);
   useShortcut(KEYS.sendBack, (e) => act1(e, sendBack), keyOpts);
   useShortcut(KEYS.pause, (e) => act1(e, (it) => void pauseOrResume(it)), keyOpts);

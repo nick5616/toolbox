@@ -47,13 +47,14 @@ export function rowValue(sm: FoundryStageModels, kind: string): { model: string;
   };
 }
 
-/** A copy of the models with one kind's field changed. */
+/** A copy of the models with one kind's field changed. Every kind is written out, so a partly empty table is completed. */
 export function withRow(sm: FoundryStageModels, kind: string, patch: Partial<{ model: string; effort: string; cap: number }>): FoundryStageModels {
-  const cur = rowValue(sm, kind);
-  const next = { ...cur, ...patch };
-  return {
-    models: { ...(sm.models ?? {}), [kind]: next.model },
-    efforts: { ...(sm.efforts ?? {}), [kind]: next.effort },
-    caps: { ...(sm.caps ?? {}), [kind]: next.cap },
-  };
+  const out: { models: Record<string, string>; efforts: Record<string, string>; caps: Record<string, number> } = { models: {}, efforts: {}, caps: {} };
+  for (const r of KIND_ROWS) {
+    const v = { ...rowValue(sm, r.kind), ...(r.kind === kind ? patch : {}) };
+    out.models[r.kind] = v.model;
+    out.efforts[r.kind] = v.effort;
+    out.caps[r.kind] = v.cap;
+  }
+  return out;
 }

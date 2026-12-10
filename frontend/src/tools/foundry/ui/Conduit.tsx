@@ -12,7 +12,8 @@ import { useFoundryView } from "@/foundry/viewState";
 import { StageGlyph } from "./glyphs";
 import styles from "./conduit.module.css";
 
-export const COLLAPSE_BELOW = 740;
+/** The Conduit's own width at a 960 px window is about 740 px (SPEC §8.2: it collapses there). */
+export const COLLAPSE_BELOW = 800;
 
 const FAMILY_STAGE: Record<StageFamily, FoundryStage> = {
   spec: FoundryStage.StageSpeccing,
