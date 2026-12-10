@@ -32,6 +32,12 @@ const h = vi.hoisted(() => {
     SaveSettings: vi.fn(),
     SetAPIKey: vi.fn(),
     StartScout: vi.fn(),
+    // The chamber's real tabs (F6–F8) load these when they open.
+    Changes: vi.fn(),
+    Runs: vi.fn(),
+    SpecVersions: vi.fn(),
+    TermBacklog: vi.fn(),
+    Transcript: vi.fn(),
   };
   return { svc, width: { value: 0 }, readText: vi.fn() };
 });
@@ -91,6 +97,11 @@ const ids = () =>
 beforeEach(() => {
   Object.values(h.svc).forEach((f) => f.mockReset());
   for (const f of [h.svc.ApproveSpec, h.svc.ApproveCheck, h.svc.Pause, h.svc.Resume, h.svc.PauseFactory, h.svc.SetPriority, h.svc.Deploy, h.svc.Abandon, h.svc.Retry, h.svc.MarkDone, h.svc.SetQuick, h.svc.Rescan, h.svc.StartScout]) f.mockResolvedValue(undefined);
+  h.svc.Changes.mockResolvedValue({ commits: [], files: [], branch: "", repo: "" });
+  h.svc.Runs.mockResolvedValue([]);
+  h.svc.SpecVersions.mockResolvedValue([]);
+  h.svc.TermBacklog.mockResolvedValue({ runId: "", from: 0, data: "", live: false });
+  h.svc.Transcript.mockResolvedValue({ lines: [], next: 0 });
   h.width.value = 0;
   h.readText.mockReset();
   useFoundry.setState({ loaded: false, error: "", status: EMPTY_STATUS, settings: null, projects: {}, projectOrder: [], items: {}, lastRun: {}, screen: "forge", selected: "", tab: "spec", projectFilter: "", stageFilter: "", search: "" });

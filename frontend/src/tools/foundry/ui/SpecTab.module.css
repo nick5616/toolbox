@@ -18,7 +18,10 @@
 
 .pulse { height: 100%; }
 .pulse p:first-child { animation: breathe var(--fd-breath) ease-in-out infinite; }
-@keyframes breathe { 0%, 100% { opacity: 0.55; } 50% { opacity: 1; } }
+@keyframes breathe {
+  0%, 100% { opacity: 0.55; }
+  50% { opacity: 1; }
+}
 @media (prefers-reduced-motion: reduce) { .pulse p:first-child { animation: none; } }
 
 .saved { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 13px; color: var(--fd-text-dim); }
