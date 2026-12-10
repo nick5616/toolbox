@@ -46,7 +46,7 @@ func TestDefaultFiles(t *testing.T) {
 
 func TestPrinciplesHasGitRule(t *testing.T) {
 	p := Defaults()["principles.md"]
-	for _, w := range []string{"Never commit, push, switch branches, stash", "same working tree", "Never delete, skip, loosen","Foundry does all git"} {
+	for _, w := range []string{"Never commit, push, switch branches, stash", "same working tree", "Never delete, skip, loosen", "Foundry does all git"} {
 		if !strings.Contains(p, w) {
 			t.Errorf("principles.md lacks %q", w)
 		}

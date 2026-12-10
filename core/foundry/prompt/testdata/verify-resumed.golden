@@ -1,0 +1,49 @@
+# Principles
+
+PRINCIPLES BODY
+
+---
+
+# verify
+
+PLAYBOOK BODY verify.md
+
+---
+
+# Project brief
+
+# demo
+
+Stack: node. Tests: npm test.
+
+=====USER=====
+# Item F-12: Add dark mode
+
+## Test run
+
+Command: npm test -- -t "dark mode"
+Exit code: 1
+
+Failing output (trimmed):
+
+```
+--- FAIL: TestTheme
+    theme_test.go:10: got light
+```
+
+## This item's files
+
+src/theme.ts
+src/theme.test.ts
+
+## Other items' files (owner `other:<id>` when the failure is in these)
+
+- F-14 (building) Rework the sidebar: src/sidebar.ts, src/app.ts
+
+Do not edit files. Triage the failures.
+
+Finish by returning the structured result.
+
+=====SCHEMA=====
+{"type":"object","properties":{"passed":{"type":"boolean"},"tickets":{"type":"array","items":{"type":"object","properties":{"id":{"type":"string"},"test":{"type":"string"},"file":{"type":"string"},"cause":{"type":"string"},"fix":{"type":"string"},"owner":{"type":"string"}},"required":["id","test","file","cause","fix","owner"],"additionalProperties":false}},"rerun":{"type":"array","items":{"type":"string"}}},"required":["passed","tickets","rerun"],"additionalProperties":false}
+

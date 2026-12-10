@@ -1,0 +1,73 @@
+# Principles
+
+PRINCIPLES BODY
+
+---
+
+# build
+
+PLAYBOOK BODY build.md
+
+---
+
+# Project brief
+
+# demo
+
+Stack: node. Tests: npm test.
+
+=====USER=====
+# Item F-12: Add dark mode
+
+## Request
+
+Please add a dark mode to the app.
+
+## Approved spec (v2)
+
+## Goal
+
+Let the user pick a dark theme.
+
+## Files
+
+- `src/theme.ts`
+
+### Acceptance criteria (JSON)
+
+[{"id":"A1","text":"Choosing Dark sets data-theme=dark on the root.","automated":true},{"id":"A2","text":"The choice survives a reload.","automated":false}]
+
+### Manual tests (JSON)
+
+[{"id":"M1","title":"Switch theme","steps":["Open Settings","Pick Dark"],"expected":"The window turns dark."}]
+
+### Expected files
+
+src/theme.ts
+src/theme.test.ts
+
+## Round
+
+rework round 1
+
+## Busy files
+
+F-14 is changing these; leave them or do them last: src/app.ts, src/sidebar.ts
+
+## The person's uncommitted changes
+
+These files already have the person's own uncommitted changes. Keep them; build on top and do not revert or reformat them: src/theme.ts
+
+## Other items in this project right now
+
+- F-14 (building) Rework the sidebar: src/sidebar.ts, src/app.ts
+
+Project test command: `npm test -- -t "dark mode"`
+
+Implement the spec with its tests.
+
+Finish by returning the structured result.
+
+=====SCHEMA=====
+{"type":"object","properties":{"summary":{"type":"string"},"touched":{"type":"array","items":{"type":"string"}},"testCmd":{"type":"array","items":{"type":"string"}},"tests":{"type":"array","items":{"type":"string"}},"manualTests":{"type":"array","items":{"type":"object","properties":{"id":{"type":"string"},"title":{"type":"string"},"steps":{"type":"array","items":{"type":"string"}},"expected":{"type":"string"}},"required":["id","title","steps","expected"],"additionalProperties":false}},"blocked":{"type":"string"}},"required":["summary","touched","testCmd","tests","manualTests","blocked"],"additionalProperties":false}
+
