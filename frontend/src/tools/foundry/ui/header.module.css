@@ -1,0 +1,86 @@
+.header {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 40px;
+  padding: 0 12px;
+  white-space: nowrap;
+  overflow: hidden;
+}
+
+.mark {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--fd-ichor);
+  filter: drop-shadow(0 0 6px var(--fd-ichor-glow));
+}
+
+.name {
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  color: var(--fd-text);
+}
+
+.needs {
+  appearance: none;
+  border: 0;
+  height: 24px;
+  padding: 0 10px;
+  border-radius: 999px;
+  font: inherit;
+  font-size: var(--text-sm);
+  cursor: pointer;
+  color: var(--fd-text-dim);
+  background: var(--fd-inset);
+}
+
+.needs[data-on="true"] {
+  color: var(--fd-sunstone-ink);
+  background: var(--fd-sunstone-soft);
+  box-shadow: 0 0 10px var(--fd-sunstone-glow);
+  font-weight: 600;
+}
+
+.needs:hover {
+  background: var(--fd-sunstone-soft);
+}
+
+.billing {
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
+}
+
+.agents {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+  color: var(--fd-text-dim);
+}
+
+.pips {
+  display: inline-flex;
+  gap: 2px;
+}
+
+.pip {
+  width: 5px;
+  height: 14px;
+  border-radius: 2px;
+  background: var(--fd-etch-strong);
+}
+
+.pip[data-on="true"] {
+  background: var(--fd-aether);
+  box-shadow: 0 0 6px var(--fd-aether-glow);
+}
+
+.spacer {
+  flex: 1;
+  min-width: 4px;
+}

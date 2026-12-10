@@ -1,0 +1,57 @@
+.dock {
+  display: grid;
+  gap: 6px;
+  padding: 8px 12px 10px;
+  background: var(--fd-stone);
+  box-shadow: inset 0 1px 0 var(--fd-etch);
+}
+
+.dock:has(.none) {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.field {
+  width: 100%;
+}
+
+.dockRow,
+.dialogRow {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.grow {
+  flex: 1;
+}
+
+.none {
+  color: var(--fd-text-dim);
+  font-size: var(--text-sm);
+}
+
+.dialog {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+}
+
+.preset {
+  margin: 0;
+  padding: 8px 12px 8px 28px;
+  max-height: 220px;
+  overflow: auto;
+  border-radius: var(--fd-radius-sm);
+  background: var(--fd-inset);
+  color: var(--fd-text-dim);
+  font-size: var(--text-sm);
+}
+
+.hint {
+  margin: 0;
+  font-size: var(--text-sm);
+  color: var(--fd-text-dim);
+}

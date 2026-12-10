@@ -1,87 +1,161 @@
 /**
- * Foundry (Phase 26): a headless software factory for your repos. Wave 0
- * skeleton: F5 builds the Obelisk layout (Reliquary, Conduit, Queue, Chamber,
- * Inscribe, states, Studio mode) around the tab/screen components the other
- * packages own.
+ * Foundry (Phase 26): a headless software factory for your repos, in its own design language "Obelisk" (SPEC §8).
+ * This file is the layout: header, Reliquary, Conduit, Queue, Chamber, the screens (Ledger, Playbook, Settings)
+ * and the dialogs. Studio mode (the shell hides its sidebar and top bar) is on by default and toggled in the header.
  */
-import { useEffect } from "react";
-import { Button, ToolHeader } from "@/components";
-import type { ToolViewProps } from "@/lib/toolActions";
-import { CHAMBER_TABS, STAGE_LABEL, sortQueue, subscribeFoundry, useFoundry, type ChamberTab } from "@/foundry/state";
-import type { FoundryItem } from "@/lib/api";
-import { ChangesTab } from "./ui/ChangesTab";
-import { ChecksTab } from "./ui/ChecksTab";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { ToolHeader, toast } from "@/components";
+import { FilesService } from "@/lib/api";
+import { useIsEmbedded, useToolHandoff } from "@/lib/embed";
+import { useElementSize } from "@/lib/useElementSize";
+import { toAppError } from "@/lib/errors";
+import { subscribeFoundry, useFoundry } from "@/foundry/state";
+import { useFoundryView } from "@/foundry/viewState";
+import { useUI } from "@/state/ui";
+import { ArmSheet } from "./ui/ArmSheet";
+import { Chamber } from "./ui/Chamber";
+import { Conduit } from "./ui/Conduit";
+import { Header } from "./ui/Header";
+import { InscribeDock, InscribeModal } from "./ui/Inscribe";
+import { ItemDialogs } from "./ui/ItemDialogs";
 import { LedgerScreen } from "./ui/LedgerScreen";
 import { PlaybookScreen } from "./ui/PlaybookScreen";
-import { RunsTab } from "./ui/RunsTab";
-import { SpecTab } from "./ui/SpecTab";
-import { TerminalTab } from "./ui/TerminalTab";
+import { ProjectSheet } from "./ui/ProjectSheet";
+import { Queue } from "./ui/Queue";
+import { Reliquary } from "./ui/Reliquary";
+import { RuneField } from "./ui/RuneField";
+import { SettingsScreen } from "./ui/SettingsScreen";
+import { Banners, DepsStrip, FirstRun, useFoundryRequires } from "./ui/States";
+import { openNeedsYou, useFoundryKeys } from "./ui/useFoundryKeys";
+import { useGateToasts } from "./ui/useGateToasts";
+import { useQueueModel } from "./ui/useQueueModel";
 import "./ui/tokens.css";
+import styles from "./ui/foundry.module.css";
 
-const TAB_LABEL: Record<ChamberTab, string> = { spec: "Spec", terminal: "Terminal", checks: "Checks", changes: "Changes", runs: "Runs" };
+export { ChamberBody } from "./ui/Chamber";
 
-export function ChamberBody({ item, tab }: { item: FoundryItem; tab: ChamberTab }) {
-  switch (tab) {
-    case "spec":
-      return <SpecTab item={item} />;
-    case "terminal":
-      return <TerminalTab item={item} />;
-    case "checks":
-      return <ChecksTab item={item} />;
-    case "changes":
-      return <ChangesTab item={item} />;
-    case "runs":
-      return <RunsTab item={item} />;
-  }
+/** At this width and below the chamber overlays the queue (SPEC §8.2). */
+export const OVERLAY_AT = 1100;
+/** Below this width the Reliquary shrinks to a rail of lamps. */
+export const RAIL_BELOW = 820;
+/** The inline Inscribe field needs a window this tall (SPEC §8.2). */
+export const DOCK_MIN_HEIGHT = 720;
+
+const REQUEST_FILE = /\.(md|markdown|txt)$/i;
+
+function useWindowHeight(): number {
+  const [h, setH] = useState(() => window.innerHeight);
+  useEffect(() => {
+    const on = () => setH(window.innerHeight);
+    window.addEventListener("resize", on);
+    return () => window.removeEventListener("resize", on);
+  }, []);
+  return h;
 }
 
-export default function FoundryView(_props: ToolViewProps) {
+/** Request files dropped on Foundry (or sent to it): the text of each .md/.txt becomes an item to inscribe. */
+async function readRequests(paths: string[]): Promise<string[]> {
+  const out: string[] = [];
+  for (const p of paths.filter((x) => REQUEST_FILE.test(x))) {
+    try {
+      const text = (await FilesService.ReadText(p, 0)).trim();
+      if (text) out.push(text);
+    } catch (e) {
+      toast({ tone: "warn", title: `Couldn't read ${p.split(/[\\/]/).pop() ?? p}`, description: toAppError(e).message, duration: 8000 });
+    }
+  }
+  return out;
+}
+
+export default function FoundryView(_props: { moduleId?: string }) {
+  const embedded = useIsEmbedded();
   const screen = useFoundry((s) => s.screen);
-  const items = useFoundry((s) => s.items);
-  const selected = useFoundry((s) => s.selected);
-  const tab = useFoundry((s) => s.tab);
+  const loaded = useFoundry((s) => s.loaded);
+  const haveFolder = useFoundry((s) => !!s.settings?.reposFolder || s.projectOrder.length > 0);
+  const haveSettings = useFoundry((s) => s.settings !== null);
+  const selected = useFoundry((s) => !!s.items[s.selected]);
+  const chamberOpen = useFoundryView((s) => s.chamberOpen);
+  const studioFlag = useUI((s) => s.studio);
+  const studio = studioFlag && !embedded;
+  const [root, setRoot] = useState<HTMLDivElement | null>(null);
+  const { width } = useElementSize(root);
+  const winH = useWindowHeight();
+  const model = useQueueModel();
+  const overlay = width > 0 && width <= OVERLAY_AT;
+  const rail = width > 0 && width < RAIL_BELOW && !embedded;
+  const forge = screen === "forge";
+  const studioDefault = useRef(true);
+  studioDefault.current = useFoundry.getState().settings?.studio ?? true;
+
+  useFoundryRequires();
   useEffect(() => {
     const release = subscribeFoundry();
     void useFoundry.getState().load();
     return release;
   }, []);
-  const item = selected ? items[selected] : undefined;
+  // Studio mode starts as Settings says (default on), and the window goes back to how it was when you leave.
+  useEffect(() => {
+    if (embedded || !haveSettings) return;
+    const prev = useUI.getState().studio;
+    useUI.getState().setStudio(studioDefault.current);
+    return () => useUI.getState().setStudio(prev);
+  }, [embedded, haveSettings]);
+
+  const toggleStudio = useCallback(() => {
+    if (!embedded) useUI.getState().setStudio(!useUI.getState().studio);
+  }, [embedded]);
+
+  useGateToasts();
+  useFoundryKeys({ model, forge, overlay });
+  useToolHandoff("foundry", (h) => {
+    useFoundry.getState().setScreen("forge");
+    if (h.text?.body) useFoundryView.getState().openInscribe({ text: h.text.body });
+    if (h.inputs.length > 0) {
+      void readRequests(h.inputs).then((texts) => {
+        if (texts.length > 0) useFoundryView.getState().openInscribe({ preset: texts });
+        else toast({ title: "Foundry reads request files", description: "Drop .md or .txt files to turn each into an item.", duration: 5000 });
+      });
+    }
+  });
+
+  const showChamber = forge && selected && (!overlay || chamberOpen);
+  const first = loaded && !haveFolder;
+  const dock = forge && !first && winH >= DOCK_MIN_HEIGHT;
+
   return (
-    <div data-design="foundry" style={{ height: "100%", display: "flex", flexDirection: "column", background: "var(--fd-void)", color: "var(--fd-text)" }}>
+    <div ref={setRoot} className={styles.root} data-design="foundry" data-testid="foundry-root" data-studio={studio} data-overlay={overlay}>
+      <RuneField />
       <ToolHeader aria-label="Foundry">
-        <Button onClick={() => useFoundry.getState().setScreen("forge")}>Forge</Button>
-        <Button onClick={() => useFoundry.getState().setScreen("ledger")}>Ledger</Button>
-        <Button onClick={() => useFoundry.getState().setScreen("playbook")}>Playbook</Button>
+        <Header studio={studio} showStudio={!embedded} onToggleStudio={toggleStudio} onNeeds={() => openNeedsYou(model)} />
       </ToolHeader>
-      {screen === "ledger" ? (
-        <LedgerScreen />
-      ) : screen === "playbook" ? (
-        <PlaybookScreen />
-      ) : (
-        <div style={{ display: "flex", flex: 1, minHeight: 0 }}>
-          <ul style={{ width: 320, overflow: "auto", margin: 0, padding: 0, listStyle: "none" }}>
-            {sortQueue(Object.values(items)).map((it) => (
-              <li key={it.id}>
-                <button type="button" onClick={() => useFoundry.getState().select(it.id)}>
-                  {it.id} {it.title} · {STAGE_LABEL[it.stage]}
-                </button>
-              </li>
-            ))}
-          </ul>
-          {item && (
-            <div style={{ flex: 1, minWidth: 0, display: "flex", flexDirection: "column" }}>
-              <div role="tablist">
-                {CHAMBER_TABS.map((t) => (
-                  <button key={t} role="tab" aria-selected={t === tab} type="button" onClick={() => useFoundry.getState().setTab(t)}>
-                    {TAB_LABEL[t]}
-                  </button>
-                ))}
+      <div className={styles.body}>
+        {forge && !first && <Reliquary compact={rail} />}
+        <div className={styles.center}>
+          <DepsStrip />
+          <Banners />
+          {first && forge ? (
+            <FirstRun />
+          ) : screen === "ledger" ? (
+            <LedgerScreen />
+          ) : screen === "playbook" ? (
+            <PlaybookScreen />
+          ) : screen === "settings" ? (
+            <SettingsScreen />
+          ) : (
+            <>
+              <Conduit />
+              <div className={styles.split}>
+                <Queue footer={dock ? <InscribeDock /> : undefined} />
+                {showChamber && <Chamber overlay={overlay} />}
               </div>
-              <ChamberBody item={item} tab={tab} />
-            </div>
+            </>
           )}
         </div>
-      )}
+      </div>
+      <InscribeModal />
+      <ArmSheet />
+      <ProjectSheet />
+      <ItemDialogs />
     </div>
   );
 }
