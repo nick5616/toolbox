@@ -8,7 +8,7 @@ import { FoundryService, FoundryStage, type FoundryItem, type FoundryProject } f
 import { useFoundry, isTerminal } from "@/foundry/state";
 import { useFoundryView } from "@/foundry/viewState";
 import { act } from "./act";
-import { SEND_BACK_EVENT } from "./keys";
+import { askSendBack } from "./keys";
 
 export const hasDeploy = (p: FoundryProject | undefined) => !!p && (p.deployCmd?.length ?? 0) > 0;
 
@@ -46,7 +46,7 @@ export function sendBack(item: FoundryItem): void {
   useFoundry.getState().select(item.id, tab);
   useFoundryView.getState().setChamberOpen(true);
   // The tab may mount just now: ask after it had a chance to.
-  window.setTimeout(() => window.dispatchEvent(new CustomEvent(SEND_BACK_EVENT, { detail: { id: item.id } })), 0);
+  window.setTimeout(() => askSendBack(item.id), 0);
 }
 
 /** T: the terminal tab (F7's tab offers Take the wheel). */

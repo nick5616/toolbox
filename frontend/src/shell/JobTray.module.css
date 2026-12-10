@@ -90,3 +90,22 @@
   color: var(--fg-subtle);
   font-size: var(--text-md);
 }
+
+.foundry {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  width: 100%;
+  min-height: var(--row-h);
+  padding: 2px var(--space-4);
+  border: 0;
+  border-bottom: 1px solid var(--line);
+  background: transparent;
+  color: var(--fg);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.foundry:hover {
+  background: var(--bg-hover);
+}

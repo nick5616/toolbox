@@ -201,6 +201,13 @@ export function OpenInSystemTerminal(itemID: string): $CancellablePromise<void> 
 }
 
 /**
+ * OpenRepoFile opens a project file (repo-relative path) in its default app.
+ */
+export function OpenRepoFile(projectID: string, rel: string): $CancellablePromise<void> {
+    return $Call.ByID(252749663, projectID, rel);
+}
+
+/**
  * OpenShell opens the user's shell in a project folder, in a PTY.
  */
 export function OpenShell(projectID: string, cols: number, rows: number): $CancellablePromise<string> {
@@ -271,6 +278,14 @@ export function QueueDefaults(): $CancellablePromise<$models.JobOptions> {
 }
 
 /**
+ * ReadRequestFile reads a request file the user dropped or picked (.md/.txt,
+ * ≤ 1 MiB). It only reads.
+ */
+export function ReadRequestFile(path: string): $CancellablePromise<string> {
+    return $Call.ByID(2573891212, path);
+}
+
+/**
  * Rescan rescans one project ("" = all).
  */
 export function Rescan(projectID: string): $CancellablePromise<void> {
@@ -296,6 +311,22 @@ export function Resume(id: string): $CancellablePromise<void> {
  */
 export function Retry(id: string): $CancellablePromise<void> {
     return $Call.ByID(826835681, id);
+}
+
+/**
+ * RevealRepoFile shows a project file in Explorer / Finder (the nearest
+ * existing folder when the file was deleted).
+ */
+export function RevealRepoFile(projectID: string, rel: string): $CancellablePromise<void> {
+    return $Call.ByID(2215137986, projectID, rel);
+}
+
+/**
+ * RunDev opens the project's dev command in the OS terminal app, so the user
+ * can try a change ("Run it" on the Checks tab).
+ */
+export function RunDev(projectID: string): $CancellablePromise<void> {
+    return $Call.ByID(2715059017, projectID);
 }
 
 /**

@@ -1,0 +1,8 @@
+.dock {
+  flex: 0 0 38%;
+  min-height: 160px;
+  display: flex;
+  flex-direction: column;
+  border-top: 1px solid var(--fd-etch);
+  background: var(--fd-inset);
+}

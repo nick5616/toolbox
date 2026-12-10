@@ -4,7 +4,7 @@
  * build runs may work here at once, and Open shell. Initialise git for a folder that isn't a repo.
  */
 import { useState } from "react";
-import { Button, Modal, Stepper, Switch, toast } from "@/components";
+import { Button, Modal, Stepper, Switch } from "@/components";
 import { FoundryService, type FoundryProject } from "@/lib/api";
 import { useDisplayPath } from "@/lib/displayPath";
 import { useFoundry } from "@/foundry/state";
@@ -56,10 +56,10 @@ function ProjectDialog({ project }: { project: FoundryProject }) {
   const openShell = async () => {
     const ptyId = await act("Couldn't open a shell", () => FoundryService.OpenShell(project.id, 100, 28));
     if (!ptyId) return;
+    const old = useFoundryView.getState().shell;
+    if (old) void FoundryService.PtyClose(old.ptyId).catch(() => undefined);
     useFoundryView.getState().setShell({ projectId: project.id, ptyId });
-    const { selected, select } = useFoundry.getState();
-    if (selected) select(selected, "terminal");
-    toast({ title: "Shell opened", description: `In ${project.name}`, duration: 3000 });
+    close();
   };
   const disarm = async () => {
     const p = await act("Couldn't disarm the project", () => FoundryService.DisarmProject(project.id));

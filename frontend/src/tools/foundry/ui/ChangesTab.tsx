@@ -153,8 +153,8 @@ export function ChangesTab({ item }: { item: FoundryItem }) {
               {current.path}
             </span>
             <span className={styles.spacer} />
-            <IconButton size="sm" icon="external-link" label="Open" onClick={() => void openRepoFile(abs)} />
-            <IconButton size="sm" icon="folder-open" label="Reveal" onClick={() => void revealRepoFile(abs)} />
+            <IconButton size="sm" icon="external-link" label="Open" onClick={() => current && void openRepoFile(item.projectId, current.path)} />
+            <IconButton size="sm" icon="folder-open" label="Reveal" onClick={() => current && void revealRepoFile(item.projectId, current.path)} />
             <TextActions text={() => current.patch} filename={`${splitName(current.path).name}.patch`} what="file diff" disabled={current.binary || !current.patch} />
           </div>
           <div className={styles.diffBody}>

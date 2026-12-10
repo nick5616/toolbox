@@ -34,3 +34,11 @@ export function useFoundryNeedsYou(): number {
   useEffect(() => subscribeFoundryStatus(), []);
   return useFoundry((s) => s.status.needsYou);
 }
+
+/** Foundry's running agents and items waiting for you, for the job tray's line. */
+export function useFoundryActivity(): { running: number; needsYou: number } {
+  useEffect(() => subscribeFoundryStatus(), []);
+  const running = useFoundry((s) => s.status.running);
+  const needsYou = useFoundry((s) => s.status.needsYou);
+  return { running, needsYou };
+}

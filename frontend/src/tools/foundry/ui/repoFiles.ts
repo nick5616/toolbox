@@ -1,13 +1,10 @@
 /**
- * Open / reveal a file of a project repo. FoundryService has no binding for it
- * yet (LibraryService.RevealPath refuses anything outside the library and the
- * support dir), so both actions try RevealPath and, when it refuses, copy the
- * absolute path and say so. When Go gains FoundryService.OpenFile/RevealFile,
- * only this file changes.
+ * Open / reveal a file of a project repo (FoundryService checks it stays
+ * inside the project).
  */
 import { toast } from "@/components";
-import { LibraryService } from "@/lib/api";
-import { copyText } from "@/lib/copy";
+import { FoundryService } from "@/lib/api";
+import { toAppError } from "@/lib/errors";
 
 /** repo + "/" + rel, with one separator whichever the repo path uses. */
 export function absoluteRepoPath(repo: string, rel: string): string {
@@ -17,24 +14,18 @@ export function absoluteRepoPath(repo: string, rel: string): string {
   return `${base}${sep}${tail}`;
 }
 
-async function viaFileManager(abs: string): Promise<boolean> {
+async function run(what: string, f: () => Promise<void>): Promise<void> {
   try {
-    await LibraryService.RevealPath(abs);
-    return true;
-  } catch {
-    return false;
+    await f();
+  } catch (e) {
+    toast({ title: `Couldn't ${what}`, description: toAppError(e).message, tone: "danger" });
   }
 }
 
-export async function revealRepoFile(abs: string): Promise<void> {
-  if (await viaFileManager(abs)) return;
-  await copyText(abs, { quiet: true });
-  toast({ title: "Copied the file's path", description: "Foundry can't open the folder of a repo file yet.", tone: "neutral" });
+export function revealRepoFile(projectId: string, rel: string): Promise<void> {
+  return run("show the file", () => FoundryService.RevealRepoFile(projectId, rel));
 }
 
-export async function openRepoFile(abs: string): Promise<void> {
-  // The file manager is the closest thing available: it selects the file, and a double click opens it.
-  if (await viaFileManager(abs)) return;
-  await copyText(abs, { quiet: true });
-  toast({ title: "Copied the file's path", description: "Foundry can't open a repo file in its app yet.", tone: "neutral" });
+export function openRepoFile(projectId: string, rel: string): Promise<void> {
+  return run("open the file", () => FoundryService.OpenRepoFile(projectId, rel));
 }

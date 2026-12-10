@@ -5,7 +5,7 @@
  */
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ToolHeader, toast } from "@/components";
-import { FilesService } from "@/lib/api";
+import { FoundryService } from "@/lib/api";
 import { useIsEmbedded, useToolHandoff } from "@/lib/embed";
 import { useElementSize } from "@/lib/useElementSize";
 import { toAppError } from "@/lib/errors";
@@ -21,6 +21,7 @@ import { ItemDialogs } from "./ui/ItemDialogs";
 import { LedgerScreen } from "./ui/LedgerScreen";
 import { PlaybookScreen } from "./ui/PlaybookScreen";
 import { ProjectSheet } from "./ui/ProjectSheet";
+import { ShellDock } from "./ui/ShellDock";
 import { Queue } from "./ui/Queue";
 import { Reliquary } from "./ui/Reliquary";
 import { RuneField } from "./ui/RuneField";
@@ -58,7 +59,7 @@ async function readRequests(paths: string[]): Promise<string[]> {
   const out: string[] = [];
   for (const p of paths.filter((x) => REQUEST_FILE.test(x))) {
     try {
-      const text = (await FilesService.ReadText(p, 0)).trim();
+      const text = (await FoundryService.ReadRequestFile(p)).trim();
       if (text) out.push(text);
     } catch (e) {
       toast({ tone: "warn", title: `Couldn't read ${p.split(/[\\/]/).pop() ?? p}`, description: toAppError(e).message, duration: 8000 });
@@ -148,6 +149,7 @@ export default function FoundryView(_props: { moduleId?: string }) {
                 <Queue footer={dock ? <InscribeDock /> : undefined} />
                 {showChamber && <Chamber overlay={overlay} />}
               </div>
+              <ShellDock />
             </>
           )}
         </div>

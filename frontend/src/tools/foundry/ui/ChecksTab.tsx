@@ -11,6 +11,7 @@ import { ChecksCard } from "./ChecksCard";
 import { approveBlocker, progress, sendBackBlocker } from "./checksLogic";
 import { Chip, Empty, Tablet } from "./kit";
 import styles from "./checks.module.css";
+import { SEND_BACK_EVENT, takeSendBack } from "./keys";
 
 /** An argv as one command line a person could paste. */
 export function commandLine(argv: readonly string[]): string {
@@ -70,11 +71,22 @@ function Summary({ item }: { item: FoundryItem }) {
             <code className={styles.cmd} title={display(project.path)}>
               {commandLine(dev)}
             </code>
+            <Button
+              size="sm"
+              icon="external-link"
+              onClick={() =>
+                void FoundryService.RunDev(project.id).catch((e: unknown) =>
+                  toast({ title: "Couldn't start it", description: toAppError(e).message, tone: "danger" }),
+                )
+              }
+            >
+              Run it
+            </Button>
             <Button size="sm" icon="copy" onClick={() => void copyText(commandLine(dev), { what: "the command" })}>
               Copy
             </Button>
           </div>
-          <p className={styles.hint}>Run it in a terminal in {project.name} to try the change yourself.</p>
+          <p className={styles.hint}>Opens in a terminal in {project.name}, so you can try the change yourself.</p>
         </section>
       )}
     </div>
@@ -94,12 +106,20 @@ export function ChecksTab({ item }: { item: FoundryItem }) {
     const onSendBack = (e: Event) => {
       const id = (e as CustomEvent<{ id?: string } | undefined>).detail?.id;
       if (id && id !== item.id) return;
+      takeSendBack(item.id);
       generalRef.current?.scrollIntoView?.({ block: "center" });
       generalRef.current?.focus();
     };
-    window.addEventListener("foundry:sendback", onSendBack);
-    return () => window.removeEventListener("foundry:sendback", onSendBack);
+    window.addEventListener(SEND_BACK_EVENT, onSendBack);
+    return () => window.removeEventListener(SEND_BACK_EVENT, onSendBack);
   }, [item.id]);
+  // "S" pressed before this tab mounted or its note box existed.
+  useEffect(() => {
+    if (generalRef.current && takeSendBack(item.id)) {
+      generalRef.current.scrollIntoView?.({ block: "center" });
+      generalRef.current.focus();
+    }
+  });
 
   const p = progress(checks);
   const approveWhy = approveBlocker(checks);

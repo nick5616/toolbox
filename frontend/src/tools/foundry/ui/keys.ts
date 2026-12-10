@@ -22,6 +22,21 @@ export const TAB_KEYS: Record<string, ChamberTab> = { "1": "spec", "2": "termina
 /** The DOM event the spec and check tabs listen to: "S" asks them to focus their note box. */
 export const SEND_BACK_EVENT = "foundry:sendback";
 
+let pendingSendBack = "";
+
+/** Asks the item's spec/check tab to focus its note box: now if it is mounted, else when it next renders. */
+export function askSendBack(id: string): void {
+  pendingSendBack = id;
+  window.dispatchEvent(new CustomEvent(SEND_BACK_EVENT, { detail: { id } }));
+}
+
+/** True once for a pending "S" on this item (the tab mounted or loaded after the key). */
+export function takeSendBack(id: string): boolean {
+  if (!pendingSendBack || pendingSendBack !== id) return false;
+  pendingSendBack = "";
+  return true;
+}
+
 /** True while a modal dialog is open (letter keys then belong to the dialog). */
 export function dialogOpen(): boolean {
   return document.querySelector('[role="dialog"][aria-modal="true"]') !== null;

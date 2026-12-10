@@ -5,6 +5,7 @@ import { JobStatus } from "@/lib/api";
 import { useShallow } from "zustand/react/shallow";
 import { countJobs, isActive, useJobs, useOrderedJobs } from "@/state/jobs";
 import { useUI } from "@/state/ui";
+import { FOUNDRY_MODULE_ID, useFoundryActivity } from "@/foundry/shell";
 import { JobRow } from "./JobRow";
 import styles from "./JobTray.module.css";
 
@@ -29,6 +30,9 @@ export function JobTray() {
   const byId = useJobs((s) => s.byId);
   const [resizing, setResizing] = useState(false);
   const rootRef = useRef<HTMLElement>(null);
+  // Foundry's agent runs aren't jobs (long, resumable): one line stands for them (SPEC Phase 26 §12).
+  const foundry = useFoundryActivity();
+  const foundryLine = foundryTrayLine(foundry.running, foundry.needsYou);
 
   const aggregate = useMemo(() => {
     const running = Object.values(byId).filter((j) => j.status === JobStatus.JobRunning);
@@ -138,7 +142,18 @@ export function JobTray() {
             <IconButton size="sm" icon="chevron-down" label="Collapse" data-tip="Close the job list" onClick={() => setOpen(false)} />
           </div>
           <div className={styles.list}>
-            {jobs.length === 0 ? (
+            {foundryLine && (
+              <button
+                type="button"
+                className={styles.foundry}
+                onClick={() => useUI.getState().navigate(FOUNDRY_MODULE_ID)}
+                data-tip="Foundry's agents run apart from jobs; open Foundry to see them"
+              >
+                <Icon name="hexagon" size={14} />
+                <span>{foundryLine}</span>
+              </button>
+            )}
+            {jobs.length === 0 && !foundryLine ? (
               <div className={styles.empty}>No jobs yet. Paste a link anywhere to start a download.</div>
             ) : (
               jobs.map((j) => <JobRow key={j.id} job={j} />)
@@ -148,4 +163,12 @@ export function JobTray() {
       )}
     </section>
   );
+}
+
+/** "Foundry · 3 running · 1 needs you" ("" when Foundry is idle). */
+export function foundryTrayLine(running: number, needsYou: number): string {
+  const parts: string[] = [];
+  if (running > 0) parts.push(`${running} running`);
+  if (needsYou > 0) parts.push(`${needsYou} ${needsYou === 1 ? "needs" : "need"} you`);
+  return parts.length ? `Foundry · ${parts.join(" · ")}` : "";
 }

@@ -46,7 +46,7 @@ vi.mock("@/lib/events", () => ({ on: () => () => undefined }));
 vi.mock("@/lib/useElementSize", () => ({ useElementSize: () => ({ width: h.width.value, height: 600 }) }));
 vi.mock("@/lib/api", async (orig) => {
   const actual = await orig<typeof import("@/lib/api")>();
-  return { ...actual, FoundryService: h.svc, FilesService: { ...actual.FilesService, ReadText: h.readText } };
+  return { ...actual, FoundryService: { ...h.svc, ReadRequestFile: h.readText } };
 });
 
 import { DepState, FoundryStage as S } from "@/lib/api";

@@ -15,6 +15,7 @@ import { NoteEditor, NoteStack, type NoteView } from "./SpecNotes";
 import { clearDraft, clip, draftKey, getDraft, nSpec, notesForSendBack, putDraft, type Draft, type NSpec } from "./specDraft";
 import { Chip, Empty, Tablet } from "./kit";
 import styles from "./SpecTab.module.css";
+import { SEND_BACK_EVENT, takeSendBack } from "./keys";
 
 const BY_LABEL: Record<string, string> = { opus: "Opus", sonnet: "Sonnet", you: "you" };
 
@@ -98,15 +99,24 @@ function SpecReview({ item, latest: rawLatest }: { item: FoundryItem; latest: Fo
 
   // "Send back" from elsewhere in Foundry: put the cursor in the general note
   useEffect(() => {
-    const onSendBack = () => {
+    const onSendBack = (e: Event) => {
+      const id = (e as CustomEvent<{ id?: string } | undefined>).detail?.id;
       const el = generalRef.current;
-      if (!el) return;
+      if (!el || (id && id !== item.id)) return;
+      takeSendBack(item.id);
       el.scrollIntoView?.({ block: "center" });
       el.focus();
     };
-    window.addEventListener("foundry:sendback", onSendBack);
-    return () => window.removeEventListener("foundry:sendback", onSendBack);
-  }, []);
+    window.addEventListener(SEND_BACK_EVENT, onSendBack);
+    return () => window.removeEventListener(SEND_BACK_EVENT, onSendBack);
+  }, [item.id]);
+  // "S" pressed before this tab mounted or its note box existed.
+  useEffect(() => {
+    if (generalRef.current && takeSendBack(item.id)) {
+      generalRef.current.scrollIntoView?.({ block: "center" });
+      generalRef.current.focus();
+    }
+  });
 
   const prev = useMemo(() => {
     const older = versions.filter((v) => v.version < spec.version);

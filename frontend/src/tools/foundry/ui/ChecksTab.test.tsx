@@ -6,6 +6,7 @@ const svc = vi.hoisted(() => ({
   AttachShot: vi.fn(),
   ApproveCheck: vi.fn(),
   SendBackCheck: vi.fn(),
+  RunDev: vi.fn(async (_id: string) => undefined),
 }));
 
 vi.mock("@/lib/api", async (orig) => {
@@ -100,12 +101,14 @@ describe("ChecksTab at your check", () => {
     expect(screen.getAllByText("It opens")).toHaveLength(2);
   });
 
-  it("offers the project's dev command to copy", () => {
+  it("offers the project's dev command to run or copy", () => {
     load(makeItem(), { devCmd: ["npm", "run", "dev", "--", "--name", "my app"] });
     render(<Harness />);
     expect(screen.getByText('npm run dev -- --name "my app"')).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: /Copy/ }));
     expect(copyText).toHaveBeenCalledWith('npm run dev -- --name "my app"', expect.anything());
+    fireEvent.click(screen.getByRole("button", { name: /Run it/ }));
+    expect(svc.RunDev).toHaveBeenCalledWith("p1");
   });
 
   it("keeps Approve off until every card is marked (Skip counts), then approves", async () => {

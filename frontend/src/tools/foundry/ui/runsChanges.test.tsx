@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const h = vi.hoisted(() => {
   const listeners = new Map<string, Set<(d: unknown) => void>>();
-  const svc = { Runs: vi.fn(), Changes: vi.fn() };
+  const svc = { Runs: vi.fn(), Changes: vi.fn(), RevealRepoFile: vi.fn(async (_p: string, _r: string) => undefined), OpenRepoFile: vi.fn(async (_p: string, _r: string) => undefined) };
   const files = { SaveText: vi.fn(async (_n: string, _t: string) => "C:/out/F-1.patch") };
   const lib = { RevealPath: vi.fn(async (_p: string) => undefined) };
   const clip = { CopyText: vi.fn(async (_t: string) => undefined) };
@@ -147,16 +147,17 @@ describe("ChangesTab", () => {
     expect(await screen.findByText(/Binary file/)).toBeTruthy();
   });
 
-  it("saves the whole change as a .patch and copies the path of a file", async () => {
+  it("saves the whole change as a .patch and reveals or opens a file through Foundry", async () => {
     h.svc.Changes.mockResolvedValue(change());
-    h.lib.RevealPath.mockRejectedValueOnce(new Error("outside the library"));
     render(<ChangesTab item={item} />);
     await screen.findByText("calc");
     fireEvent.click(screen.getAllByRole("button", { name: "Save as…" })[0]!);
     await waitFor(() => expect(h.files.SaveText).toHaveBeenCalledWith("F-1.patch", patch + ""));
 
     fireEvent.click(screen.getByRole("button", { name: "Reveal" }));
-    await waitFor(() => expect(h.clip.CopyText).toHaveBeenCalledWith("C:/repos/calc/calc.py"));
+    await waitFor(() => expect(h.svc.RevealRepoFile).toHaveBeenCalledWith(item.projectId, "calc.py"));
+    fireEvent.click(screen.getByRole("button", { name: "Open" }));
+    await waitFor(() => expect(h.svc.OpenRepoFile).toHaveBeenCalledWith(item.projectId, "calc.py"));
   });
 
   it("windows a long diff", async () => {
