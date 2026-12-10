@@ -848,7 +848,7 @@ func newHarness(t *testing.T) *harness {
 	s.Critic = "large"
 	h.settings = &memSettings{s: s}
 	h.proj = Project{ID: "alpha", Name: "alpha", Path: h.repo, Mode: ModeBypass, Parallel: 2, SpecInRepo: false,
-		TestCmd: []string{"mytest", "./..."}, DeployCmd: []string{"mydeploy"}, AllowBash: []string{"Bash(mytest:*)"},
+		TestCmd: []string{"mytest", "./..."}, BuildCmd: []string{}, LintCmd: []string{}, DevCmd: []string{}, DeployCmd: []string{"mydeploy"}, AllowBash: []string{"Bash(mytest:*)"},
 		Scan: Scan{IsGit: true, Branch: "main", Head: "h0"}}
 	h.proj.Armed, h.proj.Approval = true, ApprovalHash(h.proj)
 	_ = h.store.SaveProject(context.Background(), h.proj)
