@@ -133,11 +133,13 @@ export function Xterm({ onReady, onData, onResize, onFollowChange, readOnly = fa
       t.onResize((s) => cb.current.onResize?.({ cols: s.cols, rows: s.rows }));
       if (!readOnly) t.onData((d) => cb.current.onData?.(d));
 
-      ro = new ResizeObserver(() => {
-        cancelAnimationFrame(raf);
-        raf = requestAnimationFrame(fitNow);
-      });
-      ro.observe(el);
+      if (typeof ResizeObserver !== "undefined") {
+        ro = new ResizeObserver(() => {
+          cancelAnimationFrame(raf);
+          raf = requestAnimationFrame(fitNow);
+        });
+        ro.observe(el);
+      }
 
       retheme = () => {
         if (!disposed) t.options.theme = buildTheme(el);
