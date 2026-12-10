@@ -1,0 +1,49 @@
+.stack {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+}
+
+.lead {
+  margin: 0;
+  color: var(--fd-text);
+}
+
+.dim {
+  margin: 0;
+  color: var(--fd-text-dim);
+  font-size: var(--text-sm);
+}
+
+.label {
+  display: block;
+  margin-bottom: 4px;
+  font-size: var(--text-sm);
+  color: var(--fd-text-dim);
+}
+
+.choice {
+  display: grid;
+}
+
+.files {
+  margin: 0;
+  padding: 8px 12px 8px 24px;
+  max-height: 120px;
+  overflow: auto;
+  border-radius: var(--fd-radius-sm);
+  background: var(--fd-inset);
+  font-family: var(--font-mono);
+  font-size: var(--text-sm);
+  color: var(--fd-text-dim);
+}
+
+.cmd {
+  display: block;
+  padding: 8px 10px;
+  border-radius: var(--fd-radius-sm);
+  background: var(--fd-inset);
+  font-family: var(--font-mono);
+  font-size: var(--text-sm);
+  overflow-wrap: anywhere;
+}

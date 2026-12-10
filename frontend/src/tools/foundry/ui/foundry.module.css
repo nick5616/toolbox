@@ -1,0 +1,107 @@
+/* Foundry's frame (Phase 26 SPEC §8.2): the root, the rune field and the three columns. Colours come from tokens.css. */
+
+.root {
+  position: relative;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  overflow: hidden;
+  background: var(--fd-void);
+  color: var(--fd-text);
+  font-family: var(--font-ui);
+  font-size: var(--text-md);
+  line-height: var(--text-md-lh);
+}
+
+.rune {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  color: var(--fd-rune);
+  opacity: 0.55;
+}
+
+.body {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  display: flex;
+}
+
+.center {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.split {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  position: relative;
+}
+
+.page {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+}
+
+/* the stone every column stands on */
+.stone {
+  background: var(--fd-stone);
+  box-shadow: inset 0 1px 0 var(--fd-etch);
+}
+
+.mono {
+  font-family: var(--font-mono);
+}
+
+.dim {
+  color: var(--fd-text-dim);
+}
+
+.srOnly {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* Focus is always visible (SPEC §8.4). */
+.root :focus-visible {
+  outline: 2px solid var(--fd-ichor);
+  outline-offset: 1px;
+}
+
+/* Sunstone banners (budget reached, factory paused, plan resting). */
+.banners {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px 12px 0;
+  position: relative;
+}
+
+@keyframes breathe {
+  0%, 100% { opacity: 0.72; }
+  50% { opacity: 1; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .root *,
+  .root *::before,
+  .root *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+}

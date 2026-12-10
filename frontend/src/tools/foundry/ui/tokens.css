@@ -22,6 +22,7 @@
   --fd-text-dim: #4a4556;
   --fd-text-faint: #7a7486;
   --fd-scrim: rgba(20,16,28,0.38);
+  --fd-rune: rgb(70,52,36);
   --fd-ichor: #0a8fa3;
   --fd-ichor-ink: #06606f;
   --fd-ichor-glow: rgba(10,143,163,0.22);
@@ -87,6 +88,7 @@
     --fd-text-dim: #a7aec6;
     --fd-text-faint: #6d7390;
     --fd-scrim: rgba(0,0,0,0.6);
+    --fd-rune: rgb(120,170,255);
     --fd-ichor: #3ff6ff;
     --fd-ichor-ink: #7ff9ff;
     --fd-ichor-glow: rgba(63,246,255,0.35);
@@ -126,6 +128,7 @@
   --fd-text-dim: #a7aec6;
   --fd-text-faint: #6d7390;
   --fd-scrim: rgba(0,0,0,0.6);
+  --fd-rune: rgb(120,170,255);
   --fd-ichor: #3ff6ff;
   --fd-ichor-ink: #7ff9ff;
   --fd-ichor-glow: rgba(63,246,255,0.35);

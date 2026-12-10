@@ -15,6 +15,7 @@ import { PIPELINES_ITEM, RECENT_ITEM, SETTINGS_ITEM, useNavGroups, type NavItem 
 import logoUrl from "@/assets/logo.svg";
 import { FOCUS_MODULE_ID, isActive as focusIsActive, useFocus } from "@/state/focus";
 import { WorkspaceChip } from "./WorkspaceChip";
+import { FOUNDRY_MODULE_ID, useFoundryNeedsYou } from "@/foundry/shell";
 import styles from "./Sidebar.module.css";
 
 interface ItemProps {
@@ -27,8 +28,10 @@ interface ItemProps {
   receiving?: boolean;
   /** A focus session is on (Phase 18). */
   focusing?: boolean;
-  /** Pipelines: number of steps waiting for the user. */
+  /** Pipelines: number of steps waiting for the user (Foundry: items waiting for the user). */
   badge?: number;
+  /** What the badge counts, for its tooltip (default: pipeline steps). */
+  badgeTip?: string;
   /** Mod+digit that opens this tool. */
   digit?: number;
   /** Tools can be pinned (hover pin + context menu) and dropped on. */
@@ -55,13 +58,14 @@ function itemPropsEqual(a: ItemProps, b: ItemProps): boolean {
     a.receiving === b.receiving &&
     a.focusing === b.focusing &&
     a.badge === b.badge &&
+    a.badgeTip === b.badgeTip &&
     a.digit === b.digit &&
     !a.tool === !b.tool &&
     a.tool?.pinned === b.tool?.pinned
   );
 }
 
-const SidebarItem = memo(function SidebarItem({ item, collapsed, active, dot, running, receiving, badge, digit, tool, focusing, onClick }: ItemProps) {
+const SidebarItem = memo(function SidebarItem({ item, collapsed, active, dot, running, receiving, badge, badgeTip, digit, tool, focusing, onClick }: ItemProps) {
   const tipText = item.tip ? `${item.label}: ${item.tip}` : item.label;
   const btn = (
     <button
@@ -81,7 +85,7 @@ const SidebarItem = memo(function SidebarItem({ item, collapsed, active, dot, ru
       {!collapsed && <span className={styles.label}>{item.label}</span>}
       {!collapsed && item.soon && <Badge tip="Not available yet">SOON</Badge>}
       {!collapsed && badge ? (
-        <span className={styles.badge} aria-label={`${badge} waiting for you`} data-tip="Pipeline steps waiting for you to do something">
+        <span className={styles.badge} aria-label={`${badge} waiting for you`} data-tip={badgeTip ?? "Pipeline steps waiting for you to do something"}>
           {badge}
         </span>
       ) : null}
@@ -170,6 +174,7 @@ export function Sidebar() {
   // --- pipelines ---
   const focusOn = useFocus((s) => focusIsActive(s.state));
   const needsYou = useNeedsYou().length;
+  const foundryNeeds = useFoundryNeedsYou();
   const pipelinesRunning = usePipelines((st) => Object.values(st.runs).some(isRunActive));
   // --- end pipelines ---
 
@@ -193,7 +198,8 @@ export function Sidebar() {
       running={extra?.running ?? runningModules.has(it.id)}
       receiving={it.id === "lan-share" && lanListening}
       focusing={it.id === FOCUS_MODULE_ID && focusOn}
-      badge={extra?.badge}
+      badge={extra?.badge ?? (it.id === FOUNDRY_MODULE_ID ? foundryNeeds : undefined)}
+      badgeTip={it.id === FOUNDRY_MODULE_ID ? "Foundry items waiting for you: a spec to review, a check, a deploy, or something stuck" : undefined}
       onClick={() => {
         // Pipelines with steps waiting for you opens on what's waiting.
         if (it.id === PIPELINES_ITEM.id && (extra?.badge ?? 0) > 0) usePipelines.getState().setTab("needs");
