@@ -763,7 +763,7 @@ type memSecrets struct {
 	key string
 }
 
-func (s *memSecrets) APIKey() (string, error) { s.mu.Lock(); defer s.mu.Unlock(); return s.key, nil }
+func (s *memSecrets) APIKey() (string, error)  { s.mu.Lock(); defer s.mu.Unlock(); return s.key, nil }
 func (s *memSecrets) SetAPIKey(k string) error { s.mu.Lock(); s.key = k; s.mu.Unlock(); return nil }
 func (s *memSecrets) Clear() error             { s.mu.Lock(); s.key = ""; s.mu.Unlock(); return nil }
 

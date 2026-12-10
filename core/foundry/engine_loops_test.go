@@ -76,7 +76,9 @@ func TestFixLoopsThenEscalateThenStuck(t *testing.T) {
 
 func TestSameFailureTwiceEscalatesEarly(t *testing.T) {
 	h := newHarness(t)
-	failTests(h, func(n int) []string { return []string{"--- FAIL: TestX (0.0" + fmt.Sprint(n) + "s)", "expected 1 got 2"} })
+	failTests(h, func(n int) []string {
+		return []string{"--- FAIL: TestX (0.0" + fmt.Sprint(n) + "s)", "expected 1 got 2"}
+	})
 	h.start()
 	h.toBuilding("same failure")
 	h.waitStage("F-1", StageStuck)

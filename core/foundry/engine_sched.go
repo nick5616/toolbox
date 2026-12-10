@@ -55,10 +55,20 @@ func (e *Engine) schedule() {
 	set := e.set()
 	e.budgetHit = ""
 	items := e.sortedItems()
-	e.scheduleDeploys()
 	for _, st := range items {
 		old := st.it.Waiting
 		e.scheduleItem(st, set)
+		st.refreshWaiting()
+		if st.it.Waiting != old {
+			e.save(st)
+		}
+	}
+	e.scheduleDeploys()
+	for _, st := range items {
+		if st.it.Stage != StageDeploying {
+			continue
+		}
+		old := st.it.Waiting
 		st.refreshWaiting()
 		if st.it.Waiting != old {
 			e.save(st)

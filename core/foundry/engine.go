@@ -577,6 +577,11 @@ func (e *Engine) load(ctx context.Context) error {
 	for i := range items {
 		it := items[i]
 		e.items[it.ID] = newItemState(&it)
+		switch it.Stage {
+		case StageSpeccing, StageBuilding, StageFixing, StageReworking:
+			// nothing is live at start, so a session left behind was cut off
+			e.items[it.ID].resumeNote = true
+		}
 		if it.Priority > e.maxPriority {
 			e.maxPriority = it.Priority
 		}
