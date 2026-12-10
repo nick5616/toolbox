@@ -1,0 +1,99 @@
+.tab {
+  height: 100%;
+  min-height: 0;
+  padding: var(--space-3, 12px);
+  box-sizing: border-box;
+}
+
+.scroll {
+  height: 100%;
+  overflow: auto;
+}
+
+.table {
+  width: 100%;
+  min-width: 980px;
+  border-collapse: collapse;
+  font-size: 12px;
+  color: var(--fd-text-dim);
+}
+
+.table th,
+.table td {
+  padding: 0 8px;
+  height: 32px;
+  text-align: left;
+  white-space: nowrap;
+  font-weight: 400;
+}
+
+.table thead th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: var(--fd-stone);
+  color: var(--fd-text-faint);
+  font-size: 11px;
+  box-shadow: inset 0 -1px 0 var(--fd-etch-strong);
+}
+
+.num {
+  text-align: right !important;
+  font-variant-numeric: tabular-nums;
+}
+
+.mono {
+  font-family: var(--font-mono);
+}
+
+.row {
+  cursor: pointer;
+  box-shadow: inset 0 -1px 0 var(--fd-etch);
+}
+.row:hover {
+  background: var(--fd-ichor-soft);
+}
+.row[data-status="running"] {
+  background: var(--fd-aether-soft);
+}
+
+.open {
+  border: 0;
+  background: none;
+  padding: 0;
+  color: var(--fd-text);
+  font-weight: 600;
+  cursor: pointer;
+  font-size: 12px;
+}
+.open:focus-visible {
+  outline: 2px solid var(--fd-ichor);
+  outline-offset: 2px;
+}
+
+.result {
+  max-width: 260px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.problem {
+  color: var(--fd-ember-ink);
+}
+
+.table tfoot th,
+.table tfoot td {
+  position: sticky;
+  bottom: 0;
+  background: var(--fd-stone);
+  color: var(--fd-text);
+  font-weight: 600;
+  box-shadow: inset 0 1px 0 var(--fd-etch-strong);
+}
+
+.sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+}
