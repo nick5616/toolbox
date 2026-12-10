@@ -1,0 +1,2003 @@
+{
+ "cases": [
+  {
+   "name": "atx headings",
+   "md": "# One\n## Two\n### Three\n#### Four\n##### Five\n###### Six\n####### seven",
+   "ast": [
+    {
+     "t": "heading",
+     "level": 1,
+     "c": [
+      {
+       "t": "text",
+       "v": "One"
+      }
+     ]
+    },
+    {
+     "t": "heading",
+     "level": 2,
+     "c": [
+      {
+       "t": "text",
+       "v": "Two"
+      }
+     ]
+    },
+    {
+     "t": "heading",
+     "level": 3,
+     "c": [
+      {
+       "t": "text",
+       "v": "Three"
+      }
+     ]
+    },
+    {
+     "t": "heading",
+     "level": 4,
+     "c": [
+      {
+       "t": "text",
+       "v": "Four"
+      }
+     ]
+    },
+    {
+     "t": "heading",
+     "level": 5,
+     "c": [
+      {
+       "t": "text",
+       "v": "Five"
+      }
+     ]
+    },
+    {
+     "t": "heading",
+     "level": 6,
+     "c": [
+      {
+       "t": "text",
+       "v": "Six"
+      }
+     ]
+    },
+    {
+     "t": "p",
+     "c": [
+      {
+       "t": "text",
+       "v": "####### seven"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "atx closing hashes and empty",
+   "md": "## Title ##\n#\n#hashtag",
+   "ast": [
+    {
+     "t": "heading",
+     "level": 2,
+     "c": [
+      {
+       "t": "text",
+       "v": "Title"
+      }
+     ]
+    },
+    {
+     "t": "heading",
+     "level": 1,
+     "c": []
+    },
+    {
+     "t": "p",
+     "c": [
+      {
+       "t": "text",
+       "v": "#hashtag"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "setext headings",
+   "md": "Title\n=====\n\nSub\n---",
+   "ast": [
+    {
+     "t": "heading",
+     "level": 1,
+     "c": [
+      {
+       "t": "text",
+       "v": "Title"
+      }
+     ]
+    },
+    {
+     "t": "heading",
+     "level": 2,
+     "c": [
+      {
+       "t": "text",
+       "v": "Sub"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "paragraphs and soft break",
+   "md": "first line\nsecond line\n\nnext paragraph",
+   "ast": [
+    {
+     "t": "p",
+     "c": [
+      {
+       "t": "text",
+       "v": "first line\nsecond line"
+      }
+     ]
+    },
+    {
+     "t": "p",
+     "c": [
+      {
+       "t": "text",
+       "v": "next paragraph"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "hard breaks",
+   "md": "one  \ntwo\\\nthree",
+   "ast": [
+    {
+     "t": "p",
+     "c": [
+      {
+       "t": "text",
+       "v": "one"
+      },
+      {
+       "t": "br"
+      },
+      {
+       "t": "text",
+       "v": "two"
+      },
+      {
+       "t": "br"
+      },
+      {
+       "t": "text",
+       "v": "three"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "emphasis",
+   "md": "*em* _em_ **strong** __strong__ ***both***",
+   "ast": [
+    {
+     "t": "p",
+     "c": [
+      {
+       "t": "em",
+       "c": [
+        {
+         "t": "text",
+         "v": "em"
+        }
+       ]
+      },
+      {
+       "t": "text",
+       "v": " "
+      },
+      {
+       "t": "em",
+       "c": [
+        {
+         "t": "text",
+         "v": "em"
+        }
+       ]
+      },
+      {
+       "t": "text",
+       "v": " "
+      },
+      {
+       "t": "strong",
+       "c": [
+        {
+         "t": "text",
+         "v": "strong"
+        }
+       ]
+      },
+      {
+       "t": "text",
+       "v": " "
+      },
+      {
+       "t": "strong",
+       "c": [
+        {
+         "t": "text",
+         "v": "strong"
+        }
+       ]
+      },
+      {
+       "t": "text",
+       "v": " "
+      },
+      {
+       "t": "em",
+       "c": [
+        {
+         "t": "strong",
+         "c": [
+          {
+           "t": "text",
+           "v": "both"
+          }
+         ]
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "intraword underscore is literal",
+   "md": "snake_case_name and 2*3*4",
+   "ast": [
+    {
+     "t": "p",
+     "c": [
+      {
+       "t": "text",
+       "v": "snake_case_name and 2"
+      },
+      {
+       "t": "em",
+       "c": [
+        {
+         "t": "text",
+         "v": "3"
+        }
+       ]
+      },
+      {
+       "t": "text",
+       "v": "4"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "strikethrough",
+   "md": "~~gone~~ and ~single~",
+   "ast": [
+    {
+     "t": "p",
+     "c": [
+      {
+       "t": "del",
+       "c": [
+        {
+         "t": "text",
+         "v": "gone"
+        }
+       ]
+      },
+      {
+       "t": "text",
+       "v": " and ~single~"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "nested emphasis",
+   "md": "**bold *and em* here**",
+   "ast": [
+    {
+     "t": "p",
+     "c": [
+      {
+       "t": "strong",
+       "c": [
+        {
+         "t": "text",
+         "v": "bold "
+        },
+        {
+         "t": "em",
+         "c": [
+          {
+           "t": "text",
+           "v": "and em"
+          }
+         ]
+        },
+        {
+         "t": "text",
+         "v": " here"
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "unmatched markers stay literal",
+   "md": "a * b ** c _ d",
+   "ast": [
+    {
+     "t": "p",
+     "c": [
+      {
+       "t": "text",
+       "v": "a * b ** c _ d"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "inline code",
+   "md": "use `go test ./...` now",
+   "ast": [
+    {
+     "t": "p",
+     "c": [
+      {
+       "t": "text",
+       "v": "use "
+      },
+      {
+       "t": "code",
+       "v": "go test ./..."
+      },
+      {
+       "t": "text",
+       "v": " now"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "inline code with backticks",
+   "md": "`` a ` b `` and ```x```",
+   "ast": [
+    {
+     "t": "p",
+     "c": [
+      {
+       "t": "code",
+       "v": "a ` b"
+      },
+      {
+       "t": "text",
+       "v": " and "
+      },
+      {
+       "t": "code",
+       "v": "x"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "unclosed code span",
+   "md": "a `b c",
+   "ast": [
+    {
+     "t": "p",
+     "c": [
+      {
+       "t": "text",
+       "v": "a `b c"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "escapes",
+   "md": "\\*not em\\* \\# \\[x\\] \\\\ \\q",
+   "ast": [
+    {
+     "t": "p",
+     "c": [
+      {
+       "t": "text",
+       "v": "*not em* # [x] \\ \\q"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "link",
+   "md": "see [the docs](https://example.com/a?b=1 \"Title\") now",
+   "ast": [
+    {
+     "t": "p",
+     "c": [
+      {
+       "t": "text",
+       "v": "see "
+      },
+      {
+       "t": "link",
+       "href": "https://example.com/a?b=1",
+       "c": [
+        {
+         "t": "text",
+         "v": "the docs"
+        }
+       ]
+      },
+      {
+       "t": "text",
+       "v": " now"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "link with parens and angle dest",
+   "md": "[a](https://x.y/a_(b)) [c](<https://x.y/with space>)",
+   "ast": [
+    {
+     "t": "p",
+     "c": [
+      {
+       "t": "link",
+       "href": "https://x.y/a_(b)",
+       "c": [
+        {
+         "t": "text",
+         "v": "a"
+        }
+       ]
+      },
+      {
+       "t": "text",
+       "v": " "
+      },
+      {
+       "t": "link",
+       "href": "https://x.y/with space",
+       "c": [
+        {
+         "t": "text",
+         "v": "c"
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "link containing emphasis",
+   "md": "[**bold** link](https://e.com)",
+   "ast": [
+    {
+     "t": "p",
+     "c": [
+      {
+       "t": "link",
+       "href": "https://e.com",
+       "c": [
+        {
+         "t": "strong",
+         "c": [
+          {
+           "t": "text",
+           "v": "bold"
+          }
+         ]
+        },
+        {
+         "t": "text",
+         "v": " link"
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "broken link stays literal",
+   "md": "[not a link] and [a](b",
+   "ast": [
+    {
+     "t": "p",
+     "c": [
+      {
+       "t": "text",
+       "v": "[not a link] and [a](b"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "autolink",
+   "md": "<https://example.com/x> and <me@example.com>",
+   "ast": [
+    {
+     "t": "p",
+     "c": [
+      {
+       "t": "link",
+       "href": "https://example.com/x",
+       "c": [
+        {
+         "t": "text",
+         "v": "https://example.com/x"
+        }
+       ]
+      },
+      {
+       "t": "text",
+       "v": " and "
+      },
+      {
+       "t": "link",
+       "href": "mailto:me@example.com",
+       "c": [
+        {
+         "t": "text",
+         "v": "me@example.com"
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "bare url trims punctuation",
+   "md": "go to https://example.com/path, then (https://e.com/a_(b)).",
+   "ast": [
+    {
+     "t": "p",
+     "c": [
+      {
+       "t": "text",
+       "v": "go to "
+      },
+      {
+       "t": "link",
+       "href": "https://example.com/path",
+       "c": [
+        {
+         "t": "text",
+         "v": "https://example.com/path"
+        }
+       ]
+      },
+      {
+       "t": "text",
+       "v": ", then ("
+      },
+      {
+       "t": "link",
+       "href": "https://e.com/a_(b)",
+       "c": [
+        {
+         "t": "text",
+         "v": "https://e.com/a_(b)"
+        }
+       ]
+      },
+      {
+       "t": "text",
+       "v": ")."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "image becomes image node",
+   "md": "![alt text](https://e.com/p.png)",
+   "ast": [
+    {
+     "t": "p",
+     "c": [
+      {
+       "t": "image",
+       "href": "https://e.com/p.png",
+       "alt": "alt text"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "html is literal text",
+   "md": "<script>alert(1)</script> <b>x</b>\n\n<div>block</div>",
+   "ast": [
+    {
+     "t": "p",
+     "c": [
+      {
+       "t": "text",
+       "v": "<script>alert(1)</script> <b>x</b>"
+      }
+     ]
+    },
+    {
+     "t": "p",
+     "c": [
+      {
+       "t": "text",
+       "v": "<div>block</div>"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "unordered list",
+   "md": "- a\n- b\n- c",
+   "ast": [
+    {
+     "t": "list",
+     "ordered": false,
+     "start": 1,
+     "items": [
+      {
+       "checked": null,
+       "c": [
+        {
+         "t": "p",
+         "c": [
+          {
+           "t": "text",
+           "v": "a"
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "checked": null,
+       "c": [
+        {
+         "t": "p",
+         "c": [
+          {
+           "t": "text",
+           "v": "b"
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "checked": null,
+       "c": [
+        {
+         "t": "p",
+         "c": [
+          {
+           "t": "text",
+           "v": "c"
+          }
+         ]
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "ordered list with start",
+   "md": "3. three\n4. four",
+   "ast": [
+    {
+     "t": "list",
+     "ordered": true,
+     "start": 3,
+     "items": [
+      {
+       "checked": null,
+       "c": [
+        {
+         "t": "p",
+         "c": [
+          {
+           "t": "text",
+           "v": "three"
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "checked": null,
+       "c": [
+        {
+         "t": "p",
+         "c": [
+          {
+           "t": "text",
+           "v": "four"
+          }
+         ]
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "nested lists by indentation",
+   "md": "- a\n  - b\n    - c\n- d",
+   "ast": [
+    {
+     "t": "list",
+     "ordered": false,
+     "start": 1,
+     "items": [
+      {
+       "checked": null,
+       "c": [
+        {
+         "t": "p",
+         "c": [
+          {
+           "t": "text",
+           "v": "a"
+          }
+         ]
+        },
+        {
+         "t": "list",
+         "ordered": false,
+         "start": 1,
+         "items": [
+          {
+           "checked": null,
+           "c": [
+            {
+             "t": "p",
+             "c": [
+              {
+               "t": "text",
+               "v": "b"
+              }
+             ]
+            },
+            {
+             "t": "list",
+             "ordered": false,
+             "start": 1,
+             "items": [
+              {
+               "checked": null,
+               "c": [
+                {
+                 "t": "p",
+                 "c": [
+                  {
+                   "t": "text",
+                   "v": "c"
+                  }
+                 ]
+                }
+               ]
+              }
+             ]
+            }
+           ]
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "checked": null,
+       "c": [
+        {
+         "t": "p",
+         "c": [
+          {
+           "t": "text",
+           "v": "d"
+          }
+         ]
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "ordered nested in bullet",
+   "md": "- a\n  1. x\n  2. y",
+   "ast": [
+    {
+     "t": "list",
+     "ordered": false,
+     "start": 1,
+     "items": [
+      {
+       "checked": null,
+       "c": [
+        {
+         "t": "p",
+         "c": [
+          {
+           "t": "text",
+           "v": "a"
+          }
+         ]
+        },
+        {
+         "t": "list",
+         "ordered": true,
+         "start": 1,
+         "items": [
+          {
+           "checked": null,
+           "c": [
+            {
+             "t": "p",
+             "c": [
+              {
+               "t": "text",
+               "v": "x"
+              }
+             ]
+            }
+           ]
+          },
+          {
+           "checked": null,
+           "c": [
+            {
+             "t": "p",
+             "c": [
+              {
+               "t": "text",
+               "v": "y"
+              }
+             ]
+            }
+           ]
+          }
+         ]
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "lenient two-space nesting under ordered",
+   "md": "1. a\n  - b",
+   "ast": [
+    {
+     "t": "list",
+     "ordered": true,
+     "start": 1,
+     "items": [
+      {
+       "checked": null,
+       "c": [
+        {
+         "t": "p",
+         "c": [
+          {
+           "t": "text",
+           "v": "a"
+          }
+         ]
+        },
+        {
+         "t": "list",
+         "ordered": false,
+         "start": 1,
+         "items": [
+          {
+           "checked": null,
+           "c": [
+            {
+             "t": "p",
+             "c": [
+              {
+               "t": "text",
+               "v": "b"
+              }
+             ]
+            }
+           ]
+          }
+         ]
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "task list",
+   "md": "- [ ] todo\n- [x] done\n- [X] done too\n- plain",
+   "ast": [
+    {
+     "t": "list",
+     "ordered": false,
+     "start": 1,
+     "items": [
+      {
+       "checked": false,
+       "c": [
+        {
+         "t": "p",
+         "c": [
+          {
+           "t": "text",
+           "v": "todo"
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "checked": true,
+       "c": [
+        {
+         "t": "p",
+         "c": [
+          {
+           "t": "text",
+           "v": "done"
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "checked": true,
+       "c": [
+        {
+         "t": "p",
+         "c": [
+          {
+           "t": "text",
+           "v": "done too"
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "checked": null,
+       "c": [
+        {
+         "t": "p",
+         "c": [
+          {
+           "t": "text",
+           "v": "plain"
+          }
+         ]
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "list item with two paragraphs",
+   "md": "- first\n\n  second\n- next",
+   "ast": [
+    {
+     "t": "list",
+     "ordered": false,
+     "start": 1,
+     "items": [
+      {
+       "checked": null,
+       "c": [
+        {
+         "t": "p",
+         "c": [
+          {
+           "t": "text",
+           "v": "first"
+          }
+         ]
+        },
+        {
+         "t": "p",
+         "c": [
+          {
+           "t": "text",
+           "v": "second"
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "checked": null,
+       "c": [
+        {
+         "t": "p",
+         "c": [
+          {
+           "t": "text",
+           "v": "next"
+          }
+         ]
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "lazy continuation",
+   "md": "- one\ncontinued\n- two",
+   "ast": [
+    {
+     "t": "list",
+     "ordered": false,
+     "start": 1,
+     "items": [
+      {
+       "checked": null,
+       "c": [
+        {
+         "t": "p",
+         "c": [
+          {
+           "t": "text",
+           "v": "one\ncontinued"
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "checked": null,
+       "c": [
+        {
+         "t": "p",
+         "c": [
+          {
+           "t": "text",
+           "v": "two"
+          }
+         ]
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "different bullet starts a new list",
+   "md": "- a\n* b",
+   "ast": [
+    {
+     "t": "list",
+     "ordered": false,
+     "start": 1,
+     "items": [
+      {
+       "checked": null,
+       "c": [
+        {
+         "t": "p",
+         "c": [
+          {
+           "t": "text",
+           "v": "a"
+          }
+         ]
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "t": "list",
+     "ordered": false,
+     "start": 1,
+     "items": [
+      {
+       "checked": null,
+       "c": [
+        {
+         "t": "p",
+         "c": [
+          {
+           "t": "text",
+           "v": "b"
+          }
+         ]
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "list interrupts paragraph",
+   "md": "text\n- a\n- b",
+   "ast": [
+    {
+     "t": "p",
+     "c": [
+      {
+       "t": "text",
+       "v": "text"
+      }
+     ]
+    },
+    {
+     "t": "list",
+     "ordered": false,
+     "start": 1,
+     "items": [
+      {
+       "checked": null,
+       "c": [
+        {
+         "t": "p",
+         "c": [
+          {
+           "t": "text",
+           "v": "a"
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "checked": null,
+       "c": [
+        {
+         "t": "p",
+         "c": [
+          {
+           "t": "text",
+           "v": "b"
+          }
+         ]
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "ordered other than 1 does not interrupt",
+   "md": "text\n2. not a list",
+   "ast": [
+    {
+     "t": "p",
+     "c": [
+      {
+       "t": "text",
+       "v": "text\n2. not a list"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "block quote",
+   "md": "> quoted\n> more\n\nafter",
+   "ast": [
+    {
+     "t": "quote",
+     "c": [
+      {
+       "t": "p",
+       "c": [
+        {
+         "t": "text",
+         "v": "quoted\nmore"
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "t": "p",
+     "c": [
+      {
+       "t": "text",
+       "v": "after"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "nested block quote",
+   "md": "> a\n>> b",
+   "ast": [
+    {
+     "t": "quote",
+     "c": [
+      {
+       "t": "p",
+       "c": [
+        {
+         "t": "text",
+         "v": "a"
+        }
+       ]
+      },
+      {
+       "t": "quote",
+       "c": [
+        {
+         "t": "p",
+         "c": [
+          {
+           "t": "text",
+           "v": "b"
+          }
+         ]
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "lazy quote line",
+   "md": "> a\nb",
+   "ast": [
+    {
+     "t": "quote",
+     "c": [
+      {
+       "t": "p",
+       "c": [
+        {
+         "t": "text",
+         "v": "a\nb"
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "quote with list",
+   "md": "> - x\n> - y",
+   "ast": [
+    {
+     "t": "quote",
+     "c": [
+      {
+       "t": "list",
+       "ordered": false,
+       "start": 1,
+       "items": [
+        {
+         "checked": null,
+         "c": [
+          {
+           "t": "p",
+           "c": [
+            {
+             "t": "text",
+             "v": "x"
+            }
+           ]
+          }
+         ]
+        },
+        {
+         "checked": null,
+         "c": [
+          {
+           "t": "p",
+           "c": [
+            {
+             "t": "text",
+             "v": "y"
+            }
+           ]
+          }
+         ]
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "callout note",
+   "md": "> [!NOTE]\n> Remember this.",
+   "ast": [
+    {
+     "t": "callout",
+     "kind": "note",
+     "label": "NOTE",
+     "c": [
+      {
+       "t": "p",
+       "c": [
+        {
+         "t": "text",
+         "v": "Remember this."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "callout risk with title text",
+   "md": "> [!RISK] Data loss\n> Backups first.",
+   "ast": [
+    {
+     "t": "callout",
+     "kind": "risk",
+     "label": "RISK",
+     "c": [
+      {
+       "t": "p",
+       "c": [
+        {
+         "t": "text",
+         "v": "Data loss\nBackups first."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "callout decision and question",
+   "md": "> [!DECISION]\n> We use SQLite.\n\n> [!question]\n> Which port?",
+   "ast": [
+    {
+     "t": "callout",
+     "kind": "decision",
+     "label": "DECISION",
+     "c": [
+      {
+       "t": "p",
+       "c": [
+        {
+         "t": "text",
+         "v": "We use SQLite."
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "t": "callout",
+     "kind": "question",
+     "label": "QUESTION",
+     "c": [
+      {
+       "t": "p",
+       "c": [
+        {
+         "t": "text",
+         "v": "Which port?"
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "callout aliases",
+   "md": "> [!WARNING]\n> hot\n\n> [!TIP]\n> try\n\n> [!IMPORTANT]\n> read",
+   "ast": [
+    {
+     "t": "callout",
+     "kind": "note",
+     "label": "WARNING",
+     "c": [
+      {
+       "t": "p",
+       "c": [
+        {
+         "t": "text",
+         "v": "hot"
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "t": "callout",
+     "kind": "note",
+     "label": "TIP",
+     "c": [
+      {
+       "t": "p",
+       "c": [
+        {
+         "t": "text",
+         "v": "try"
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "t": "callout",
+     "kind": "note",
+     "label": "IMPORTANT",
+     "c": [
+      {
+       "t": "p",
+       "c": [
+        {
+         "t": "text",
+         "v": "read"
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "unknown callout is a quote",
+   "md": "> [!SPICY]\n> x",
+   "ast": [
+    {
+     "t": "quote",
+     "c": [
+      {
+       "t": "p",
+       "c": [
+        {
+         "t": "text",
+         "v": "[!SPICY]\nx"
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "table with alignment",
+   "md": "| a | b | c |\n|:--|:-:|--:|\n| 1 | 2 | 3 |\n| x | y | z |",
+   "ast": [
+    {
+     "t": "table",
+     "align": [
+      "left",
+      "center",
+      "right"
+     ],
+     "head": [
+      [
+       {
+        "t": "text",
+        "v": "a"
+       }
+      ],
+      [
+       {
+        "t": "text",
+        "v": "b"
+       }
+      ],
+      [
+       {
+        "t": "text",
+        "v": "c"
+       }
+      ]
+     ],
+     "rows": [
+      [
+       [
+        {
+         "t": "text",
+         "v": "1"
+        }
+       ],
+       [
+        {
+         "t": "text",
+         "v": "2"
+        }
+       ],
+       [
+        {
+         "t": "text",
+         "v": "3"
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "t": "text",
+         "v": "x"
+        }
+       ],
+       [
+        {
+         "t": "text",
+         "v": "y"
+        }
+       ],
+       [
+        {
+         "t": "text",
+         "v": "z"
+        }
+       ]
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "name": "table without outer pipes",
+   "md": "a | b\n--|--\n1 | 2",
+   "ast": [
+    {
+     "t": "table",
+     "align": [
+      "",
+      ""
+     ],
+     "head": [
+      [
+       {
+        "t": "text",
+        "v": "a"
+       }
+      ],
+      [
+       {
+        "t": "text",
+        "v": "b"
+       }
+      ]
+     ],
+     "rows": [
+      [
+       [
+        {
+         "t": "text",
+         "v": "1"
+        }
+       ],
+       [
+        {
+         "t": "text",
+         "v": "2"
+        }
+       ]
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "name": "table short rows and inline",
+   "md": "| h1 | h2 |\n|---|---|\n| `x` | **y** |\n| only |",
+   "ast": [
+    {
+     "t": "table",
+     "align": [
+      "",
+      ""
+     ],
+     "head": [
+      [
+       {
+        "t": "text",
+        "v": "h1"
+       }
+      ],
+      [
+       {
+        "t": "text",
+        "v": "h2"
+       }
+      ]
+     ],
+     "rows": [
+      [
+       [
+        {
+         "t": "code",
+         "v": "x"
+        }
+       ],
+       [
+        {
+         "t": "strong",
+         "c": [
+          {
+           "t": "text",
+           "v": "y"
+          }
+         ]
+        }
+       ]
+      ],
+      [
+       [
+        {
+         "t": "text",
+         "v": "only"
+        }
+       ],
+       []
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "name": "table needs matching delimiter",
+   "md": "| a | b |\n|---|\n| 1 | 2 |",
+   "ast": [
+    {
+     "t": "p",
+     "c": [
+      {
+       "t": "text",
+       "v": "| a | b |\n|---|\n| 1 | 2 |"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "fenced code with lang",
+   "md": "```go\nfunc main() {}\n```",
+   "ast": [
+    {
+     "t": "code",
+     "lang": "go",
+     "v": "func main() {}"
+    }
+   ]
+  },
+  {
+   "name": "tilde fence and no lang",
+   "md": "~~~\nplain\n~~~",
+   "ast": [
+    {
+     "t": "code",
+     "lang": "",
+     "v": "plain"
+    }
+   ]
+  },
+  {
+   "name": "fence is not closed by shorter",
+   "md": "````md\n```\ninner\n```\n````",
+   "ast": [
+    {
+     "t": "code",
+     "lang": "md",
+     "v": "```\ninner\n```"
+    }
+   ]
+  },
+  {
+   "name": "unclosed fence runs to end",
+   "md": "```\nabc\n\ndef",
+   "ast": [
+    {
+     "t": "code",
+     "lang": "",
+     "v": "abc\n\ndef"
+    }
+   ]
+  },
+  {
+   "name": "code content is not parsed",
+   "md": "```\n# not heading\n- not list\n```",
+   "ast": [
+    {
+     "t": "code",
+     "lang": "",
+     "v": "# not heading\n- not list"
+    }
+   ]
+  },
+  {
+   "name": "indented code",
+   "md": "    code line\n\n    more\n\npara",
+   "ast": [
+    {
+     "t": "code",
+     "lang": "",
+     "v": "code line\n\nmore"
+    },
+    {
+     "t": "p",
+     "c": [
+      {
+       "t": "text",
+       "v": "para"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "thematic breaks",
+   "md": "---\n***\n___\n- - -",
+   "ast": [
+    {
+     "t": "hr"
+    },
+    {
+     "t": "hr"
+    },
+    {
+     "t": "hr"
+    },
+    {
+     "t": "hr"
+    }
+   ]
+  },
+  {
+   "name": "setext vs rule",
+   "md": "text\n---\n\n---",
+   "ast": [
+    {
+     "t": "heading",
+     "level": 2,
+     "c": [
+      {
+       "t": "text",
+       "v": "text"
+      }
+     ]
+    },
+    {
+     "t": "hr"
+    }
+   ]
+  },
+  {
+   "name": "heading inside list item",
+   "md": "- # Big\n  text",
+   "ast": [
+    {
+     "t": "list",
+     "ordered": false,
+     "start": 1,
+     "items": [
+      {
+       "checked": null,
+       "c": [
+        {
+         "t": "heading",
+         "level": 1,
+         "c": [
+          {
+           "t": "text",
+           "v": "Big"
+          }
+         ]
+        },
+        {
+         "t": "p",
+         "c": [
+          {
+           "t": "text",
+           "v": "text"
+          }
+         ]
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "code in list item",
+   "md": "- item\n\n  ```sh\n  npm test\n  ```",
+   "ast": [
+    {
+     "t": "list",
+     "ordered": false,
+     "start": 1,
+     "items": [
+      {
+       "checked": null,
+       "c": [
+        {
+         "t": "p",
+         "c": [
+          {
+           "t": "text",
+           "v": "item"
+          }
+         ]
+        },
+        {
+         "t": "code",
+         "lang": "sh",
+         "v": "npm test"
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "tabs",
+   "md": "-\ta\n\t- b",
+   "ast": [
+    {
+     "t": "list",
+     "ordered": false,
+     "start": 1,
+     "items": [
+      {
+       "checked": null,
+       "c": [
+        {
+         "t": "p",
+         "c": [
+          {
+           "t": "text",
+           "v": "a"
+          }
+         ]
+        },
+        {
+         "t": "list",
+         "ordered": false,
+         "start": 1,
+         "items": [
+          {
+           "checked": null,
+           "c": [
+            {
+             "t": "p",
+             "c": [
+              {
+               "t": "text",
+               "v": "b"
+              }
+             ]
+            }
+           ]
+          }
+         ]
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "crlf",
+   "md": "a\r\nb\r\n\r\n# h",
+   "ast": [
+    {
+     "t": "p",
+     "c": [
+      {
+       "t": "text",
+       "v": "a\nb"
+      }
+     ]
+    },
+    {
+     "t": "heading",
+     "level": 1,
+     "c": [
+      {
+       "t": "text",
+       "v": "h"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "empty and whitespace",
+   "md": "   \n\n  ",
+   "ast": []
+  },
+  {
+   "name": "unicode",
+   "md": "## Café ☕\n\nnaïve **bold** ü",
+   "ast": [
+    {
+     "t": "heading",
+     "level": 2,
+     "c": [
+      {
+       "t": "text",
+       "v": "Café ☕"
+      }
+     ]
+    },
+    {
+     "t": "p",
+     "c": [
+      {
+       "t": "text",
+       "v": "naïve "
+      },
+      {
+       "t": "strong",
+       "c": [
+        {
+         "t": "text",
+         "v": "bold"
+        }
+       ]
+      },
+      {
+       "t": "text",
+       "v": " ü"
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}
