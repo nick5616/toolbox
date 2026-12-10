@@ -592,7 +592,13 @@ func (e *Engine) onRunEnd(ar *activeRun, res agent.Result, runErr error, ab *sta
 	}
 
 	// A start that never got going leaves no record.
-	if ab != nil && !started {
+	if !started {
+		if ab == nil {
+			ab = &startAbort{err: runErr}
+		}
+		if ab.err == nil && ab.wait == "" && ab.problem == nil {
+			ab.err = errors.New("the run didn't start")
+		}
 		e.onAbort(ar, st, ab, reason)
 		return
 	}
@@ -655,6 +661,22 @@ func (e *Engine) onRunEnd(ar *activeRun, res agent.Result, runErr error, ab *sta
 
 	if st == nil {
 		e.finishDetached(ar, rec, res, runErr, reason)
+		return
+	}
+	if ar.detached {
+		// A retro: it never moves the item, it only proposes lessons.
+		e.save(st)
+		switch {
+		case rec.Status == RunOK && ar.kind == agent.KindRetro:
+			var rr RetroResult
+			if err := decodeOutput(res, &rr); err != nil {
+				e.logf("foundry: retro result: %v", err)
+			} else {
+				e.addProposedLessons(*st.it, rr)
+			}
+		case rec.Status == RunInterrupted && !e.stopping:
+			e.limitFromRun(ar, res)
+		}
 		return
 	}
 	if e.stopping && reason == "stop" {

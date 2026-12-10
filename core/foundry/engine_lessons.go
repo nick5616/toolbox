@@ -41,7 +41,18 @@ func (e *Engine) readLessonsLocked() ([]Lesson, error) {
 	if ls == nil {
 		ls = []Lesson{}
 	}
+	e.countProposed(ls)
 	return ls, nil
+}
+
+func (e *Engine) countProposed(ls []Lesson) {
+	n := int32(0)
+	for _, l := range ls {
+		if l.Status == "proposed" {
+			n++
+		}
+	}
+	e.proposed.Store(n)
 }
 
 func (e *Engine) writeLessonsLocked(ls []Lesson) error {
@@ -49,6 +60,7 @@ func (e *Engine) writeLessonsLocked(ls []Lesson) error {
 	if err := writeFileAtomic(e.o.Paths.LessonsFile(), b); err != nil {
 		return fmt.Errorf("saving lessons: %w", err)
 	}
+	e.countProposed(ls)
 	return nil
 }
 

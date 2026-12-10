@@ -63,6 +63,7 @@ type Engine struct {
 	haveLast    bool
 	coolUntil   time.Time
 	stopIdle    chan struct{}
+	proposed    atomic.Int32 // lessons waiting for a decision
 
 	// Batched events.
 	dirtyItems map[string]struct{}
@@ -485,13 +486,7 @@ func (e *Engine) computeStatus() Status {
 		st.Problem = "Choose your repos folder"
 	}
 	st.Ready = e.depsKnown && st.Problem == ""
-	if lessons, err := e.readLessons(); err == nil {
-		for _, l := range lessons {
-			if l.Status == "proposed" {
-				st.ProposedLessons++
-			}
-		}
-	}
+	st.ProposedLessons = int(e.proposed.Load())
 	return st
 }
 
@@ -589,6 +584,7 @@ func (e *Engine) load(ctx context.Context) error {
 	e.loadBilling()
 	e.recomputeToday()
 	e.ensurePlaybookVersion()
+	_, _ = e.readLessons()
 	return nil
 }
 
