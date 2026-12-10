@@ -8,6 +8,7 @@ import (
 	"io"
 	"io/fs"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"runtime"
 	"strconv"
@@ -278,7 +279,7 @@ func (c *claudeCode) Start(ctx context.Context, s Spec) (Run, error) {
 	})
 	if err != nil {
 		core.finish(Result{ExitCode: -1}, err)
-		if errors.Is(err, fs.ErrNotExist) {
+		if errors.Is(err, fs.ErrNotExist) || errors.Is(err, exec.ErrNotFound) {
 			return nil, fmt.Errorf("%w: %v", ErrNotFound, err)
 		}
 		return nil, fmt.Errorf("starting claude: %w", err)
