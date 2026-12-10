@@ -904,7 +904,7 @@ const BASE: Readonly<Record<string, ParamOverrides>> = {
   },
   // ── foundry.tsx (Phase 26) ──
   foundry: {
-    "/project": { label: "Project", primary: true, tip: "The Foundry project (its folder name) the items go to" },
+    "/project": { label: "Project", primary: true, tip: "The armed Foundry project the items go to. Pick it by name in the step editor" },
     "/split": { label: "Items from", type: "choice", choices: ch(["file", "One per file"], ["list", "One per list item"]) },
     "/quick": { label: "Quick items" },
     "/waitUntil": { label: "Wait until", type: "choice", choices: ch(["queued", "Queued"], ["ready", "Ready to deploy"], ["done", "Done"]) },
@@ -912,7 +912,7 @@ const BASE: Readonly<Record<string, ParamOverrides>> = {
     "/items": { hidden: true },
   },
   "foundry-deploy": {
-    "/project": { label: "Project", primary: true },
+    "/project": { label: "Project", primary: true, tip: "The Foundry project whose ready items are deployed" },
   },
   // ── selective.tsx (Selective Color) ──
   "selective-color": {
