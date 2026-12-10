@@ -2,6 +2,7 @@ package api
 
 import (
 	"github.com/wailsapp/wails/v3/pkg/application"
+	"toolbox/core/foundry"
 
 	"toolbox/core"
 	"toolbox/core/focus"
@@ -65,6 +66,13 @@ func init() {
 
 	application.RegisterEvent[workspace.Info](workspace.EventChanged)
 	application.RegisterEvent[workspace.SwitchRequest](workspace.EventSwitchRequest)
+
+	application.RegisterEvent[foundry.ItemsChanged](foundry.EventItems)
+	application.RegisterEvent[foundry.RunRecord](foundry.EventRun)
+	application.RegisterEvent[foundry.TermChunk](foundry.EventTerm)
+	application.RegisterEvent[foundry.PtyChunk](foundry.EventPty)
+	application.RegisterEvent[foundry.Status](foundry.EventStatus)
+	application.RegisterEvent[foundry.ProjectsChanged](foundry.EventProjects)
 }
 
 // Emitter adapts the Wails event manager to core.Emitter.

@@ -19,6 +19,7 @@ import (
 	"strings"
 	"sync"
 	"time"
+	"toolbox/core/foundry"
 
 	"github.com/wailsapp/wails/v3/pkg/application"
 	"github.com/wailsapp/wails/v3/pkg/events"
@@ -98,6 +99,11 @@ import (
 var assets embed.FS
 
 func main() {
+	// Phase 26: Claude Code calls this binary as Foundry's PreToolUse hook.
+	// It must not touch the workspace, the DB or Wails (SPEC §0.4).
+	if len(os.Args) > 1 && os.Args[1] == foundry.HookArg {
+		os.Exit(foundry.RunHook(os.Stdin, os.Stderr, os.Getenv))
+	}
 	if err := run(); err != nil {
 		log.Fatal(err)
 	}
@@ -593,6 +599,10 @@ func run() error {
 	// Phase 24: outside tools register in the chores below; from here on
 	// registry changes reach the UI (modules:changed).
 	outsideTools := newOutsideTools(reg, jobs, paths.SupportDir, emitter, focusEng)
+	foundrySvc, err := newFoundry(reg)
+	if err != nil {
+		return err
+	}
 	reg.Live()
 	// Start-up chores wait until the window's page is running (or a few
 	// seconds), so they don't compete with WebView2 for CPU and disk: the
@@ -708,6 +718,7 @@ func run() error {
 			application.NewServiceWithOptions(focusSvc, opts),
 			application.NewServiceWithOptions(tts.NewService(jobs, ttsMod), opts),
 			application.NewServiceWithOptions(outsidetool.NewService(outsideTools), opts),
+			application.NewServiceWithOptions(foundrySvc, opts),
 			application.NewServiceWithOptions(imagebatch.NewService(jobs, depSvc.Resolve, paths.TmpDir), opts),
 			application.NewServiceWithOptions(sheetsplit.NewService(jobs, proofs.split), opts),
 			application.NewServiceWithOptions(unwatermark.NewService(jobs, proofs.unwm), opts),

@@ -1,0 +1,1 @@
+{"type":"object","properties":{"lessons":{"type":"array","items":{"type":"object","properties":{"scope":{"type":"string","enum":["project","global"]},"text":{"type":"string"},"evidence":{"type":"string"}},"required":["scope","text","evidence"],"additionalProperties":false}}},"required":["lessons"],"additionalProperties":false}

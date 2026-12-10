@@ -217,6 +217,9 @@ import {
   Laugh,
   Smile,
   Snowflake,
+  Rocket,
+  SquareTerminal,
+  ScrollText,
 } from "lucide-react";
 
 /** Static map: only these icons end up in the bundle. */
@@ -330,6 +333,9 @@ const icons = {
   frame: Frame,
   "grid-3x3": Grid3x3,
   hexagon: Hexagon,
+  rocket: Rocket,
+  "square-terminal": SquareTerminal,
+  "scroll-text": ScrollText,
   infinity: InfinityIcon,
   mountain: Mountain,
   radio: Radio,

@@ -1,0 +1,1 @@
+{"type":"object","properties":{"ok":{"type":"boolean"},"findings":{"type":"array","items":{"type":"object","properties":{"must":{"type":"boolean"},"file":{"type":"string"},"text":{"type":"string"}},"required":["must","file","text"],"additionalProperties":false}}},"required":["ok","findings"],"additionalProperties":false}

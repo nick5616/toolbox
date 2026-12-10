@@ -29,6 +29,7 @@ export {
 
 export type {
     Accepts,
+    AppError,
     AppInfo,
     ChatConversation,
     ChatConversationPatch,

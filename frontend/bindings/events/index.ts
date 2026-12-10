@@ -74,6 +74,36 @@ export const FocusBlocked = "focus:blocked";
 export const FocusChanged = "focus:changed";
 
 /**
+ * Name of the custom event "foundry:items".
+ */
+export const FoundryItems = "foundry:items";
+
+/**
+ * Name of the custom event "foundry:projects".
+ */
+export const FoundryProjects = "foundry:projects";
+
+/**
+ * Name of the custom event "foundry:pty".
+ */
+export const FoundryPty = "foundry:pty";
+
+/**
+ * Name of the custom event "foundry:run".
+ */
+export const FoundryRun = "foundry:run";
+
+/**
+ * Name of the custom event "foundry:status".
+ */
+export const FoundryStatus = "foundry:status";
+
+/**
+ * Name of the custom event "foundry:term".
+ */
+export const FoundryTerm = "foundry:term";
+
+/**
  * Name of the custom event "hotkeys:status".
  */
 export const HotkeysStatus = "hotkeys:status";

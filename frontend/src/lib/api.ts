@@ -678,3 +678,50 @@ export type {
   StepOptions as GlamStepOptions,
   Strip as GlamStrip,
 } from "@bindings/modules/glam/models";
+
+// ── Phase 26: Foundry ──
+export * as FoundryService from "@bindings/modules/foundry/service";
+export { Stage as FoundryStage } from "@bindings/core/foundry/models";
+export { Kind as FoundryRunKind } from "@bindings/core/foundry/agent/models";
+export { Split as FoundrySplit, WaitUntil as FoundryWaitUntil } from "@bindings/modules/foundry/models";
+export type {
+  DeployOptions as FoundryDeployOptions,
+  JobOptions as FoundryQueueOptions,
+  PlaybookState as FoundryPlaybookState,
+} from "@bindings/modules/foundry/models";
+export type {
+  AbandonOptions as FoundryAbandonOptions,
+  Change as FoundryChange,
+  CommitInfo as FoundryCommitInfo,
+  Cost as FoundryCost,
+  Criterion as FoundryCriterion,
+  Doc as FoundryDoc,
+  FileDiff as FoundryFileDiff,
+  Finding as FoundryFinding,
+  Item as FoundryItem,
+  ItemFilter as FoundryItemFilter,
+  ItemsChanged as FoundryItemsChanged,
+  Ledger as FoundryLedger,
+  LedgerQuery as FoundryLedgerQuery,
+  LedgerRow as FoundryLedgerRow,
+  Lesson as FoundryLesson,
+  ManualTest as FoundryManualTest,
+  NewItem as FoundryNewItem,
+  PlaybookFile as FoundryPlaybookFile,
+  PlaybookVersion as FoundryPlaybookVersion,
+  Project as FoundryProject,
+  ProjectsChanged as FoundryProjectsChanged,
+  Proposal as FoundryProposal,
+  PtyChunk as FoundryPtyChunk,
+  ReviewNote as FoundryReviewNote,
+  RunRecord as FoundryRunRecord,
+  Scan as FoundryScan,
+  Settings as FoundrySettings,
+  Source as FoundrySource,
+  Spec as FoundrySpec,
+  StageModels as FoundryStageModels,
+  Status as FoundryStatus,
+  TermBacklog as FoundryTermBacklog,
+  TermChunk as FoundryTermChunk,
+  TranscriptPage as FoundryTranscriptPage,
+} from "@bindings/core/foundry/models";

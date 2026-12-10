@@ -902,6 +902,18 @@ const BASE: Readonly<Record<string, ParamOverrides>> = {
     "/move": { label: "Make it move" },
     "/moveSeconds": { label: "Moving photo length (s)", min: 2, max: 10 },
   },
+  // ── foundry.tsx (Phase 26) ──
+  foundry: {
+    "/project": { label: "Project", primary: true, tip: "The Foundry project (its folder name) the items go to" },
+    "/split": { label: "Items from", type: "choice", choices: ch(["file", "One per file"], ["list", "One per list item"]) },
+    "/quick": { label: "Quick items" },
+    "/waitUntil": { label: "Wait until", type: "choice", choices: ch(["queued", "Queued"], ["ready", "Ready to deploy"], ["done", "Done"]) },
+    "/text": { label: "Request", tip: "A feature request typed here; used when the step gets no files" },
+    "/items": { hidden: true },
+  },
+  "foundry-deploy": {
+    "/project": { label: "Project", primary: true },
+  },
   // ── selective.tsx (Selective Color) ──
   "selective-color": {
     "/look": { label: "Look", primary: true },

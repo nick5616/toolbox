@@ -93,6 +93,26 @@ func Catalog() []Spec {
 			},
 		},
 		{
+			ID: ClaudeCode, Name: "Claude Code", Purpose: "Runs Foundry's coding agents",
+			Binary: "claude", VersionArgs: []string{"--version"},
+			VersionRegex: regexp.MustCompile(`^(\d+\.\d+\.\d+)`),
+			InstallHint: map[string]string{
+				"darwin":  "Install Claude Code (npm install -g @anthropic-ai/claude-code or the native installer), then sign in once by running claude in a terminal",
+				"windows": "Install Claude Code (the native installer or npm install -g @anthropic-ai/claude-code), then sign in once by running claude in a terminal",
+				"linux":   "Install Claude Code, then sign in once by running claude in a terminal",
+			},
+		},
+		{
+			ID: Git, Name: "Git", Purpose: "Commits Foundry's work in your repos",
+			Binary: "git", VersionArgs: []string{"--version"},
+			VersionRegex: regexp.MustCompile(`git version (\S+)`),
+			InstallHint: map[string]string{
+				"darwin":  "xcode-select --install, or brew install git",
+				"windows": "winget install Git.Git",
+				"linux":   "sudo apt install git",
+			},
+		},
+		{
 			ID: ExifTool, Name: "ExifTool", Purpose: "Reads and edits file metadata",
 			Binary: "exiftool", VersionArgs: []string{"-ver"},
 			VersionRegex: regexp.MustCompile(`^(\S+)`), Managed: true, ArchiveDir: "exiftool",

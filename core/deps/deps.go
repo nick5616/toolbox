@@ -29,6 +29,9 @@ const (
 	Pandoc   = "pandoc"
 	Typst    = "typst"
 	Monolith = "monolith"
+	// Phase 26 (Foundry): system-only, never managed.
+	ClaudeCode = "claude-code"
+	Git        = "git"
 )
 
 // Pinned managed versions (SPEC.md §0.4, §3.3, §7.6).

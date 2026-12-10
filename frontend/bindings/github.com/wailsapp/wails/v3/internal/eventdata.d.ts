@@ -13,6 +13,9 @@ import type * as core$0 from "../../../../../toolbox/core/models.js";
 import type * as focus$0 from "../../../../../toolbox/core/focus/models.js";
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
 // @ts-ignore: Unused imports
+import type * as foundry$0 from "../../../../../toolbox/core/foundry/models.js";
+// eslint-disable-next-line @typescript-eslint/ban-ts-comment
+// @ts-ignore: Unused imports
 import type * as lan$0 from "../../../../../toolbox/core/lan/models.js";
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
 // @ts-ignore: Unused imports
@@ -40,6 +43,12 @@ declare module "@wailsio/runtime" {
             "deps:changed": core$0.DepsChanged;
             "focus:blocked": focus$0.BlockEvent;
             "focus:changed": focus$0.State;
+            "foundry:items": foundry$0.ItemsChanged;
+            "foundry:projects": foundry$0.ProjectsChanged;
+            "foundry:pty": foundry$0.PtyChunk;
+            "foundry:run": foundry$0.RunRecord;
+            "foundry:status": foundry$0.Status;
+            "foundry:term": foundry$0.TermChunk;
             "hotkeys:status": core$0.HotkeysChanged;
             "jobs:changed": core$0.Job;
             "jobs:log": core$0.JobLogBatch;

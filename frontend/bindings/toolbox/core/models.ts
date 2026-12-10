@@ -23,6 +23,17 @@ export interface Accepts {
 }
 
 /**
+ * AppError is the single structured error type surfaced to users.
+ * Message and Hint are user-facing: sentence case, no trailing period.
+ */
+export interface AppError {
+    "code": ErrorCode;
+    "message": string;
+    "hint"?: string;
+    "fields"?: { [_ in string]?: string } | null;
+}
+
+/**
  * AppInfo describes the running app and its directories.
  */
 export interface AppInfo {

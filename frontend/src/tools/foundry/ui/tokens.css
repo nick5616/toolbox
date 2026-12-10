@@ -1,0 +1,154 @@
+/*
+ * Foundry's design language "Obelisk" (Phase 26 SPEC §8.1). Bespoke tokens scoped to the tool's root:
+ * <div data-design="foundry">. Every colour in Foundry's UI comes from this file.
+ *
+ * Dark is "Obelisk": void-black stone with living light. Light is "Alabaster": pale bone stone with engraved,
+ * saturated inks. Each light has a base (glows, conduits, glyphs), an -ink (text-safe, at least 4.5:1 on stone),
+ * a -glow (box-shadow / drop-shadow) and a -soft (fills). As in Glam, the app's data-theme wins and the
+ * system preference is the fallback; the app's own tokens are re-pointed so kit controls wear Obelisk.
+ *
+ * Stage families: ichor = spec, aether = build, verdigris = verify/passing, sunstone = needs you,
+ * ember = stuck/broken, pearl = done.
+ */
+
+[data-design="foundry"] {
+  --fd-void: #ece6da;
+  --fd-stone: #f6f1e7;
+  --fd-stone-2: #fffbf3;
+  --fd-inset: #e4dccd;
+  --fd-etch: rgba(40,30,20,0.12);
+  --fd-etch-strong: rgba(40,30,20,0.22);
+  --fd-text: #1d1a24;
+  --fd-text-dim: #4a4556;
+  --fd-text-faint: #7a7486;
+  --fd-scrim: rgba(20,16,28,0.38);
+  --fd-ichor: #0a8fa3;
+  --fd-ichor-ink: #06606f;
+  --fd-ichor-glow: rgba(10,143,163,0.22);
+  --fd-ichor-soft: rgba(10,143,163,0.1);
+  --fd-aether: #6d3fd6;
+  --fd-aether-ink: #4d23a8;
+  --fd-aether-glow: rgba(109,63,214,0.22);
+  --fd-aether-soft: rgba(109,63,214,0.1);
+  --fd-verdigris: #0f9a63;
+  --fd-verdigris-ink: #0a6b45;
+  --fd-verdigris-glow: rgba(15,154,99,0.22);
+  --fd-verdigris-soft: rgba(15,154,99,0.1);
+  --fd-sunstone: #b37800;
+  --fd-sunstone-ink: #7c5300;
+  --fd-sunstone-glow: rgba(179,120,0,0.22);
+  --fd-sunstone-soft: rgba(179,120,0,0.1);
+  --fd-ember: #d0244a;
+  --fd-ember-ink: #9b1434;
+  --fd-ember-glow: rgba(208,36,74,0.22);
+  --fd-ember-soft: rgba(208,36,74,0.1);
+  --fd-pearl: #5c6f91;
+  --fd-pearl-ink: #3c4c69;
+  --fd-pearl-glow: rgba(92,111,145,0.22);
+  --fd-pearl-soft: rgba(92,111,145,0.1);
+  --fd-on-light: #ffffff;
+  --fd-radius: 10px;
+  --fd-radius-sm: 6px;
+  --fd-breath: 4.2s;
+  --bg-app: var(--fd-void);
+  --bg-sidebar: var(--fd-stone);
+  --bg-panel: var(--fd-stone);
+  --bg-raised: var(--fd-stone-2);
+  --bg-hover: var(--fd-ichor-soft);
+  --bg-active: var(--fd-aether-soft);
+  --bg-inset: var(--fd-inset);
+  --line: var(--fd-etch);
+  --line-strong: var(--fd-etch-strong);
+  --fg: var(--fd-text);
+  --fg-muted: var(--fd-text-dim);
+  --fg-subtle: var(--fd-text-dim);
+  --fg-faint: var(--fd-text-faint);
+  --accent: var(--fd-ichor-ink);
+  --accent-fg: var(--fd-on-light);
+  --accent-soft: var(--fd-ichor-soft);
+  --ok: var(--fd-verdigris-ink);
+  --ok-soft: var(--fd-verdigris-soft);
+  --warn: var(--fd-sunstone-ink);
+  --warn-soft: var(--fd-sunstone-soft);
+  --danger: var(--fd-ember-ink);
+  --danger-soft: var(--fd-ember-soft);
+  --pop-border: var(--fd-etch-strong);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) [data-design="foundry"] {
+    --fd-void: #05060b;
+    --fd-stone: #0c0e17;
+    --fd-stone-2: #131624;
+    --fd-inset: #080a12;
+    --fd-etch: rgba(190,210,255,0.08);
+    --fd-etch-strong: rgba(190,210,255,0.16);
+    --fd-text: #e8ecf8;
+    --fd-text-dim: #a7aec6;
+    --fd-text-faint: #6d7390;
+    --fd-scrim: rgba(0,0,0,0.6);
+    --fd-ichor: #3ff6ff;
+    --fd-ichor-ink: #7ff9ff;
+    --fd-ichor-glow: rgba(63,246,255,0.35);
+    --fd-ichor-soft: rgba(63,246,255,0.12);
+    --fd-aether: #a86bff;
+    --fd-aether-ink: #c59bff;
+    --fd-aether-glow: rgba(168,107,255,0.35);
+    --fd-aether-soft: rgba(168,107,255,0.12);
+    --fd-verdigris: #4fffb0;
+    --fd-verdigris-ink: #8dffcb;
+    --fd-verdigris-glow: rgba(79,255,176,0.35);
+    --fd-verdigris-soft: rgba(79,255,176,0.12);
+    --fd-sunstone: #ffcf5a;
+    --fd-sunstone-ink: #ffe08f;
+    --fd-sunstone-glow: rgba(255,207,90,0.35);
+    --fd-sunstone-soft: rgba(255,207,90,0.12);
+    --fd-ember: #ff5f7e;
+    --fd-ember-ink: #ff96aa;
+    --fd-ember-glow: rgba(255,95,126,0.35);
+    --fd-ember-soft: rgba(255,95,126,0.12);
+    --fd-pearl: #cfe3ff;
+    --fd-pearl-ink: #e3eeff;
+    --fd-pearl-glow: rgba(207,227,255,0.35);
+    --fd-pearl-soft: rgba(207,227,255,0.12);
+    --fd-on-light: #05060b;
+  }
+}
+
+:root[data-theme="dark"] [data-design="foundry"] {
+  --fd-void: #05060b;
+  --fd-stone: #0c0e17;
+  --fd-stone-2: #131624;
+  --fd-inset: #080a12;
+  --fd-etch: rgba(190,210,255,0.08);
+  --fd-etch-strong: rgba(190,210,255,0.16);
+  --fd-text: #e8ecf8;
+  --fd-text-dim: #a7aec6;
+  --fd-text-faint: #6d7390;
+  --fd-scrim: rgba(0,0,0,0.6);
+  --fd-ichor: #3ff6ff;
+  --fd-ichor-ink: #7ff9ff;
+  --fd-ichor-glow: rgba(63,246,255,0.35);
+  --fd-ichor-soft: rgba(63,246,255,0.12);
+  --fd-aether: #a86bff;
+  --fd-aether-ink: #c59bff;
+  --fd-aether-glow: rgba(168,107,255,0.35);
+  --fd-aether-soft: rgba(168,107,255,0.12);
+  --fd-verdigris: #4fffb0;
+  --fd-verdigris-ink: #8dffcb;
+  --fd-verdigris-glow: rgba(79,255,176,0.35);
+  --fd-verdigris-soft: rgba(79,255,176,0.12);
+  --fd-sunstone: #ffcf5a;
+  --fd-sunstone-ink: #ffe08f;
+  --fd-sunstone-glow: rgba(255,207,90,0.35);
+  --fd-sunstone-soft: rgba(255,207,90,0.12);
+  --fd-ember: #ff5f7e;
+  --fd-ember-ink: #ff96aa;
+  --fd-ember-glow: rgba(255,95,126,0.35);
+  --fd-ember-soft: rgba(255,95,126,0.12);
+  --fd-pearl: #cfe3ff;
+  --fd-pearl-ink: #e3eeff;
+  --fd-pearl-glow: rgba(207,227,255,0.35);
+  --fd-pearl-soft: rgba(207,227,255,0.12);
+  --fd-on-light: #05060b;
+}

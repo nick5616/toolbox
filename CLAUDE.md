@@ -34,6 +34,7 @@ Personal, local-only desktop app (Wails v3 + Go + React/TS) that wraps open-sour
 - No `sudo`. No `rm -rf` on any path outside the repo. Never touch ~/.ssh, keychains, shell profiles, or other projects.
 - Never commit secrets, tokens, or personal files.
 - **Never open the real camera or microphone while developing.** Tests use a fake `MediaDevices`; real-app checks of Flipbook's Shoot mode and recording use Chromium's fake devices (`TOOLBOX_FAKE_MEDIA=1`, which only a sandboxed run honours). The demo never enters Shoot mode.
+- **Never run a real Foundry agent against the user's repos while developing.** Tests use the fake agent and repos made in `t.TempDir()`; sandbox QA uses `TOOLBOX_FOUNDRY_FAKE_AGENT=1` (sandbox only) and fixture repos under `.dev/foundry/repos/`. Real smoke runs: Haiku only, a throwaway repo under `.dev/foundry/`, ≤ $1. Never run a real deploy command while developing.
 - **Never start a real Focus session while developing.** The Focus engine is in dry run (it decides and logs but never closes or terminates anything) whenever `TOOLBOX_FOCUS_DRYRUN=1`, or `TOOLBOX_SUPPORT_DIR` is set and `TOOLBOX_FOCUS_DRYRUN` isn't `0`. `wails3 task dev:sandbox` and `.dev/p10-qa/dev.sh` set it. Tests use a fake platform; the one real-platform test (`TOOLBOX_FOCUS_E2E=1`) is scoped to processes it spawned.
 
 ### App rules
@@ -537,6 +538,14 @@ A tool may have **its own design language** when its spec says so. **Paint+ and 
 - **Headless:** `glam-faces` (find faces in a staged photo) and `glam-mix` (a mixed look) are single-JSON RenderHost requests (`RenderBroker.FindFaces/MixLook`); without a window they wait ("Open Toolbox to render").
 - **Art** (`glam/art/**`) is drawn by our own code (Path2D/procedural, registry interfaces in `glam/art/types.ts`); never emoji fonts or third-party art. Originality test: no other apps' names or their branded effects in Glam's code.
 - **Skin tone is never changed**: no lighten/whiten/tan control; smoothing and evening keep the person's own mean colour; contour/highlight are relative to their own skin.
+
+## Foundry (Phase 26)
+
+- **Foundry** (`core/foundry` engine, `core/foundry/agent` runner, `core/pty`, `modules/foundry` service + steps, `frontend/src/foundry/` store + markdown, `frontend/src/tools/foundry/` UI, bespoke "Obelisk" design `[data-design="foundry"]`): a headless software factory. Items flow queued → speccing (Opus) → spec-review (you) → building (Sonnet) → verifying (tests, then Haiku only on failure) → fixing → your-check (you) → reworking → ready → deploying → done. Types in `core/foundry/types.go` are frozen.
+- **Agents are Claude Code headless** through `core/proc`: `claude -p --input-format stream-json --output-format stream-json --verbose` with the slim flag set (`--strict-mcp-config --disable-slash-commands --setting-sources project,local --exclude-dynamic-system-prompt-sections`), `--permission-prompts none`, structured output via `--json-schema` (`core/foundry/schema/*.json`). Never `--permission-mode plan` (see DECISIONS); read-only runs use `--tools Read,Grep,Glob`. `foundry.AlwaysDenied` goes in `--disallowedTools` on every run, whatever the project's mode: Foundry alone does git on the shared branch.
+- **One branch, many agents:** the Toolbox binary is the PreToolUse hook (`toolbox foundry-hook`, checked first thing in `main()`; never touches the workspace, DB or Wails). It denies edits to files another item has claimed and holds edits while a project is quiet (verify/deploy). Claims are files in `<support>/foundry/claims/`.
+- **Git:** Foundry commits only an item's touched files on the checked-out branch, never switches branches, pushes, stashes or rewrites history; revert is a new commit on the user's click.
+- **Billing:** the CLI's login (Max plan) first: `ANTHROPIC_API_KEY` is removed from a run's env; when the plan rests (rate_limit_event `rejected`) runs get the stored or env API key. The key lives only in `<support>/foundry/secrets/api-key` (0600) and process env; never in the DB, settings, logs, transcripts or events.
 
 ## Polish rules (every screen)
 

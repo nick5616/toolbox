@@ -1,0 +1,1 @@
+{"type":"object","properties":{"title":{"type":"string"},"size":{"type":"string","enum":["xs","s","m","l","xl"]}},"required":["title","size"],"additionalProperties":false}
