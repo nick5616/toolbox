@@ -6,6 +6,7 @@ import (
 	"testing"
 	"toolbox/modules/compress"
 	"toolbox/modules/flipbook"
+	"toolbox/modules/foundry"
 	"toolbox/modules/glam"
 	"toolbox/modules/picks"
 	"toolbox/modules/sheetsplit"
@@ -98,6 +99,7 @@ func realRunner(t *testing.T, extra ...core.Module) *pipeline.Runner {
 		func() error { return posts.Register(reg, posts.New(posts.Config{})) },
 		func() error { return editstudio.Register(reg, editstudio.New(editstudio.Config{})) },
 		func() error { _, err := focusmod.Register(reg, fakeFocus{}, nil); return err },
+		func() error { _, err := foundry.Register(reg, nil); return err },
 	} {
 		if err := register(); err != nil {
 			t.Fatal(err)
@@ -120,6 +122,7 @@ var userChoices = map[string]map[string]string{
 	TplPomodoro:         {"work1": "Pick a profile", "work2": "Pick a profile", "work3": "Pick a profile", "work4": "Pick a profile"},
 	TplDeepWork:         {"focus": "Pick a profile"},
 	TplSampleAndMake:    {"focus": "Pick a profile", "open": "Pick an app"},
+	TplFeatureInbox:     {"queue": "Choose a project", "deploy": "Choose a project"},
 }
 
 func TestTemplatesDescribeAgainstRealModules(t *testing.T) {
