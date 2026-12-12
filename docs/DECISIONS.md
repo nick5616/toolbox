@@ -1195,3 +1195,16 @@ Nine packages (F1 engine, F2 runner, F3 repos/git/claims/hook, F4 PTY, F5 Obelis
   - Vote to paint: 14 ms median including two animation frames. Scroll at 100+ fps with no long tasks; ≤ 60 tiles in the DOM.
   - The generator's numbers now fit portrait photos.
 - **Dev handle:** `window.__picks` (the Picks store, dev builds only) for QA scripts. Vite serves modules with `?t=` stamps after hot updates, so a plain `import("/src/…")` from a script can get a second copy of a store.
+
+## Phase 27 amendment: mass operations (2026-12-12)
+
+- **Why:** you saw Rounds and asked to "mass operate": one click per photo was still too slow. SPEC §13 adds drag to paint, Shift+click ranges and whole-screen actions (Shift+A/D/S; the whole set in Round 2), each one undo step through the batch number `FunnelEvent.b`. It also makes the walls denser (`defaultRows` = clamp(round(h/180), 3, 10), up to 12 rows) and makes Picks open on the wall.
+- **Builder notes:**
+  - Drag hit-testing is layout math sampled every 4 px along the pointer path. Marks show at once and are applied as one `voteMany` on release. `voteMany` on 400 photos takes 0.07 ms.
+  - The wall no longer remounts on the first like (its key included the Round 2 set key) or relays out on every vote (its aspect memo depended on `doc`).
+  - A session left in the loupe or grid reopens there; otherwise it opens in Rounds (finished sessions on the Report).
+- **QA (sandbox, 1,300 photos):**
+  - A sweep across a row liked all 6 photos, a fast diagonal sweep liked 5 across two rows, and one Ctrl+Z took each back.
+  - Shift+A liked the 25 on screen at 1180×720 and the 15 at 960×600, and one Ctrl+Z undid it.
+  - Shift+click disliked a range of 8.
+  - Open: the very first drag on a brand-new session, while `FillSizes` was still re-laying out the wall, marked nothing.
