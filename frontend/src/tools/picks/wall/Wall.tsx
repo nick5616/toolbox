@@ -24,8 +24,12 @@ export interface WallProps {
   /** −1 disliked / cut, 0 undecided, 1 liked / kept (Round 2: kept is 1). */
   marks: (item: number) => -1 | 0 | 1;
   mode: WallMode;
-  /** Rows per screen (1..8). */
+  /** Rows per screen (1..8, may be fractional with Fit). */
   rows: number;
+  /** The share of the width the rows use, centred (Fit shrinks a layout that would be too tall); default 1. */
+  widthScale?: number;
+  /** Centre the wall vertically when it's shorter than the screen (Fit). */
+  center?: boolean;
   onVote: (item: number, v: Vote) => void;
   /** The last photo position (in `items`) whose row is fully on screen; only ever reported when it grows. */
   onSeen?: (pos: number) => void;
@@ -163,7 +167,7 @@ function nameOf(doc: Doc, item: number): string {
   return (it.camera || baseName(it.path)).replace(/\.[^.]+$/, "");
 }
 
-export function Wall({ items, doc, marks, mode, rows, onVote, onSeen, setStarts, focusItem, onTopItemChange, sessionId, readOnly = false, keysOff = false, refused = null, onHover, onFocusItem, onZoom }: WallProps) {
+export function Wall({ items, doc, marks, mode, rows, widthScale = 1, center = false, onVote, onSeen, setStarts, focusItem, onTopItemChange, sessionId, readOnly = false, keysOff = false, refused = null, onHover, onFocusItem, onZoom }: WallProps) {
   const [el, setEl] = useState<HTMLDivElement | null>(null);
   const { width, height } = useElementSize(el);
   const [scrollTop, setScrollTop] = useState(0);
@@ -173,9 +177,13 @@ export function Wall({ items, doc, marks, mode, rows, onVote, onSeen, setStarts,
   const byKeys = useRef(false);
 
   const aspects = useMemo(() => items.map((i) => aspectOf(doc, i)), [items, doc]);
-  const rowH = rowHeightFor(rows, height);
-  const layout = useMemo(() => justify(aspects, width, rowH), [aspects, width, rowH]);
+  const scaleW = Math.min(1, Math.max(0.1, widthScale));
+  const rowH = rowHeightFor(rows, height) * scaleW; // Fit shrinks the whole layout: rows and width together
+  const layoutW = width * scaleW;
+  const offsetX = (width - layoutW) / 2;
+  const layout = useMemo(() => justify(aspects, layoutW, rowH), [aspects, layoutW, rowH]);
   const total = totalHeight(layout);
+  const offsetY = center ? Math.max(0, (height - total) / 2) : 0;
   const dpr = typeof window === "undefined" ? 1 : window.devicePixelRatio || 1;
   const tier = useMemo(() => {
     const longest = Math.min(width, rowH * Math.min(MAX_ASPECT, Math.max(MIN_ASPECT, aspects.reduce((m, a) => Math.max(m, a), 1))));
@@ -497,8 +505,8 @@ export function Wall({ items, doc, marks, mode, rows, onVote, onSeen, setStarts,
           pos={t.index}
           path={it.path}
           name={nameOf(doc, item)}
-          left={t.left}
-          top={row.top}
+          left={t.left + offsetX}
+          top={row.top + offsetY}
           width={t.width}
           height={row.height}
           mark={marks(item)}
@@ -518,7 +526,7 @@ export function Wall({ items, doc, marks, mode, rows, onVote, onSeen, setStarts,
   return (
     <div className={styles.wall} data-testid="wall" data-tier={tier} data-rows={rows}>
       <div ref={setEl} className={styles.scroll} onScroll={onScroll} data-testid="wall-scroll">
-        <div className={styles.canvas} style={{ height: total }}>
+        <div className={styles.canvas} style={{ height: total + offsetY }}>
           {tiles}
         </div>
       </div>

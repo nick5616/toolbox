@@ -9,7 +9,7 @@ import { useElementSize } from "@/lib/useElementSize";
 import { useUI } from "@/state/ui";
 import { stopWarming } from "../actions";
 import { PICKED, baseName, type Doc } from "../logic";
-import { aspectOf, defaultRows, fitRows, replayRounds, setsOf, type FunnelSet, type RoundNo, type Screen, type Vote } from "../rounds";
+import { aspectOf, defaultRows, fitLayout, replayRounds, setsOf, type FunnelSet, type RoundNo, type Screen, type Vote } from "../rounds";
 import { setRoundsHandlers, usePicks } from "../store";
 import { Wall } from "../wall/Wall";
 import { markOf, type WallMode } from "./marks";
@@ -47,9 +47,10 @@ export function RoundsScreen() {
   // Studio mode while Rounds is on screen.
   useEffect(() => {
     if (replica) return;
-    const was = useUI.getState().studio;
-    useUI.getState().setStudio(true);
-    return () => useUI.getState().setStudio(was);
+    useUI.getState().leaseStudio("picks");
+    return () => {
+      if (useUI.getState().studioLease === "picks") useUI.getState().leaseStudio(null);
+    };
   }, [replica]);
   useEffect(
     () => () => {
@@ -101,11 +102,11 @@ export function RoundsScreen() {
   const [body, setBody] = useState<HTMLDivElement | null>(null);
   const { width, height } = useElementSize(body);
   const fit = fitPref[round] ?? round !== 1;
-  const fitN = useMemo(() => {
+  const fitL = useMemo(() => {
     if (!doc || !fit || round === 1 || width <= 0 || height <= 0) return null;
-    return fitRows(items.map((i) => aspectOf(doc, i)), width, height);
+    return fitLayout(items.map((i) => aspectOf(doc, i)), width, height);
   }, [doc, fit, round, items, width, height]);
-  const rows = fit ? (fitN ?? defaultRows(height)) : (rowsPref[round] ?? defaultRows(height));
+  const rows = fit ? (fitL?.rows ?? defaultRows(height)) : (rowsPref[round] ?? defaultRows(height));
   useEffect(() => usePicks.getState().setRoundsEff(rows), [rows]);
 
   const [top, setTop] = useState(-1);
@@ -264,6 +265,8 @@ export function RoundsScreen() {
           marks={marks}
           mode={mode}
           rows={rows}
+          widthScale={fit && fitL ? fitL.widthScale : 1}
+          center={fit && fitL !== null}
           onVote={vote}
           onSeen={round === 1 ? (p) => act().roundsSeen(p) : undefined}
           setStarts={setStarts}
@@ -304,8 +307,8 @@ export function RoundsScreen() {
         flash={flash}
         rows={rows}
         fit={fit}
-        onBigger={() => act().setRoundsRows(round, rows - 1)}
-        onSmaller={() => act().setRoundsRows(round, rows + 1)}
+        onBigger={() => act().setRoundsRows(round, Math.ceil(rows) - 1)}
+        onSmaller={() => act().setRoundsRows(round, Math.floor(rows) + 1)}
         onFit={() => act().setRoundsFit(round, !fit)}
         canUndo={funnel.events.length > 0}
         onUndo={() => act().roundsUndo()}

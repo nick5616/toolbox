@@ -271,14 +271,63 @@ export function defaultRows(viewportH: number): number {
   return Math.min(6, Math.max(2, Math.round(viewportH / 240)));
 }
 
-/** Fit: the fewest rows per screen (≤ 8) at which every photo fits on one screen, or null if none does. */
+/** Fit: the fewest rows per screen (≤ 8, continuous to 0.01) at which every photo fits on one screen, or null if none does. */
 export function fitRows(aspects: readonly number[], width: number, viewportH: number): number | null {
   if (aspects.length === 0) return 1;
+  const fits = (r: number) => totalHeight(justify(aspects, width, rowHeightFor(r, viewportH))) <= viewportH + 1e-6;
+  // Justified rows come out shorter than the target height, so whole rows per screen leave a gap at the bottom.
+  // The rows-per-screen value is continuous: find the smallest (largest photos) that still fits, to 0.01.
+  let hi = -1;
   for (let r = 1; r <= 8; r++) {
-    const rows = justify(aspects, width, rowHeightFor(r, viewportH));
-    if (totalHeight(rows) <= viewportH + 1e-6) return r;
+    if (fits(r)) {
+      hi = r;
+      break;
+    }
   }
-  return null;
+  if (hi < 0) return null;
+  if (hi === 1) return 1;
+  let lo = hi - 1; // doesn't fit
+  while (hi - lo > 0.01) {
+    const mid = (lo + hi) / 2;
+    if (fits(mid)) hi = mid;
+    else lo = mid;
+  }
+  return Math.ceil(hi * 100) / 100;
+}
+
+/** A Fit layout: rows per screen (continuous) and the share of the width the wall uses (≤ 1, centred). */
+export interface FitLayout {
+  rows: number;
+  widthScale: number;
+}
+
+/**
+ * Fit (SPEC §4.1, Rounds 2 and 3): the layout that shows every photo on one screen as big as possible. Justified rows
+ * jump in height as photos move between rows, so whole rows per screen can leave half the screen empty. This tries
+ * rows per screen from 1 to 8 in steps of 0.02, shrinks a layout that is too tall to the screen (narrower, centred),
+ * and keeps the one with the most photo area. Null when nothing fits even at 8 rows without shrinking below half width.
+ */
+export function fitLayout(aspects: readonly number[], width: number, viewportH: number): FitLayout | null {
+  if (aspects.length === 0 || width <= 0 || viewportH <= 0) return { rows: 1, widthScale: 1 };
+  let best: FitLayout | null = null;
+  let bestArea = -1;
+  let lastTotal = -1;
+  for (let r = 1; r <= 8 + 1e-9; r += 0.02) {
+    const rows = justify(aspects, width, rowHeightFor(r, viewportH));
+    const total = totalHeight(rows);
+    if (Math.abs(total - lastTotal) < 0.5) continue; // the same partition as the step before
+    lastTotal = total;
+    const s = Math.min(1, viewportH / total);
+    if (s < 0.5) continue;
+    let area = 0;
+    for (const row of rows) for (const t of row.tiles) area += t.width * row.height;
+    area *= s * s;
+    if (area > bestArea + 1e-6) {
+      bestArea = area;
+      best = { rows: Math.round(r * 100) / 100, widthScale: Math.round(s * 1000) / 1000 };
+    }
+  }
+  return best;
 }
 
 /** The aspect (w / h) the wall uses for an item: its size, else 3:2. */

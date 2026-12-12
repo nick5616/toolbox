@@ -57,7 +57,7 @@ const COMPOSITION_LABEL_FROM = 1150;
 
 const NON_TOOL_VIEWS = new Set(["library", "settings", "gallery", "setup"]);
 
-/** The tools that may take over the window in Studio mode (Phase 19 §0: bespoke tools; Foundry, Phase 26). */
+/** The tools that may take over the window in Studio mode (Phase 19 §0: bespoke tools; Foundry, Phase 26). Others borrow it with `leaseStudio`. */
 const STUDIO_TOOLS: ReadonlySet<string> = new Set(["paint", "foundry"]);
 
 /** A tool that's open in its own window shows a placeholder here instead. */
@@ -97,7 +97,9 @@ export function Shell() {
   const tightSearch = headers > 0 || (topbarWidth > 0 && topbarWidth < SEARCH_ICON_BELOW);
   const popOutName = !NON_TOOL_VIEWS.has(shown) && (toolViews[shown] ?? getToolView(shown)) ? byId[shown]?.name : undefined;
   // Studio mode (Phase 19): a bespoke tool (Paint+) takes the window; its own strip replaces the top bar.
-  const studio = useUI((s) => s.studio) && STUDIO_TOOLS.has(shown) && !!(toolViews[shown] ?? getToolView(shown));
+  const studioPref = useUI((s) => s.studio);
+  const lease = useUI((s) => s.studioLease);
+  const studio = ((studioPref && STUDIO_TOOLS.has(shown)) || lease === shown) && !!(toolViews[shown] ?? getToolView(shown));
 
   useBuiltinCommands();
   useShellShortcuts();

@@ -414,7 +414,7 @@ func TestMarkdownGolden(t *testing.T) {
 
 You've liked 6 of 10 so far, 5 went on to the final and 2 are picked so far. 26 s of deciding so far.
 
-Liked most first. Score is picks × 9 + went on × 3 + liked.
+Liked most first: most picks, then the score (picks × 9 + went on × 3 + liked).
 
 | Set | Photos | Liked | Went on | Picks | Score |
 |---|---|---|---|---|---|

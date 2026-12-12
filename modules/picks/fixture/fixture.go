@@ -149,6 +149,12 @@ func draw(w, h, set, sets, number int, seed int64) *image.RGBA {
 	dw := dh * 5 / 10
 	gap := dw / 4
 	total := len(digits)*dw + (len(digits)-1)*gap
+	if limit := w * 8 / 10; total > limit { // a portrait photo: shrink the number to fit its width
+		dw = dw * limit / total
+		dh = dw * 10 / 5
+		gap = dw / 4
+		total = len(digits)*dw + (len(digits)-1)*gap
+	}
 	x := (w - total) / 2
 	y := (h - dh) / 2
 	fill(img, x-gap, y-gap, total+2*gap, dh+2*gap, color.RGBA{R: 20, G: 20, B: 20, A: 255})

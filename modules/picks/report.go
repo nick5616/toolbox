@@ -162,7 +162,11 @@ func BuildReport(d *Doc) FunnelReport {
 	}
 	slices.SortStableFunc(r.Ranked, func(a, b int) int {
 		sa, sb := r.Sets[a], r.Sets[b]
+		// Final picks first: a set you liked a lot in round 1 but picked nothing from shouldn't
+		// outrank one that gave you picks (QA: a 100-photo set with 24 likes and no picks came first).
 		switch {
+		case sa.Picked != sb.Picked:
+			return sb.Picked - sa.Picked
 		case sa.Score != sb.Score:
 			if sa.Score > sb.Score {
 				return -1
@@ -398,7 +402,7 @@ func (r FunnelReport) Markdown(sessionName string) string {
 		b.WriteString("The photos weren't grouped into setups, so the sets are plain chunks of 30.\n\n")
 	}
 	if len(r.Sets) > 0 {
-		b.WriteString("Liked most first. Score is picks × 9 + went on × 3 + liked.\n\n")
+		b.WriteString("Liked most first: most picks, then the score (picks × 9 + went on × 3 + liked).\n\n")
 		b.WriteString("| Set | Photos | Liked | Went on | Picks | Score |\n|---|---|---|---|---|---|\n")
 		for _, i := range r.Ranked {
 			s := r.Sets[i]

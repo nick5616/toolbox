@@ -56,16 +56,16 @@ beforeEach(() => {
   clearThumbs();
   localStorage.clear();
   st().closeSession();
-  useUI.getState().setStudio(false);
+  useUI.getState().leaseStudio(null);
 });
 
 describe("RoundsScreen", () => {
   it("turns Studio mode on while it is open and restores it after", () => {
     open();
     const { unmount } = mount();
-    expect(useUI.getState().studio).toBe(true);
+    expect(useUI.getState().studioLease).toBe("picks");
     unmount();
-    expect(useUI.getState().studio).toBe(false);
+    expect(useUI.getState().studioLease).toBe(null);
   });
 
   it("shows every photo in round 1 and likes with a click", () => {

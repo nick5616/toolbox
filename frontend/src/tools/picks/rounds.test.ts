@@ -3,9 +3,11 @@ import type { PicksFunnelEvent } from "@/lib/api";
 import vectors from "../../../../core/testdata/picks-rounds.json";
 import { flatDoc } from "./fixtures";
 import type { Doc } from "./logic";
+import { justify, rowHeightFor, totalHeight } from "./wall/layout";
 import {
   aspectOf,
   defaultRows,
+  fitLayout,
   fitRows,
   redoVote,
   replayRounds,
@@ -193,6 +195,20 @@ describe("rows", () => {
     expect(r).not.toBeNull();
     expect(r as number).toBeGreaterThan(1);
     expect(fitRows(new Array<number>(500).fill(1.5), 1000, 600)).toBeNull();
+  });
+  it("fitLayout keeps the layout with the most photo area that fits", () => {
+    const seven = [0.667, 0.667, 1.5, 1.5, 1.5, 1.5, 1.5];
+    const f = fitLayout(seven, 960, 568);
+    expect(f).not.toBeNull();
+    const { rows, widthScale } = f as { rows: number; widthScale: number };
+    const h = totalHeight(justify(seven, 960 * widthScale, rowHeightFor(rows, 568) * widthScale));
+    expect(h).toBeLessThanOrEqual(568 + 1);
+    expect(h).toBeGreaterThan(568 * 0.7); // most of the height (more area can mean a full-width layout that ends a little short)
+    // and beats whole rows per screen on photo area
+    const whole = justify(seven, 960, rowHeightFor(fitRows(seven, 960, 568) as number, 568));
+    const area = (rs: ReturnType<typeof justify>, k: number) => rs.reduce((a, r) => a + r.tiles.reduce((b, t) => b + t.width * r.height, 0), 0) * k * k;
+    expect(area(justify(seven, 960, rowHeightFor(rows, 568)), widthScale)).toBeGreaterThanOrEqual(area(whole, 1));
+    expect(fitLayout([], 960, 568)).toEqual({ rows: 1, widthScale: 1 });
   });
   it("aspectOf", () => {
     const d = flatDoc(2);

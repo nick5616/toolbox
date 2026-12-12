@@ -106,6 +106,11 @@ interface UIState {
   shortcutsOpen: boolean;
   /** Studio mode (Phase 19, Paint+): a bespoke tool takes the whole window and the shell hides its sidebar and top bar. Per session (sessionStorage), main window only. */
   studio: boolean;
+  /**
+   * A tool that borrows Studio mode for one screen (Picks' Rounds, Phase 27 §0): the shell hides its chrome while that
+   * tool is shown, whatever `studio` says. Never saved, so a reload or crash never leaves a tool without its shell.
+   */
+  studioLease: string | null;
   /** Failed job ids the user has already seen in the open tray (session only). */
   seenFailed: string[];
 
@@ -129,6 +134,8 @@ interface UIState {
   toggleGroup: (groupId: string) => void;
   setShortcutsOpen: (v: boolean) => void;
   setStudio: (v: boolean) => void;
+  /** Borrows Studio mode for `moduleId` (null gives it back). */
+  leaseStudio: (moduleId: string | null) => void;
   markFailedSeen: (ids: string[]) => void;
 }
 
@@ -207,6 +214,7 @@ export const useUI = create<UIState>((set, get) => ({
   collapsedGroups: strings(saved.collapsedGroups),
   shortcutsOpen: false,
   studio: loadStudio(),
+  studioLease: null,
   seenFailed: [],
 
   navigate: (view) =>
@@ -234,6 +242,7 @@ export const useUI = create<UIState>((set, get) => ({
     saveStudio(studio);
     set({ studio });
   },
+  leaseStudio: (studioLease) => set({ studioLease }),
   markFailedSeen: (ids) =>
     set((s) => {
       const add = ids.filter((id) => !s.seenFailed.includes(id));

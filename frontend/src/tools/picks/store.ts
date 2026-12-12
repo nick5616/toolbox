@@ -102,7 +102,7 @@ import {
   sortByOrder,
 } from "./order";
 
-import { toast } from "@/components/toast";
+import { dismissToast, toast } from "@/components/toast";
 import type { PicksFunnelEvent } from "@/lib/api";
 import { fillSizes, finishRoundsCall, saveNow } from "./actions";
 import { redoVote, replayRounds, startFunnel, undoVote, vote, type RoundNo, type Screen, type Vote } from "./rounds";
@@ -982,6 +982,9 @@ function inspectKey(s: PicksState, k: string, mods: { shift?: boolean; anchor?: 
   }
 }
 
+/** The cap toast on screen (Rounds), replaced rather than stacked. */
+let capToast = "";
+
 export const usePicks = create<PicksState>((set, get) => {
   /** Applies an edit to the open document. */
   const edit = (next: Doc) => {
@@ -1338,7 +1341,9 @@ export const usePicks = create<PicksState>((set, get) => {
           if (full) {
             set({ roundsRefused: { item, at: Date.now() } });
             const cap = round === 1 ? f.cap1 : f.cap3;
-            toast({ title: `${cap} liked: that's the cap. Unlike one to like this.`, tone: "warn", duration: 3000 });
+            // One cap toast at a time: clicking on at the cap replaces it instead of stacking more.
+            if (capToast) dismissToast(capToast);
+            capToast = toast({ title: `${cap} liked: that's the cap. Unlike one to like this.`, tone: "warn", duration: 3000 });
           }
         }
         return false;
@@ -2144,6 +2149,9 @@ export const usePicks = create<PicksState>((set, get) => {
     },
   };
 });
+
+/** Dev handle for QA scripts (like window.__edit). */
+if (import.meta.env.DEV && typeof window !== "undefined") (window as unknown as { __picks?: typeof usePicks }).__picks = usePicks;
 
 // ---- bridge (workspace) ----
 
