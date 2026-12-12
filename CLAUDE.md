@@ -550,6 +550,13 @@ A tool may have **its own design language** when its spec says so. **Paint+ and 
 - **Wiring:** `wiring_foundry.go` builds the engine (started in the deferred chores, stopped on quit), finds Claude Code at each run (`agent.Find`), and uses the fake agent only in a sandboxed run with `TOOLBOX_FOUNDRY_FAKE_AGENT=1`. Long system prompts go through `--append-system-prompt-file` (Windows command-line limit).
 - **Checks with the real CLI** (Haiku, `.dev/` only, cents): `TOOLBOX_FOUNDRY_REAL=1 go test -run TestRealClaudeSmoke ./core/foundry/agent/` and `TOOLBOX_FOUNDRY_REAL=1 TOOLBOX_FOUNDRY_SMOKE_DIR=<repo>/.dev/foundry/smoke [TOOLBOX_FOUNDRY_HOOK_EXE=<a toolbox build>] go test -run TestRealFactorySmoke -v ./core/foundry/` (set `TMP`/`TEMP` under `.dev/` too). Sandbox UI QA: `go run ./core/foundry/fixture/gen .dev/foundry/qa/repos`, then a dev build run with the sandbox env vars plus `TOOLBOX_FOUNDRY_FAKE_AGENT=1`.
 
+## Picks Rounds (Phase 27)
+
+- **Rounds** is Picks' three-round funnel (Sweep ≤ 400 likes → Sets → Final ≤ Target, then a Report). It's `Doc.Funnel` (`modules/picks/funnel.go`; `Doc.Rounds` is the older narrow history): a log of votes `{r, i, v, t}` that Go (`ReplayFunnel`) and TS (`tools/picks/rounds.ts`, `replayRounds`) replay with the same rules. The shared vectors are in `core/testdata/picks-rounds.json` (`go test ./modules/picks -run TestWriteRoundsVectors -update`). Change the rules on both sides and regenerate.
+- **Sets** are the analysis setups (`FunnelSets`/`setsOf`): "Not grouped" is key −1; without setups, plain chunks of 30 (keys −1000 − n).
+- **The wall** (`tools/picks/wall/`): justified rows (`layout.ts`, pure), virtualised, one thumbnail tier per wall (`TIERS`) through `lib/thumbs.ts`, with `PicksService.WarmThumbs` warming the disk cache in wall order. Rounds screens use Studio mode (the only non-bespoke tool that does, SPEC Phase 27 §0).
+- **The report** is computed only in Go (`BuildReport`, `FunnelReport`). The UI, `Markdown()` and `CSV()` render the same struct.
+
 ## Polish rules (every screen)
 
 Full list in docs/specs/phase-12.md §13.1. In short:

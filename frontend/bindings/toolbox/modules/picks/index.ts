@@ -18,6 +18,9 @@ export type {
     Elimination,
     ExportOptions,
     ExportResult,
+    Funnel,
+    FunnelEvent,
+    FunnelReport,
     Group,
     Item,
     Label,
@@ -26,5 +29,6 @@ export type {
     Ranking,
     Rect,
     Round,
+    SetReport,
     StepOptions
 } from "./models.js";

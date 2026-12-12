@@ -339,7 +339,7 @@ export function NotesPanel() {
 
 // ---- Export ----
 
-const DEFAULT_EXPORT: Omit<PicksExportOptions, "projectId"> = { list: true, sheet: true, copies: false, folder: "" };
+const DEFAULT_EXPORT: Omit<PicksExportOptions, "projectId"> = { list: true, sheet: true, copies: false, report: false, folder: "" };
 
 /** "Upscale": Picks, Favorites or one of your labels, opened in the Upscaler right here. */
 function UpscaleSection({ doc }: { doc: Doc }) {
@@ -372,7 +372,7 @@ export function ExportPanel() {
   useEffect(() => {
     let live = true;
     PicksService.DefaultExport()
-      .then((d) => live && setOpts({ list: d.list, sheet: d.sheet, copies: d.copies, folder: "" }))
+      .then((d) => live && setOpts({ list: d.list, sheet: d.sheet, copies: d.copies, report: false, folder: "" }))
       .catch(() => undefined);
     return () => {
       live = false;

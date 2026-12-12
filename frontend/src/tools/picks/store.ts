@@ -104,7 +104,7 @@ import {
 
 export { MODULE_ID } from "./logic";
 
-export type Mode = "start" | "loupe" | "grid" | "compare" | "narrow" | "rank" | "elim" | "lineup";
+export type Mode = "start" | "loupe" | "grid" | "compare" | "narrow" | "rank" | "elim" | "lineup" | "rounds";
 
 /** Lineup filter (docs/specs/picks-free.md §5): "picks", "all" (everything but rejected), "rejected", or `label:<id>` ("label:fav" = Favorites). */
 export type LineupFilter = "picks" | "all" | "rejected" | `label:${string}`;

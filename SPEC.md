@@ -1,6 +1,6 @@
 # Toolbox — Phase 27 Spec: Picks Rounds (20 from 1,300, in broad strokes)
 
-Status: **draft, waiting for your review.** Phase 26 (Foundry) is archived in `docs/specs/phase-26.md`. Every earlier rule still holds unless §0 changes it. That includes:
+Status: **approved** (2026-12-12; Q1–Q5 as proposed). Phase 26 (Foundry) is archived in `docs/specs/phase-26.md`. Every earlier rule still holds unless §0 changes it. That includes:
 - every tool standing on its own, and every sidebar tool being a pipeline step;
 - the file contract (`ResultRow`, Reveal/Open/Save a copy);
 - accessibility, 960 × 600, light/dark;
@@ -53,7 +53,7 @@ New session ──► Round 1  Sweep   all N photos     left = like, right = dis
 ```
 
 - **A new session opens in Round 1.** Creating a session (Start screen, drop, hand-off, "Ask me" pipeline step) goes straight to Rounds once the session exists. Analysis keeps running in the background as it does today. Round 1 doesn't need it.
-- **An existing session** with Rounds in progress (`Doc.Rounds != nil && Finished == 0`) opens in Rounds at its current round. Other sessions open as they do today.
+- **An existing session** with Rounds in progress (`Doc.Funnel != nil && Finished == 0`) opens in Rounds at its current round. Other sessions open as they do today.
 - **From any other mode:** **W** (for "wall"), or the **Rounds** button in the bar, which sits next to This or this? and Elimination. It starts or resumes Rounds.
 - **Round tabs:** the strip (§4.2) shows `1 Sweep · 2 Sets · 3 Final · Report`. Every round you've reached is clickable. Going back never loses anything downstream (§3.3).
 
@@ -61,15 +61,15 @@ New session ──► Round 1  Sweep   all N photos     left = like, right = dis
 
 ## 3. Data model
 
-### 3.1 `Doc.Rounds` (Go, `modules/picks/document.go`; frozen in W0)
+### 3.1 `Doc.Funnel` (Go, `modules/picks/document.go`; frozen in W0)
 
 ```go
-// Rounds is the three-round funnel (SPEC Phase 27). It's a log of votes;
+// Funnel is the three-round funnel ("Rounds") (SPEC Phase 27). It's a log of votes;
 // both sides derive the state by replaying it (Go: rounds.go, TS:
 // tools/picks/rounds.ts) with the same rules and shared vectors, so Undo
 // drops the last event.
-type Rounds struct {
-	Version  int           `json:"version"`  // RoundsVersion = 1
+type Funnel struct {
+	Version  int           `json:"version"`  // FunnelVersion = 1
 	Started  int64         `json:"started"`  // Unix ms
 	Cap1     int           `json:"cap1"`     // Round 1 like cap, default 400, 1..MaxItems
 	Cap3     int           `json:"cap3"`     // Round 3 like cap, = Doc.Target when Rounds started (changes with Target)
@@ -77,22 +77,22 @@ type Rounds struct {
 	Reached  int           `json:"reached"`  // the furthest round opened (1..4)
 	Seen1    int           `json:"seen1"`    // furthest wall position scrolled to in Round 1 (index into the wall order), -1 = none
 	Visited2 []int         `json:"visited2"` // set keys (§3.4) opened in Round 2; cleared by Regroup
-	Events   []RoundsEvent `json:"events"`   // oldest first
+	Events   []FunnelEvent `json:"events"`   // oldest first
 	Finished int64         `json:"finished"` // when Finish was pressed (Unix ms; 0 = not yet)
 }
 
-// RoundsEvent is one vote. Short keys: a 1,300-photo session logs a few thousand.
-type RoundsEvent struct {
+// FunnelEvent is one vote. Short keys: a 1,300-photo session logs a few thousand.
+type FunnelEvent struct {
 	R int   `json:"r"` // round 1..3
 	I int   `json:"i"` // item index
 	V int   `json:"v"` // 1 like / keep, -1 dislike / cut, 0 clear
 	T int64 `json:"t"` // ms since Started (for the report's timings)
 }
-const RoundsVersion = 1
+const FunnelVersion = 1
 const DefaultCap1 = 400
 ```
 
-`Doc` gains `Rounds *Rounds \`json:"rounds,omitempty"\``. The UI owns it. `PicksService.Save` keeps the UI's copy, the same as `Elim` and `Order`.
+`Doc` gains `Funnel *Funnel \`json:"funnel,omitempty"\`` (`Doc.Rounds` is already the narrow history, so the type is named Funnel; the feature is still "Rounds"). The UI owns it. `PicksService.Save` keeps the UI's copy, the same as `Elim` and `Order`.
 
 ### 3.2 Replay (the one definition; Go and TS must agree on the vectors)
 
@@ -226,19 +226,19 @@ Reachable from the strip at any time. Before Finish it reports on what's there s
   - **Save report** runs the export job (`ExportOptions.Report`) and writes `<library>/Picks/<folder>/Report <YYYY-MM-DD>.md` and `.csv` (one row per set with every number). The result appears with the kit's `ResultRow` (Reveal, Open, Save a copy, Send to).
   - **Copy** puts the same Markdown on the clipboard.
   - **Export picks…** opens the existing export.
-- **Go computes it all** (§5). The UI renders `RoundsReport` and never recomputes numbers, so the screen, the Markdown and the CSV can't disagree.
+- **Go computes it all** (§5). The UI renders `FunnelReport` and never recomputes numbers, so the screen, the Markdown and the CSV can't disagree.
 
 ---
 
 ## 5. Go (`modules/picks`)
 
 - `rounds.go`:
-  - `type RoundsState struct { Liked1, Survives, Picked3 []bool; Count1, Count2, Count3 int }`;
-  - `func ReplayRounds(d *Doc) RoundsState` (§3.2);
-  - `func (r *Rounds) normalize(n int)` (drop bad events, clamp caps, `Round`/`Reached` into range, `Visited2` deduped). It's called from `Normalize`.
+  - `type FunnelState struct { Liked1, Survives, Picked3 []bool; Count1, Count2, Count3 int }`;
+  - `func ReplayFunnel(d *Doc) FunnelState` (§3.2);
+  - `func (f *Funnel) normalize(n int)` (drop bad events, clamp caps, `Round`/`Reached` into range, `Visited2` deduped). It's called from `Normalize`.
 - `report.go`:
   ```go
-  type RoundsReport struct {
+  type FunnelReport struct {
   	Total, Liked1, Survived, Picked, Target, Cap1 int
   	Finished bool
   	ActiveMs, Round1MedianMs, Round3MedianMs int64
@@ -256,18 +256,18 @@ Reachable from the strip at any time. Before Finish it reports on what's there s
   	Score       float64
   	Thumbs      []int   // ≤ 6 item indexes (picks, then survived, then liked)
   }
-  func BuildReport(d *Doc) RoundsReport
-  func (r RoundsReport) Markdown(sessionName string) string
-  func (r RoundsReport) CSV() []byte
+  func BuildReport(d *Doc) FunnelReport
+  func (r FunnelReport) Markdown(sessionName string) string
+  func (r FunnelReport) CSV() []byte
   ```
 - `service.go` adds:
   - `FillSizes(id) (Doc, error)`;
   - `WarmThumbs(id string, maxDim int, order []int) error` (returns at once; one warm-up per session at a time; the newest replaces the older);
-  - `FinishRounds(id) (Doc, error)` (§4.5, using the saved doc; refuses with a `ValidationError` if Rounds is nil or there are 0 picks);
-  - `RoundsReport(id) (RoundsReport, error)`;
+  - `FinishRounds(id) (Doc, error)` (§4.5, using the saved doc; refuses with a `ValidationError` if Funnel is nil or there are 0 picks);
+  - `RoundsReport(id) (FunnelReport, error)`;
   - `ReportMarkdown(id) (string, error)`.
 - `ExportOptions` gains `Report bool` (the report files). `Validate` accepts it as the only thing chosen.
-- `Regroup` clears `Rounds.Visited2`.
+- `Regroup` clears `Funnel.Visited2`.
 - **Tests:** replay table tests and the vectors writer; normalize repairs; report numbers on a hand-made doc (sets, chunks, ungrouped); findings conditions one by one (present and absent); Markdown golden; CSV columns; FinishRounds state/order changes; FillSizes on generated JPEGs in `t.TempDir()` (with an EXIF-rotated one); WarmThumbs cancellation.
 
 ---
@@ -287,7 +287,7 @@ Each package's files:
   - saving is debounced (the existing session save) and flushed on leave and on pop-out (`useBeforePopOut`).
 - `StageSwitch.tsx` renders `RoundsScreen` for mode `rounds`. `Bar.tsx` gets the Rounds button. `Start.tsx`/`actions.ts` open Rounds after creating a session.
 - **Studio mode:** `RoundsScreen` calls `useUI().setStudio(true)` on mount and restores the previous value on unmount.
-- Bindings: the architect regenerates them after W0. `lib/api.ts` re-exports `Rounds`, `RoundsEvent`, `RoundsReport` and `SetReport`.
+- Bindings: the architect regenerates them after W0. `lib/api.ts` re-exports `Funnel`, `FunnelEvent`, `FunnelReport` and `SetReport`.
 
 ---
 

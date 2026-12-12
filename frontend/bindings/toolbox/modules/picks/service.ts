@@ -63,6 +63,22 @@ export function ExportShape(): $CancellablePromise<$models.ExportResult> {
 }
 
 /**
+ * FillSizes reads the pixel size of every item whose size is unknown
+ * (header only, EXIF orientation applied), saves and returns the doc.
+ */
+export function FillSizes(id: string): $CancellablePromise<$models.Doc> {
+    return $Call.ByID(3063612893, id);
+}
+
+/**
+ * FinishRounds makes the funnel's Round 3 likes the session's picks
+ * (SPEC §4.5) and returns the doc.
+ */
+export function FinishRounds(id: string): $CancellablePromise<$models.Doc> {
+    return $Call.ByID(3071455734, id);
+}
+
+/**
  * ListText is picks.txt's content for Copy.
  */
 export function ListText(id: string): $CancellablePromise<string> {
@@ -95,6 +111,20 @@ export function Regroup(id: string): $CancellablePromise<core$0.Job> {
  */
 export function Rename(id: string, name: string): $CancellablePromise<core$0.ProjectInfo> {
     return $Call.ByID(1855714014, id, name);
+}
+
+/**
+ * ReportMarkdown is the Rounds report as Markdown (Copy).
+ */
+export function ReportMarkdown(id: string): $CancellablePromise<string> {
+    return $Call.ByID(2590282699, id);
+}
+
+/**
+ * RoundsReport is the Rounds report of a session.
+ */
+export function RoundsReport(id: string): $CancellablePromise<$models.FunnelReport> {
+    return $Call.ByID(2728994675, id);
 }
 
 /**
@@ -134,4 +164,13 @@ export function Suggest(id: string): $CancellablePromise<$models.Doc> {
  */
 export function Undo(id: string): $CancellablePromise<$models.Doc> {
     return $Call.ByID(1153514986, id);
+}
+
+/**
+ * WarmThumbs builds the disk-cached thumbnails of the session's pictures at
+ * maxDim, in the given order (item indexes), in the background. It returns at
+ * once; a newer call for the same session replaces the older one.
+ */
+export function WarmThumbs(id: string, maxDim: number, order: number[] | null): $CancellablePromise<void> {
+    return $Call.ByID(3657730548, id, maxDim, order);
 }

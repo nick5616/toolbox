@@ -12,6 +12,7 @@ type ExportOptions struct {
 	List      bool   `json:"list"`   // picks.txt + picks.csv (default true)
 	Sheet     bool   `json:"sheet"`  // picks-sheet.pdf (default true)
 	Copies    bool   `json:"copies"` // copy the picked pictures, named by camera stem (default false)
+	Report    bool   `json:"report"` // the Rounds report: "Report <date>.md" + ".csv" (SPEC Phase 27 §4.6)
 	// Folder names the output folder under <library>/Picks/; "" = the
 	// session's name.
 	Folder string `json:"folder"`
@@ -25,7 +26,7 @@ func (o ExportOptions) Validate() error {
 	if o.ProjectID == "" {
 		return core.ValidationError("Open a picks session first", nil)
 	}
-	if !o.List && !o.Sheet && !o.Copies {
+	if !o.List && !o.Sheet && !o.Copies && !o.Report {
 		return core.ValidationError("Choose something to export", nil)
 	}
 	return nil

@@ -94,6 +94,12 @@ export interface Doc {
      * and never listed here).
      */
     "labels"?: Label[] | null;
+
+    /**
+     * Funnel is the three-round funnel, "Rounds" in the UI (nil = never
+     * started); SPEC Phase 27, docs/specs/phase-27.md once archived.
+     */
+    "funnel"?: Funnel | null;
 }
 
 /**
@@ -201,6 +207,11 @@ export interface ExportOptions {
     "copies": boolean;
 
     /**
+     * the Rounds report: "Report <date>.md" + ".csv" (SPEC Phase 27 §4.6)
+     */
+    "report": boolean;
+
+    /**
      * Folder names the output folder under <library>/Picks/; "" = the
      * session's name.
      */
@@ -243,6 +254,119 @@ export interface ExportResult {
      * picks.txt's content (for Copy and {list})
      */
     "text": string;
+}
+
+/**
+ * Funnel is the three-round funnel ("Rounds"). It's a log of votes; both
+ * sides derive the state by replaying it, so Undo drops the last event.
+ */
+export interface Funnel {
+    /**
+     * FunnelVersion
+     */
+    "version": number;
+
+    /**
+     * Unix ms
+     */
+    "started": number;
+
+    /**
+     * Round 1 like cap, default 400, 1..MaxItems
+     */
+    "cap1": number;
+
+    /**
+     * Round 3 like cap (= Doc.Target)
+     */
+    "cap3": number;
+
+    /**
+     * the round on screen: 1, 2, 3; 4 = Report
+     */
+    "round": number;
+
+    /**
+     * the furthest round opened (1..4)
+     */
+    "reached": number;
+
+    /**
+     * furthest wall position reached in Round 1 (-1 = none)
+     */
+    "seen1": number;
+
+    /**
+     * set keys opened in Round 2; cleared by Regroup
+     */
+    "visited2": number[] | null;
+
+    /**
+     * oldest first
+     */
+    "events": FunnelEvent[] | null;
+
+    /**
+     * when Finish was pressed (Unix ms; 0 = not yet)
+     */
+    "finished": number;
+}
+
+/**
+ * FunnelEvent is one vote.
+ */
+export interface FunnelEvent {
+    /**
+     * round 1..3
+     */
+    "r": number;
+
+    /**
+     * item index
+     */
+    "i": number;
+
+    /**
+     * 1 like / keep, -1 dislike / cut, 0 clear
+     */
+    "v": number;
+
+    /**
+     * ms since Started
+     */
+    "t": number;
+}
+
+/**
+ * FunnelReport is the Rounds report.
+ */
+export interface FunnelReport {
+    "total": number;
+    "liked1": number;
+    "survived": number;
+    "picked": number;
+    "target": number;
+    "cap1": number;
+    "finished": boolean;
+    "activeMs": number;
+    "round1MedianMs": number;
+    "round3MedianMs": number;
+
+    /**
+     * Sets in shooting order.
+     */
+    "sets": SetReport[] | null;
+
+    /**
+     * Ranked holds indexes into Sets, liked most first.
+     */
+    "ranked": number[] | null;
+    "findings": string[] | null;
+
+    /**
+     * Chunks says the sets are plain chunks of 30, not setups.
+     */
+    "chunks": boolean;
 }
 
 /**
@@ -479,6 +603,39 @@ export interface Round {
      * Unix ms
      */
     "at": number;
+}
+
+/**
+ * SetReport is one set's line in the report.
+ */
+export interface SetReport {
+    "key": number;
+    "name": string;
+
+    /**
+     * camera name of the set's first photo
+     */
+    "first": string;
+    "last": string;
+    "size": number;
+    "liked": number;
+    "survived": number;
+    "picked": number;
+
+    /**
+     * Liked / Size
+     */
+    "likeRate": number;
+
+    /**
+     * Picked×9 + Survived×3 + Liked
+     */
+    "score": number;
+
+    /**
+     * Thumbs are ≤ 6 item indexes: picks, then survivors, then liked.
+     */
+    "thumbs": number[] | null;
 }
 
 /**

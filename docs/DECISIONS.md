@@ -1167,3 +1167,9 @@ Nine packages (F1 engine, F2 runner, F3 repos/git/claims/hook, F4 PTY, F5 Obelis
 - **Skin tone (acceptance 4):** `tone.json` judges each Natural look with its face and skin layers: all 72 (12 looks × 6 photos) move the face skin's mean OKLab ≤ 0.93 % L and ≤ 0.001 a/b. Four Natural looks also add whole-picture light (Sun-Kissed's and Golden Hour's warm grade, Morning Light's light leak, Soft Focus's halation). That changes the whole photo alike, as §0 allows ("colour looks apply to the whole picture"), and moves the face skin by up to 20 % L. `tone.json` reports it as `whole`. Taking those four to Dreamy is a one-line change per look if Natural should mean "nothing but the face".
 - **GlamLab:** `TOOLBOX_GLAMLAB_ONLY` also takes a collection id.
 - **Not Glam:** the sandbox job tray's "4 new failures" are old `grade-spots`/`unwatermark` jobs from earlier phases' QA in the shared sandbox.
+
+## Phase 27 approved: Picks Rounds (2026-12-12)
+
+- Approved with "ok go". Q1–Q5 settled as proposed: in Round 2 everything starts as going on and you cut; Round 2 shows only the set's likes, with the rest of the set read-only for context; the older modes stay; dislike stays (it marks "seen, no" and feeds the report); Finish replaces earlier picks after a confirmation that says how many.
+- **Named `Doc.Funnel`, not `Doc.Rounds`:** `Doc.Rounds` already holds the narrow history (`[]Round`), so the type is `Funnel`/`FunnelEvent`/`FunnelReport`; the UI still calls it Rounds (SPEC §3.1 edited to match).
+- **W0 did more than stubs:** the architect wrote the replay (`ReplayFunnel`), `normalize` and `FunnelSets` in Go, together with the 28 shared vectors, so W2 matches real vectors from the start. `Cap3` follows `Doc.Target` in `Normalize`. When going back revives more than Cap3 Round 3 likes, the replay keeps the ones liked earliest (by their latest like event).

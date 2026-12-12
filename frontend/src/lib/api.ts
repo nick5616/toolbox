@@ -620,6 +620,9 @@ export type {
   Elimination as PicksElimination,
   ExportOptions as PicksExportOptions,
   ExportResult as PicksExportResult,
+  Funnel as PicksFunnel,
+  FunnelEvent as PicksFunnelEvent,
+  FunnelReport as PicksFunnelReport,
   Group as PicksGroup,
   Item as PicksItem,
   Label as PicksLabel,
@@ -627,6 +630,7 @@ export type {
   PipelineLink as PicksPipelineLink,
   Ranking as PicksRanking,
   Round as PicksRound,
+  SetReport as PicksSetReport,
   StepOptions as PicksStepOptions,
 } from "@bindings/modules/picks/models";
 

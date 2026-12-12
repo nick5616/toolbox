@@ -60,6 +60,9 @@ type Doc struct {
 	// Labels are the session's own labels (Favorite, LabelFav, is built in
 	// and never listed here).
 	Labels []Label `json:"labels,omitempty"`
+	// Funnel is the three-round funnel, "Rounds" in the UI (nil = never
+	// started); SPEC Phase 27, docs/specs/phase-27.md once archived.
+	Funnel *Funnel `json:"funnel,omitempty"`
 }
 
 // Label is a label the user made to mark pictures with ("For the album").
@@ -268,6 +271,10 @@ func (d *Doc) Normalize() {
 	}
 	d.normalizeOrder()
 	d.normalizeLabels()
+	if d.Funnel != nil {
+		d.Funnel.Cap3 = d.Target // Round 3's cap follows the session's target
+		d.Funnel.normalize(len(d.Items))
+	}
 	if r := d.Rank; r != nil {
 		if r.Order == nil {
 			r.Order = []int{}
