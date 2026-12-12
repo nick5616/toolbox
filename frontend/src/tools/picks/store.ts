@@ -105,7 +105,8 @@ import {
 import { dismissToast, toast } from "@/components/toast";
 import type { PicksFunnelEvent } from "@/lib/api";
 import { fillSizes, finishRoundsCall, saveNow } from "./actions";
-import { redoVote, replayRounds, startFunnel, undoVote, vote, type RoundNo, type Screen, type Vote } from "./rounds";
+import { MAX_ROWS } from "./wall/layout";
+import { nextBatch, redoVote, replayRounds, startFunnel, undoVote, vote, voteMany, type RoundNo, type Screen, type Vote } from "./rounds";
 import { markOf, voteForAct } from "./rounds/marks";
 
 export { MODULE_ID } from "./logic";
@@ -172,15 +173,28 @@ function writePref(key: string, value: string) {
 interface RoundsPrefs {
   rows: Record<number, number>;
   fit: Record<number, boolean>;
+  /** The mode the session was in when it was last left (absent = never left). */
+  mode?: string;
 }
 const roundsKey = (id: string) => `picks.rounds.${id}`;
 function readRoundsPrefs(id: string): RoundsPrefs {
   try {
     const raw = JSON.parse(localStorage.getItem(roundsKey(id)) ?? "null") as Partial<RoundsPrefs> | null;
-    return { rows: { ...(raw?.rows ?? {}) }, fit: { ...(raw?.fit ?? {}) } };
+    const out: RoundsPrefs = { rows: { ...(raw?.rows ?? {}) }, fit: { ...(raw?.fit ?? {}) } };
+    if (typeof raw?.mode === "string") out.mode = raw.mode;
+    return out;
   } catch {
     return { rows: {}, fit: {} };
   }
+}
+function writeRoundsPrefs(id: string, patch: Partial<RoundsPrefs>) {
+  writePref(roundsKey(id), JSON.stringify({ ...readRoundsPrefs(id), ...patch }));
+}
+
+/** The mode a session should open in: what it was last left in, else Rounds (the wall is where Picks opens). */
+export function modeToOpen(id: string): "rounds" | "loupe" | "grid" {
+  const m = readRoundsPrefs(id).mode;
+  return m === "grid" ? "grid" : m === undefined || m === "rounds" ? "rounds" : "loupe";
 }
 
 const LINEUP_SIZE_KEY = "picks.lineupSize";
@@ -563,7 +577,11 @@ export interface PicksState {
 
   // ---- Rounds (SPEC Phase 27) ----
   /** Votes Redo can put back (in memory, cleared by a new vote). Host only. */
-  roundsRedo: PicksFunnelEvent[];
+  roundsRedo: PicksFunnelEvent[][];
+  /** The last item marked in each round (the anchor of Shift+click ranges); -1 / absent = none. */
+  roundsAnchor: Record<number, number>;
+  /** The photos at least half on screen (Round 2: the whole set), in wall order; set by the wall. */
+  roundsVisible: number[];
   /** The last like the cap refused (the wall shakes that tile; the strip flashes). */
   roundsRefused: { item: number; at: number } | null;
   /** Round 2's set (a set key); null = the first set with likes. */
@@ -587,6 +605,14 @@ export interface PicksState {
   stopRounds: () => void;
   /** One vote; false when it was refused (cap) or changed nothing. */
   roundsVote: (round: RoundNo, item: number, v: Vote) => boolean;
+  /**
+   * One mass vote (one batch, one undo step). `anchor` is the item Shift+click ranges start from next (default: the
+   * last item). Returns how many changed; at the cap shows one toast with the counts.
+   */
+  roundsVoteMany: (round: RoundNo, items: readonly number[], v: Vote, anchor?: number) => number;
+  /** Shift+A / D / S: like (keep), dislike (cut) or clear everything on screen. */
+  roundsActVisible: (what: "like" | "dislike" | "clear") => void;
+  setRoundsVisible: (items: number[]) => void;
   /** A, D or S on `item`: like/keep, dislike/cut, clear. */
   roundsAct: (item: number, what: "like" | "dislike" | "clear") => void;
   roundsUndo: () => boolean;
@@ -651,7 +677,9 @@ const initial = {
   inspectList: [] as number[],
   inspectView: { zoom: 0, cx: 0.5, cy: 0.5 } as InspectView,
   elimShown: [] as number[],
-  roundsRedo: [] as PicksFunnelEvent[],
+  roundsRedo: [] as PicksFunnelEvent[][],
+  roundsAnchor: {} as Record<number, number>,
+  roundsVisible: [] as number[],
   roundsRefused: null as { item: number; at: number } | null,
   roundsSet: null as number | null,
   roundsChunks: false,
@@ -862,7 +890,12 @@ function roundsKeys(s: PicksState, k: string, shift: boolean): boolean {
     case "a":
     case "d":
     case "s":
-      if (!wall || t < 0) return false;
+      if (!wall) return false;
+      if (shift) {
+        s.roundsActVisible(k === "a" ? "like" : k === "d" ? "dislike" : "clear");
+        return true;
+      }
+      if (t < 0) return false;
       s.roundsAct(t, k === "a" ? "like" : k === "d" ? "dislike" : "clear");
       return true;
     case "-":
@@ -984,6 +1017,15 @@ function inspectKey(s: PicksState, k: string, mods: { shift?: boolean; anchor?: 
 
 /** The cap toast on screen (Rounds), replaced rather than stacked. */
 let capToast = "";
+/** The last batch number handed out (batches must stay distinct from their neighbours in the log). */
+let batchCounter = 0;
+
+/** One cap toast at a time: the next replaces it. */
+function showCapToast(applied: number, refused: number, cap: number) {
+  if (capToast) dismissToast(capToast);
+  const title = applied > 0 ? `Liked ${applied}; ${refused} more would pass ${cap}` : `${cap} liked: that's the cap. Unlike one to like this.`;
+  capToast = toast({ title, tone: "warn", duration: 3000 });
+}
 
 export const usePicks = create<PicksState>((set, get) => {
   /** Applies an edit to the open document. */
@@ -1316,6 +1358,8 @@ export const usePicks = create<PicksState>((set, get) => {
         inspect: -1,
         hover: -1,
         roundsRedo: [],
+        roundsAnchor: {},
+        roundsVisible: [],
         roundsRefused: null,
         roundsSet: null,
         roundsRows: prefs.rows,
@@ -1330,8 +1374,9 @@ export const usePicks = create<PicksState>((set, get) => {
       void saveNow();
     },
     roundsVote: (round, item, v) => {
-      const { doc } = get();
+      const { doc, roundsAnchor } = get();
       if (!doc?.funnel) return false;
+      set({ roundsAnchor: { ...roundsAnchor, [round]: item } });
       const next = vote(doc, round, item, v, Date.now());
       if (!next) {
         if (v === 1 && round !== 2) {
@@ -1340,10 +1385,7 @@ export const usePicks = create<PicksState>((set, get) => {
           const full = round === 1 ? st.count1 >= f.cap1 && st.v1[item] !== 1 : st.count3 >= f.cap3 && st.survives[item] === true && st.v3[item] !== 1;
           if (full) {
             set({ roundsRefused: { item, at: Date.now() } });
-            const cap = round === 1 ? f.cap1 : f.cap3;
-            // One cap toast at a time: clicking on at the cap replaces it instead of stacking more.
-            if (capToast) dismissToast(capToast);
-            capToast = toast({ title: `${cap} liked: that's the cap. Unlike one to like this.`, tone: "warn", duration: 3000 });
+            showCapToast(0, 1, round === 1 ? f.cap1 : f.cap3);
           }
         }
         return false;
@@ -1351,6 +1393,36 @@ export const usePicks = create<PicksState>((set, get) => {
       set({ roundsRedo: [], roundsRefused: null });
       edit(next);
       return true;
+    },
+    roundsVoteMany: (round, items, v, anchor) => {
+      const { doc, roundsAnchor } = get();
+      const f = doc?.funnel;
+      if (!doc || !f || items.length === 0) return 0;
+      const last = anchor ?? (items[items.length - 1] as number);
+      const batch = Math.max(batchCounter + 1, nextBatch(doc));
+      const r = voteMany(doc, round, items, v, Date.now(), batch);
+      set({ roundsAnchor: { ...roundsAnchor, [round]: last } });
+      if (r.applied.length > 0) {
+        batchCounter = batch;
+        set({ roundsRedo: [], roundsRefused: null });
+        edit(r.doc);
+      }
+      if (r.refused.length > 0) {
+        set({ roundsRefused: { item: r.refused[0] as number, at: Date.now() } });
+        showCapToast(r.applied.length, r.refused.length, round === 1 ? f.cap1 : f.cap3);
+      }
+      return r.applied.length;
+    },
+    roundsActVisible: (what) => {
+      const { doc, roundsVisible } = get();
+      const f = doc?.funnel;
+      if (!doc || !f || f.round < 1 || f.round > 3) return;
+      get().roundsVoteMany(f.round as RoundNo, roundsVisible, what === "like" ? 1 : what === "dislike" ? -1 : 0);
+    },
+    setRoundsVisible: (items) => {
+      const cur = get().roundsVisible;
+      if (cur.length === items.length && cur.every((v, i) => v === items[i])) return;
+      set({ roundsVisible: items });
     },
     roundsAct: (item, what) => {
       const { doc } = get();
@@ -1365,14 +1437,14 @@ export const usePicks = create<PicksState>((set, get) => {
       if (!doc) return false;
       const u = undoVote(doc);
       if (!u) return false;
-      set({ roundsRedo: [...roundsRedo, u.event] });
+      set({ roundsRedo: [...roundsRedo, u.events] });
       edit(u.doc);
       return true;
     },
     roundsRedoVote: () => {
       const { doc, roundsRedo } = get();
       const e = roundsRedo[roundsRedo.length - 1];
-      if (!doc || !e) return false;
+      if (!doc || !e || e.length === 0) return false;
       set({ roundsRedo: roundsRedo.slice(0, -1) });
       edit(redoVote(doc, e));
       return true;
@@ -1405,17 +1477,17 @@ export const usePicks = create<PicksState>((set, get) => {
     setRoundsSet: (key) => set({ roundsSet: key, hover: -1, roundsFocus: -1 }),
     setRoundsChunks: (on) => set({ roundsChunks: on, roundsSet: null }),
     setRoundsRows: (round, rows) => {
-      const r = Math.min(8, Math.max(1, Math.round(rows)));
+      const r = Math.min(MAX_ROWS, Math.max(1, Math.round(rows)));
       const s = get();
       const next = { rows: { ...s.roundsRows, [round]: r }, fit: { ...s.roundsFit, [round]: false } };
       set({ roundsRows: next.rows, roundsFit: next.fit });
-      writePref(roundsKey(s.id), JSON.stringify(next));
+      writeRoundsPrefs(s.id, next);
     },
     setRoundsFit: (round, on) => {
       const s = get();
       const fit = { ...s.roundsFit, [round]: on };
       set({ roundsFit: fit });
-      writePref(roundsKey(s.id), JSON.stringify({ rows: s.roundsRows, fit }));
+      writeRoundsPrefs(s.id, { rows: s.roundsRows, fit });
     },
     setRoundsEff: (rows) => {
       if (get().roundsEff !== rows) set({ roundsEff: rows });
@@ -2291,6 +2363,8 @@ export const BRIDGED_ACTIONS = [
   "startRounds",
   "stopRounds",
   "roundsVote",
+  "roundsVoteMany",
+  "roundsActVisible",
   "roundsAct",
   "roundsUndo",
   "roundsRedoVote",
@@ -2303,3 +2377,10 @@ export const BRIDGED_ACTIONS = [
   "setRoundsRows",
   "setRoundsFit",
 ] as const;
+
+// Remembers the mode a session is in, so it opens there next time (SPEC §13: the wall is the default). Opening a
+// session or swapping its document in the same update isn't "leaving" it.
+usePicks.subscribe((s, prev) => {
+  if (s.id === "" || s.id !== prev.id || s.mode === prev.mode || s.mode === "start" || s.doc !== prev.doc) return;
+  writeRoundsPrefs(s.id, { mode: s.mode });
+});

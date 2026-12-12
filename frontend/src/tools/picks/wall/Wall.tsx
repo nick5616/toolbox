@@ -12,9 +12,9 @@ import { useThumbState } from "@/lib/thumbs";
 import { useElementSize } from "@/lib/useElementSize";
 import { baseName, type Doc } from "../logic";
 import { aspectOf, type Vote } from "../rounds";
-import { markWord, voteFor, type WallMode } from "../rounds/marks";
+import { markAfter, markWord, paintValue, voteFor, type WallMode } from "../rounds/marks";
 import { RoundsPeek } from "../rounds/RoundsPeek";
-import { anchorAfterResize, justify, rowHeightFor, rowOf, tierFor, totalHeight, visibleRange, type Row } from "./layout";
+import { anchorAfterResize, GAP, justify, rowHeightFor, rowOf, tierFor, totalHeight, visibleRange, type Row } from "./layout";
 import styles from "./Wall.module.css";
 
 export interface WallProps {
@@ -31,6 +31,15 @@ export interface WallProps {
   /** Centre the wall vertically when it's shorter than the screen (Fit). */
   center?: boolean;
   onVote: (item: number, v: Vote) => void;
+  /**
+   * A mass mark (a drag across photos, a Shift+click range): every item gets `v`, in wall order, as one batch.
+   * `anchor` is the item the next Shift+click range starts from.
+   */
+  onVoteMany?: (items: number[], v: Vote, anchor: number) => void;
+  /** The item Shift+click ranges start from (-1 = none). */
+  getAnchor?: () => number;
+  /** The photos at least half on screen, in wall order, whenever they change. */
+  onVisible?: (items: number[]) => void;
   /** The last photo position (in `items`) whose row is fully on screen; only ever reported when it grows. */
   onSeen?: (pos: number) => void;
   /** Positions in `items` where a set begins (a 3 px accent bar). */
@@ -57,7 +66,7 @@ const MIN_ASPECT = 1;
 const MAX_ASPECT = 2;
 
 interface TileApi {
-  vote: (item: number, side: "left" | "right") => void;
+  vote: (item: number, side: "left" | "right", shift?: boolean) => void;
   hover: (pos: number) => void;
   focus: (pos: number) => void;
   peek: (pos: number) => void;
@@ -143,10 +152,10 @@ const Tile = memo(function Tile({ api, item, pos, path, name, left, top, width, 
       )}
       {!readOnly && !missing && (
         <>
-          <button type="button" tabIndex={-1} className={`${styles.half} ${styles.halfLeft}`} aria-label={`${label[0]} ${name}`} aria-pressed={on} onClick={() => api.vote(item, "left")}>
+          <button type="button" tabIndex={-1} className={`${styles.half} ${styles.halfLeft}`} aria-label={`${label[0]} ${name}`} aria-pressed={on} data-half="left" onClick={(e) => api.vote(item, "left", e.shiftKey)}>
             <Icon name="heart" size={28} />
           </button>
-          <button type="button" tabIndex={-1} className={`${styles.half} ${styles.halfRight}`} aria-label={`${label[1]} ${name}`} aria-pressed={dimmed} onClick={() => api.vote(item, "right")}>
+          <button type="button" tabIndex={-1} className={`${styles.half} ${styles.halfRight}`} aria-label={`${label[1]} ${name}`} aria-pressed={dimmed} data-half="right" onClick={(e) => api.vote(item, "right", e.shiftKey)}>
             <Icon name="x" size={28} />
           </button>
         </>
@@ -167,7 +176,36 @@ function nameOf(doc: Doc, item: number): string {
   return (it.camera || baseName(it.path)).replace(/\.[^.]+$/, "");
 }
 
-export function Wall({ items, doc, marks, mode, rows, widthScale = 1, center = false, onVote, onSeen, setStarts, focusItem, onTopItemChange, sessionId, readOnly = false, keysOff = false, refused = null, onHover, onFocusItem, onZoom }: WallProps) {
+/** A drag in progress: pressed on a half, painting once it has moved past the threshold or onto another photo. */
+interface Drag {
+  id: number;
+  /** Where it started (client px) and the position of the photo pressed. */
+  x0: number;
+  y0: number;
+  pos0: number;
+  /** The mark every photo crossed gets. */
+  v: Vote;
+  painting: boolean;
+  /** Painted positions, in the order they were crossed. */
+  order: number[];
+  painted: Set<number>;
+  /** The last point sampled, in wall (document) coordinates, and the pointer's latest client position. */
+  lastX: number;
+  lastY: number;
+  cx: number;
+  cy: number;
+  raf: number;
+}
+
+/** Movement under this many px is still a click. */
+const DRAG_PX = 4;
+/** Auto-scroll zone at the top and bottom edge, and its top speed in px per frame. */
+const EDGE_PX = 48;
+const EDGE_SPEED = 28;
+/** Sampling step along a sweep, so a fast move never skips a photo. */
+const SAMPLE_PX = 4;
+
+export function Wall({ items, doc, marks, mode, rows, widthScale = 1, center = false, onVote, onVoteMany, getAnchor, onVisible, onSeen, setStarts, focusItem, onTopItemChange, sessionId, readOnly = false, keysOff = false, refused = null, onHover, onFocusItem, onZoom }: WallProps) {
   const [el, setEl] = useState<HTMLDivElement | null>(null);
   const { width, height } = useElementSize(el);
   const [scrollTop, setScrollTop] = useState(0);
@@ -176,7 +214,9 @@ export function Wall({ items, doc, marks, mode, rows, widthScale = 1, center = f
   const hoverPos = useRef(-1);
   const byKeys = useRef(false);
 
-  const aspects = useMemo(() => items.map((i) => aspectOf(doc, i)), [items, doc]);
+  // Keyed on the pictures, not the document: a vote makes a new document, and must not lay the wall out again.
+  const docItems = doc.items;
+  const aspects = useMemo(() => items.map((i) => aspectOf(doc, i)), [items, docItems]); // eslint-disable-line react-hooks/exhaustive-deps
   const scaleW = Math.min(1, Math.max(0.1, widthScale));
   const rowH = rowHeightFor(rows, height) * scaleW; // Fit shrinks the whole layout: rows and width together
   const layoutW = width * scaleW;
@@ -300,6 +340,12 @@ export function Wall({ items, doc, marks, mode, rows, widthScale = 1, center = f
 
   const marksRef = useRef(marks);
   marksRef.current = marks;
+  const voteManyRef = useRef(onVoteMany);
+  voteManyRef.current = onVoteMany;
+  const anchorRef = useRef(getAnchor);
+  anchorRef.current = getAnchor;
+  const visibleCb = useRef(onVisible);
+  visibleCb.current = onVisible;
   const voteRef = useRef(onVote);
   voteRef.current = onVote;
   const modeRef = useRef(mode);
@@ -313,8 +359,19 @@ export function Wall({ items, doc, marks, mode, rows, widthScale = 1, center = f
 
   const api = useMemo<TileApi>(
     () => ({
-      vote: (item, side) => {
-        const v = voteFor(modeRef.current, side, marksRef.current(item));
+      vote: (item, side, shift) => {
+        const mark = marksRef.current(item);
+        if (shift && voteManyRef.current && anchorRef.current) {
+          // Shift+click: everything between the last photo marked and this one gets this half's mark.
+          const list = itemsRef.current;
+          const a = list.indexOf(anchorRef.current());
+          const b = list.indexOf(item);
+          if (a >= 0 && b >= 0 && a !== b) {
+            voteManyRef.current(list.slice(Math.min(a, b), Math.max(a, b) + 1), paintValue(modeRef.current, side, mark), item);
+            return;
+          }
+        }
+        const v = voteFor(modeRef.current, side, mark);
         if (v !== null) voteRef.current(item, v);
       },
       hover: (pos) => {
@@ -331,6 +388,212 @@ export function Wall({ items, doc, marks, mode, rows, widthScale = 1, center = f
     }),
     [],
   );
+
+  // ---- Drag to paint ----
+  // The marks of a drag show at once (`pending`, by item) and go to the store as one batch on release.
+  const [pending, setPending] = useState<ReadonlyMap<number, Vote> | null>(null);
+  const dragRef = useRef<Drag | null>(null);
+  const swallowClick = useRef(false);
+  const geo = useRef({ layout, offsetX, offsetY, el, height });
+  geo.current = { layout, offsetX, offsetY, el, height };
+
+  /** The photo (position in `items`) at a wall point, found from the layout math; -1 for none. */
+  const hitAt = useCallback((x: number, y: number): number => {
+    const g = geo.current;
+    const ly = y - g.offsetY;
+    const lx = x - g.offsetX;
+    const rs = g.layout;
+    if (ly < 0 || lx < 0 || rs.length === 0) return -1;
+    let a = 0;
+    let b = rs.length - 1;
+    while (a < b) {
+      const m = (a + b + 1) >> 1;
+      if ((rs[m] as Row).top <= ly) a = m;
+      else b = m - 1;
+    }
+    const row = rs[a] as Row;
+    if (ly >= row.top + row.height + GAP) return -1;
+    for (const t of row.tiles) if (lx < t.left + t.width + GAP / 2) return t.index;
+    return -1;
+  }, []);
+
+  /** Wall coordinates of a client point. */
+  const docPoint = (cx: number, cy: number): [number, number] => {
+    const e = geo.current.el;
+    if (!e) return [cx, cy];
+    const r = e.getBoundingClientRect();
+    return [cx - r.left, cy - r.top + e.scrollTop];
+  };
+
+  const releaseCapture = (id: number) => {
+    const e = geo.current.el;
+    try {
+      if (e && e.hasPointerCapture?.(id)) e.releasePointerCapture(id);
+    } catch {
+      // already released
+    }
+  };
+
+  const endDrag = (apply: boolean) => {
+    const d = dragRef.current;
+    if (!d) return;
+    dragRef.current = null;
+    if (d.raf) cancelAnimationFrame(d.raf);
+    releaseCapture(d.id);
+    if (!d.painting) return;
+    swallowClick.current = true; // the click that follows a drag isn't a vote
+    setTimeout(() => {
+      swallowClick.current = false;
+    }, 0);
+    if (apply && d.order.length > 0) {
+      const list = itemsRef.current;
+      const sorted = [...d.order].sort((p, q) => p - q);
+      const last = list[d.order[d.order.length - 1] as number] ?? -1;
+      voteManyRef.current?.(
+        sorted.flatMap((p) => (list[p] === undefined ? [] : [list[p] as number])),
+        d.v,
+        last,
+      );
+    }
+    setPending(null);
+  };
+  const endDragRef = useRef(endDrag);
+  endDragRef.current = endDrag;
+
+  /** Paints the photos on the straight line from the last sampled point to (x, y). */
+  const sweep = (d: Drag, x: number, y: number) => {
+    const dist = Math.hypot(x - d.lastX, y - d.lastY);
+    const n = Math.max(1, Math.ceil(dist / SAMPLE_PX));
+    let added = false;
+    for (let k = 1; k <= n; k++) {
+      const pos = hitAt(d.lastX + ((x - d.lastX) * k) / n, d.lastY + ((y - d.lastY) * k) / n);
+      if (pos >= 0 && !d.painted.has(pos) && paintable(pos)) {
+        d.painted.add(pos);
+        d.order.push(pos);
+        added = true;
+      }
+    }
+    d.lastX = x;
+    d.lastY = y;
+    if (added) {
+      const list = itemsRef.current;
+      const m = new Map<number, Vote>();
+      for (const p of d.order) {
+        const it = list[p];
+        if (it !== undefined) m.set(it, d.v);
+      }
+      setPending(m);
+    }
+  };
+  /** A photo whose thumbnail is missing has no halves and takes no marks. */
+  const paintable = (pos: number): boolean => {
+    const e = geo.current.el?.querySelector(`[data-pos="${pos}"]`);
+    return !e || !e.hasAttribute("data-missing");
+  };
+
+  const autoScroll = () => {
+    const d = dragRef.current;
+    const e = geo.current.el;
+    if (!d || !d.painting || !e) return;
+    const r = e.getBoundingClientRect();
+    const h = e.clientHeight || geo.current.height;
+    const y = d.cy - r.top;
+    let speed = 0;
+    if (y < EDGE_PX) speed = -EDGE_SPEED * Math.min(1, (EDGE_PX - y) / EDGE_PX);
+    else if (y > h - EDGE_PX) speed = EDGE_SPEED * Math.min(1, (y - (h - EDGE_PX)) / EDGE_PX);
+    if (speed !== 0) {
+      const before = e.scrollTop;
+      e.scrollTop = before + speed;
+      if (e.scrollTop !== before) {
+        const [x2, y2] = docPoint(d.cx, d.cy);
+        sweep(d, x2, y2);
+      }
+    }
+    d.raf = requestAnimationFrame(autoScroll);
+  };
+
+  const onDown = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (dragRef.current) endDrag(false);
+    if (readOnly || e.button !== 0 || e.shiftKey || !voteManyRef.current) return;
+    const half = (e.target as HTMLElement).closest<HTMLElement>("[data-half]");
+    const tile = half?.closest<HTMLElement>("[data-pos]");
+    if (!half || !tile) return;
+    const pos = Number(tile.dataset.pos);
+    const item = itemsRef.current[pos];
+    if (item === undefined) return;
+    const [x, y] = docPoint(e.clientX, e.clientY);
+    dragRef.current = {
+      id: e.pointerId,
+      x0: e.clientX,
+      y0: e.clientY,
+      pos0: pos,
+      v: paintValue(modeRef.current, half.dataset.half === "right" ? "right" : "left", marksRef.current(item)),
+      painting: false,
+      order: [],
+      painted: new Set(),
+      lastX: x,
+      lastY: y,
+      cx: e.clientX,
+      cy: e.clientY,
+      raf: 0,
+    };
+  };
+  const onMove = (e: React.PointerEvent<HTMLDivElement>) => {
+    const d = dragRef.current;
+    if (!d || d.id !== e.pointerId) return;
+    if (e.buttons === 0 && e.pointerType === "mouse") {
+      endDrag(true); // the button was released where we couldn't see it
+      return;
+    }
+    d.cx = e.clientX;
+    d.cy = e.clientY;
+    const [x, y] = docPoint(e.clientX, e.clientY);
+    if (!d.painting) {
+      const still = Math.hypot(e.clientX - d.x0, e.clientY - d.y0) <= DRAG_PX && hitAt(x, y) === d.pos0;
+      if (still) return;
+      d.painting = true;
+      try {
+        geo.current.el?.setPointerCapture?.(e.pointerId);
+      } catch {
+        // not capturable
+      }
+      d.painted.add(d.pos0);
+      d.order.push(d.pos0);
+      d.raf = requestAnimationFrame(autoScroll);
+    }
+    sweep(d, x, y);
+  };
+  const onUp = (e: React.PointerEvent<HTMLDivElement>) => {
+    const d = dragRef.current;
+    if (!d || d.id !== e.pointerId) return;
+    if (d.painting) {
+      d.cx = e.clientX;
+      d.cy = e.clientY;
+      const [x, y] = docPoint(e.clientX, e.clientY);
+      sweep(d, x, y);
+    }
+    endDrag(true);
+  };
+  useEffect(() => () => endDragRef.current(false), []);
+
+  // What is on screen (at least half of each photo), for Shift+A / D / S and the strip's menu.
+  useEffect(() => {
+    const cb = visibleCb.current;
+    if (!cb || readOnly || height <= 0 || layout.length === 0) return;
+    const [a, z] = visibleRange(layout, scrollTop - offsetY, height, 0);
+    const out: number[] = [];
+    for (let r = a; r < z; r++) {
+      const row = layout[r] as Row;
+      const top = row.top + offsetY;
+      const vis = Math.min(top + row.height, scrollTop + height) - Math.max(top, scrollTop);
+      if (vis < row.height / 2 - 0.5) continue;
+      for (const t of row.tiles) {
+        const it = items[t.index];
+        if (it !== undefined) out.push(it);
+      }
+    }
+    cb(out);
+  }, [layout, scrollTop, height, items, offsetY, readOnly]);
 
   const focusItemNow = items[focusPos] ?? -1;
   useEffect(() => {
@@ -404,6 +667,13 @@ export function Wall({ items, doc, marks, mode, rows, widthScale = 1, center = f
   useEffect(() => {
     const down = (e: KeyboardEvent) => {
       const k = keysState.current;
+      if (e.key === "Escape" && dragRef.current?.painting) {
+        // Escape drops the marks being painted (and never leaves Rounds).
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        endDragRef.current(false);
+        return;
+      }
       if (k.keysOff || isEditable(e.target)) return;
       if (e.ctrlKey || e.metaKey || e.altKey) return;
       const pk = peekRef.current;
@@ -509,7 +779,7 @@ export function Wall({ items, doc, marks, mode, rows, widthScale = 1, center = f
           top={row.top + offsetY}
           width={t.width}
           height={row.height}
-          mark={marks(item)}
+          mark={pending?.has(item) ? markAfter(mode, pending.get(item) as Vote) : marks(item)}
           tier={tier}
           mode={mode}
           readOnly={readOnly}
@@ -525,7 +795,22 @@ export function Wall({ items, doc, marks, mode, rows, widthScale = 1, center = f
   const peekIt = peekItem === undefined ? undefined : doc.items[peekItem];
   return (
     <div className={styles.wall} data-testid="wall" data-tier={tier} data-rows={rows}>
-      <div ref={setEl} className={styles.scroll} onScroll={onScroll} data-testid="wall-scroll">
+      <div
+        ref={setEl}
+        className={styles.scroll}
+        onScroll={onScroll}
+        onPointerDown={onDown}
+        onPointerMove={onMove}
+        onPointerUp={onUp}
+        onPointerCancel={() => endDrag(false)}
+        onClickCapture={(e) => {
+          if (swallowClick.current) {
+            e.stopPropagation();
+            e.preventDefault();
+          }
+        }}
+        data-testid="wall-scroll"
+      >
         <div className={styles.canvas} style={{ height: total + offsetY }}>
           {tiles}
         </div>

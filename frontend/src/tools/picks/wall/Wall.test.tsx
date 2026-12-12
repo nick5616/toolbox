@@ -11,6 +11,8 @@ vi.mock("@/lib/useElementSize", () => ({ useElementSize: () => ({ width: 1180, h
 
 import { clearThumbs } from "@/lib/thumbs";
 import { flatDoc } from "../fixtures";
+import { aspectOf } from "../rounds";
+import { justify, rowHeightFor } from "./layout";
 import { Wall } from "./Wall";
 
 beforeEach(() => {
@@ -150,6 +152,179 @@ describe("Wall", () => {
     expect(onSeen).toHaveBeenCalled();
     expect(onSeen.mock.calls[0]?.[0]).toBeGreaterThan(0);
     vi.useRealTimers();
+  });
+
+  describe("mass operations", () => {
+    // jsdom has no layout: the scroll area sits at (0, 0), so client points are wall points.
+    const doc = flatDoc(30);
+    const layout = justify(range(30).map((i) => aspectOf(doc, i)), 1180, rowHeightFor(3, 720));
+    const centre = (pos: number): { clientX: number; clientY: number } => {
+      for (const r of layout) for (const t of r.tiles) if (t.index === pos) return { clientX: t.left + t.width / 2, clientY: r.top + r.height / 2 };
+      throw new Error("no tile");
+    };
+    const leftOf = (pos: number) => ({ ...centre(pos), clientX: centre(pos).clientX - 20 });
+    const rightOf = (pos: number) => ({ ...centre(pos), clientX: centre(pos).clientX + 20 });
+    const scroller = () => screen.getByTestId("wall-scroll");
+    const down = (name: string, at: { clientX: number; clientY: number }) => fireEvent.pointerDown(screen.getByRole("button", { name }), { button: 0, pointerId: 1, ...at });
+    const move = (at: { clientX: number; clientY: number }) => fireEvent.pointerMove(scroller(), { pointerId: 1, ...at });
+    const up = (at: { clientX: number; clientY: number }) => fireEvent.pointerUp(scroller(), { pointerId: 1, ...at });
+
+    function massWall(extra: Partial<React.ComponentProps<typeof Wall>> = {}) {
+      const onVoteMany = vi.fn();
+      const out = wall({ onVoteMany, getAnchor: () => -1, ...extra });
+      return { onVoteMany, ...out };
+    }
+
+    it("has three photos in a row at 3 rows (the test's geometry)", () => {
+      expect(layout[0]?.tiles.length).toBeGreaterThanOrEqual(3);
+    });
+
+    it("dragging across three photos marks all three in one batch", () => {
+      const { onVoteMany, onVote } = massWall();
+      down("Like DSC00000", leftOf(0));
+      move(centre(1));
+      // the marks show at once, before anything reaches the store
+      expect(screen.getByRole("group", { name: "DSC00001, liked" })).toBeTruthy();
+      expect(onVoteMany).not.toHaveBeenCalled();
+      move(centre(2));
+      up(centre(2));
+      expect(onVoteMany).toHaveBeenCalledTimes(1);
+      expect(onVoteMany).toHaveBeenCalledWith([0, 1, 2], 1, 2);
+      expect(onVote).not.toHaveBeenCalled();
+    });
+
+    it("a fast sweep doesn't skip the photos in between", () => {
+      const { onVoteMany } = massWall();
+      down("Like DSC00000", leftOf(0));
+      move(centre(2)); // one jump over photo 1
+      up(centre(2));
+      expect(onVoteMany).toHaveBeenCalledWith([0, 1, 2], 1, 2);
+    });
+
+    it("going back over a photo doesn't toggle it", () => {
+      const { onVoteMany } = massWall();
+      down("Like DSC00000", leftOf(0));
+      move(centre(2));
+      move(centre(1));
+      move(centre(2));
+      up(centre(2));
+      expect(onVoteMany).toHaveBeenCalledWith([0, 1, 2], 1, 2);
+    });
+
+    it("the right half paints dislikes", () => {
+      const { onVoteMany } = massWall();
+      down("Dislike DSC00000", rightOf(0));
+      move(centre(1));
+      up(centre(1));
+      expect(onVoteMany).toHaveBeenCalledWith([0, 1], -1, 1);
+    });
+
+    it("starting on a photo already marked with that half paints clear", () => {
+      const { onVoteMany } = massWall({ marks: (i) => (i === 0 ? 1 : 0) });
+      down("Like DSC00000", leftOf(0));
+      move(centre(1));
+      up(centre(1));
+      expect(onVoteMany).toHaveBeenCalledWith([0, 1], 0, 1);
+    });
+
+    it("keep / cut: dragging with Keep un-cuts, with Cut cuts", () => {
+      const { onVoteMany } = massWall({ mode: "keep", marks: (i) => (i === 1 ? -1 : 1) });
+      down("Cut DSC00000", rightOf(0));
+      move(centre(2));
+      up(centre(2));
+      expect(onVoteMany).toHaveBeenLastCalledWith([0, 1, 2], -1, 2);
+      down("Keep DSC00000", leftOf(0));
+      move(centre(1));
+      up(centre(1));
+      expect(onVoteMany).toHaveBeenLastCalledWith([0, 1], 1, 1);
+    });
+
+    it("a plain click stays a single vote; so does a wobble under 4 px", () => {
+      const { onVoteMany, onVote } = massWall();
+      const at = leftOf(0);
+      down("Like DSC00000", at);
+      move({ clientX: at.clientX + 2, clientY: at.clientY + 1 });
+      up({ clientX: at.clientX + 2, clientY: at.clientY + 1 });
+      fireEvent.click(screen.getByRole("button", { name: "Like DSC00000" }));
+      expect(onVoteMany).not.toHaveBeenCalled();
+      expect(onVote).toHaveBeenCalledTimes(1);
+      expect(onVote).toHaveBeenCalledWith(0, 1);
+    });
+
+    it("the click that ends a drag is not a vote", () => {
+      const { onVote } = massWall();
+      down("Like DSC00000", leftOf(0));
+      move(centre(1));
+      up(centre(1));
+      fireEvent.click(screen.getByRole("button", { name: "Like DSC00000" }));
+      expect(onVote).not.toHaveBeenCalled();
+    });
+
+    it("Escape drops the marks being painted", () => {
+      const { onVoteMany } = massWall();
+      down("Like DSC00000", leftOf(0));
+      move(centre(2));
+      expect(screen.getByRole("group", { name: "DSC00002, liked" })).toBeTruthy();
+      fireEvent.keyDown(window, { key: "Escape" });
+      expect(screen.getByRole("group", { name: "DSC00002, not decided" })).toBeTruthy();
+      up(centre(2));
+      expect(onVoteMany).not.toHaveBeenCalled();
+    });
+
+    it("a cancelled pointer drops them too", () => {
+      const { onVoteMany } = massWall();
+      down("Like DSC00000", leftOf(0));
+      move(centre(1));
+      fireEvent.pointerCancel(scroller(), { pointerId: 1 });
+      up(centre(1));
+      expect(onVoteMany).not.toHaveBeenCalled();
+      expect(screen.getByRole("group", { name: "DSC00001, not decided" })).toBeTruthy();
+    });
+
+    it("the middle button doesn't paint, and a read-only wall has nothing to paint", () => {
+      const { onVoteMany } = massWall();
+      fireEvent.pointerDown(screen.getByRole("button", { name: "Like DSC00000" }), { button: 1, pointerId: 1, ...leftOf(0) });
+      move(centre(2));
+      up(centre(2));
+      expect(onVoteMany).not.toHaveBeenCalled();
+    });
+
+    it("a read-only wall has no halves to paint from", () => {
+      wall({ readOnly: true, onVoteMany: vi.fn() });
+      expect(document.querySelectorAll("[data-half]").length).toBe(0);
+    });
+
+    it("Shift+click marks everything between the last marked photo and this one", () => {
+      const { onVoteMany, onVote } = massWall({ getAnchor: () => 1 });
+      fireEvent.click(screen.getByRole("button", { name: "Like DSC00004" }), { shiftKey: true });
+      expect(onVoteMany).toHaveBeenCalledWith([1, 2, 3, 4], 1, 4);
+      fireEvent.click(screen.getByRole("button", { name: "Dislike DSC00000" }), { shiftKey: true });
+      expect(onVoteMany).toHaveBeenLastCalledWith([0, 1], -1, 0);
+      expect(onVote).not.toHaveBeenCalled();
+    });
+
+    it("Shift+click works backwards in wall order", () => {
+      const { onVoteMany } = massWall({ getAnchor: () => 5 });
+      fireEvent.click(screen.getByRole("button", { name: "Like DSC00002" }), { shiftKey: true });
+      expect(onVoteMany).toHaveBeenCalledWith([2, 3, 4, 5], 1, 2);
+    });
+
+    it("Shift+click with no anchor (or on the anchor) is a click", () => {
+      const { onVoteMany, onVote } = massWall({ getAnchor: () => -1 });
+      fireEvent.click(screen.getByRole("button", { name: "Like DSC00004" }), { shiftKey: true });
+      expect(onVote).toHaveBeenLastCalledWith(4, 1);
+      expect(onVoteMany).not.toHaveBeenCalled();
+    });
+
+    it("reports the photos at least half on screen", () => {
+      const onVisible = vi.fn();
+      wall({ onVisible });
+      const list = onVisible.mock.calls.at(-1)?.[0] as number[];
+      const rowsShown = layout.filter((r) => Math.min(r.top + r.height, 720) - r.top >= r.height / 2).flatMap((r) => r.tiles.map((t) => t.index));
+      expect(list).toEqual(rowsShown);
+      expect(list.length).toBeGreaterThanOrEqual(9);
+      expect(list.length).toBeLessThan(30);
+    });
   });
 
   it("marks where a set begins", () => {

@@ -17,7 +17,7 @@ import { toAppError } from "@/lib/errors";
 import { saveTextAs } from "@/lib/saveText";
 import { useJobs } from "@/state/jobs";
 import { DEFAULT_TARGET, normalizeDoc, toWire, type Doc } from "./logic";
-import { usePicks } from "./store";
+import { modeToOpen, usePicks } from "./store";
 
 export const SAVE_DEBOUNCE_MS = 600;
 export const ANALYSIS_POLL_MS = 3000;
@@ -38,8 +38,15 @@ export async function openSession(id: string): Promise<boolean> {
   await flushSave();
   try {
     const doc = normalizeDoc(await PicksService.Load(id));
+    const want = modeToOpen(id);
     st().openDoc(id, doc);
-    if (doc.funnel && doc.funnel.finished === 0) st().startRounds(); // Rounds in progress resume where they were
+    // Picks opens on the wall: at the funnel's round, the Report once finished. Unless the session was left in
+    // another mode (SPEC §13).
+    if (want === "rounds") {
+      st().startRounds();
+      const f = st().doc?.funnel;
+      if (f && f.finished > 0 && f.round !== 4) st().setRound(4);
+    } else if (want === "grid") st().setMode("grid");
     return true;
   } catch (e) {
     toast({ title: toAppError(e).message, description: toAppError(e).hint, tone: "danger" });
