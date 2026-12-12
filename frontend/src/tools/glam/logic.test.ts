@@ -1,12 +1,12 @@
 import { describe, expect, it } from "vitest";
-import type { GlamLook } from "@/glam/types";
+import type { Face, GlamLook, Mood } from "@/glam/types";
 import {
   MAX_STACK, NO_HISTORY, addToStack, applyLook, effectiveOf, emptyDoc, lookLabel, moveInStack, pickLabel, pushHistory, redoHistory,
   removeFromStack, resetEdit, sameLookAs, seedFor, tweak, undoHistory, withAmount,
 } from "./doc";
 import { compareOptions, gridOptions, moveOptions, saveOptions, stripOptions } from "./exports";
 import { visibleCollections } from "./ui/Rail";
-import { togglePick } from "./ui/Stage";
+import { idleMoods, togglePick } from "./ui/Stage";
 
 const look = (id: string, over: Partial<GlamLook> = {}): GlamLook => ({ v: 1, id, name: id.toUpperCase(), collection: "kawaii", blurb: "", tags: [], ...over });
 
@@ -123,5 +123,22 @@ describe("export options", () => {
     expect(moveOptions(doc, "same", 99, true)?.move).toEqual({ seconds: 10, gif: true });
     expect(compareOptions(doc, "same", "split")?.compare).toEqual({ layout: "split" });
     expect(stripOptions(doc, "same", "x".repeat(60))?.strip?.text).toHaveLength(40);
+  });
+});
+
+describe("reactions waiting for a mood", () => {
+  const pose = new Float32Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]);
+  const face = (moods: Partial<Record<Mood, boolean>> = {}): Face => ({ box: [0, 0, 0.2, 0.2], score: 1, pts: new Float32Array(478 * 3), shapes: new Float32Array(52), pose, moods });
+  const sticker = { art: "heart", anchor: "head-top", scale: 1, motion: "none", behind: false } as const;
+  const winky = look("w", { reactions: [{ when: "wink", sticker }, { when: "kiss", sticker }] });
+
+  it("names the moods when no face shows any of them", () => {
+    expect(idleMoods(winky, [face(), face()])).toEqual(["wink", "kiss"]);
+  });
+  it("says nothing once one face shows one, without reactions or without faces", () => {
+    expect(idleMoods(winky, [face(), face({ kiss: true })])).toEqual([]);
+    expect(idleMoods(look("plain"), [face()])).toEqual([]);
+    expect(idleMoods(winky, [])).toEqual([]);
+    expect(idleMoods(null, [face()])).toEqual([]);
   });
 });

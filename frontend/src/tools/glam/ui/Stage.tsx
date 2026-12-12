@@ -5,12 +5,15 @@
  */
 import { useCallback, useMemo, useState, type KeyboardEvent, type PointerEvent } from "react";
 import { Banner, Button, Icon, Slider, Spinner, useClickIn } from "@/components";
-import type { FacePick } from "@/glam/types";
+import { moodsOn } from "@/glam/track/moods";
+import type { Face, FacePick, GlamLook, Mood } from "@/glam/types";
 import { useElementSize } from "@/lib/useElementSize";
 import { EditCanvas } from "@/viz/edit/EditCanvas";
+import { effectiveOf } from "../doc";
 import { closePhoto, openPhoto } from "../media";
 import { fitSize, photoSize, useGlamInputs } from "../previewInputs";
 import { useGlam } from "../store";
+import { MOOD_LABELS } from "../tweakDefs";
 import { InstallModelsBanner } from "./InstallModelsBanner";
 import styles from "./glam.module.css";
 
@@ -23,6 +26,17 @@ export function togglePick(pick: FacePick, id: number): FacePick {
   const cur = pick.mode === "picked" ? pick.ids : [];
   const ids = cur.includes(id) ? cur.filter((x) => x !== id) : [...cur, id].sort((a, b) => a - b);
   return ids.length === 0 ? { mode: "all", ids: [] } : { mode: "picked", ids };
+}
+
+/**
+ * The moods a look's reactions wait for when no face shows any of them (so the reactions draw nothing), else [].
+ * A look made only of reactions would otherwise leave the photo unchanged with no word why.
+ */
+export function idleMoods(look: GlamLook | null | undefined, faces: readonly Face[]): Mood[] {
+  const wants = [...new Set((look?.reactions ?? []).map((r) => r.when))];
+  if (wants.length === 0 || faces.length === 0) return [];
+  const on = faces.map((f) => moodsOn(f));
+  return wants.some((m) => on.some((set) => set.has(m))) ? [] : wants;
 }
 
 function FaceChips({ count }: { count: number }) {
@@ -72,6 +86,8 @@ export function Stage() {
   const noFace = !!media && media.phase === "ready" && !media.needsModels && faceCount === 0;
   const finding = media?.phase === "finding";
   const onCanvas = useCallback(() => undefined, []);
+  const look = useGlam((s) => (s.docs[path] ? effectiveOf(s.docs[path])?.look : undefined));
+  const idle = useMemo(() => idleMoods(look, media?.faces?.faces ?? []), [look, media?.faces]);
 
   const cssW = area.width > 0 ? size.width * Math.min(1, area.width / size.width, area.height / size.height) : size.width;
   const cssH = (cssW * size.height) / size.width;
@@ -151,6 +167,18 @@ export function Stage() {
               <Icon name="scan-face" size={14} /> No face found — face layers are off
             </span>
           )}
+        </div>
+      )}
+      {idle.length > 0 && !finding && (
+        <div className={styles.topLeft} style={faceCount > 1 ? { top: 44 } : undefined}>
+          <button
+            type="button"
+            className={`${styles.chip} ${styles.chipNote}`}
+            data-tip="Its stickers show only on a face with that mood. Open Tweak → Moods to switch a mood on by hand."
+            onClick={() => open(TWEAK_ID)}
+          >
+            <Icon name="smile" size={14} /> Waits for {idle.map((m) => MOOD_LABELS[m].toLowerCase()).join(" or ")} — set it in Tweak
+          </button>
         </div>
       )}
       {faceCount > 1 && finding && (
