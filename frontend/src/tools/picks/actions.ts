@@ -230,7 +230,9 @@ export async function copyRoundsReport(): Promise<void> {
 /** Stops the background thumbnail warm-up (an empty order cancels it). */
 export function stopWarming(): void {
   const { id } = st();
-  if (id) void Promise.resolve(PicksService.WarmThumbs(id, 640, [])).catch(() => undefined);
+  if (id) void Promise.resolve()
+      .then(() => PicksService.WarmThumbs(id, 640, []))
+      .catch(() => undefined);
 }
 
 // ---- suggestions ----

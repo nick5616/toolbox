@@ -186,7 +186,9 @@ export function Wall({ items, doc, marks, mode, rows, onVote, onSeen, setStarts,
   // Warm the disk cache in wall order.
   useEffect(() => {
     if (!sessionId || readOnly) return;
-    void Promise.resolve(PicksService.WarmThumbs(sessionId, tier, items)).catch(() => undefined);
+    void Promise.resolve()
+      .then(() => PicksService.WarmThumbs(sessionId, tier, items))
+      .catch(() => undefined);
   }, [sessionId, tier, items, readOnly]);
 
   // Layout changes keep the photo at the centre in place; the first layout scrolls to focusItem.

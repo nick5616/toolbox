@@ -1,0 +1,174 @@
+/**
+ * The strip (SPEC Phase 27 §4.2): the only chrome of Rounds. One 32 px line that never wraps; at narrow widths the
+ * secondary counters and the limits move behind "More…".
+ */
+import { useState } from "react";
+import { ConfirmDialog, Icon, IconButton, MenuButton, Stepper } from "@/components";
+import { useElementSize } from "@/lib/useElementSize";
+import type { Screen } from "../rounds";
+import { SetList, type SetRow } from "./SetList";
+import styles from "./Strip.module.css";
+
+/** Counter level: "warn" from 90 % of the cap, "danger" at it. */
+export function levelOf(n: number, cap: number): "ok" | "warn" | "danger" {
+  if (cap <= 0) return "ok";
+  if (n >= cap) return "danger";
+  return n >= cap * 0.9 ? "warn" : "ok";
+}
+
+export interface StripProps {
+  round: Screen;
+  reached: number;
+  onRound: (n: Screen) => void;
+  /** The set or photo name shown while nothing is hovered; `hover` replaces it. */
+  label: string;
+  hover: string;
+  /** "Changed since you finished…" */
+  changed: boolean;
+  /** Round 1 and 3: liked / cap. Round 2 uses the set fields. */
+  liked: number;
+  cap: number;
+  /** Round 1. */
+  seen: number;
+  total: number;
+  /** Round 2. */
+  setInfo?: { label: string; likedHere: number; goingHere: number; goingAll: number; sets: SetRow[]; current: number; onJump: (key: number) => void };
+  /** Round 3: how many are in the final. */
+  inFinal: number;
+  flash: boolean;
+  rows: number;
+  fit: boolean;
+  onBigger: () => void;
+  onSmaller: () => void;
+  onFit: () => void;
+  canUndo: boolean;
+  onUndo: () => void;
+  main: { label: string; why: string; onClick: () => void } | null;
+  onClose: () => void;
+  /** The limits (More…): Cap1, Cap3 = Target. */
+  cap1: number;
+  minCap1: number;
+  maxCap1: number;
+  target: number;
+  onCap1: (n: number) => void;
+  onTarget: (n: number) => void;
+  /** Dialog open state for the keys. */
+  onDialog: (open: boolean) => void;
+}
+
+const TABS: { n: Screen; label: string }[] = [
+  { n: 1, label: "Sweep" },
+  { n: 2, label: "Sets" },
+  { n: 3, label: "Final" },
+  { n: 4, label: "Report" },
+];
+
+const COMPACT_PX = 1040;
+
+export function Strip(p: StripProps) {
+  const [el, setEl] = useState<HTMLDivElement | null>(null);
+  const { width } = useElementSize(el);
+  const compact = width > 0 && width < COMPACT_PX;
+  const [limits, setLimits] = useState(false);
+  const level = p.round === 1 ? levelOf(p.liked, p.cap) : p.round === 3 ? levelOf(p.liked, p.cap) : "ok";
+  const wall = p.round >= 1 && p.round <= 3;
+
+  const secondary: string[] = [];
+  if (p.round === 1) secondary.push(`seen ${Math.min(p.total, p.seen + 1).toLocaleString()} of ${p.total.toLocaleString()}`);
+  if (p.round === 2 && p.setInfo) secondary.push(`${p.setInfo.goingHere} going on`, `${p.setInfo.goingAll} going on in all`);
+  if (p.round === 3) secondary.push(`${p.inFinal} in the final`);
+
+  const moreItems = () => [
+    ...(compact ? secondary.map((t, i) => ({ id: `s${i}`, label: t, disabled: true, onSelect: () => undefined })) : []),
+    { id: "limits", label: "Limits: like cap and picks…", icon: "settings", onSelect: () => openLimits() },
+  ];
+  const openLimits = () => {
+    setLimits(true);
+    p.onDialog(true);
+  };
+  const closeLimits = () => {
+    setLimits(false);
+    p.onDialog(false);
+  };
+
+  return (
+    <div className={styles.strip} ref={setEl} role="toolbar" aria-label="Rounds" data-testid="rounds-strip" data-compact={compact ? "" : undefined}>
+      <div className={styles.tabs} role="tablist">
+        {TABS.map((t) => {
+          const reachable = t.n === 4 || t.n <= p.reached;
+          return (
+            <button
+              key={t.n}
+              type="button"
+              role="tab"
+              className={styles.tab}
+              aria-selected={p.round === t.n}
+              aria-disabled={!reachable || undefined}
+              data-tip={reachable ? undefined : "Not reached yet"}
+              onClick={() => reachable && p.onRound(t.n)}
+            >
+              {t.n < 4 ? `${t.n} ${t.label}` : t.label}
+            </button>
+          );
+        })}
+      </div>
+      <span className={styles.name} data-testid="strip-name">
+        {p.changed ? <span className={styles.changed}>Changed since you finished. Finish again to update your picks.</span> : p.hover || p.label}
+      </span>
+      {(p.round === 1 || p.round === 3) && (
+        <span className={styles.counter} data-level={level} data-flash={p.flash ? "" : undefined} role="status" data-testid="strip-liked" aria-label={`${p.liked} of ${p.cap} ${p.round === 1 ? "liked" : "picked"}`}>
+          <Icon name="heart" size={13} /> {p.liked.toLocaleString()} / {p.cap.toLocaleString()}
+        </span>
+      )}
+      {p.round === 2 && p.setInfo && (
+        <>
+          <SetList sets={p.setInfo.sets} current={p.setInfo.current} label={p.setInfo.label} onJump={p.setInfo.onJump} />
+          <span className={styles.counter} data-level="ok" data-testid="strip-liked">
+            <Icon name="heart" size={13} /> {p.setInfo.likedHere} here
+          </span>
+        </>
+      )}
+      {!compact &&
+        secondary.map((t) => (
+          <span key={t} className={styles.secondary}>
+            {t}
+          </span>
+        ))}
+      <span className={styles.spacer} />
+      {wall && (
+        <span className={styles.group}>
+          <IconButton icon="minus" label="Smaller photos, more of them" kbd="-" size="sm" aria-disabled={p.rows >= 8 || undefined} onClick={p.onSmaller} />
+          <IconButton icon="plus" label="Bigger photos, fewer of them" kbd="=" size="sm" aria-disabled={p.rows <= 1 || undefined} onClick={p.onBigger} />
+          {p.round !== 1 && <IconButton icon="maximize" label="Fit: as big as everything fits on one screen" size="sm" pressed={p.fit} onClick={p.onFit} />}
+        </span>
+      )}
+      {wall && <IconButton icon="undo-2" label={p.canUndo ? "Undo the last vote" : "Nothing to undo"} kbd="Ctrl+Z" size="sm" aria-disabled={!p.canUndo || undefined} onClick={() => p.canUndo && p.onUndo()} />}
+      {wall && <MenuButton label="More" icon="ellipsis" variant="ghost" size="sm" data-tip="More: counters and limits" items={moreItems} />}
+      {p.main && (
+        <button type="button" className={styles.main} aria-disabled={!!p.main.why || undefined} data-tip={p.main.why || undefined} onClick={() => !p.main?.why && p.main?.onClick()} data-testid="strip-main">
+          {p.main.label}
+        </button>
+      )}
+      <IconButton icon="x" label="Leave Rounds" kbd="Esc" size="sm" onClick={p.onClose} />
+      <ConfirmDialog
+        open={limits}
+        title="Limits"
+        confirmLabel="Done"
+        onCancel={closeLimits}
+        onConfirm={closeLimits}
+        body={
+          <div className={styles.limits}>
+            <label className={styles.limit}>
+              <span>Round 1 like cap</span>
+              <Stepper value={p.cap1} min={p.minCap1} max={p.maxCap1} aria-label="Round 1 like cap" onChange={p.onCap1} />
+            </label>
+            <label className={styles.limit}>
+              <span>Final picks (the session's target)</span>
+              <Stepper value={p.target} min={1} max={500} aria-label="Final picks" onChange={p.onTarget} />
+            </label>
+          </div>
+        }
+      />
+    </div>
+  );
+}

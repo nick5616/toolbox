@@ -844,8 +844,14 @@ function freeKey(s: PicksState, k: string, shift: boolean): boolean | undefined 
   }
 }
 
+/** What Enter and Shift+Enter do on the Rounds screen on show (it registers them; null when none is open). */
+let roundsHandlers: { main: () => void; prev: () => void } | null = null;
+export function setRoundsHandlers(h: { main: () => void; prev: () => void } | null): void {
+  roundsHandlers = h;
+}
+
 /** The keys of mode `rounds`: they come before every other map; what isn't listed does nothing here (arrows, PageUp/Down, Space and Esc-in-peek belong to the wall). */
-function roundsKeys(s: PicksState, k: string): boolean {
+function roundsKeys(s: PicksState, k: string, shift: boolean): boolean {
   if (s.roundsDialog) return false;
   const f = s.doc?.funnel;
   if (!f) return false;
@@ -867,6 +873,11 @@ function roundsKeys(s: PicksState, k: string): boolean {
     case "+":
       if (!wall) return false;
       s.setRoundsRows(round, s.roundsEff - 1);
+      return true;
+    case "Enter":
+      if (!roundsHandlers) return false;
+      if (shift) roundsHandlers.prev();
+      else roundsHandlers.main();
       return true;
     case "Escape":
       s.stopRounds();
@@ -1551,7 +1562,13 @@ export const usePicks = create<PicksState>((set, get) => {
     noteAt: (i, note) => withDoc((doc) => setItemNote(doc, i, note)),
     sessionNote: (note) => withDoc((doc) => setSessionNote(doc, note)),
     setNoting: (noting) => set({ noting }),
-    setTarget: (n) => withDoc((doc) => (n >= 1 && n <= 500 && n !== doc.target ? { ...doc, target: Math.round(n) } : doc)),
+    setTarget: (n) =>
+      withDoc((doc) => {
+        if (!(n >= 1 && n <= 500 && n !== doc.target)) return doc;
+        const target = Math.round(n);
+        // The final round's cap follows the target (SPEC Phase 27 §3.3).
+        return { ...doc, target, ...(doc.funnel ? { funnel: { ...doc.funnel, cap3: target } } : {}) };
+      }),
     acceptAll: () => withDoc(acceptAllSuggestions),
     dismissSuggestions: () => withDoc(clearSuggestions),
     setSuggestEmpty: (suggestEmpty) => set({ suggestEmpty }),
@@ -1959,7 +1976,7 @@ export const usePicks = create<PicksState>((set, get) => {
         return false;
       }
 
-      if (s.mode === "rounds") return roundsKeys(s, k);
+      if (s.mode === "rounds") return roundsKeys(s, k, !!mods.shift);
       if (s.inspect >= 0) return inspectKey(s, k, mods);
       if (s.mode === "elim" && s.elimNew) return elimKey(s, k, !!mods.shift);
       const free = freeKey(s, k, !!mods.shift);
