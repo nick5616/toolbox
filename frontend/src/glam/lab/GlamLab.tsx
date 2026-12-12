@@ -6,9 +6,9 @@
  *   - sheet-<collection>-<photo>.jpg   every look of a collection on one photo, named
  *   - hash.json                        a hash of every render (goldens per machine: diff two runs)
  *   - times.json                       find-faces and per-render times
- *   - tone.json                        Natural looks: how far the face skin's mean OKLab moved (≤ 2 % passes)
+ *   - tone.json                        Natural looks: how far the face skin's mean OKLab moved with the face and skin layers (≤ 2 % passes); `whole` = with the whole-picture light too
  *   - done.json
- * Query: `?window=glamlab&photos=<a|b|…>[&only=<look id>]`.
+ * Query: `?window=glamlab&photos=<a|b|…>[&only=<look id or collection id>]`.
  */
 import { System } from "@wailsio/runtime";
 import { useEffect, useState } from "react";
@@ -135,7 +135,7 @@ export default function GlamLab() {
     void (async () => {
       const times: Record<string, number> = {};
       const hashes: Record<string, string> = {};
-      const tone: Record<string, { dL: number; da: number; db: number; pass: boolean }> = {};
+      const tone: Record<string, { dL: number; da: number; db: number; pass: boolean; whole?: { dL: number; da: number; db: number } | null }> = {};
       const failures: string[] = [];
       for (const path of paths) {
         setStatus(`faces: ${path}`);
@@ -148,7 +148,7 @@ export default function GlamLab() {
         const mask = maskBmp ? pixels(maskBmp, TW, TH) : null;
         const before = mask ? meanSkin(basePx, mask) : null;
         for (const col of COLLECTION_INFO) {
-          const looks = looksIn(col.id).filter((l) => !only || l.id === only);
+          const looks = looksIn(col.id).filter((l) => !only || l.id === only || col.id === only);
           if (!looks.length) continue;
           const cols = 6;
           const rows = Math.ceil((looks.length + 1) / cols);
@@ -174,13 +174,20 @@ export default function GlamLab() {
               const px = pixels(bmp, TW, TH);
               hashes[`${p.name}:${look.id}`] = fnv(px);
               if (col.id === "natural" && mask && before) {
-                const after = meanSkin(px, mask);
-                if (after) {
-                  const dL = Math.abs(after[0] - before[0]) / Math.max(before[0], 1e-3);
-                  const da = Math.abs(after[1] - before[1]);
-                  const db = Math.abs(after[2] - before[2]);
-                  tone[`${p.name}:${look.id}`] = { dL: +dL.toFixed(4), da: +da.toFixed(4), db: +db.toFixed(4), pass: dL <= 0.02 && da <= 0.02 && db <= 0.02 };
-                }
+                // Pass/fail is judged on the face and skin layers. Whole-picture light (the colour grade and FX
+                // emitted over the screen) changes everything in the photo alike, which SPEC §0 allows ("colour
+                // looks apply to the whole picture"); its shift is reported as `whole`.
+                const skinOnly: GlamLook = { ...look, fx: (look.fx ?? []).filter((f) => f.emit !== "screen") };
+                delete skinOnly.color;
+                const wholeOnly = !!look.color || (look.fx ?? []).some((f) => f.emit === "screen");
+                const skinPx = wholeOnly ? pixels(await render(p, skinOnly, TW, TH), TW, TH) : px;
+                const shift = (q: Uint8ClampedArray) => {
+                  const after = meanSkin(q, mask);
+                  if (!after) return null;
+                  return { dL: +(Math.abs(after[0] - before[0]) / Math.max(before[0], 1e-3)).toFixed(4), da: +Math.abs(after[1] - before[1]).toFixed(4), db: +Math.abs(after[2] - before[2]).toFixed(4) };
+                };
+                const sk = shift(skinPx);
+                if (sk) tone[`${p.name}:${look.id}`] = { ...sk, pass: sk.dL <= 0.02 && sk.da <= 0.02 && sk.db <= 0.02, ...(wholeOnly ? { whole: shift(px) } : {}) };
               }
               cell(i + 1, bmp, look.name);
             } catch (e) {

@@ -61,7 +61,7 @@ func (g *glamLabSink) handle(msg, origin string) bool {
 }
 
 // glamLabURL is the start URL for TOOLBOX_GLAMLAB=1 TOOLBOX_VIEW=glamlab, or "".
-// TOOLBOX_GLAMLAB_ONLY limits it to one look id, TOOLBOX_GLAMLAB_PHOTO to one
+// TOOLBOX_GLAMLAB_ONLY limits it to one look id or collection id, TOOLBOX_GLAMLAB_PHOTO to one
 // photo name (without extension).
 func glamLabURL() string {
 	if os.Getenv("TOOLBOX_GLAMLAB") != "1" || os.Getenv("TOOLBOX_VIEW") != "glamlab" {
