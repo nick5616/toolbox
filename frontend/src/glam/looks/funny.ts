@@ -30,6 +30,6 @@ export const FUNNY_LOOKS: GlamLook[] = [
   mk(C, "Big Nose", "A giant clown nose", ["funny", "nose", "clown"], {
     shape: shape({ nose: 0.9 }),
     makeup: { blush: blush("#ff5a5f", "nose", 0.6) },
-    stickers: [stk("pink-nose", "nose", 0.9, { colors: ["#e53935"] })],
+    stickers: [stk("clown-nose", "nose", 0.55)],
   }),
 ];

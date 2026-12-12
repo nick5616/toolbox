@@ -1,9 +1,9 @@
-/** Every sticker (74; SPEC §5.5). One file per family; each item is listed here, in the order of `STICKER_IDS`. Owned by W3. */
+/** Every sticker (75; SPEC §5.5). One file per family; each item is listed here, in the order of `STICKER_IDS`. Owned by W3. */
 import { PAIR_STICKERS } from "../kit";
 import type { StickerArt } from "../types";
 import { bearEars, bunnyEars, catEars, chick, deerEars, foxEars, frogHat, pandaEars, puppyEars } from "./ears";
 import {
-  blushSticker, bunnyNose, freckleHearts, heartGlasses, kissMark, nerdGlasses, pandaPatches, pinkNose, puppyNose, puppyTongue,
+  blushSticker, bunnyNose, clownNose, freckleHearts, heartGlasses, kissMark, nerdGlasses, pandaPatches, pinkNose, puppyNose, puppyTongue,
   starGlasses, sunglassesAviator, sunglassesCat, sunglassesRound, sunglassesShield, whiskers,
 } from "./face";
 import {
@@ -20,7 +20,7 @@ import {
 
 export const STICKERS: readonly StickerArt[] = [
   catEars, bunnyEars, bearEars, puppyEars, foxEars, deerEars, frogHat, chick, pandaEars,
-  pinkNose, puppyNose, bunnyNose, puppyTongue, whiskers, kissMark,
+  pinkNose, clownNose, puppyNose, bunnyNose, puppyTongue, whiskers, kissMark,
   bow, bigBow, flowerCrown, leafCrown, daisyCrown, halo, devilHorns, unicornHorn, crown, tiara,
   partyHat, beanie, santaHat, antlers,
   butterflyClip, starClip, heartClip,

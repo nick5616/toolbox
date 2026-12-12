@@ -8,7 +8,7 @@ export const STICKER_IDS = [
   // ears and heads
   "cat-ears", "bunny-ears", "bear-ears", "puppy-ears", "fox-ears", "deer-ears", "frog-hat", "chick", "panda-ears",
   // nose and mouth
-  "pink-nose", "puppy-nose", "bunny-nose", "puppy-tongue", "whiskers", "kiss-mark",
+  "pink-nose", "clown-nose", "puppy-nose", "bunny-nose", "puppy-tongue", "whiskers", "kiss-mark",
   // head wear
   "bow", "big-bow", "flower-crown", "leaf-crown", "daisy-crown", "halo", "devil-horns", "unicorn-horn", "crown", "tiara",
   "party-hat", "beanie", "santa-hat", "antlers",

@@ -9,6 +9,15 @@ export const pinkNose = sticker({
   },
 });
 
+export const clownNose = sticker({
+  id: "clown-nose", label: "Clown nose", group: "Nose and mouth", defaults: ["#e53935"], anchorY: 0.5,
+  art(p, c) {
+    p.body(circ(50, 52, 26), c[0] as string);
+    p.shine(40, 41, 9, 5, -35, 0.75);
+    p.fill(circ(37, 38, 2.6), "#ffffff", 0.85);
+  },
+});
+
 export const puppyNose = sticker({
   id: "puppy-nose", label: "Puppy nose", group: "Nose and mouth", defaults: ["#3b2f3d", "#ff9fb7"], anchorY: 0.38,
   art(p, c) {
