@@ -9,7 +9,7 @@ export const GAP = 2;
 export const TIERS = [384, 640, 960, 1280, 1600] as const;
 /** Rows per screen. */
 export const MIN_ROWS = 1;
-export const MAX_ROWS = 8;
+export const MAX_ROWS = 12;
 
 /** One photo in a row: `index` is its position in the list given to `justify`. */
 export interface Tile {

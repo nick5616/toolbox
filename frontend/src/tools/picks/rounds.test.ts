@@ -3,7 +3,7 @@ import type { PicksFunnelEvent } from "@/lib/api";
 import vectors from "../../../../core/testdata/picks-rounds.json";
 import { flatDoc } from "./fixtures";
 import type { Doc } from "./logic";
-import { justify, rowHeightFor, totalHeight } from "./wall/layout";
+import { justify, MAX_ROWS, rowHeightFor, totalHeight } from "./wall/layout";
 import {
   aspectOf,
   defaultRows,
@@ -14,8 +14,10 @@ import {
   roundItems,
   setsOf,
   startFunnel,
+  nextBatch,
   undoVote,
   vote,
+  voteMany,
   type RoundNo,
   type Vote,
 } from "./rounds";
@@ -151,13 +153,145 @@ describe("undo and redo", () => {
     d = vote(d, 1, 0, 1, 2000) as Doc;
     d = vote(d, 1, 1, 1, 2001) as Doc;
     const u = undoVote(d);
-    expect(u?.event).toEqual({ r: 1, i: 1, v: 1, t: 1001 });
+    expect(u?.events).toEqual([{ r: 1, i: 1, v: 1, t: 1001 }]);
     expect(u?.doc.funnel?.events).toHaveLength(1);
     expect(d.funnel?.events).toHaveLength(2);
     expect(replayRounds(u?.doc as Doc).count1).toBe(1);
-    const r = redoVote(u?.doc as Doc, u?.event as PicksFunnelEvent);
+    const r = redoVote(u?.doc as Doc, u?.events as PicksFunnelEvent[]);
     expect(r.funnel?.events).toEqual(d.funnel?.events);
     expect(replayRounds(r)).toEqual(replayRounds(d));
+  });
+});
+
+describe("voteMany", () => {
+  const range = (n: number, to?: number) => (to === undefined ? Array.from({ length: n }, (_, i) => i) : Array.from({ length: to - n }, (_, i) => n + i));
+  const evs = (d: Doc) => d.funnel?.events ?? [];
+
+  it("applies a batch in the given order, every event carrying b", () => {
+    const d = started(10);
+    const r = voteMany(d, 1, [3, 1, 2], 1, 1500, 7);
+    expect(r.applied).toEqual([3, 1, 2]);
+    expect(r.refused).toEqual([]);
+    expect(evs(r.doc)).toEqual([
+      { r: 1, i: 3, v: 1, t: 500, b: 7 },
+      { r: 1, i: 1, v: 1, t: 500, b: 7 },
+      { r: 1, i: 2, v: 1, t: 500, b: 7 },
+    ]);
+    expect(replayRounds(r.doc).count1).toBe(3);
+    expect(evs(d)).toEqual([]);
+  });
+
+  it("skips no-ops, duplicates and out of range silently", () => {
+    let d = started(10);
+    d = vote(d, 1, 0, 1, 2000) as Doc;
+    const r = voteMany(d, 1, [0, 1, 1, 99, -1], 1, 2100, 1);
+    expect(r.applied).toEqual([1]);
+    expect(r.refused).toEqual([]);
+    expect(voteMany(d, 1, [0], 1, 2100, 1).doc).toBe(d);
+    // Clearing what isn't marked is nothing either.
+    expect(voteMany(d, 1, [5, 6], 0, 2100, 1).applied).toEqual([]);
+  });
+
+  it("clears finished and does nothing with no funnel", () => {
+    let d = started(4);
+    d = { ...d, funnel: { ...(d.funnel as NonNullable<Doc["funnel"]>), finished: 5000 } };
+    expect(voteMany(d, 1, [0], 1, 6000, 1).doc.funnel?.finished).toBe(0);
+    expect(voteMany(flatDoc(3), 1, [0], 1, 6000, 1).applied).toEqual([]);
+  });
+
+  it("likes up to the cap in the order given and refuses the rest", () => {
+    let d = started(20);
+    d = { ...d, funnel: { ...(d.funnel as NonNullable<Doc["funnel"]>), cap1: 5 } };
+    d = vote(d, 1, 0, 1, 2000) as Doc;
+    d = vote(d, 1, 1, 1, 2000) as Doc;
+    const r = voteMany(d, 1, [1, 2, 3, 4, 5, 6], 1, 2100, 2);
+    expect(r.applied).toEqual([2, 3, 4]); // 1 is already liked
+    expect(r.refused).toEqual([5, 6]);
+    expect(replayRounds(r.doc).count1).toBe(5);
+    // Dislikes pass the cap.
+    expect(voteMany(r.doc, 1, [5, 6], -1, 2200, 3).applied).toEqual([5, 6]);
+  });
+
+  it("Round 3 likes stop at cap3", () => {
+    let d = started(8, 2);
+    d = voteMany(d, 1, range(6), 1, 2000, 1).doc;
+    const r = voteMany(d, 3, range(8), 1, 2100, 2);
+    expect(r.applied).toEqual([0, 1]);
+    expect(r.refused).toEqual([2, 3, 4, 5]); // 6 and 7 aren't in the final: ineligible, silent
+    expect(replayRounds(r.doc).count3).toBe(2);
+  });
+
+  it("skips photos the round doesn't take", () => {
+    let d = started(6);
+    d = voteMany(d, 1, [0, 1, 2], 1, 2000, 1).doc;
+    const r = voteMany(d, 2, range(6), -1, 2100, 2);
+    expect(r.applied).toEqual([0, 1, 2]);
+    // Round 2 treats kept as 0 and 1 alike: keeping a kept photo is nothing; un-cutting is something.
+    expect(voteMany(r.doc, 2, [0], 1, 2200, 3).applied).toEqual([0]);
+    expect(voteMany(r.doc, 2, [4], 1, 2200, 3).applied).toEqual([]);
+    expect(voteMany(d, 2, [0], 0, 2200, 3).applied).toEqual([]);
+    expect(voteMany(d, 3, [4], 1, 2200, 3).applied).toEqual([]);
+  });
+
+  it("matches a full replay and keeps the cache incremental", () => {
+    let d = started(60, 5);
+    d = voteMany(d, 1, range(40), 1, 2000, 1).doc;
+    d = voteMany(d, 1, range(0, 40).filter((i) => i % 3 === 0), -1, 2100, 2).doc;
+    d = vote(d, 1, 50, 1, 2200) as Doc;
+    const fresh: Doc = { ...d, funnel: { ...(d.funnel as NonNullable<Doc["funnel"]>), events: [...evs(d)] } };
+    expect(replayRounds(d)).toEqual(replayRounds(fresh));
+  });
+
+  it("does 400 photos in under 5 ms", () => {
+    let d = started(1300, 20);
+    d = voteMany(d, 1, range(300), 1, 2000, 1).doc; // a realistic log to carry
+    replayRounds(d);
+    const times = [0, 1, 2, 3, 4].map(() => {
+      const t0 = performance.now();
+      const r = voteMany(d, 1, range(300, 700), -1, 3000, 2);
+      const ms = performance.now() - t0;
+      expect(r.applied).toHaveLength(400);
+      return ms;
+    });
+    const best = Math.min(...times); // about 0.1 ms on the dev box
+    expect(best).toBeLessThan(5);
+  });
+});
+
+describe("batches", () => {
+  it("undo pops a whole batch and redo puts it back", () => {
+    let d = started(10);
+    d = vote(d, 1, 9, 1, 2000) as Doc;
+    d = voteMany(d, 1, [0, 1, 2], 1, 2100, 4).doc;
+    d = voteMany(d, 1, [3, 4], 1, 2200, 5).doc;
+    const u1 = undoVote(d) as NonNullable<ReturnType<typeof undoVote>>;
+    expect(u1.events.map((e) => e.i)).toEqual([3, 4]);
+    const u2 = undoVote(u1.doc) as NonNullable<ReturnType<typeof undoVote>>;
+    expect(u2.events.map((e) => e.i)).toEqual([0, 1, 2]);
+    expect(replayRounds(u2.doc).count1).toBe(1);
+    const u3 = undoVote(u2.doc) as NonNullable<ReturnType<typeof undoVote>>;
+    expect(u3.events).toHaveLength(1); // the single vote
+    const back = redoVote(redoVote(u2.doc, u2.events), u1.events);
+    expect(back.funnel?.events).toEqual(d.funnel?.events);
+    expect(replayRounds(back)).toEqual(replayRounds(d));
+  });
+
+  it("only directly preceding events of the same batch go; b absent or 0 is one vote", () => {
+    let d = started(10);
+    d = vote(d, 1, 0, 1, 2000) as Doc;
+    d = vote(d, 1, 1, 1, 2000) as Doc;
+    expect((undoVote(d) as NonNullable<ReturnType<typeof undoVote>>).events).toHaveLength(1);
+    d = voteMany(d, 1, [2], 1, 2100, 3).doc;
+    d = vote(d, 1, 5, 1, 2200) as Doc;
+    d = voteMany(d, 1, [3, 4], 1, 2300, 3).doc; // the same number again, not adjacent to the first
+    expect((undoVote(d) as NonNullable<ReturnType<typeof undoVote>>).events.map((e) => e.i)).toEqual([3, 4]);
+  });
+
+  it("nextBatch is one more than the largest", () => {
+    let d = started(10);
+    expect(nextBatch(d)).toBe(1);
+    d = voteMany(d, 1, [0, 1], 1, 2000, 6).doc;
+    expect(nextBatch(d)).toBe(7);
   });
 });
 
@@ -183,8 +317,12 @@ describe("roundItems", () => {
 });
 
 describe("rows", () => {
-  it("defaultRows", () => {
-    expect([600, 720, 1200, 1440, 3000].map(defaultRows)).toEqual([3, 3, 5, 6, 6]);
+  it("defaultRows is about one row per 180 px, 3 to 10", () => {
+    expect([600, 720, 1080, 1440, 2160].map(defaultRows)).toEqual([3, 4, 6, 8, 10]);
+    expect([100, 3000].map(defaultRows)).toEqual([3, 10]);
+  });
+  it("allows up to 12 rows", () => {
+    expect(MAX_ROWS).toBe(12);
   });
   it("fitRows", () => {
     expect(fitRows([], 1000, 600)).toBe(1);

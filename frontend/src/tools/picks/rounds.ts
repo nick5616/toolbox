@@ -4,7 +4,7 @@
  */
 import type { PicksFunnelEvent } from "@/lib/api";
 import type { Doc, Funnel } from "./logic";
-import { justify, rowHeightFor, totalHeight } from "./wall/layout";
+import { justify, MAX_ROWS, rowHeightFor, totalHeight } from "./wall/layout";
 
 export const FUNNEL_VERSION = 1;
 export const DEFAULT_CAP1 = 400;
@@ -193,26 +193,89 @@ export function vote(doc: Doc, round: RoundNo, item: number, v: Vote, nowMs: num
   return { ...doc, funnel: { ...f, events, finished: 0 } };
 }
 
-/** The doc without its last event, and the event (for redo); null when there is none. */
-export function undoVote(doc: Doc): { doc: Doc; event: PicksFunnelEvent } | null {
-  const f = doc.funnel;
-  if (!f || f.events.length === 0) return null;
-  const event = f.events[f.events.length - 1] as PicksFunnelEvent;
-  return { doc: { ...doc, funnel: { ...f, events: f.events.slice(0, -1) } }, event };
+/** The batch number the next mass operation should use: one more than any in the events. */
+export function nextBatch(doc: Doc): number {
+  const ev = doc.funnel?.events ?? [];
+  let m = 0;
+  for (const e of ev) if ((e.b ?? 0) > m) m = e.b ?? 0;
+  return m + 1;
 }
 
-/** The doc with `event` pushed back (redo). */
-export function redoVote(doc: Doc, event: PicksFunnelEvent): Doc {
+/** The result of `voteMany`: the doc, the items that changed, and the likes the cap refused (in the order given). */
+export interface VoteManyResult {
+  doc: Doc;
+  applied: number[];
+  refused: number[];
+}
+
+/**
+ * Mass vote (SPEC §13): `v` for every item in `items`, in that order, as one batch (`b: batch`, undone together).
+ * Items the round doesn't take and votes that change nothing are skipped silently (in neither list); a like that
+ * would pass the cap is `refused`. One clone of the cached replay, then one event per applied item.
+ */
+export function voteMany(doc: Doc, round: RoundNo, items: readonly number[], v: Vote, nowMs: number, batch: number): VoteManyResult {
   const f = doc.funnel;
-  if (!f) return doc;
-  const events = [...f.events, event];
+  if (!f || items.length === 0) return { doc, applied: [], refused: [] };
+  const raw = rawOf(doc, f);
+  const next = cloneRaw(raw);
+  const arr = round === 1 ? next.v1 : round === 2 ? next.v2 : next.v3;
+  // What the person sees can differ from the raw replay only after the rare over-cap trim.
+  const shown = raw.picked > f.cap3 ? replayRounds(doc)[round === 1 ? "v1" : round === 2 ? "v2" : "v3"] : null;
+  const t = Math.max(0, nowMs - f.started);
+  const events: PicksFunnelEvent[] = f.events.slice();
+  const applied: number[] = [];
+  const refused: number[] = [];
+  for (const i of items) {
+    if (!Number.isInteger(i) || i < 0 || i >= next.n) continue;
+    if (round === 2 && next.v1[i] !== 1) continue;
+    if (round === 3 && !(next.v1[i] === 1 && next.v2[i] !== -1)) continue;
+    const cur = shown ? (shown[i] as number) : (arr[i] as number);
+    // In Round 2 "kept" is 0 and 1 alike.
+    if (round === 2 ? (cur === -1) === (v === -1) : cur === v) continue;
+    if (v === 1 && round === 1 && next.v1[i] !== 1 && next.liked >= next.cap1) {
+      refused.push(i);
+      continue;
+    }
+    if (v === 1 && round === 3 && next.v3[i] !== 1 && next.picked >= next.cap3) {
+      refused.push(i);
+      continue;
+    }
+    const e: PicksFunnelEvent = { r: round, i, v, t, b: batch };
+    if (!apply(next, e, events.length)) continue;
+    events.push(e);
+    applied.push(i);
+  }
+  if (applied.length === 0) return { doc, applied, refused };
+  cache.set(events, next);
+  return { doc: { ...doc, funnel: { ...f, events, finished: 0 } }, applied, refused };
+}
+
+/**
+ * The doc without its last event and every event right before it with the same non-zero batch number, and those
+ * events (oldest first, for redo); null when there is none.
+ */
+export function undoVote(doc: Doc): { doc: Doc; events: PicksFunnelEvent[] } | null {
+  const f = doc.funnel;
+  if (!f || f.events.length === 0) return null;
+  const last = f.events[f.events.length - 1] as PicksFunnelEvent;
+  const b = last.b ?? 0;
+  let from = f.events.length - 1;
+  if (b > 0) while (from > 0 && (f.events[from - 1] as PicksFunnelEvent).b === b) from--;
+  return { doc: { ...doc, funnel: { ...f, events: f.events.slice(0, from) } }, events: f.events.slice(from) };
+}
+
+/** The doc with `events` pushed back (redo of a vote or a whole batch). */
+export function redoVote(doc: Doc, events: readonly PicksFunnelEvent[]): Doc {
+  const f = doc.funnel;
+  if (!f || events.length === 0) return doc;
+  const all = [...f.events, ...events];
   const raw = cache.get(f.events);
   if (raw && raw.n === doc.items.length && raw.cap1 === f.cap1 && raw.cap3 === f.cap3) {
     const next = cloneRaw(raw);
-    apply(next, event, f.events.length);
-    cache.set(events, next);
+    for (let k = 0; k < events.length; k++) apply(next, events[k] as PicksFunnelEvent, f.events.length + k);
+    cache.set(all, next);
   }
-  return { ...doc, funnel: { ...f, events } };
+  return { ...doc, funnel: { ...f, events: all } };
 }
 
 /** The sets in shooting order (§3.4; Go FunnelSets): chunks when asked or when the doc has no setups. */
@@ -266,19 +329,19 @@ export function roundItems(doc: Doc, st: FunnelState, round: RoundNo, setKey?: n
   return out;
 }
 
-/** The default rows per screen: clamp(round(viewportH / 240), 2, 6). */
+/** The default rows per screen: clamp(round(viewportH / 180), 3, 10). */
 export function defaultRows(viewportH: number): number {
-  return Math.min(6, Math.max(2, Math.round(viewportH / 240)));
+  return Math.min(10, Math.max(3, Math.round(viewportH / 180)));
 }
 
-/** Fit: the fewest rows per screen (≤ 8, continuous to 0.01) at which every photo fits on one screen, or null if none does. */
+/** Fit: the fewest rows per screen (≤ MAX_ROWS, continuous to 0.01) at which every photo fits on one screen, or null if none does. */
 export function fitRows(aspects: readonly number[], width: number, viewportH: number): number | null {
   if (aspects.length === 0) return 1;
   const fits = (r: number) => totalHeight(justify(aspects, width, rowHeightFor(r, viewportH))) <= viewportH + 1e-6;
   // Justified rows come out shorter than the target height, so whole rows per screen leave a gap at the bottom.
   // The rows-per-screen value is continuous: find the smallest (largest photos) that still fits, to 0.01.
   let hi = -1;
-  for (let r = 1; r <= 8; r++) {
+  for (let r = 1; r <= MAX_ROWS; r++) {
     if (fits(r)) {
       hi = r;
       break;
@@ -304,15 +367,15 @@ export interface FitLayout {
 /**
  * Fit (SPEC §4.1, Rounds 2 and 3): the layout that shows every photo on one screen as big as possible. Justified rows
  * jump in height as photos move between rows, so whole rows per screen can leave half the screen empty. This tries
- * rows per screen from 1 to 8 in steps of 0.02, shrinks a layout that is too tall to the screen (narrower, centred),
- * and keeps the one with the most photo area. Null when nothing fits even at 8 rows without shrinking below half width.
+ * rows per screen from 1 to MAX_ROWS in steps of 0.02, shrinks a layout that is too tall to the screen (narrower, centred),
+ * and keeps the one with the most photo area. Null when nothing fits even at the most rows without shrinking below half width.
  */
 export function fitLayout(aspects: readonly number[], width: number, viewportH: number): FitLayout | null {
   if (aspects.length === 0 || width <= 0 || viewportH <= 0) return { rows: 1, widthScale: 1 };
   let best: FitLayout | null = null;
   let bestArea = -1;
   let lastTotal = -1;
-  for (let r = 1; r <= 8 + 1e-9; r += 0.02) {
+  for (let r = 1; r <= MAX_ROWS + 1e-9; r += 0.02) {
     const rows = justify(aspects, width, rowHeightFor(r, viewportH));
     const total = totalHeight(rows);
     if (Math.abs(total - lastTotal) < 0.5) continue; // the same partition as the step before
