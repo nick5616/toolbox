@@ -538,6 +538,7 @@ A tool may have **its own design language** when its spec says so. **Paint+ and 
 - **Headless:** `glam-faces` (find faces in a staged photo) and `glam-mix` (a mixed look) are single-JSON RenderHost requests (`RenderBroker.FindFaces/MixLook`); without a window they wait ("Open Toolbox to render").
 - **Art** (`glam/art/**`) is drawn by our own code (Path2D/procedural, registry interfaces in `glam/art/types.ts`); never emoji fonts or third-party art. Originality test: no other apps' names or their branded effects in Glam's code.
 - **Skin tone is never changed**: no lighten/whiten/tan control; smoothing and evening keep the person's own mean colour; contour/highlight are relative to their own skin.
+- **GlamLab** (dev only): `node frontend/scripts/glam-qa-fixtures.mjs` puts the public-domain QA portraits in `.dev/glam-qa/`; then a sandboxed dev build with `TOOLBOX_GLAMLAB=1 TOOLBOX_VIEW=glamlab TOOLBOX_GLAMLAB_PHOTOS=<dir>` (`TOOLBOX_GLAMLAB_ONLY=<look or collection id>`) renders every look into `<support>/tmp/glamlab/`: `sheet-<collection>-<photo>.jpg`, `hash.json`, `times.json`, `tone.json` (acceptance 4) and `done.json`. A full run of 174 looks takes about 10 minutes per photo.
 
 ## Foundry (Phase 26)
 
