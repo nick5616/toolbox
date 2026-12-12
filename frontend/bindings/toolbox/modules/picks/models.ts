@@ -241,6 +241,12 @@ export interface ExportResult {
     "copies": string[] | null;
 
     /**
+     * Report and ReportCSV are "Report <date>.md" and ".csv" ("" when not written).
+     */
+    "report": string;
+    "reportCsv": string;
+
+    /**
      * the picked originals, in session order
      */
     "picked": string[] | null;

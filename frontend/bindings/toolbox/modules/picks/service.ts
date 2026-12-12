@@ -65,6 +65,7 @@ export function ExportShape(): $CancellablePromise<$models.ExportResult> {
 /**
  * FillSizes reads the pixel size of every item whose size is unknown
  * (header only, EXIF orientation applied), saves and returns the doc.
+ * Missing or unreadable files keep 0.
  */
 export function FillSizes(id: string): $CancellablePromise<$models.Doc> {
     return $Call.ByID(3063612893, id);

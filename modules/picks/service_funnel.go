@@ -111,6 +111,16 @@ func (w *warmer) start(id string, paths []string, maxDim int) <-chan struct{} {
 	return done
 }
 
+// stop cancels the session's warm-up, if any.
+func (w *warmer) stop(id string) {
+	w.mu.Lock()
+	if old := w.cancel[id]; old != nil {
+		old.cancel()
+		delete(w.cancel, id)
+	}
+	w.mu.Unlock()
+}
+
 // WarmThumbs builds the disk-cached thumbnails of the session's pictures at
 // maxDim, in the given order (item indexes), in the background. It returns at
 // once; a newer call for the same session replaces the older one.

@@ -124,7 +124,10 @@ func (s *Service) Rename(id, name string) (core.ProjectInfo, error) {
 }
 
 // Delete deletes a session (never the pictures).
-func (s *Service) Delete(id string) error { return s.m.docs.Delete(context.Background(), id) }
+func (s *Service) Delete(id string) error {
+	warmerFor(s.m).stop(id) // a warm-up of a deleted session stops
+	return s.m.docs.Delete(context.Background(), id)
+}
 
 // Regroup recomputes the groups (quality is kept).
 func (s *Service) Regroup(id string) (core.Job, error) {
