@@ -21,7 +21,7 @@ function marked(s: PicksState, t: number): number[] {
   return s.mode === "lineup" && s.lineupSel.includes(t) ? s.lineupSel : [t];
 }
 
-const WIDTHS = { lineup: 100, rank: 80, elim: 110, counter: 200, narrow: 150, suggest: 150, accept: 150, stars: 120, pick: 80, reject: 90, compare: 110, note: 90, grid: 40, unmark: 36, done: 110 };
+const WIDTHS = { lineup: 100, rank: 80, rounds: 100, elim: 110, counter: 200, narrow: 150, suggest: 150, accept: 150, stars: 120, pick: 80, reject: 90, compare: 110, note: 90, grid: 40, unmark: 36, done: 110 };
 
 /** "17 / 20 picked": always visible, coloured by where you are against the target. */
 export function Counter() {
@@ -207,6 +207,19 @@ export function Bottom() {
       Eliminate
     </Button>,
     <Button
+      key="rounds"
+      size="sm"
+      variant="secondary"
+      icon="layout-grid"
+      kbd="W"
+      aria-pressed={mode === "rounds"}
+      aria-disabled={mode === "narrow" || undefined}
+      data-tip="Rounds: sweep, sets, final (W)"
+      onClick={() => mode !== "narrow" && (mode === "rounds" ? s.stopRounds() : s.startRounds())}
+    >
+      Rounds
+    </Button>,
+    <Button
       key="lineup"
       size="sm"
       variant="secondary"
@@ -243,7 +256,7 @@ export function Bottom() {
           overflow={(keys) =>
             keys.map((k) => ({
               id: k,
-              label: { narrow: "Narrow", suggest: "Suggest a start", accept: "Accept all", stars: "Stars", pick: "Pick", reject: "Reject", rank: "Rank", elim: "Eliminate", lineup: "Lineup", unmark: "Unmark", compare: "Compare", note: "Note", grid: "Grid" }[k] ?? k,
+              label: { narrow: "Narrow", suggest: "Suggest a start", accept: "Accept all", stars: "Stars", pick: "Pick", reject: "Reject", rank: "Rank", rounds: "Rounds", elim: "Eliminate", lineup: "Lineup", unmark: "Unmark", compare: "Compare", note: "Note", grid: "Grid" }[k] ?? k,
               onSelect: () => {
                 if (k === "pick") pick();
                 else if (k === "reject") reject();
@@ -256,6 +269,7 @@ export function Bottom() {
                   else s.startLineup();
                 }
                 else if (k === "rank") s.startRank();
+                else if (k === "rounds") s.startRounds();
                 else if (k === "elim") {
                   if (usePicks.getState().mode === "elim") s.stopElim();
                   else s.startElimMode();

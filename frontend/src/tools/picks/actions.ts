@@ -16,7 +16,7 @@ import { copyText } from "@/lib/copy";
 import { toAppError } from "@/lib/errors";
 import { saveTextAs } from "@/lib/saveText";
 import { useJobs } from "@/state/jobs";
-import { DEFAULT_TARGET, normalizeDoc, toWire } from "./logic";
+import { DEFAULT_TARGET, normalizeDoc, toWire, type Doc } from "./logic";
 import { usePicks } from "./store";
 
 export const SAVE_DEBOUNCE_MS = 600;
@@ -39,6 +39,7 @@ export async function openSession(id: string): Promise<boolean> {
   try {
     const doc = normalizeDoc(await PicksService.Load(id));
     st().openDoc(id, doc);
+    if (doc.funnel && doc.funnel.finished === 0) st().startRounds(); // Rounds in progress resume where they were
     return true;
   } catch (e) {
     toast({ title: toAppError(e).message, description: toAppError(e).hint, tone: "danger" });
@@ -49,7 +50,9 @@ export async function openSession(id: string): Promise<boolean> {
 export async function createSession(name: string, inputs: string[], target: number): Promise<boolean> {
   try {
     const info = await PicksService.Create(name.trim(), inputs, target || DEFAULT_TARGET);
-    return await openSession(info.id);
+    const ok = await openSession(info.id);
+    if (ok) st().startRounds(); // a new session opens in Round 1 (Phase 27 §2)
+    return ok;
   } catch (e) {
     toast({ title: toAppError(e).message, description: toAppError(e).hint, tone: "danger" });
     return false;
@@ -167,6 +170,69 @@ export async function regroup(): Promise<void> {
   } catch (e) {
     toast({ title: toAppError(e).message, description: toAppError(e).hint, tone: "danger" });
   }
+}
+
+// ---- rounds ----
+
+/** Asks the server to read the pictures' sizes and takes them in (quietly: unknown pictures lay out as 3:2 meanwhile). */
+export async function fillSizes(): Promise<void> {
+  const { id } = st();
+  if (!id) return;
+  await flushSave();
+  try {
+    const server = normalizeDoc(await PicksService.FillSizes(id));
+    if (st().id === id) st().adoptSizes(server);
+  } catch {
+    // keep the 3:2 guess
+  }
+}
+
+/** Makes the final round's likes the picks (the saved document). The new document, or null after a toast. */
+export async function finishRoundsCall(): Promise<Doc | null> {
+  const { id } = st();
+  if (!id) return null;
+  await flushSave();
+  try {
+    return normalizeDoc(await PicksService.FinishRounds(id));
+  } catch (e) {
+    toast({ title: toAppError(e).message, description: toAppError(e).hint, tone: "danger" });
+    return null;
+  }
+}
+
+/** Writes the report files (.md and .csv) into the Picks folder; the job id ("" after a toast). */
+export async function saveRoundsReport(): Promise<string> {
+  const { id } = st();
+  if (!id) return "";
+  await flushSave();
+  try {
+    const job = await PicksService.Export({ projectId: id, list: false, sheet: false, copies: false, report: true, folder: "" });
+    useJobs.getState().upsert(job);
+    return job.id;
+  } catch (e) {
+    toast({ title: toAppError(e).message, description: toAppError(e).hint, tone: "danger" });
+    return "";
+  }
+}
+
+/** Puts the report's Markdown on the clipboard. */
+export async function copyRoundsReport(): Promise<void> {
+  const { id } = st();
+  if (!id) return;
+  await flushSave();
+  try {
+    await copyText(await PicksService.ReportMarkdown(id), { what: "the report" });
+  } catch (e) {
+    toast({ title: toAppError(e).message, tone: "danger" });
+  }
+}
+
+/** Stops the background thumbnail warm-up (an empty order cancels it). */
+export function stopWarming(): void {
+  const { id } = st();
+  if (id) void Promise.resolve()
+      .then(() => PicksService.WarmThumbs(id, 640, []))
+      .catch(() => undefined);
 }
 
 // ---- suggestions ----

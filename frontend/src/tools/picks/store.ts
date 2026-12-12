@@ -102,6 +102,12 @@ import {
   sortByOrder,
 } from "./order";
 
+import { toast } from "@/components/toast";
+import type { PicksFunnelEvent } from "@/lib/api";
+import { fillSizes, finishRoundsCall, saveNow } from "./actions";
+import { redoVote, replayRounds, startFunnel, undoVote, vote, type RoundNo, type Screen, type Vote } from "./rounds";
+import { markOf, voteForAct } from "./rounds/marks";
+
 export { MODULE_ID } from "./logic";
 
 export type Mode = "start" | "loupe" | "grid" | "compare" | "narrow" | "rank" | "elim" | "lineup" | "rounds";
@@ -159,6 +165,21 @@ function writePref(key: string, value: string) {
     localStorage.setItem(key, value);
   } catch {
     // not remembered
+  }
+}
+
+/** Rows per screen and Fit, remembered per session per round (localStorage "picks.rounds.<session>"). */
+interface RoundsPrefs {
+  rows: Record<number, number>;
+  fit: Record<number, boolean>;
+}
+const roundsKey = (id: string) => `picks.rounds.${id}`;
+function readRoundsPrefs(id: string): RoundsPrefs {
+  try {
+    const raw = JSON.parse(localStorage.getItem(roundsKey(id)) ?? "null") as Partial<RoundsPrefs> | null;
+    return { rows: { ...(raw?.rows ?? {}) }, fit: { ...(raw?.fit ?? {}) } };
+  } catch {
+    return { rows: {}, fit: {} };
   }
 }
 
@@ -247,6 +268,8 @@ function focusedItem(s: PicksState): number {
       const items = lineupList(s);
       return items.includes(s.lineupFocus) ? s.lineupFocus : (items[0] ?? -1);
     }
+    case "rounds":
+      return s.roundsFocus;
     default:
       return -1;
   }
@@ -537,6 +560,53 @@ export interface PicksState {
   // Elimination, freed
   /** The heat's cards in your order (elimFocus indexes into it); [] without a heat. */
   elimShown: number[];
+
+  // ---- Rounds (SPEC Phase 27) ----
+  /** Votes Redo can put back (in memory, cleared by a new vote). Host only. */
+  roundsRedo: PicksFunnelEvent[];
+  /** The last like the cap refused (the wall shakes that tile; the strip flashes). */
+  roundsRefused: { item: number; at: number } | null;
+  /** Round 2's set (a set key); null = the first set with likes. */
+  roundsSet: number | null;
+  /** Round 2 uses plain chunks instead of setups. */
+  roundsChunks: boolean;
+  /** Rows per screen chosen per round, and Fit on/off per round (absent = the round's default). */
+  roundsRows: Record<number, number>;
+  roundsFit: Record<number, boolean>;
+  /** The rows per screen the wall on screen uses now (set by the screen; - and = start from it). */
+  roundsEff: number;
+  /** The wall's focused photo (item index; -1 none). */
+  roundsFocus: number;
+  /** A confirm dialog is open: the keys leave it alone. */
+  roundsDialog: boolean;
+  /** The funnel was finished at some point this session (for "Changed since you finished"). */
+  roundsFinishedOnce: boolean;
+  /** Opens Rounds (starts the funnel when there is none) and fills picture sizes. */
+  startRounds: () => void;
+  /** Back to the loupe. */
+  stopRounds: () => void;
+  /** One vote; false when it was refused (cap) or changed nothing. */
+  roundsVote: (round: RoundNo, item: number, v: Vote) => boolean;
+  /** A, D or S on `item`: like/keep, dislike/cut, clear. */
+  roundsAct: (item: number, what: "like" | "dislike" | "clear") => void;
+  roundsUndo: () => boolean;
+  roundsRedoVote: () => boolean;
+  setRound: (n: Screen) => void;
+  setRoundsCap1: (n: number) => void;
+  roundsSeen: (pos: number) => void;
+  roundsVisit: (setKey: number) => void;
+  setRoundsSet: (key: number | null) => void;
+  setRoundsChunks: (on: boolean) => void;
+  setRoundsRows: (round: number, rows: number) => void;
+  setRoundsFit: (round: number, on: boolean) => void;
+  setRoundsEff: (rows: number) => void;
+  setRoundsFocus: (item: number) => void;
+  setRoundsDialog: (on: boolean) => void;
+  /** Sizes from the server arrived: take w/h only (not an edit). */
+  adoptSizes: (server: Doc) => void;
+  /** Finish's document arrived: take it as it is and show the report. */
+  adoptFinished: (server: Doc) => void;
+  finishRounds: () => Promise<boolean>;
 }
 
 const initial = {
@@ -581,6 +651,16 @@ const initial = {
   inspectList: [] as number[],
   inspectView: { zoom: 0, cx: 0.5, cy: 0.5 } as InspectView,
   elimShown: [] as number[],
+  roundsRedo: [] as PicksFunnelEvent[],
+  roundsRefused: null as { item: number; at: number } | null,
+  roundsSet: null as number | null,
+  roundsChunks: false,
+  roundsRows: {} as Record<number, number>,
+  roundsFit: {} as Record<number, boolean>,
+  roundsEff: 3,
+  roundsFocus: -1,
+  roundsDialog: false,
+  roundsFinishedOnce: false,
 };
 
 /** Where a round's cards start: the ranked ones in order, the picture being placed in the middle of them, the other new ones after it. */
@@ -761,6 +841,49 @@ function freeKey(s: PicksState, k: string, shift: boolean): boolean | undefined 
         return true;
       }
       return undefined;
+  }
+}
+
+/** What Enter and Shift+Enter do on the Rounds screen on show (it registers them; null when none is open). */
+let roundsHandlers: { main: () => void; prev: () => void } | null = null;
+export function setRoundsHandlers(h: { main: () => void; prev: () => void } | null): void {
+  roundsHandlers = h;
+}
+
+/** The keys of mode `rounds`: they come before every other map; what isn't listed does nothing here (arrows, PageUp/Down, Space and Esc-in-peek belong to the wall). */
+function roundsKeys(s: PicksState, k: string, shift: boolean): boolean {
+  if (s.roundsDialog) return false;
+  const f = s.doc?.funnel;
+  if (!f) return false;
+  const round = f.round;
+  const wall = round >= 1 && round <= 3;
+  const t = s.actTarget();
+  switch (k) {
+    case "a":
+    case "d":
+    case "s":
+      if (!wall || t < 0) return false;
+      s.roundsAct(t, k === "a" ? "like" : k === "d" ? "dislike" : "clear");
+      return true;
+    case "-":
+      if (!wall) return false;
+      s.setRoundsRows(round, s.roundsEff + 1);
+      return true;
+    case "=":
+    case "+":
+      if (!wall) return false;
+      s.setRoundsRows(round, s.roundsEff - 1);
+      return true;
+    case "Enter":
+      if (!roundsHandlers) return false;
+      if (shift) roundsHandlers.prev();
+      else roundsHandlers.main();
+      return true;
+    case "Escape":
+      s.stopRounds();
+      return true;
+    default:
+      return false;
   }
 }
 
@@ -1177,6 +1300,151 @@ export const usePicks = create<PicksState>((set, get) => {
       set({ peekZoom: zoom });
       writePref(PEEK_ZOOM_KEY, String(zoom));
     },
+    // ---- Rounds ----
+    startRounds: () => {
+      const { doc, id } = get();
+      if (!doc) return;
+      const next = startFunnel(doc, Date.now());
+      if (next !== doc) edit(next);
+      const prefs = readRoundsPrefs(id);
+      set({
+        mode: "rounds",
+        noting: false,
+        inspect: -1,
+        hover: -1,
+        roundsRedo: [],
+        roundsRefused: null,
+        roundsSet: null,
+        roundsRows: prefs.rows,
+        roundsFit: prefs.fit,
+        roundsFocus: -1,
+        roundsFinishedOnce: (doc.funnel?.finished ?? 0) > 0,
+      });
+      if (doc.items.some((it) => !(it.w > 0 && it.h > 0))) void fillSizes();
+    },
+    stopRounds: () => {
+      set({ mode: "loupe", noting: false, hover: -1, roundsDialog: false });
+      void saveNow();
+    },
+    roundsVote: (round, item, v) => {
+      const { doc } = get();
+      if (!doc?.funnel) return false;
+      const next = vote(doc, round, item, v, Date.now());
+      if (!next) {
+        if (v === 1 && round !== 2) {
+          const st = replayRounds(doc);
+          const f = doc.funnel;
+          const full = round === 1 ? st.count1 >= f.cap1 && st.v1[item] !== 1 : st.count3 >= f.cap3 && st.survives[item] === true && st.v3[item] !== 1;
+          if (full) {
+            set({ roundsRefused: { item, at: Date.now() } });
+            const cap = round === 1 ? f.cap1 : f.cap3;
+            toast({ title: `${cap} liked: that's the cap. Unlike one to like this.`, tone: "warn", duration: 3000 });
+          }
+        }
+        return false;
+      }
+      set({ roundsRedo: [], roundsRefused: null });
+      edit(next);
+      return true;
+    },
+    roundsAct: (item, what) => {
+      const { doc } = get();
+      const f = doc?.funnel;
+      if (!doc || !f || f.round < 1 || f.round > 3) return;
+      const round = f.round as RoundNo;
+      const v = voteForAct(round, what, markOf(replayRounds(doc), round, item));
+      if (v !== null) get().roundsVote(round, item, v);
+    },
+    roundsUndo: () => {
+      const { doc, roundsRedo } = get();
+      if (!doc) return false;
+      const u = undoVote(doc);
+      if (!u) return false;
+      set({ roundsRedo: [...roundsRedo, u.event] });
+      edit(u.doc);
+      return true;
+    },
+    roundsRedoVote: () => {
+      const { doc, roundsRedo } = get();
+      const e = roundsRedo[roundsRedo.length - 1];
+      if (!doc || !e) return false;
+      set({ roundsRedo: roundsRedo.slice(0, -1) });
+      edit(redoVote(doc, e));
+      return true;
+    },
+    setRound: (n) =>
+      withDoc((doc) => {
+        const f = doc.funnel;
+        if (!f || n < 1 || n > 4) return doc;
+        const reached = Math.max(f.reached, n);
+        return f.round === n && f.reached === reached ? doc : { ...doc, funnel: { ...f, round: n, reached } };
+      }),
+    setRoundsCap1: (n) =>
+      withDoc((doc) => {
+        const f = doc.funnel;
+        if (!f) return doc;
+        const liked = replayRounds(doc).count1;
+        const cap = Math.max(liked, 1, Math.min(doc.items.length, Math.round(n)));
+        return cap === f.cap1 ? doc : { ...doc, funnel: { ...f, cap1: cap } };
+      }),
+    roundsSeen: (pos) =>
+      withDoc((doc) => {
+        const f = doc.funnel;
+        return f && pos > f.seen1 ? { ...doc, funnel: { ...f, seen1: pos } } : doc;
+      }),
+    roundsVisit: (key) =>
+      withDoc((doc) => {
+        const f = doc.funnel;
+        return f && !f.visited2.includes(key) ? { ...doc, funnel: { ...f, visited2: [...f.visited2, key] } } : doc;
+      }),
+    setRoundsSet: (key) => set({ roundsSet: key, hover: -1, roundsFocus: -1 }),
+    setRoundsChunks: (on) => set({ roundsChunks: on, roundsSet: null }),
+    setRoundsRows: (round, rows) => {
+      const r = Math.min(8, Math.max(1, Math.round(rows)));
+      const s = get();
+      const next = { rows: { ...s.roundsRows, [round]: r }, fit: { ...s.roundsFit, [round]: false } };
+      set({ roundsRows: next.rows, roundsFit: next.fit });
+      writePref(roundsKey(s.id), JSON.stringify(next));
+    },
+    setRoundsFit: (round, on) => {
+      const s = get();
+      const fit = { ...s.roundsFit, [round]: on };
+      set({ roundsFit: fit });
+      writePref(roundsKey(s.id), JSON.stringify({ rows: s.roundsRows, fit }));
+    },
+    setRoundsEff: (rows) => {
+      if (get().roundsEff !== rows) set({ roundsEff: rows });
+    },
+    setRoundsFocus: (item) => {
+      if (get().roundsFocus !== item) set({ roundsFocus: item });
+    },
+    setRoundsDialog: (on) => {
+      if (get().roundsDialog !== on) set({ roundsDialog: on });
+    },
+    adoptSizes: (server) => {
+      const { doc } = get();
+      if (!doc) return;
+      let changed = false;
+      const items = doc.items.map((it, i) => {
+        const sv = server.items[i];
+        if (!sv || sv.path !== it.path || (it.w > 0 && it.h > 0) || !(sv.w > 0 && sv.h > 0)) return it;
+        changed = true;
+        return { ...it, w: sv.w, h: sv.h };
+      });
+      if (changed) set({ doc: { ...doc, items } });
+    },
+    adoptFinished: (server) => {
+      const f = server.funnel;
+      set({ doc: server, roundsFinishedOnce: true, roundsRedo: [] });
+      if (f && f.round !== 4) get().setRound(4);
+    },
+    finishRounds: async () => {
+      const server = await finishRoundsCall();
+      if (!server) return false;
+      get().adoptFinished(server);
+      return true;
+    },
+
     toggleShoot: () => {
       const on = !get().shootOpen;
       set({ shootOpen: on });
@@ -1294,7 +1562,13 @@ export const usePicks = create<PicksState>((set, get) => {
     noteAt: (i, note) => withDoc((doc) => setItemNote(doc, i, note)),
     sessionNote: (note) => withDoc((doc) => setSessionNote(doc, note)),
     setNoting: (noting) => set({ noting }),
-    setTarget: (n) => withDoc((doc) => (n >= 1 && n <= 500 && n !== doc.target ? { ...doc, target: Math.round(n) } : doc)),
+    setTarget: (n) =>
+      withDoc((doc) => {
+        if (!(n >= 1 && n <= 500 && n !== doc.target)) return doc;
+        const target = Math.round(n);
+        // The final round's cap follows the target (SPEC Phase 27 §3.3).
+        return { ...doc, target, ...(doc.funnel ? { funnel: { ...doc.funnel, cap3: target } } : {}) };
+      }),
     acceptAll: () => withDoc(acceptAllSuggestions),
     dismissSuggestions: () => withDoc(clearSuggestions),
     setSuggestEmpty: (suggestEmpty) => set({ suggestEmpty }),
@@ -1681,6 +1955,10 @@ export const usePicks = create<PicksState>((set, get) => {
       if (!doc || s.mode === "start") return false;
       const k = key.length === 1 ? key.toLowerCase() : key;
       if (mods.ctrl) {
+        if (k === "z" && s.mode === "rounds") {
+          if (s.roundsDialog) return false;
+          return mods.shift ? s.roundsRedoVote() : s.roundsUndo();
+        }
         if (k === "z" && s.mode === "narrow") {
           void s.narrowUndo();
           return true;
@@ -1698,6 +1976,7 @@ export const usePicks = create<PicksState>((set, get) => {
         return false;
       }
 
+      if (s.mode === "rounds") return roundsKeys(s, k, !!mods.shift);
       if (s.inspect >= 0) return inspectKey(s, k, mods);
       if (s.mode === "elim" && s.elimNew) return elimKey(s, k, !!mods.shift);
       const free = freeKey(s, k, !!mods.shift);
@@ -1846,6 +2125,9 @@ export const usePicks = create<PicksState>((set, get) => {
         case "e":
           s.startElimMode();
           return true;
+        case "w":
+          s.startRounds();
+          return true;
         case " ":
           if (compare) return false;
           s.decide(s.cursor, PICKED, false);
@@ -1901,6 +2183,10 @@ export interface PicksBridgeValues extends Record<string, unknown> {
   inspectList: number[];
   inspectView: InspectView;
   elimShown: number[];
+  roundsSet: number | null;
+  roundsChunks: boolean;
+  roundsRows: Record<number, number>;
+  roundsFit: Record<number, boolean>;
 }
 
 export function pickPicksValues(s: PicksState): PicksBridgeValues {
@@ -1940,6 +2226,10 @@ export function pickPicksValues(s: PicksState): PicksBridgeValues {
     inspectList: s.inspectList,
     inspectView: s.inspectView,
     elimShown: s.elimShown,
+    roundsSet: s.roundsSet,
+    roundsChunks: s.roundsChunks,
+    roundsRows: s.roundsRows,
+    roundsFit: s.roundsFit,
   };
 }
 
@@ -1990,4 +2280,18 @@ export const BRIDGED_ACTIONS = [
   "closeInspect",
   "inspectStep",
   "setInspectView",
+  "startRounds",
+  "stopRounds",
+  "roundsVote",
+  "roundsAct",
+  "roundsUndo",
+  "roundsRedoVote",
+  "setRound",
+  "setRoundsCap1",
+  "roundsSeen",
+  "roundsVisit",
+  "setRoundsSet",
+  "setRoundsChunks",
+  "setRoundsRows",
+  "setRoundsFit",
 ] as const;

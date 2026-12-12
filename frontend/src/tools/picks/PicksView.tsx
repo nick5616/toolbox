@@ -140,6 +140,7 @@ export default function PicksView({ moduleId }: ToolViewProps) {
   useAnalysisFollow();
   const narrow = useMediaQuery(RAIL_QUERY);
   const open = usePicks((s) => s.doc !== null);
+  const rounds = usePicks((s) => s.doc !== null && s.mode === "rounds");
   const name = usePicks((s) => s.doc?.name ?? "");
   const grouped = usePicks((s) => (s.doc ? s.doc.analyzed > 0 : true));
   const setups = usePicks((s) => s.doc?.setups.length ?? 0);
@@ -205,6 +206,20 @@ export default function PicksView({ moduleId }: ToolViewProps) {
       {!open && <IconButton icon="folder-open" label="Show Picks' files in Library" size="sm" onClick={() => openLibrary({ moduleId: MODULE_ID })} />}
     </>
   );
+
+  if (rounds) {
+    // Rounds is a wall with its own strip: no header, rail or bottom bar (SPEC Phase 27 §0, §4).
+    return (
+      <ClickInHost className={styles.view}>
+        <UpscaleHooks />
+        <StageSwitch />
+        {/* The Report's "Export picks…" opens the Export drawer. */}
+        <span hidden>
+          <WorkspacePanel ws={ws} panel="export" variant="icon" showSummary={false} />
+        </span>
+      </ClickInHost>
+    );
+  }
 
   return (
     <ClickInHost className={styles.view}>

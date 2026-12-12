@@ -4,6 +4,7 @@ import { Elimination } from "./Elimination";
 import { Inspector } from "./Inspector";
 import { Lineup } from "./Lineup";
 import { Compare, Grid, Loupe, Narrow, NoteField } from "./Stage";
+import { RoundsScreen } from "./rounds/RoundsScreen";
 import { ThisOrThis } from "./ThisOrThis";
 import { usePicks } from "./store";
 import styles from "./Picks.module.css";
@@ -16,6 +17,7 @@ function Mode() {
   if (mode === "elim") return <Elimination />;
   if (mode === "grid") return <Grid />;
   if (mode === "lineup") return <Lineup />;
+  if (mode === "rounds") return <RoundsScreen />;
   return <Loupe />;
 }
 

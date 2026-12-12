@@ -1,0 +1,167 @@
+.report {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  height: 100%;
+  padding: var(--space-4);
+  overflow-y: auto;
+  background: var(--bg-app);
+  color: var(--fg);
+}
+
+.headline {
+  margin: 0;
+  font-size: var(--text-xl);
+  line-height: var(--text-xl-lh);
+  font-weight: 600;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.saved {
+  display: flex;
+  flex-direction: column;
+}
+
+.section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.sectionTitle {
+  color: var(--fg-muted);
+  font-size: var(--text-sm);
+  font-weight: 600;
+}
+
+.muted {
+  color: var(--fg-muted);
+  font-size: var(--text-sm);
+}
+
+.legend {
+  color: var(--fg-muted);
+  font-size: var(--text-xs);
+}
+
+.timeline {
+  display: block;
+  width: 100%;
+  height: 120px;
+  border-bottom: 1px solid var(--line);
+}
+
+.bar {
+  fill: var(--accent);
+}
+
+.dot {
+  fill: var(--ok);
+  stroke: var(--bg-app);
+  stroke-width: 1.5;
+}
+
+.findings {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  margin: 0;
+  padding-left: var(--space-4);
+  font-size: var(--text-md);
+}
+
+.tableHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--text-sm);
+  font-variant-numeric: tabular-nums;
+}
+
+.table th {
+  padding: var(--space-1) var(--space-2);
+  border-bottom: 1px solid var(--line);
+  color: var(--fg-muted);
+  font-weight: 600;
+  text-align: left;
+}
+
+.table td {
+  padding: var(--space-1) var(--space-2);
+  border-bottom: 1px solid var(--line);
+  vertical-align: middle;
+}
+
+.row {
+  cursor: pointer;
+}
+
+.row:hover,
+.row:focus-visible {
+  background: var(--bg-hover);
+  outline: none;
+}
+
+.setName {
+  font-weight: 600;
+}
+
+.thumbs {
+  display: flex;
+  gap: 2px;
+}
+
+.thumb {
+  display: block;
+  width: 48px;
+  height: 32px;
+  overflow: hidden;
+  border-radius: var(--r-sm);
+  background: var(--bg-raised);
+}
+
+.thumb img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 30;
+  display: flex;
+  flex-direction: column;
+  background: var(--bg-inset);
+}
+
+.overlayBar {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: space-between;
+  height: 36px;
+  padding: 0 var(--space-3);
+  border-bottom: 1px solid var(--line);
+  background: var(--bg-panel);
+  font-size: var(--text-sm);
+}
+
+.overlayWall {
+  position: relative;
+  flex: 1 1 0;
+  min-height: 0;
+}
