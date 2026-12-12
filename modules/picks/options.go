@@ -39,9 +39,12 @@ type ExportResult struct {
 	CSV    string   `json:"csv"`   // picks.csv
 	Sheet  string   `json:"sheet"` // picks-sheet.pdf
 	Copies []string `json:"copies"`
-	Picked []string `json:"picked"` // the picked originals, in session order
-	Count  int      `json:"count"`  // pictures picked
-	Text   string   `json:"text"`   // picks.txt's content (for Copy and {list})
+	// Report and ReportCSV are "Report <date>.md" and ".csv" ("" when not written).
+	Report    string   `json:"report"`
+	ReportCSV string   `json:"reportCsv"`
+	Picked    []string `json:"picked"` // the picked originals, in session order
+	Count     int      `json:"count"`  // pictures picked
+	Text      string   `json:"text"`   // picks.txt's content (for Copy and {list})
 }
 
 // AnalyzeOptions are the hidden analysis job's options.

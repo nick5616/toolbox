@@ -221,6 +221,9 @@ func mergeAnalysis(latest *Doc, r result, now int64) {
 		faces = slices.Contains(latest.Signals, "faces")
 	}
 	latest.Setups, latest.Bursts = setups, bursts
+	if latest.Funnel != nil {
+		latest.Funnel.Visited2 = []int{} // the sets changed
+	}
 	latest.Signals = []string{"look"}
 	if r.g.usedVectors {
 		latest.Signals = append(latest.Signals, "similarity")
