@@ -191,15 +191,151 @@ describe("Rounds in the store", () => {
     expect(st().doc?.funnel?.round).toBe(1);
   });
 
-  it("opens a finished funnel in the loupe and an unfinished one in Rounds", async () => {
+  it("opens on the wall: at its round, a finished funnel on the Report, a fresh session in Round 1", async () => {
     const base = normalizeDoc({ ...flatDoc(4) });
     api.Load.mockResolvedValue({ ...base, funnel: { version: 1, started: 1, cap1: 400, cap3: 20, round: 2, reached: 2, seen1: 0, visited2: [], events: [], finished: 0 } });
     const { openSession } = await import("../actions");
     await openSession("p2");
     expect(st().mode).toBe("rounds");
     expect(st().doc?.funnel?.round).toBe(2);
-    api.Load.mockResolvedValue({ ...base, funnel: { version: 1, started: 1, cap1: 400, cap3: 20, round: 4, reached: 4, seen1: 0, visited2: [], events: [], finished: 9 } });
+    api.Load.mockResolvedValue({ ...base, funnel: { version: 1, started: 1, cap1: 400, cap3: 20, round: 1, reached: 3, seen1: 0, visited2: [], events: [], finished: 9 } });
     await openSession("p3");
+    expect(st().mode).toBe("rounds");
+    expect(st().doc?.funnel?.round).toBe(4);
+    api.Load.mockResolvedValue({ ...base });
+    await openSession("p4");
+    expect(st().mode).toBe("rounds");
+    expect(st().doc?.funnel).toMatchObject({ round: 1 });
+  });
+
+  it("opens in the mode the session was last left in", async () => {
+    const base = normalizeDoc({ ...flatDoc(4) });
+    api.Load.mockResolvedValue({ ...base });
+    const { openSession } = await import("../actions");
+    await openSession("p5");
+    expect(st().mode).toBe("rounds");
+    st().stopRounds(); // leaves for the loupe
+    st().closeSession();
+    await openSession("p5");
     expect(st().mode).toBe("loupe");
+    expect(st().doc?.funnel).toBeFalsy();
+    st().setMode("grid");
+    st().closeSession();
+    await openSession("p5");
+    expect(st().mode).toBe("grid");
+    st().startRounds();
+    st().closeSession();
+    await openSession("p5");
+    expect(st().mode).toBe("rounds");
+    // another session is unaffected
+    api.Load.mockResolvedValue({ ...base });
+    await openSession("p6");
+    expect(st().mode).toBe("rounds");
+  });
+
+  it("keeps the rows prefs when the mode is remembered", () => {
+    open();
+    st().startRounds();
+    st().setRoundsRows(1, 11);
+    st().stopRounds();
+    const prefs = JSON.parse(localStorage.getItem("picks.rounds.p1") ?? "{}") as { rows?: Record<string, number>; mode?: string };
+    expect(prefs.rows?.["1"]).toBe(11);
+    expect(prefs.mode).toBe("loupe");
+    st().startRounds();
+    st().setRoundsRows(1, 40);
+    expect(st().roundsRows[1]).toBe(12);
+  });
+});
+
+describe("mass operations in the store", () => {
+  const items = (...n: number[]) => n;
+
+  it("roundsVoteMany is one batch, one undo step and one redo", () => {
+    open(flatDoc(10));
+    st().startRounds();
+    st().roundsVote(1, 9, 1);
+    expect(st().roundsVoteMany(1, items(0, 1, 2), 1)).toBe(3);
+    const ev = st().doc!.funnel!.events;
+    expect(ev).toHaveLength(4);
+    expect(new Set(ev.slice(1).map((e) => e.b)).size).toBe(1);
+    expect(ev[1]!.b).toBeGreaterThan(0);
+    expect(st().roundsUndo()).toBe(true);
+    expect(st().doc!.funnel!.events).toHaveLength(1);
+    expect(replayRounds(st().doc!).count1).toBe(1);
+    expect(st().roundsRedoVote()).toBe(true);
+    expect(replayRounds(st().doc!).count1).toBe(4);
+    // a new batch gets a new number
+    st().roundsVoteMany(1, items(3, 4), 1);
+    const b = st().doc!.funnel!.events.map((e) => e.b ?? 0);
+    expect(b[b.length - 1]).toBeGreaterThan(b[1]!);
+  });
+
+  it("a mass vote clears redo and remembers the anchor", () => {
+    open(flatDoc(10));
+    st().startRounds();
+    st().roundsVote(1, 0, 1);
+    st().roundsUndo();
+    expect(st().roundsRedo).toHaveLength(1);
+    st().roundsVoteMany(1, items(1, 2, 3), 1);
+    expect(st().roundsRedo).toHaveLength(0);
+    expect(st().roundsAnchor[1]).toBe(3);
+    st().roundsVoteMany(1, items(5, 6), 1, 5);
+    expect(st().roundsAnchor[1]).toBe(5);
+    st().roundsVote(1, 8, 1);
+    expect(st().roundsAnchor[1]).toBe(8);
+  });
+
+  it("at the cap likes what fits and shows one toast with the counts", () => {
+    open(flatDoc(10));
+    st().startRounds();
+    st().setRoundsCap1(4);
+    st().roundsVoteMany(1, items(0, 1), 1);
+    toasts.toast.mockClear();
+    expect(st().roundsVoteMany(1, items(2, 3, 4, 5, 6), 1)).toBe(2);
+    expect(replayRounds(st().doc!).count1).toBe(4);
+    expect(toasts.toast).toHaveBeenCalledTimes(1);
+    expect(toasts.toast).toHaveBeenCalledWith(expect.objectContaining({ title: "Liked 2; 3 more would pass 4" }));
+    // all refused: the plain cap message
+    expect(st().roundsVoteMany(1, items(7, 8), 1)).toBe(0);
+    expect(toasts.toast).toHaveBeenLastCalledWith(expect.objectContaining({ title: "4 liked: that's the cap. Unlike one to like this." }));
+    expect(st().roundsRefused?.item).toBe(7);
+  });
+
+  it("Shift+A, D and S act on everything on screen, each one undo step", () => {
+    open(flatDoc(10));
+    st().startRounds();
+    st().setRoundsVisible([2, 3, 4, 5]);
+    expect(st().handleKey("A", { shift: true })).toBe(true);
+    expect(replayRounds(st().doc!).liked1.filter(Boolean)).toHaveLength(4);
+    st().handleKey("D", { shift: true });
+    expect(replayRounds(st().doc!).v1.filter((v) => v === -1)).toHaveLength(4);
+    st().handleKey("S", { shift: true });
+    expect(replayRounds(st().doc!).v1.every((v) => v === 0)).toBe(true);
+    st().roundsUndo();
+    expect(replayRounds(st().doc!).v1.filter((v) => v === -1)).toHaveLength(4);
+    // plain A still acts on one photo
+    st().setHover(7);
+    st().handleKey("a");
+    expect(replayRounds(st().doc!).v1[7]).toBe(1);
+  });
+
+  it("Round 2: Shift+A keeps and Shift+D cuts the whole set", () => {
+    open(flatDoc(8));
+    st().startRounds();
+    st().roundsVoteMany(1, items(0, 1, 2, 3), 1);
+    st().setRound(2);
+    st().setRoundsVisible([0, 1, 2, 3]);
+    st().handleKey("D", { shift: true });
+    expect(replayRounds(st().doc!).count2).toBe(0);
+    st().handleKey("A", { shift: true });
+    expect(replayRounds(st().doc!).count2).toBe(4);
+    // nothing to do: no events added
+    const n = st().doc!.funnel!.events.length;
+    st().handleKey("A", { shift: true });
+    expect(st().doc!.funnel!.events).toHaveLength(n);
+  });
+
+  it("the part window can forward the mass actions", () => {
+    for (const a of ["roundsVoteMany", "roundsActVisible"]) expect(BRIDGED_ACTIONS).toContain(a);
   });
 });

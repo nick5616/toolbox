@@ -247,4 +247,57 @@ describe("RoundsScreen", () => {
     fireEvent.click(screen.getByRole("button", { name: /Leave Rounds/ }));
     expect(st().mode).toBe("loupe");
   });
+
+  describe("mass operations", () => {
+    it("Shift+A, D and S act on everything on screen", () => {
+      open();
+      mount();
+      act(() => void st().handleKey("A", { shift: true }));
+      expect(screen.getAllByRole("group", { name: /, liked$/ })).toHaveLength(12);
+      act(() => void st().handleKey("D", { shift: true }));
+      expect(screen.getAllByRole("group", { name: /, disliked$/ })).toHaveLength(12);
+      act(() => void st().handleKey("S", { shift: true }));
+      expect(screen.getAllByRole("group", { name: /, not decided$/ })).toHaveLength(12);
+      // one undo step each
+      act(() => void st().roundsUndo());
+      expect(screen.getAllByRole("group", { name: /, disliked$/ })).toHaveLength(12);
+    });
+
+    it("the More menu has the same three, and the hint offers them", async () => {
+      open();
+      mount();
+      expect(screen.getByTestId("strip-hint").textContent).toContain("Drag across photos to mark many");
+      fireEvent.click(screen.getByRole("button", { name: /More/ }));
+      expect(await screen.findByRole("menuitem", { name: /Dislike everything on screen \(Shift\+D\)/ })).toBeTruthy();
+      expect(screen.getByRole("menuitem", { name: /Clear everything on screen \(Shift\+S\)/ })).toBeTruthy();
+      fireEvent.click(screen.getByRole("menuitem", { name: /Like everything on screen/ }));
+      expect(screen.getAllByRole("group", { name: /, liked$/ })).toHaveLength(12);
+      // using a mass operation retires the hint for good
+      expect(screen.queryByTestId("strip-hint")).toBeNull();
+      expect(localStorage.getItem("picks.rounds.hint")).toBe("1");
+    });
+
+    it("the hint can be dismissed and stays away", () => {
+      open();
+      const { unmount } = mount();
+      fireEvent.click(screen.getByTestId("strip-hint"));
+      expect(screen.queryByTestId("strip-hint")).toBeNull();
+      unmount();
+      mount();
+      expect(screen.queryByTestId("strip-hint")).toBeNull();
+    });
+
+    it("round 2 says keep all and cut all in this set, and they act on the whole set", async () => {
+      open();
+      like(0, 1, 2, 3);
+      st().setRound(2);
+      mount();
+      fireEvent.click(screen.getByRole("button", { name: /More/ }));
+      expect(await screen.findByRole("menuitem", { name: /Keep all in this set \(Shift\+A\)/ })).toBeTruthy();
+      fireEvent.click(screen.getByRole("menuitem", { name: /Cut all in this set \(Shift\+D\)/ }));
+      expect(screen.getAllByRole("group", { name: /, cut$/ })).toHaveLength(4);
+      act(() => void st().handleKey("A", { shift: true }));
+      expect(screen.getAllByRole("group", { name: /, kept$/ })).toHaveLength(4);
+    });
+  });
 });

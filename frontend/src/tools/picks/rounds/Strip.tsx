@@ -6,6 +6,7 @@ import { useState } from "react";
 import { ConfirmDialog, Icon, IconButton, MenuButton, Stepper } from "@/components";
 import { useElementSize } from "@/lib/useElementSize";
 import type { Screen } from "../rounds";
+import { MAX_ROWS } from "../wall/layout";
 import { SetList, type SetRow } from "./SetList";
 import styles from "./Strip.module.css";
 
@@ -52,6 +53,10 @@ export interface StripProps {
   target: number;
   onCap1: (n: number) => void;
   onTarget: (n: number) => void;
+  /** Like / dislike / clear everything on screen (Round 2: the whole set). */
+  onAllOnScreen: (what: "like" | "dislike" | "clear") => void;
+  /** Show the one-time hint about dragging and ranges (Round 1); null when it isn't wanted. */
+  hint: { onDismiss: () => void } | null;
   /** Dialog open state for the keys. */
   onDialog: (open: boolean) => void;
 }
@@ -80,6 +85,13 @@ export function Strip(p: StripProps) {
 
   const moreItems = () => [
     ...(compact ? secondary.map((t, i) => ({ id: `s${i}`, label: t, disabled: true, onSelect: () => undefined })) : []),
+    ...(wall
+      ? [
+          { id: "all-like", label: p.round === 2 ? "Keep all in this set (Shift+A)" : "Like everything on screen (Shift+A)", icon: "heart", onSelect: () => p.onAllOnScreen("like") },
+          { id: "all-dislike", label: p.round === 2 ? "Cut all in this set (Shift+D)" : "Dislike everything on screen (Shift+D)", icon: "x", onSelect: () => p.onAllOnScreen("dislike") },
+          ...(p.round === 2 ? [] : [{ id: "all-clear", label: "Clear everything on screen (Shift+S)", icon: "eraser", onSelect: () => p.onAllOnScreen("clear") }]),
+        ]
+      : []),
     { id: "limits", label: "Limits: like cap and picks…", icon: "settings", onSelect: () => openLimits() },
   ];
   const openLimits = () => {
@@ -115,6 +127,12 @@ export function Strip(p: StripProps) {
       <span className={styles.name} data-testid="strip-name">
         {p.changed ? <span className={styles.changed}>Changed since you finished. Finish again to update your picks.</span> : p.hover || p.label}
       </span>
+      {p.hint && !compact && !p.hover && (
+        <button type="button" className={styles.hint} data-testid="strip-hint" data-tip="Got it" onClick={p.hint.onDismiss}>
+          Drag across photos to mark many · Shift+click for a range · Shift+A everything on screen
+          <Icon name="x" size={11} />
+        </button>
+      )}
       {(p.round === 1 || p.round === 3) && (
         <span className={styles.counter} data-level={level} data-flash={p.flash ? "" : undefined} role="status" data-testid="strip-liked" aria-label={`${p.liked} of ${p.cap} ${p.round === 1 ? "liked" : "picked"}`}>
           <Icon name="heart" size={13} /> {p.liked.toLocaleString()} / {p.cap.toLocaleString()}
@@ -137,7 +155,7 @@ export function Strip(p: StripProps) {
       <span className={styles.spacer} />
       {wall && (
         <span className={styles.group}>
-          <IconButton icon="minus" label="Smaller photos, more of them" kbd="-" size="sm" aria-disabled={p.rows >= 8 || undefined} onClick={p.onSmaller} />
+          <IconButton icon="minus" label="Smaller photos, more of them" kbd="-" size="sm" aria-disabled={p.rows >= MAX_ROWS || undefined} onClick={p.onSmaller} />
           <IconButton icon="plus" label="Bigger photos, fewer of them" kbd="=" size="sm" aria-disabled={p.rows <= 1 || undefined} onClick={p.onBigger} />
           {p.round !== 1 && <IconButton icon="maximize" label="Fit: as big as everything fits on one screen" size="sm" pressed={p.fit} onClick={p.onFit} />}
         </span>

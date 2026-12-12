@@ -23,6 +23,19 @@ export function voteFor(mode: WallMode, side: "left" | "right", mark: number): V
   return mark === -1 ? 0 : -1;
 }
 
+/**
+ * The mark a drag or a Shift+click range paints, decided by the half it starts on: the click's vote, and in Round 2
+ * "keep" on a kept photo still paints keep (it un-cuts what the drag crosses).
+ */
+export function paintValue(mode: WallMode, side: "left" | "right", mark: number): Vote {
+  return voteFor(mode, side, mark) ?? 1;
+}
+
+/** What a tile shows for a pending (painted, not yet applied) vote. */
+export function markAfter(mode: WallMode, v: Vote): -1 | 0 | 1 {
+  return mode === "keep" ? (v === -1 ? -1 : 1) : v;
+}
+
 /** The vote the A / D / S keys send (A and D set, never toggle). */
 export function voteForAct(round: RoundNo, what: "like" | "dislike" | "clear", mark: number): Vote | null {
   if (round === 2) {

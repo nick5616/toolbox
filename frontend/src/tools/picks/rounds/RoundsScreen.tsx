@@ -26,6 +26,8 @@ function useStableList(list: number[]): number[] {
   return ref.current;
 }
 
+const HINT_KEY = "picks.rounds.hint";
+
 interface Confirm {
   title: string;
   body: ReactNode;
@@ -116,7 +118,37 @@ export function RoundsScreen() {
   useEffect(() => setRest(false), [curSet?.key, round]);
 
   const act = usePicks.getState;
+  const [hintGone, setHintGone] = useState(() => {
+    try {
+      return localStorage.getItem(HINT_KEY) === "1";
+    } catch {
+      return false;
+    }
+  });
+  const dismissHint = useCallback(() => {
+    setHintGone(true);
+    try {
+      localStorage.setItem(HINT_KEY, "1");
+    } catch {
+      // not remembered
+    }
+  }, []);
   const vote = useCallback((item: number, v: Vote) => act().roundsVote(round as RoundNo, item, v), [round, act]);
+  const voteMany = useCallback(
+    (list: number[], v: Vote, anchor: number) => {
+      act().roundsVoteMany(round as RoundNo, list, v, anchor);
+      dismissHint();
+    },
+    [round, act, dismissHint],
+  );
+  const getAnchor = useCallback(() => act().roundsAnchor[round] ?? -1, [round, act]);
+  const onVisible = useCallback((list: number[]) => act().setRoundsVisible(list), [act]);
+  // A round 2 set fits one screen by default: "everything on screen" is the whole set.
+  useEffect(() => {
+    if (replica || round !== 2) return;
+    act().setRoundsVisible(items);
+  }, [replica, round, items, act]);
+  useEffect(() => () => act().setRoundsVisible([]), [act]);
   const marks = useCallback(
     (item: number): -1 | 0 | 1 => (st && round >= 1 && round <= 3 ? markOf(st, round as RoundNo, item) : 0),
     [st, round],
@@ -259,7 +291,7 @@ export function RoundsScreen() {
     content = (
       <>
         <Wall
-          key={`${round}:${curSet?.key ?? ""}`}
+          key={round === 2 ? `2:${curSet?.key ?? ""}` : round} // only Round 2 has one wall per set; a like must never remount the wall
           items={items}
           doc={doc}
           marks={marks}
@@ -268,6 +300,9 @@ export function RoundsScreen() {
           widthScale={fit && fitL ? fitL.widthScale : 1}
           center={fit && fitL !== null}
           onVote={vote}
+          onVoteMany={replica ? undefined : voteMany}
+          getAnchor={getAnchor}
+          onVisible={replica || round === 2 ? undefined : onVisible}
           onSeen={round === 1 ? (p) => act().roundsSeen(p) : undefined}
           setStarts={setStarts}
           focusItem={round === 1 && funnel.seen1 > 0 ? items[Math.min(funnel.seen1, items.length - 1)] : undefined}
@@ -312,6 +347,11 @@ export function RoundsScreen() {
         onFit={() => act().setRoundsFit(round, !fit)}
         canUndo={funnel.events.length > 0}
         onUndo={() => act().roundsUndo()}
+        onAllOnScreen={(what) => {
+          act().roundsActVisible(what);
+          dismissHint();
+        }}
+        hint={round === 1 && !hintGone && funnel.events.length < 20 ? { onDismiss: dismissHint } : null}
         main={main}
         onClose={() => act().stopRounds()}
         cap1={funnel.cap1}
