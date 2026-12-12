@@ -361,3 +361,19 @@ W1, W2 and W3 run in parallel after W0. W3's tests use small fixture docs and mo
 - **Q3. The older modes** (narrow, This or this?, elimination): **keep them for now**, reachable from the bar. If Rounds replaces them in practice, a later clean-up can retire them.
 - **Q4. Dislike in Rounds 1 and 3** only marks "seen, no" (it dims the photo and feeds the report). Not voting at all has the same effect on the funnel. **Keep it**, because it's what lets you sweep with both halves.
 - **Q5. Finish replaces earlier picks** (made in other modes) **after a confirmation that says how many**. The alternative is adding to them.
+
+---
+
+## 13. Amendment (2026-12-12, after you saw it): mass operations
+
+Your words: "show me as many at once as possible, as large as possible … We look at the whole list or as much of it as we can, and we mass operate. Let. Me. Mass. Operate."
+
+Every round's wall gets **mass operations**, on top of the one-click halves. Each one is **one undo step**.
+
+- **Drag to paint.** Press on a photo's half and keep the button down. Every photo the pointer crosses gets the same mark: like/dislike, or keep/cut in Round 2. Going back over a photo during the same drag doesn't toggle it. Release to stop. Dragging near the top or bottom edge auto-scrolls. Starting on a photo that's already marked with that half paints "clear" instead.
+- **Shift+click a range.** Every photo between the last photo you marked and the one you shift-click, in wall order, gets the mark of the half you shift-clicked.
+- **The whole screen.** **Shift+A** likes (keeps), **Shift+D** dislikes (cuts) and **Shift+S** clears every photo at least half on screen. The strip's "…" menu has the same three, labelled "Like everything on screen" and so on. In Round 2, "Keep all" and "Cut all" act on the whole set.
+- **Caps hold:** a mass like that would pass the cap likes photos in wall order up to the cap. The cap toast then says how many didn't fit ("Liked 37; 12 more would pass 400").
+- **Denser by default, denser allowed:** the default is `clamp(round(viewportH / 180), 3, 10)` rows per screen (4 at 720 px, 6 at 1080, 8 at 1440), and −/+ go up to **12** rows.
+- **The wall is where Picks opens.** Every session opens in Rounds at its round, finished ones on the Report, unless you were in another mode when you last left that session. The one-photo loupe is never the first thing you see.
+- **Data:** `FunnelEvent` gains `B int \`json:"b,omitempty"\``, a batch number (0 = a single vote). Undo pops the last event and every event before it with the same non-zero `B`, and redo restores the whole batch. The replay ignores `B`, so the vectors don't change.

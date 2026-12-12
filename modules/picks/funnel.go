@@ -32,6 +32,9 @@ type FunnelEvent struct {
 	I int   `json:"i"` // item index
 	V int   `json:"v"` // 1 like / keep, -1 dislike / cut, 0 clear
 	T int64 `json:"t"` // ms since Started
+	// B is a batch number: the events of one mass operation (drag, range,
+	// whole screen) share it and undo together; 0 = a single vote.
+	B int `json:"b,omitempty"`
 }
 
 // FunnelState is what the votes come to (SPEC §3.2).

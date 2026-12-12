@@ -341,6 +341,12 @@ export interface FunnelEvent {
      * ms since Started
      */
     "t": number;
+
+    /**
+     * B is a batch number: the events of one mass operation (drag, range,
+     * whole screen) share it and undo together; 0 = a single vote.
+     */
+    "b"?: number;
 }
 
 /**
