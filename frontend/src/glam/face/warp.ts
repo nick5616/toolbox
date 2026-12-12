@@ -34,6 +34,24 @@ export const WOBBLE_K_PULL = 0.05;
 export const MAX_GRADIENT = 0.6;
 /** Warps stay inside the face box grown by this factor. */
 export const BOX_GROW = 1.6;
+/**
+ * A radial warp scales everything inside RADIAL_FLAT of its radius evenly (1 + s), then eases back to nothing at the
+ * rim. A flat top makes a whole eye, nose or head bigger instead of only its middle (the shader uses the same curve).
+ */
+export const RADIAL_FLAT = 0.4;
+
+/** The radial falloff g(t) = 1 − smoothstep(RADIAL_FLAT, 1, t) for t = distance / radius. */
+export function radialFalloff(t: number): number {
+  const u = Math.max(0, Math.min(1, (t - RADIAL_FLAT) / (1 - RADIAL_FLAT)));
+  return 1 - u * u * (3 - 2 * u);
+}
+
+/** dg/dt of radialFalloff. */
+function radialFalloffSlope(t: number): number {
+  const u = (t - RADIAL_FLAT) / (1 - RADIAL_FLAT);
+  if (u <= 0 || u >= 1) return 0;
+  return (-6 * u * (1 - u)) / (1 - RADIAL_FLAT);
+}
 
 type V2 = [number, number];
 
@@ -62,10 +80,13 @@ export function warpDisplacement(w: Warp, x: number, y: number, tSec = 0): V2 {
   const vx = x - w.c[0], vy = y - w.c[1];
   const q = (vx * vx + vy * vy) / (w.r * w.r);
   if (q >= 1) return [0, 0];
+  const s = warpStrength(w, tSec);
+  if (w.kind === "radial") {
+    const g = radialFalloff(Math.sqrt(q));
+    return [vx * s * g, vy * s * g];
+  }
   const a = 1 - q;
   const f = a * a * a;
-  const s = warpStrength(w, tSec);
-  if (w.kind === "radial") return [vx * s * f, vy * s * f];
   return [w.d[0] * s * w.r * f, w.d[1] * s * w.r * f];
 }
 
@@ -76,8 +97,10 @@ function warpJacobian(kind: Warp["kind"], c: V2, r: number, d: V2, s: number, x:
   if (q >= 1) return [0, 0, 0, 0];
   const a = 1 - q;
   if (kind === "radial") {
-    const g = s * a * a * a;
-    const k = (-6 * s * a * a) / (r * r);
+    // D = s·g(t)·v with t = |v|/r: J = s·g·I + s·g'(t)/(r·t)·v vᵀ.
+    const t = Math.sqrt(q);
+    const g = s * radialFalloff(t);
+    const k = t > 1e-9 ? (s * radialFalloffSlope(t)) / (r * r * t) : 0;
     return [g + k * vx * vx, k * vx * vy, k * vx * vy, g + k * vy * vy];
   }
   const k = (-6 * s * a * a) / r;
@@ -157,19 +180,19 @@ export function buildWarps(face: Face, shape: ShapeLayer, aspect: number, browLi
   const outR: V2 = right;
 
   if (v(shape.eyes)) {
-    for (const c of [eyeR, eyeL]) radial(c, 0.95 * eyeW, 0.45 * v(shape.eyes));
+    for (const c of [eyeR, eyeL]) radial(c, 1.15 * eyeW, 0.5 * v(shape.eyes));
   }
   if (v(shape.faceSlim)) {
     // Pull both lower cheeks / jaw sides towards the midline.
-    pull(mid(P(93), P(172)), 0.55 * W, right, 0.14 * v(shape.faceSlim));
-    pull(mid(P(323), P(397)), 0.55 * W, mul(right, -1), 0.14 * v(shape.faceSlim));
+    pull(mid(P(93), P(172)), 0.55 * W, right, 0.32 * v(shape.faceSlim));
+    pull(mid(P(323), P(397)), 0.55 * W, mul(right, -1), 0.32 * v(shape.faceSlim));
   }
   if (v(shape.jaw)) {
-    pull(P(LM.jawRight), 0.42 * W, outL, 0.12 * v(shape.jaw));
-    pull(P(LM.jawLeft), 0.42 * W, outR, 0.12 * v(shape.jaw));
+    pull(P(LM.jawRight), 0.42 * W, outL, 0.2 * v(shape.jaw));
+    pull(P(LM.jawLeft), 0.42 * W, outR, 0.2 * v(shape.jaw));
   }
   if (v(shape.chin)) {
-    pull(P(LM.chin), 0.34 * W, mul(up, -1), 0.2 * v(shape.chin));
+    pull(P(LM.chin), 0.34 * W, mul(up, -1), 0.3 * v(shape.chin));
   }
   if (v(shape.nose)) {
     radial(noseC, 0.42 * W, 0.35 * v(shape.nose));
@@ -182,10 +205,10 @@ export function buildWarps(face: Face, shape: ShapeLayer, aspect: number, browLi
     pull(P(291), 0.3 * W, add(up, mul(outR, 0.35)), 0.26 * v(shape.smile));
   }
   if (v(shape.forehead)) {
-    pull(mid(P(LM.forehead), P(9)), 0.5 * W, up, 0.2 * v(shape.forehead));
+    pull(mid(P(LM.forehead), P(9)), 0.5 * W, up, 0.28 * v(shape.forehead));
   }
   if (v(shape.head)) {
-    radial(fr.c, 0.62 * Math.max(W, H * 0.8), 0.22 * v(shape.head));
+    radial(fr.c, 0.95 * Math.max(W, H * 0.8), 0.45 * v(shape.head));
   }
   if (v(shape.cheeks)) {
     radial(P(LM.appleRight), 0.32 * W, 0.3 * v(shape.cheeks));
@@ -247,7 +270,43 @@ function limitGradient(warps: Warp[], box: [number, number, number, number]): Wa
       w.wob *= k;
     }
   }
+  // The norm bound alone lets two compressions meet (both eigenvalues near −0.9 at the top Amount): keep the area
+  // ratio at the top Amount above MIN_AREA too.
+  for (let tries = 0; tries < 12 && minArea(warps, box, TOP_AMOUNT) < MIN_AREA; tries++) {
+    for (const w of warps) {
+      w.s *= 0.9;
+      w.wob *= 0.9;
+    }
+  }
   return warps;
+}
+
+/** The highest Amount a look can be applied at (glam/amount.ts MAX_AMOUNT). */
+const TOP_AMOUNT = 1.5;
+/** The smallest area ratio (Jacobian determinant) a warp field may reach at the top Amount. */
+const MIN_AREA = 0.1;
+
+/** The smallest determinant of I + amount·J over the grown face box. */
+function minArea(warps: readonly Warp[], box: [number, number, number, number], amount: number): number {
+  const cx = box[0] + box[2] / 2, cy = box[1] + box[3] / 2;
+  const hx = (box[2] * BOX_GROW) / 2, hy = (box[3] * BOX_GROW) / 2;
+  const N = 48;
+  let lo = Infinity;
+  for (let gy = 0; gy <= N; gy++) {
+    for (let gx = 0; gx <= N; gx++) {
+      const x = cx - hx + (2 * hx * gx) / N, y = cy - hy + (2 * hy * gy) / N;
+      let a = 1, b = 0, c = 0, d = 1;
+      for (const w of warps) {
+        const j = warpJacobian(w.kind, w.c, w.r, w.d, w.s * amount, x, y);
+        a += j[0];
+        b += j[1];
+        c += j[2];
+        d += j[3];
+      }
+      lo = Math.min(lo, a * d - b * c);
+    }
+  }
+  return lo;
 }
 
 /**

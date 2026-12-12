@@ -9,7 +9,7 @@
  */
 import { MAX_FACES } from "../../glam/face/features";
 import { Blit, aspectOf, drawable } from "../../glam/face/passKit";
-import { WOBBLE_K_PULL, WOBBLE_K_RADIAL, WOBBLE_RAD_PER_SEC } from "../../glam/face/warp";
+import { RADIAL_FLAT, WOBBLE_K_PULL, WOBBLE_K_RADIAL, WOBBLE_RAD_PER_SEC } from "../../glam/face/warp";
 import type { ShapePayload } from "../../glam/types";
 import { FULLSCREEN_VS, Program, type Target } from "../gl/core";
 import type { FrameInput } from "../layers/registry";
@@ -33,8 +33,9 @@ vec2 dispAt(vec2 p) {
     vec2 v = p - a.xy;
     float q = dot(v, v) / (a.z * a.z);
     if (q >= 1.0) continue;
-    float f = 1.0 - q; f = f * f * f;
     bool radial = dot(b.xy, b.xy) < 0.25;
+    float f = 1.0 - q; f = f * f * f;
+    if (radial) f = 1.0 - smoothstep(${RADIAL_FLAT.toFixed(3)}, 1.0, sqrt(q));
     float k = radial ? ${WOBBLE_K_RADIAL.toFixed(3)} : ${WOBBLE_K_PULL.toFixed(3)};
     float s = a.w + b.w * k * (sin(b.z + u_wphase) - sin(b.z));
     d += radial ? v * (s * f) : b.xy * (s * a.z * f);
