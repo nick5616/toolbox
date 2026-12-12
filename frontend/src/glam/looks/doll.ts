@@ -56,7 +56,7 @@ export const DOLL_LOOKS: GlamLook[] = [
     skin: skin(0.5, 0.35, 0.25),
     makeup: { lashes: lashes("doll", 0.7), blush: blush("#ffb0c4", "apple", 0.45) },
     color: grade("soft-pastel", 0.5),
-    stickers: [stk("music-notes", "around-head", 0.6, { motion: "float", colors: ["#c9a6e8"] })],
+    stickers: [stk("music-notes", "around-head", 0.6, { off: [2.3, -0.8], motion: "float", colors: ["#c9a6e8"] })],
     frame: frame("postcard", ["#fff4f7"]),
   }),
   mk(C, "Cameo", "A soft vignette and a rose lip, like an old portrait", ["doll", "vintage", "rose"], {
