@@ -1,6 +1,6 @@
 # Toolbox — Phase 27 Spec: Picks Rounds (20 from 1,300, in broad strokes)
 
-Status: **approved** (2026-12-12; Q1–Q5 as proposed). Phase 26 (Foundry) is archived in `docs/specs/phase-26.md`. Every earlier rule still holds unless §0 changes it. That includes:
+Status: **Built** (2026-12-12; approved the same day, Q1–Q5 as proposed; see DECISIONS "Phase 27 build and QA" for what changed). Phase 26 (Foundry) is archived in `docs/specs/phase-26.md`. Every earlier rule still holds unless §0 changes it. That includes:
 - every tool standing on its own, and every sidebar tool being a pipeline step;
 - the file contract (`ResultRow`, Reveal/Open/Save a copy);
 - accessibility, 960 × 600, light/dark;

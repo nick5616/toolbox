@@ -210,7 +210,7 @@ export function RoundsScreen() {
 
   const hoverName = hover >= 0 && round <= 3 ? nameOf(doc, hover) : "";
   const topSet = top >= 0 ? setOf.get(top) : undefined;
-  const label = round === 2 ? (curSet?.name ?? "") : topSet ? `${topSet.name}${top >= 0 ? ` · ${nameOf(doc, top)}` : ""}` : round === 4 ? "" : "";
+  const label = round === 4 ? "" : round === 2 ? (curSet?.name ?? "") : topSet ? `${topSet.name}${top >= 0 ? ` · ${nameOf(doc, top)}` : ""}` : "";
 
   const setRows = withLikes.length;
   const setInfo =

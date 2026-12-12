@@ -1173,3 +1173,25 @@ Nine packages (F1 engine, F2 runner, F3 repos/git/claims/hook, F4 PTY, F5 Obelis
 - Approved with "ok go". Q1–Q5 settled as proposed: in Round 2 everything starts as going on and you cut; Round 2 shows only the set's likes, with the rest of the set read-only for context; the older modes stay; dislike stays (it marks "seen, no" and feeds the report); Finish replaces earlier picks after a confirmation that says how many.
 - **Named `Doc.Funnel`, not `Doc.Rounds`:** `Doc.Rounds` already holds the narrow history (`[]Round`), so the type is `Funnel`/`FunnelEvent`/`FunnelReport`; the UI still calls it Rounds (SPEC §3.1 edited to match).
 - **W0 did more than stubs:** the architect wrote the replay (`ReplayFunnel`), `normalize` and `FunnelSets` in Go, together with the 28 shared vectors, so W2 matches real vectors from the start. `Cap3` follows `Doc.Target` in `Normalize`. When going back revives more than Cap3 Round 3 likes, the replay keeps the ones liked earliest (by their latest like event).
+
+## Phase 27 build and QA: Picks Rounds (2026-12-12)
+
+- **W1 (Go):**
+  - The report, Finish, FillSizes, WarmThumbs, the report export (`ExportResult.Report`/`ReportCSV`) and the fixture generator (`modules/picks/fixture`, library + `gen` command) are built.
+  - Warm-up state lives in a package map keyed by `*Module`. Deleting a session stops its warm-up, and `WarmThumbs(id, tier, [])` cancels one.
+  - A median of an even count averages the middle two.
+  - Regroup (`mergeAnalysis`, `adoptAnalysis`) clears `Visited2`.
+- **W2 (TS):** the replay and vote caching cost 0.006 ms per vote at 1,300 photos and 3,000 events; a justified layout of 1,300 photos takes 0.25 ms. Tiles may be off their exact aspect by ≤ 1 px (rounded edges).
+- **W3 (UI):**
+  - The strip collapses its secondary counters into "More…" below 1,040 px; `container-type` would clip the set popover. Cap1 and Target sit in a "Limits" dialog.
+  - Tiles are `role="group"` with two `aria-pressed` half buttons.
+  - Not done: the low-priority prefetch of the next 2 screens (overscan and the Go warm-up cover it), the "liked before, over the cap" label, and the analysis progress in "Grouping your photos…".
+- **Studio as a lease (deviation from §0's wording):** Rounds doesn't flip the saved `studio` preference (Paint and Foundry share it, and a reload mid-Rounds left the Picks start screen without the shell). It borrows Studio with `useUI.leaseStudio("picks")`, which is never saved; the shell hides its chrome while the leasing tool is shown.
+- **Fit (Rounds 2 and 3):** justified rows jump in height as photos move between rows, so whole rows per screen left up to half the screen empty. `fitLayout` tries rows per screen from 1 to 8 in steps of 0.02, shrinks a too-tall layout to the screen (narrower and centred), and keeps the one with the most photo area. A set's 5 likes now fill the screen.
+- **Liked most = picks first:** sets rank by final picks, then the score (picks × 9 + went on × 3 + liked), then like rate. QA showed a 100-photo set with 24 likes and no picks named "your favourite" with the score alone.
+- **One cap toast at a time:** repeated clicks at the cap replace the toast instead of stacking them.
+- **QA** (sandbox, 1,300 synthetic photos in 32 themed sets, 38 setups found):
+  - The whole flow ran through the real buttons at 1180×720 dark and 960×600 light: confirm dialogs, set navigation, cuts, the 20-pick cap, Finish (making exactly those the picks) and Save report (`.md` and `.csv` in the Library).
+  - Vote to paint: 14 ms median including two animation frames. Scroll at 100+ fps with no long tasks; ≤ 60 tiles in the DOM.
+  - The generator's numbers now fit portrait photos.
+- **Dev handle:** `window.__picks` (the Picks store, dev builds only) for QA scripts. Vite serves modules with `?t=` stamps after hot updates, so a plain `import("/src/…")` from a script can get a second copy of a store.
