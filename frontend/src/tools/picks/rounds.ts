@@ -6,8 +6,12 @@ import type { PicksFunnelEvent } from "@/lib/api";
 import type { Doc, Funnel } from "./logic";
 import { justify, MAX_ROWS, rowHeightFor, totalHeight } from "./wall/layout";
 
-export const FUNNEL_VERSION = 1;
-export const DEFAULT_CAP1 = 400;
+/** Version 2: Round 1's cap defaults to two thirds of the photos (Go migrates version 1 funnels at 400). */
+export const FUNNEL_VERSION = 2;
+/** Round 1's like cap for n photos: two thirds, rounded up (Go DefaultCap1). */
+export function defaultCap1(n: number): number {
+  return Math.max(1, Math.floor((2 * n + 2) / 3));
+}
 /** Photos per plain chunk when there are no setups. */
 export const CHUNK_SIZE = 30;
 
@@ -165,12 +169,12 @@ export function replayRounds(doc: Doc): FunnelState {
   return st;
 }
 
-/** The doc with a funnel started (cap1 400, cap3 = target, round 1, reached 1, seen1 −1); unchanged if it has one. */
+/** The doc with a funnel started (cap1 = two thirds of the photos, cap3 = target, round 1, reached 1, seen1 −1); unchanged if it has one. */
 export function startFunnel(doc: Doc, nowMs: number): Doc {
   if (doc.funnel) return doc;
   return {
     ...doc,
-    funnel: { version: FUNNEL_VERSION, started: nowMs, cap1: DEFAULT_CAP1, cap3: doc.target, round: 1, reached: 1, seen1: -1, visited2: [], events: [], finished: 0 },
+    funnel: { version: FUNNEL_VERSION, started: nowMs, cap1: defaultCap1(doc.items.length), cap3: doc.target, round: 1, reached: 1, seen1: -1, visited2: [], events: [], finished: 0 },
   };
 }
 

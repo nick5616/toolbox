@@ -377,3 +377,7 @@ Every round's wall gets **mass operations**, on top of the one-click halves. Eac
 - **Denser by default, denser allowed:** the default is `clamp(round(viewportH / 180), 3, 10)` rows per screen (4 at 720 px, 6 at 1080, 8 at 1440), and −/+ go up to **12** rows.
 - **The wall is where Picks opens.** Every session opens in Rounds at its round, finished ones on the Report, unless you were in another mode when you last left that session. The one-photo loupe is never the first thing you see.
 - **Data:** `FunnelEvent` gains `B int \`json:"b,omitempty"\``, a batch number (0 = a single vote). Undo pops the last event and every event before it with the same non-zero `B`, and redo restores the whole batch. The replay ignores `B`, so the vectors don't change.
+
+## 14. Amendment (2026-12-12): Round 1 keeps up to two thirds
+
+Your words: "raise the picks in round one to be 2/3 of the set". Round 1's like cap (Cap1) defaults to **two thirds of the session's photos, rounded up** (867 of 1,300) instead of 400. `FunnelVersion` is 2. A version 1 funnel still at the old default of 400 is raised to two thirds when it loads; a cap you set yourself is kept. You can still change the cap in the strip's Limits.

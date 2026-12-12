@@ -41,7 +41,7 @@ describe("Rounds in the store", () => {
     open();
     expect(st().handleKey("w")).toBe(true);
     expect(st().mode).toBe("rounds");
-    expect(st().doc?.funnel).toMatchObject({ round: 1, reached: 1, cap1: 400, cap3: 20 });
+    expect(st().doc?.funnel).toMatchObject({ round: 1, reached: 1, cap1: 7, cap3: 20 });
   });
 
   it("asks for picture sizes only when some are unknown", async () => {

@@ -13,6 +13,7 @@ import {
   replayRounds,
   roundItems,
   setsOf,
+  defaultCap1,
   startFunnel,
   nextBatch,
   undoVote,
@@ -64,7 +65,7 @@ describe("startFunnel", () => {
   it("starts once", () => {
     const d = flatDoc(5, 7);
     const s = startFunnel(d, 123);
-    expect(s.funnel).toEqual({ version: 1, started: 123, cap1: 400, cap3: 7, round: 1, reached: 1, seen1: -1, visited2: [], events: [], finished: 0 });
+    expect(s.funnel).toEqual({ version: 2, started: 123, cap1: 4, cap3: 7, round: 1, reached: 1, seen1: -1, visited2: [], events: [], finished: 0 });
     expect(d.funnel).toBeFalsy();
     expect(startFunnel(s, 999)).toBe(s);
   });
@@ -377,5 +378,11 @@ describe("performance", () => {
     console.log(`vote ms: ${ms.toFixed(3)}`);
     expect(nd).not.toBeNull();
     expect(ms).toBeLessThan(2);
+  });
+});
+
+describe("defaultCap1", () => {
+  it("is two thirds of the photos, rounded up (matches Go)", () => {
+    for (const [n, want] of [[1, 1], [3, 2], [4, 3], [1300, 867], [1284, 856]] as const) expect(defaultCap1(n)).toBe(want);
   });
 });

@@ -1208,3 +1208,8 @@ Nine packages (F1 engine, F2 runner, F3 repos/git/claims/hook, F4 PTY, F5 Obelis
   - Shift+A liked the 25 on screen at 1180×720 and the 15 at 960×600, and one Ctrl+Z undid it.
   - Shift+click disliked a range of 8.
   - Open: the very first drag on a brand-new session, while `FillSizes` was still re-laying out the wall, marked nothing.
+
+## Round 1 cap: two thirds of the photos (2026-12-12)
+
+- You asked for Round 1 to keep up to "2/3 of the set". I read "the set" as the whole session (1,300 photos → 867), because "per setup" would make the cap change with every setup the analysis finds. `DefaultCap1(n)` = ceil(2n/3) in Go and `defaultCap1` in TS; `FunnelVersion` 2.
+- Sessions already started at the old default (400) are raised on load; a cap set by hand to anything else is kept (SPEC §14).

@@ -35,6 +35,9 @@ const st = () => usePicks.getState();
 function open(opts: Parameters<typeof makeDoc>[0] = { setups: 3, bursts: 2, per: 2 }) {
   st().openDoc("p1", makeDoc(opts));
   st().startRounds();
+  // These tests mark all 12 photos; lift Round 1's cap (two thirds of the photos by default) out of the way.
+  const d = st().doc;
+  if (d?.funnel) st().edit({ ...d, funnel: { ...d.funnel, cap1: 400 } });
 }
 
 function mount() {

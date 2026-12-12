@@ -552,7 +552,7 @@ A tool may have **its own design language** when its spec says so. **Paint+ and 
 
 ## Picks Rounds (Phase 27)
 
-- **Rounds** is Picks' three-round funnel (Sweep ≤ 400 likes → Sets → Final ≤ Target, then a Report). It's `Doc.Funnel` (`modules/picks/funnel.go`; `Doc.Rounds` is the older narrow history): a log of votes `{r, i, v, t}` that Go (`ReplayFunnel`) and TS (`tools/picks/rounds.ts`, `replayRounds`) replay with the same rules. The shared vectors are in `core/testdata/picks-rounds.json` (`go test ./modules/picks -run TestWriteRoundsVectors -update`). Change the rules on both sides and regenerate.
+- **Rounds** is Picks' three-round funnel (Sweep ≤ two thirds of the photos liked → Sets → Final ≤ Target, then a Report). It's `Doc.Funnel` (`modules/picks/funnel.go`; `Doc.Rounds` is the older narrow history): a log of votes `{r, i, v, t}` that Go (`ReplayFunnel`) and TS (`tools/picks/rounds.ts`, `replayRounds`) replay with the same rules. The shared vectors are in `core/testdata/picks-rounds.json` (`go test ./modules/picks -run TestWriteRoundsVectors -update`). Change the rules on both sides and regenerate.
 - **Sets** are the analysis setups (`FunnelSets`/`setsOf`): "Not grouped" is key −1; without setups, plain chunks of 30 (keys −1000 − n).
 - **The wall** (`tools/picks/wall/`): justified rows (`layout.ts`, pure), virtualised, one thumbnail tier per wall (`TIERS`) through `lib/thumbs.ts`, with `PicksService.WarmThumbs` warming the disk cache in wall order. Rounds screens use Studio mode (the only non-bespoke tool that does, SPEC Phase 27 §0).
 - **The report** is computed only in Go (`BuildReport`, `FunnelReport`). The UI, `Markdown()` and `CSV()` render the same struct.

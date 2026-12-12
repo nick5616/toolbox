@@ -160,7 +160,32 @@ func TestFunnelNormalize(t *testing.T) {
 	d := &Doc{Target: 20, Items: make([]Item, 3), Funnel: &Funnel{Round: 9, Seen1: 10, Visited2: []int{2, 2, 1}, Events: []FunnelEvent{ev(1, 0, 1), ev(1, 7, 1), ev(5, 0, 1)}}}
 	d.Normalize()
 	f := d.Funnel
-	if f.Version != FunnelVersion || f.Cap1 != DefaultCap1 || f.Cap3 != 20 || f.Round != 4 || f.Reached != 4 || f.Seen1 != 2 || len(f.Events) != 1 || len(f.Visited2) != 2 {
+	if f.Version != FunnelVersion || f.Cap1 != DefaultCap1(3) || f.Cap3 != 20 || f.Round != 4 || f.Reached != 4 || f.Seen1 != 2 || len(f.Events) != 1 || len(f.Visited2) != 2 {
 		t.Fatalf("normalize: %+v", f)
+	}
+}
+
+func TestFunnelCap1Default(t *testing.T) {
+	for n, want := range map[int]int{1: 1, 3: 2, 4: 3, 1300: 867, 1284: 856} {
+		if got := DefaultCap1(n); got != want {
+			t.Fatalf("DefaultCap1(%d) = %d, want %d", n, got, want)
+		}
+	}
+	// A version 1 funnel at the old 400 default is raised; one the user set elsewhere is kept.
+	old := &Doc{Target: 20, Items: make([]Item, 1300), Funnel: &Funnel{Version: 1, Cap1: 400}}
+	old.Normalize()
+	if old.Funnel.Cap1 != 867 || old.Funnel.Version != FunnelVersion {
+		t.Fatalf("v1 at 400: %+v", old.Funnel)
+	}
+	mine := &Doc{Target: 20, Items: make([]Item, 1300), Funnel: &Funnel{Version: 1, Cap1: 250}}
+	mine.Normalize()
+	if mine.Funnel.Cap1 != 250 {
+		t.Fatalf("v1 at 250: %+v", mine.Funnel)
+	}
+	// Version 2 keeps a deliberate 400.
+	v2 := &Doc{Target: 20, Items: make([]Item, 1300), Funnel: &Funnel{Version: 2, Cap1: 400}}
+	v2.Normalize()
+	if v2.Funnel.Cap1 != 400 {
+		t.Fatalf("v2 at 400: %+v", v2.Funnel)
 	}
 }

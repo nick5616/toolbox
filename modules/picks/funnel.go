@@ -5,18 +5,23 @@ package picks
 // (frontend/src/tools/picks/rounds.ts), checked by the shared vectors in
 // core/testdata/picks-rounds.json.
 
-// FunnelVersion is the version of Funnel.
-const FunnelVersion = 1
+// FunnelVersion is the version of Funnel. Version 2 (2026-12-12): Round 1's
+// cap defaults to two thirds of the photos instead of 400.
+const FunnelVersion = 2
 
-// DefaultCap1 is Round 1's like cap.
-const DefaultCap1 = 400
+// legacyCap1 is version 1's Round 1 cap; a version 1 funnel still at it is
+// raised to DefaultCap1 on load.
+const legacyCap1 = 400
+
+// DefaultCap1 is Round 1's like cap for n photos: two thirds, rounded up.
+func DefaultCap1(n int) int { return max(1, (2*n+2)/3) }
 
 // Funnel is the three-round funnel ("Rounds"). It's a log of votes; both
 // sides derive the state by replaying it, so Undo drops the last event.
 type Funnel struct {
 	Version  int           `json:"version"`  // FunnelVersion
 	Started  int64         `json:"started"`  // Unix ms
-	Cap1     int           `json:"cap1"`     // Round 1 like cap, default 400, 1..MaxItems
+	Cap1     int           `json:"cap1"`     // Round 1 like cap, default DefaultCap1 (2/3 of the photos), 1..MaxItems
 	Cap3     int           `json:"cap3"`     // Round 3 like cap (= Doc.Target)
 	Round    int           `json:"round"`    // the round on screen: 1, 2, 3; 4 = Report
 	Reached  int           `json:"reached"`  // the furthest round opened (1..4)
@@ -139,13 +144,16 @@ func ReplayFunnel(d *Doc) FunnelState {
 // normalize repairs a funnel loaded from the wire: bad events dropped, caps,
 // round and reached in range, Visited2 deduplicated.
 func (f *Funnel) normalize(n int) {
-	if f.Version == 0 {
-		f.Version = FunnelVersion
-	}
 	if f.Cap1 < 1 {
-		f.Cap1 = DefaultCap1
+		f.Cap1 = DefaultCap1(n)
 	}
-	f.Cap1 = min(f.Cap1, MaxItems)
+	// Version 1 capped Round 1 at 400 by default; raise a funnel still at
+	// that default to two thirds of the photos (never lower it).
+	if f.Version < 2 && f.Cap1 == legacyCap1 {
+		f.Cap1 = max(legacyCap1, DefaultCap1(n))
+	}
+	f.Version = FunnelVersion
+	f.Cap1 = min(f.Cap1, max(n, 1), MaxItems)
 	if f.Cap3 < 1 {
 		f.Cap3 = 1
 	}
