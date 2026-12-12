@@ -18,8 +18,9 @@ type Opener interface {
 	RevealPath(path string) error // selected in Explorer / Finder
 }
 
-// SetOpener gives the service its file opener.
-func (s *Service) SetOpener(o Opener) { s.open = o }
+// WithOpener gives the service its file opener (a function, not a method,
+// so it isn't bound to the frontend).
+func WithOpener(s *Service, o Opener) *Service { s.open = o; return s }
 
 // maxRequestFile caps a dropped request file.
 const maxRequestFile = 1 << 20

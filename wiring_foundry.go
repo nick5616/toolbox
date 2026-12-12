@@ -79,8 +79,7 @@ func newFoundry(reg *core.Registry, db *store.DB, paths core.Paths, em core.Emit
 		return nil, fmt.Errorf("register foundry: %w", err)
 	}
 	terms := foundrymod.NewTerminals(em, proc.Launch, foundrymod.WithTmpDir(paths.TmpDir))
-	svc := foundrymod.NewService(eng, terms, foundryDialogs{})
-	svc.SetOpener(foundryOpener{})
+	svc := foundrymod.WithOpener(foundrymod.NewService(eng, terms, foundryDialogs{}), foundryOpener{})
 	return &foundryWiring{svc: svc, eng: eng, terms: terms}, nil
 }
 
