@@ -145,7 +145,8 @@ func (m *Module) export(ctx context.Context, job *core.JobContext, o ExportOptio
 	}
 	doc.Normalize()
 	picked := doc.PickedInOrder()
-	if len(picked) == 0 {
+	reportOnly := o.Report && !o.List && !o.Sheet && !o.Copies
+	if len(picked) == 0 && !reportOnly {
 		return core.ValidationError("Nothing is picked yet. Pick some pictures, then export.", nil)
 	}
 	originals := make([]string, len(picked))
@@ -162,7 +163,7 @@ func (m *Module) export(ctx context.Context, job *core.JobContext, o ExportOptio
 	}
 	res := ExportResult{Folder: dir, Copies: []string{}, Picked: originals, Count: len(picked), Text: listText(doc)}
 	steps := 0
-	for _, on := range []bool{o.List, o.Sheet, o.Copies} {
+	for _, on := range []bool{o.List, o.Sheet, o.Copies, o.Report} {
 		if on {
 			steps++
 		}
@@ -235,6 +236,25 @@ func (m *Module) export(ctx context.Context, job *core.JobContext, o ExportOptio
 			}
 			res.Copies = append(res.Copies, dst)
 			job.Progress((float64(stepDone)+float64(k+1)/float64(len(picked)))/float64(steps), "Copying the pictures")
+		}
+	}
+	if o.Report {
+		progress("Writing the report")
+		rep := BuildReport(&doc)
+		day := time.Now().Format("2006-01-02")
+		md := core.UniquePath(dir, "Report "+day, ".md")
+		if err := os.WriteFile(md, []byte(rep.Markdown(doc.Name)), 0o644); err != nil {
+			return fmt.Errorf("write the report: %w", err)
+		}
+		csvPath := core.UniquePath(dir, "Report "+day, ".csv")
+		if err := os.WriteFile(csvPath, rep.CSV(), 0o644); err != nil {
+			return fmt.Errorf("write the report table: %w", err)
+		}
+		res.Report, res.ReportCSV = md, csvPath
+		for _, p := range []string{md, csvPath} {
+			if _, err := job.OutputFrom(p); err != nil { // made from the session, not from pictures
+				return err
+			}
 		}
 	}
 	job.Progress(1, "Done")
