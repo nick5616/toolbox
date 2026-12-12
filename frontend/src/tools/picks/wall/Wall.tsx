@@ -420,7 +420,7 @@ export function Wall({ items, doc, marks, mode, rows, onVote, onSeen, setStarts,
         }
         return;
       }
-      const t = e.target as HTMLElement | null;
+      const t = e.target instanceof HTMLElement ? e.target : null;
       switch (e.key) {
         case " ": {
           if (t?.closest("button, a") && !k.el?.contains(t)) return;
