@@ -28,23 +28,25 @@ import { makeDoc } from "../fixtures";
 import { usePicks } from "../store";
 import { Report, duration, headline, sortSets } from "./Report";
 
-const set = (key: number, name: string, liked: number, survived: number, picked: number, size = 10) => ({
+const set = (key: number, name: string, liked: number, good: number, survived: number, picked: number, size = 10) => ({
   key,
   name,
   first: `DSC${key}0`,
   last: `DSC${key}9`,
   size,
   liked,
+  good,
   survived,
   picked,
   likeRate: liked / size,
-  score: picked * 9 + survived * 3 + liked,
+  score: picked * 9 + survived * 3 + good * 2 + liked,
   thumbs: [0, 1],
 });
 
 const fixture: PicksFunnelReport = {
   total: 30,
   liked1: 12,
+  good: 9,
   survived: 6,
   picked: 3,
   target: 3,
@@ -52,8 +54,9 @@ const fixture: PicksFunnelReport = {
   finished: true,
   activeMs: 72 * 60_000,
   round1MedianMs: 2100,
-  round3MedianMs: 9000,
-  sets: [set(0, "Setup 1", 2, 1, 0), set(1, "Setup 2", 6, 4, 3), set(2, "Setup 3", 4, 1, 0)],
+  finalMedianMs: 9000,
+  cut: 3,
+  sets: [set(0, "Setup 1", 2, 2, 1, 0), set(1, "Setup 2", 6, 5, 4, 3), set(2, "Setup 3", 4, 2, 1, 0)],
   ranked: [1, 2, 0],
   findings: ["Setup 2 is your favourite: 3 of your 3 picks.", "9 sets got no likes at all."],
   chunks: false,
@@ -82,7 +85,7 @@ const rowNames = () => within(screen.getByTestId("sets-table")).getAllByRole("ro
 
 describe("Report", () => {
   it("formats the headline and durations", () => {
-    expect(headline(fixture)).toBe("You picked 3 from 30 in 3 rounds: 12 liked in round 1, 6 went on to the final. 1 h 12 min of deciding.");
+    expect(headline(fixture)).toBe("You picked 3 from 30 in 4 rounds: 12 liked in round 1, 9 good enough, 6 went on to the final. 1 h 12 min of deciding.");
     expect(headline({ ...fixture, finished: false })).toContain("So far");
     expect(duration(40_000)).toBe("40 s");
     expect(duration(7 * 60_000)).toBe("7 min");
@@ -103,6 +106,17 @@ describe("Report", () => {
     expect(rowNames()).toEqual(["Setup 2", "Setup 3", "Setup 1"]);
     fireEvent.click(screen.getByRole("radio", { name: "Shooting order" }));
     expect(rowNames()).toEqual(["Setup 1", "Setup 2", "Setup 3"]);
+  });
+
+  it("has a Good enough column and says what the score is made of", async () => {
+    mount();
+    await screen.findByTestId("headline");
+    const heads = within(screen.getByTestId("sets-table")).getAllByRole("columnheader").map((h) => h.textContent);
+    expect(heads).toEqual(["Set", "Photos", "Liked", "Good enough", "Went on", "Picks", ""]);
+    const cells = within(screen.getByTestId("sets-table")).getAllByRole("row")[1]!.querySelectorAll("td");
+    expect(cells[3]?.textContent).toBe("5"); // Setup 2: good enough
+    expect(cells[4]?.textContent).toBe("4"); // went on
+    expect(screen.getByRole("radio", { name: "Liked most" }).closest("[data-tip]")?.getAttribute("data-tip") ?? screen.getByRole("radio", { name: "Liked most" }).getAttribute("data-tip")).toContain("good enough × 2");
   });
 
   it("says so when the report can't be made", async () => {

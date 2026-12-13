@@ -27,17 +27,27 @@ interface Vec {
   name: string;
   items: number;
   cap1: number;
-  cap3: number;
+  cap4: number;
   setups: { id: number; name: string; items: number[] }[] | null;
   chunks: boolean;
   events: PicksFunnelEvent[] | null;
-  want: { liked1: number[]; survives: number[]; picked3: number[]; count1: number; count2: number; count3: number; sets: { key: number; name: string; items: number[] }[] };
+  want: {
+    liked1: number[];
+    good2: number[];
+    survives: number[];
+    picked: number[];
+    count1: number;
+    count2: number;
+    count3: number;
+    count4: number;
+    sets: { key: number; name: string; items: number[] }[];
+  };
 }
 
 function docFor(v: Vec): Doc {
-  const d = flatDoc(v.items, v.cap3);
+  const d = flatDoc(v.items, v.cap4);
   d.setups = v.setups ?? [];
-  d.funnel = { version: 1, started: 0, cap1: v.cap1, cap3: v.cap3, round: 1, reached: 1, seen1: -1, visited2: [], events: v.events ?? [], finished: 0 };
+  d.funnel = { version: 3, started: 0, cap1: v.cap1, cap4: v.cap4, round: 1, reached: 1, seen1: -1, visited2: [], visited3: [], events: v.events ?? [], finished: 0 };
   return d;
 }
 
@@ -49,9 +59,10 @@ describe("shared vectors", () => {
       const d = docFor(v);
       const st = replayRounds(d);
       expect(idx(st.liked1)).toEqual(v.want.liked1);
+      expect(idx(st.good2)).toEqual(v.want.good2);
       expect(idx(st.survives)).toEqual(v.want.survives);
-      expect(idx(st.picked3)).toEqual(v.want.picked3);
-      expect([st.count1, st.count2, st.count3]).toEqual([v.want.count1, v.want.count2, v.want.count3]);
+      expect(idx(st.picked)).toEqual(v.want.picked);
+      expect([st.count1, st.count2, st.count3, st.count4]).toEqual([v.want.count1, v.want.count2, v.want.count3, v.want.count4]);
       expect(setsOf(d, v.chunks)).toEqual(v.want.sets);
     });
   }
@@ -65,7 +76,7 @@ describe("startFunnel", () => {
   it("starts once", () => {
     const d = flatDoc(5, 7);
     const s = startFunnel(d, 123);
-    expect(s.funnel).toEqual({ version: 2, started: 123, cap1: 4, cap3: 7, round: 1, reached: 1, seen1: -1, visited2: [], events: [], finished: 0 });
+    expect(s.funnel).toEqual({ version: 3, started: 123, cap1: 4, cap4: 7, round: 1, reached: 1, seen1: -1, visited2: [], visited3: [], events: [], finished: 0 });
     expect(d.funnel).toBeFalsy();
     expect(startFunnel(s, 999)).toBe(s);
   });
@@ -107,24 +118,65 @@ describe("vote", () => {
     expect(vote(d, 1, 2, 1, 2000)).toBeNull();
     expect(vote(d, 1, 2, -1, 2000)).not.toBeNull();
   });
-  it("refuses ineligible Round 2 and Round 3", () => {
+  it("refuses ineligible Rounds 2, 3 and 4", () => {
     let d = started();
-    expect(vote(d, 2, 0, -1, 2000)).toBeNull();
-    expect(vote(d, 3, 0, 1, 2000)).toBeNull();
+    expect(vote(d, 2, 0, 1, 2000)).toBeNull(); // not liked in round 1
+    expect(vote(d, 3, 0, -1, 2000)).toBeNull();
+    expect(vote(d, 4, 0, 1, 2000)).toBeNull();
     d = vote(d, 1, 0, 1, 2000) as Doc;
     d = vote(d, 1, 1, 1, 2000) as Doc;
-    expect(vote(d, 2, 0, -1, 2000)).not.toBeNull();
-    const cut = vote(d, 2, 0, -1, 2000) as Doc;
-    expect(vote(cut, 3, 0, 1, 2000)).toBeNull();
+    expect(vote(d, 2, 0, 1, 2000)).not.toBeNull();
+    // Round 3 only takes what is good enough.
+    expect(vote(d, 3, 0, -1, 2000)).toBeNull();
+    const good = vote(d, 2, 0, 1, 2000) as Doc;
+    expect(vote(good, 3, 0, -1, 2000)).not.toBeNull();
+    expect(vote(good, 3, 1, -1, 2000)).toBeNull(); // liked but unmarked: doesn't go on
+    expect(vote(good, 4, 0, 1, 2000)).not.toBeNull();
+    // A photo marked "not" is out of Rounds 3 and 4.
+    const not = vote(d, 2, 0, -1, 2000) as Doc;
+    expect(vote(not, 3, 0, -1, 2000)).toBeNull();
+    expect(vote(not, 4, 0, 1, 2000)).toBeNull();
+    const cut = vote(good, 3, 0, -1, 2000) as Doc;
+    expect(vote(cut, 4, 0, 1, 2000)).toBeNull();
   });
-  it("refuses a Round 3 like over cap3", () => {
+  it("Round 2 is positive: good, not and clear are three different votes", () => {
+    let d = started();
+    d = vote(d, 1, 0, 1, 2000) as Doc;
+    expect(replayRounds(d).good2[0]).toBe(false); // unmarked doesn't go on
+    expect(vote(d, 2, 0, 0, 2001)).toBeNull(); // clearing nothing is nothing
+    const good = vote(d, 2, 0, 1, 2001) as Doc;
+    expect(replayRounds(good).good2[0]).toBe(true);
+    expect(vote(good, 2, 0, 1, 2002)).toBeNull();
+    const not = vote(good, 2, 0, -1, 2002) as Doc;
+    expect(not).not.toBeNull();
+    expect(replayRounds(not).good2[0]).toBe(false);
+    expect(replayRounds(not).v2[0]).toBe(-1);
+    const clear = vote(not, 2, 0, 0, 2003) as Doc;
+    expect(clear).not.toBeNull();
+    expect(replayRounds(clear).v2[0]).toBe(0);
+    expect(replayRounds(clear).good2[0]).toBe(false);
+  });
+  it("Round 3 counts keep and untouched as the same", () => {
+    let d = started();
+    d = vote(d, 1, 0, 1, 2000) as Doc;
+    d = vote(d, 2, 0, 1, 2000) as Doc;
+    expect(vote(d, 3, 0, 1, 2001)).toBeNull();
+    expect(vote(d, 3, 0, 0, 2001)).toBeNull();
+    const cut = vote(d, 3, 0, -1, 2001) as Doc;
+    expect(replayRounds(cut).survives[0]).toBe(false);
+    expect(replayRounds(vote(cut, 3, 0, 1, 2002) as Doc).survives[0]).toBe(true);
+  });
+  it("refuses a final like over cap4", () => {
     let d = started(6, 2);
     for (let i = 0; i < 4; i++) d = vote(d, 1, i, 1, 2000) as Doc;
-    d = vote(d, 3, 0, 1, 2000) as Doc;
-    d = vote(d, 3, 1, 1, 2000) as Doc;
-    expect(vote(d, 3, 2, 1, 2000)).toBeNull();
+    for (let i = 0; i < 4; i++) d = vote(d, 2, i, 1, 2000) as Doc;
+    d = vote(d, 4, 0, 1, 2000) as Doc;
+    d = vote(d, 4, 1, 1, 2000) as Doc;
+    expect(vote(d, 4, 2, 1, 2000)).toBeNull();
+    expect(vote(d, 4, 2, -1, 2000)).not.toBeNull();
+    expect(replayRounds(d).count4).toBe(2);
+    // Rounds 2 and 3 have no cap.
     expect(vote(d, 3, 2, -1, 2000)).not.toBeNull();
-    expect(replayRounds(d).count3).toBe(2);
   });
   it("clears finished", () => {
     let d = started();
@@ -137,7 +189,7 @@ describe("vote", () => {
     let d = started(40, 5);
     const rnd = (k: number) => (k * 7919 + 13) % 40;
     for (let k = 0; k < 300; k++) {
-      const round = ((k % 3) + 1) as RoundNo;
+      const round = ((k % 4) + 1) as RoundNo;
       const v = ([1, -1, 0, 1] as Vote[])[k % 4] as Vote;
       const nd = vote(d, round, rnd(k), v, 2000 + k);
       if (nd) d = nd;
@@ -213,25 +265,43 @@ describe("voteMany", () => {
     expect(voteMany(r.doc, 1, [5, 6], -1, 2200, 3).applied).toEqual([5, 6]);
   });
 
-  it("Round 3 likes stop at cap3", () => {
+  it("final likes stop at cap4", () => {
     let d = started(8, 2);
     d = voteMany(d, 1, range(6), 1, 2000, 1).doc;
-    const r = voteMany(d, 3, range(8), 1, 2100, 2);
+    d = voteMany(d, 2, range(6), 1, 2000, 2).doc;
+    const r = voteMany(d, 4, range(8), 1, 2100, 3);
     expect(r.applied).toEqual([0, 1]);
     expect(r.refused).toEqual([2, 3, 4, 5]); // 6 and 7 aren't in the final: ineligible, silent
-    expect(replayRounds(r.doc).count3).toBe(2);
+    expect(replayRounds(r.doc).count4).toBe(2);
   });
 
-  it("skips photos the round doesn't take", () => {
+  it("Round 2 marks only the Round 1 likes: good, not and clear are distinct", () => {
     let d = started(6);
     d = voteMany(d, 1, [0, 1, 2], 1, 2000, 1).doc;
-    const r = voteMany(d, 2, range(6), -1, 2100, 2);
-    expect(r.applied).toEqual([0, 1, 2]);
-    // Round 2 treats kept as 0 and 1 alike: keeping a kept photo is nothing; un-cutting is something.
-    expect(voteMany(r.doc, 2, [0], 1, 2200, 3).applied).toEqual([0]);
-    expect(voteMany(r.doc, 2, [4], 1, 2200, 3).applied).toEqual([]);
+    const good = voteMany(d, 2, range(6), 1, 2100, 2);
+    expect(good.applied).toEqual([0, 1, 2]);
+    expect(replayRounds(good.doc).count2).toBe(3);
+    // Good on a good photo is nothing; "not" and then clear are both something.
+    expect(voteMany(good.doc, 2, [0], 1, 2200, 3).applied).toEqual([]);
+    const not = voteMany(good.doc, 2, [0, 1], -1, 2200, 3);
+    expect(not.applied).toEqual([0, 1]);
+    expect(replayRounds(not.doc).good2.filter(Boolean)).toHaveLength(1);
+    expect(voteMany(not.doc, 2, [0, 5], 0, 2300, 4).applied).toEqual([0]);
     expect(voteMany(d, 2, [0], 0, 2200, 3).applied).toEqual([]);
-    expect(voteMany(d, 3, [4], 1, 2200, 3).applied).toEqual([]);
+    expect(voteMany(d, 2, [4], 1, 2200, 3).applied).toEqual([]);
+  });
+
+  it("Round 3 takes the good-enough photos and treats kept as 0 and 1 alike", () => {
+    let d = started(6);
+    d = voteMany(d, 1, range(6), 1, 2000, 1).doc;
+    d = voteMany(d, 2, [0, 1, 2], 1, 2000, 2).doc;
+    const r = voteMany(d, 3, range(6), -1, 2100, 3);
+    expect(r.applied).toEqual([0, 1, 2]); // 3..5 aren't good enough: silent
+    expect(replayRounds(r.doc).count3).toBe(0);
+    expect(voteMany(r.doc, 3, [0], 1, 2200, 4).applied).toEqual([0]);
+    expect(voteMany(r.doc, 3, [4], 1, 2200, 4).applied).toEqual([]);
+    expect(voteMany(d, 3, [0], 1, 2200, 4).applied).toEqual([]); // keeping a kept photo is nothing
+    expect(voteMany(d, 4, [4], 1, 2200, 4).applied).toEqual([]);
   });
 
   it("matches a full replay and keeps the cache incremental", () => {
@@ -305,15 +375,21 @@ describe("roundItems", () => {
     ];
     let s = startFunnel(d, 0);
     for (const i of [0, 2, 4, 5]) s = vote(s, 1, i, 1, 1) as Doc;
-    s = vote(s, 2, 2, -1, 2) as Doc;
+    for (const i of [0, 2, 5]) s = vote(s, 2, i, 1, 2) as Doc; // 4 is liked but never marked
+    s = vote(s, 3, 2, -1, 3) as Doc;
     const st = replayRounds(s);
     expect(roundItems(s, st, 1)).toEqual([0, 1, 2, 3, 4, 5]);
     expect(roundItems(s, st, 2, 0)).toEqual([0, 2]);
     expect(roundItems(s, st, 2, 1)).toEqual([4]);
     expect(roundItems(s, st, 2, -1)).toEqual([5]);
     expect(roundItems(s, st, 2, 77)).toEqual([]);
-    expect(roundItems(s, st, 3)).toEqual([0, 4, 5]);
+    // Round 3 shows the good-enough photos of the set (a cut one stays on screen), never the bare likes.
+    expect(roundItems(s, st, 3, 0)).toEqual([0, 2]);
+    expect(roundItems(s, st, 3, 1)).toEqual([]);
+    expect(roundItems(s, st, 3, -1)).toEqual([5]);
+    expect(roundItems(s, st, 4)).toEqual([0, 5]);
     expect(roundItems(s, st, 2, -1000, true)).toEqual([0, 2, 4, 5]);
+    expect(roundItems(s, st, 3, -1000, true)).toEqual([0, 2, 5]);
   });
 });
 
