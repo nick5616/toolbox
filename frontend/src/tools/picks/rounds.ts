@@ -1,13 +1,14 @@
 /**
- * Rounds (SPEC Phase 27 §2–§3): the three-round funnel. The replay rules are the ones in
- * modules/picks/funnel.go; both sides read core/testdata/picks-rounds.json. Pure (no React, no store).
+ * Rounds (SPEC Phase 27 §2–§3, amended §15): the four-round funnel (Sweep, Good enough, Flaws, Final). The replay
+ * rules are the ones in modules/picks/funnel.go; both sides read core/testdata/picks-rounds.json. Pure (no React,
+ * no store).
  */
 import type { PicksFunnelEvent } from "@/lib/api";
 import type { Doc, Funnel } from "./logic";
 import { justify, MAX_ROWS, rowHeightFor, totalHeight } from "./wall/layout";
 
-/** Version 2: Round 1's cap defaults to two thirds of the photos (Go migrates version 1 funnels at 400). */
-export const FUNNEL_VERSION = 2;
+/** Version 3: the sets round is split into Good enough (Round 2) and Flaws (Round 3); the final is Round 4. */
+export const FUNNEL_VERSION = 3;
 /** Round 1's like cap for n photos: two thirds, rounded up (Go DefaultCap1). */
 export function defaultCap1(n: number): number {
   return Math.max(1, Math.floor((2 * n + 2) / 3));
@@ -16,21 +17,27 @@ export function defaultCap1(n: number): number {
 export const CHUNK_SIZE = 30;
 
 export type Vote = -1 | 0 | 1;
-export type RoundNo = 1 | 2 | 3;
-/** The round on screen: 1–3, or 4 = the report. */
-export type Screen = 1 | 2 | 3 | 4;
+export type RoundNo = 1 | 2 | 3 | 4;
+/** The round on screen: 1–4, or 5 = the report. */
+export type Screen = 1 | 2 | 3 | 4 | 5;
 
 /** What the votes come to (Go FunnelState). Arrays are by item index. */
 export interface FunnelState {
   v1: Vote[];
   v2: Vote[];
   v3: Vote[];
+  v4: Vote[];
   liked1: boolean[];
+  /** Liked in Round 1 and marked good enough in Round 2: goes to Round 3. */
+  good2: boolean[];
+  /** Good enough and not cut in Round 3: goes to the final. */
   survives: boolean[];
-  picked3: boolean[];
+  /** Survives and liked in the final (after the over-cap trim). */
+  picked: boolean[];
   count1: number;
   count2: number;
   count3: number;
+  count4: number;
 }
 
 /** A set of the funnel (Go FunnelSet): a setup, "Not grouped" (key −1) or a plain chunk (key −1000 − n). */
@@ -48,11 +55,12 @@ export interface FunnelSet {
 interface Raw {
   n: number;
   cap1: number;
-  cap3: number;
+  cap4: number;
   v1: Int8Array;
   v2: Int8Array;
   v3: Int8Array;
-  /** Index of each item's latest Round 3 like event (0 = none, as in Go). */
+  v4: Int8Array;
+  /** Index of each item's latest Round 4 like event (0 = none, as in Go). */
   last: Int32Array;
   liked: number;
   picked: number;
@@ -60,24 +68,34 @@ interface Raw {
 
 const cache = new WeakMap<object, Raw>();
 
-function newRaw(n: number, cap1: number, cap3: number): Raw {
-  return { n, cap1, cap3, v1: new Int8Array(n), v2: new Int8Array(n), v3: new Int8Array(n), last: new Int32Array(n), liked: 0, picked: 0 };
+function newRaw(n: number, cap1: number, cap4: number): Raw {
+  return { n, cap1, cap4, v1: new Int8Array(n), v2: new Int8Array(n), v3: new Int8Array(n), v4: new Int8Array(n), last: new Int32Array(n), liked: 0, picked: 0 };
 }
 
 function cloneRaw(r: Raw): Raw {
-  return { ...r, v1: r.v1.slice(), v2: r.v2.slice(), v3: r.v3.slice(), last: r.last.slice() };
+  return { ...r, v1: r.v1.slice(), v2: r.v2.slice(), v3: r.v3.slice(), v4: r.v4.slice(), last: r.last.slice() };
 }
 
-/** Whether item i counts toward the Round 3 picks. */
+/** Whether item i is good enough (liked in Round 1 and marked in Round 2). */
+function good(r: Raw, i: number): boolean {
+  return r.v1[i] === 1 && r.v2[i] === 1;
+}
+
+/** Whether item i goes to the final (good enough and not cut). */
+function survives(r: Raw, i: number): boolean {
+  return good(r, i) && r.v3[i] !== -1;
+}
+
+/** Whether item i counts toward the final's picks. */
 function pick(r: Raw, i: number): number {
-  return r.v3[i] === 1 && r.v1[i] === 1 && r.v2[i] !== -1 ? 1 : 0;
+  return r.v4[i] === 1 && survives(r, i) ? 1 : 0;
 }
 
 /** Applies event number `k`; false when the replay ignores it (nothing changed). */
 function apply(r: Raw, e: PicksFunnelEvent, k: number): boolean {
   const { i, v } = e;
   if (!Number.isInteger(i) || i < 0 || i >= r.n || v < -1 || v > 1) return false;
-  if (e.r === 3 && v === 1) r.last[i] = k;
+  if (e.r === 4 && v === 1) r.last[i] = k;
   switch (e.r) {
     case 1: {
       if (v === 1) {
@@ -99,10 +117,17 @@ function apply(r: Raw, e: PicksFunnelEvent, k: number): boolean {
       return true;
     }
     case 3: {
-      if (!(r.v1[i] === 1 && r.v2[i] !== -1)) return false;
-      if (v === 1 && r.v3[i] !== 1 && r.picked >= r.cap3) return false;
+      if (!good(r, i)) return false;
       const before = pick(r, i);
       r.v3[i] = v;
+      r.picked += pick(r, i) - before;
+      return true;
+    }
+    case 4: {
+      if (!survives(r, i)) return false;
+      if (v === 1 && r.v4[i] !== 1 && r.picked >= r.cap4) return false;
+      const before = pick(r, i);
+      r.v4[i] = v;
       r.picked += pick(r, i) - before;
       return true;
     }
@@ -114,14 +139,14 @@ function apply(r: Raw, e: PicksFunnelEvent, k: number): boolean {
 function rawOf(doc: Doc, f: Funnel): Raw {
   const n = doc.items.length;
   const hit = cache.get(f.events);
-  if (hit && hit.n === n && hit.cap1 === f.cap1 && hit.cap3 === f.cap3) return hit;
-  const r = newRaw(n, f.cap1, f.cap3);
+  if (hit && hit.n === n && hit.cap1 === f.cap1 && hit.cap4 === f.cap4) return hit;
+  const r = newRaw(n, f.cap1, f.cap4);
   for (let k = 0; k < f.events.length; k++) apply(r, f.events[k] as PicksFunnelEvent, k);
   cache.set(f.events, r);
   return r;
 }
 
-/** Replays the funnel's events (§3.2). A doc without a funnel gives an all-zero state. */
+/** Replays the funnel's events (§15.1). A doc without a funnel gives an all-zero state. */
 export function replayRounds(doc: Doc): FunnelState {
   const n = doc.items.length;
   const f = doc.funnel;
@@ -129,12 +154,15 @@ export function replayRounds(doc: Doc): FunnelState {
     v1: new Array<Vote>(n).fill(0),
     v2: new Array<Vote>(n).fill(0),
     v3: new Array<Vote>(n).fill(0),
+    v4: new Array<Vote>(n).fill(0),
     liked1: new Array<boolean>(n).fill(false),
+    good2: new Array<boolean>(n).fill(false),
     survives: new Array<boolean>(n).fill(false),
-    picked3: new Array<boolean>(n).fill(false),
+    picked: new Array<boolean>(n).fill(false),
     count1: 0,
     count2: 0,
     count3: 0,
+    count4: 0,
   };
   if (!f) return st;
   const raw = rawOf(doc, f);
@@ -142,40 +170,60 @@ export function replayRounds(doc: Doc): FunnelState {
     st.v1[i] = raw.v1[i] as Vote;
     st.v2[i] = raw.v2[i] as Vote;
     st.v3[i] = raw.v3[i] as Vote;
+    st.v4[i] = raw.v4[i] as Vote;
   }
-  // Going back can bring more than Cap3 earlier Round 3 likes back to life; the earliest (by their latest like
+  // Going back can bring more than Cap4 earlier final likes back to life; the earliest (by their latest like
   // event) keep their place.
-  let over = raw.picked - f.cap3;
+  let over = raw.picked - f.cap4;
   if (over > 0) {
     const live: number[] = [];
     for (let i = 0; i < n; i++) if (pick(raw, i) === 1) live.push(i);
     live.sort((a, b) => (raw.last[b] as number) - (raw.last[a] as number));
     for (const i of live) {
       if (over <= 0) break;
-      st.v3[i] = 0;
+      st.v4[i] = 0;
       over--;
     }
   }
   for (let i = 0; i < n; i++) {
     const liked = st.v1[i] === 1;
-    const surv = liked && st.v2[i] !== -1;
+    const g = liked && st.v2[i] === 1;
+    const surv = g && st.v3[i] !== -1;
     st.liked1[i] = liked;
+    st.good2[i] = g;
     st.survives[i] = surv;
-    st.picked3[i] = surv && st.v3[i] === 1;
+    st.picked[i] = surv && st.v4[i] === 1;
     if (liked) st.count1++;
-    if (surv) st.count2++;
-    if (st.picked3[i]) st.count3++;
+    if (g) st.count2++;
+    if (surv) st.count3++;
+    if (st.picked[i]) st.count4++;
   }
   return st;
 }
 
-/** The doc with a funnel started (cap1 = two thirds of the photos, cap3 = target, round 1, reached 1, seen1 −1); unchanged if it has one. */
+/** The doc with a funnel started (cap1 = two thirds of the photos, cap4 = target, round 1, reached 1, seen1 −1); unchanged if it has one. */
 export function startFunnel(doc: Doc, nowMs: number): Doc {
   if (doc.funnel) return doc;
   return {
     ...doc,
-    funnel: { version: FUNNEL_VERSION, started: nowMs, cap1: defaultCap1(doc.items.length), cap3: doc.target, round: 1, reached: 1, seen1: -1, visited2: [], events: [], finished: 0 },
+    funnel: { version: FUNNEL_VERSION, started: nowMs, cap1: defaultCap1(doc.items.length), cap4: doc.target, round: 1, reached: 1, seen1: -1, visited2: [], visited3: [], events: [], finished: 0 },
   };
+}
+
+type VoteKey = "v1" | "v2" | "v3" | "v4";
+const KEY: Record<RoundNo, VoteKey> = { 1: "v1", 2: "v2", 3: "v3", 4: "v4" };
+
+/**
+ * Whether voting `v` in `round` changes nothing for a photo showing `cur`. Round 3 ("Flaws") only has cut or not:
+ * keep (1) and untouched (0) are the same thing there. Everywhere else the three values are distinct.
+ */
+function sameVote(round: RoundNo, cur: number, v: number): boolean {
+  return round === 3 ? (cur === -1) === (v === -1) : cur === v;
+}
+
+/** Whether `round` takes item i right now (Round 2 the Round 1 likes, Round 3 the good-enough photos, Round 4 the survivors). */
+function eligible(r: Raw, round: RoundNo, i: number): boolean {
+  return round === 1 || (round === 2 ? r.v1[i] === 1 : round === 3 ? good(r, i) : survives(r, i));
 }
 
 /**
@@ -190,8 +238,8 @@ export function vote(doc: Doc, round: RoundNo, item: number, v: Vote, nowMs: num
   const next = cloneRaw(raw);
   if (!apply(next, e, f.events.length)) return null;
   // No change: judged on what the person sees (after the over-cap trim, which is rare).
-  const cur = raw.picked > f.cap3 ? (replayRounds(doc)[round === 1 ? "v1" : round === 2 ? "v2" : "v3"][item] as number) : (round === 1 ? raw.v1 : round === 2 ? raw.v2 : raw.v3)[item];
-  if (cur === v) return null;
+  const cur = raw.picked > f.cap4 ? (replayRounds(doc)[KEY[round]][item] as number) : (raw[KEY[round]][item] as number);
+  if (sameVote(round, cur, v)) return null;
   const events = [...f.events, e];
   cache.set(events, next);
   return { ...doc, funnel: { ...f, events, finished: 0 } };
@@ -222,25 +270,23 @@ export function voteMany(doc: Doc, round: RoundNo, items: readonly number[], v: 
   if (!f || items.length === 0) return { doc, applied: [], refused: [] };
   const raw = rawOf(doc, f);
   const next = cloneRaw(raw);
-  const arr = round === 1 ? next.v1 : round === 2 ? next.v2 : next.v3;
+  const arr = next[KEY[round]];
   // What the person sees can differ from the raw replay only after the rare over-cap trim.
-  const shown = raw.picked > f.cap3 ? replayRounds(doc)[round === 1 ? "v1" : round === 2 ? "v2" : "v3"] : null;
+  const shown = raw.picked > f.cap4 ? replayRounds(doc)[KEY[round]] : null;
   const t = Math.max(0, nowMs - f.started);
   const events: PicksFunnelEvent[] = f.events.slice();
   const applied: number[] = [];
   const refused: number[] = [];
   for (const i of items) {
     if (!Number.isInteger(i) || i < 0 || i >= next.n) continue;
-    if (round === 2 && next.v1[i] !== 1) continue;
-    if (round === 3 && !(next.v1[i] === 1 && next.v2[i] !== -1)) continue;
+    if (!eligible(next, round, i)) continue;
     const cur = shown ? (shown[i] as number) : (arr[i] as number);
-    // In Round 2 "kept" is 0 and 1 alike.
-    if (round === 2 ? (cur === -1) === (v === -1) : cur === v) continue;
+    if (sameVote(round, cur, v)) continue;
     if (v === 1 && round === 1 && next.v1[i] !== 1 && next.liked >= next.cap1) {
       refused.push(i);
       continue;
     }
-    if (v === 1 && round === 3 && next.v3[i] !== 1 && next.picked >= next.cap3) {
+    if (v === 1 && round === 4 && next.v4[i] !== 1 && next.picked >= next.cap4) {
       refused.push(i);
       continue;
     }
@@ -274,7 +320,7 @@ export function redoVote(doc: Doc, events: readonly PicksFunnelEvent[]): Doc {
   if (!f || events.length === 0) return doc;
   const all = [...f.events, ...events];
   const raw = cache.get(f.events);
-  if (raw && raw.n === doc.items.length && raw.cap1 === f.cap1 && raw.cap3 === f.cap3) {
+  if (raw && raw.n === doc.items.length && raw.cap1 === f.cap1 && raw.cap4 === f.cap4) {
     const next = cloneRaw(raw);
     for (let k = 0; k < events.length; k++) apply(next, events[k] as PicksFunnelEvent, f.events.length + k);
     cache.set(all, next);
@@ -319,14 +365,15 @@ export function setsOf(doc: Doc, chunks?: boolean): FunnelSet[] {
 
 /**
  * The photos a round shows, in shooting order: round 1 every item; round 2 the Round 1 likes of the set `setKey`;
- * round 3 every survivor.
+ * round 3 the good-enough photos of the set `setKey`; round 4 every survivor.
  */
 export function roundItems(doc: Doc, st: FunnelState, round: RoundNo, setKey?: number, chunks?: boolean): number[] {
   const n = doc.items.length;
   if (round === 1) return Array.from({ length: n }, (_, i) => i);
-  if (round === 2) {
+  if (round === 2 || round === 3) {
     const set = setsOf(doc, chunks).find((s) => s.key === setKey);
-    return set ? set.items.filter((i) => st.liked1[i] === true) : [];
+    const on = round === 2 ? st.liked1 : st.good2;
+    return set ? set.items.filter((i) => on[i] === true) : [];
   }
   const out: number[] = [];
   for (let i = 0; i < n; i++) if (st.survives[i]) out.push(i);

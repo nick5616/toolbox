@@ -24,7 +24,7 @@ export type Label = PicksLabel;
 export type Group = Omit<PicksGroup, "items"> & { items: number[] };
 /** A document whose lists are never null (`normalizeDoc`); `toWire` goes back. */
 /** The Rounds funnel with its lists never null (SPEC Phase 27 §3.1; rounds.ts replays it). */
-export type Funnel = Omit<PicksFunnel, "events" | "visited2"> & { events: PicksFunnelEvent[]; visited2: number[] };
+export type Funnel = Omit<PicksFunnel, "events" | "visited2" | "visited3" | "cap3"> & { events: PicksFunnelEvent[]; visited2: number[]; visited3: number[] };
 export type Doc = Omit<PicksDoc, "items" | "setups" | "bursts" | "rounds" | "signals" | "rank" | "known" | "elim" | "order" | "labels" | "funnel"> & {
   /** The Rounds funnel (null or absent = never started). */
   funnel?: Funnel | null;
@@ -395,7 +395,7 @@ export function normalizeDoc(d: PicksDoc): Doc {
     elim: normalizeElim(d.elim),
     order: d.order ?? [],
     labels: d.labels ?? [],
-    funnel: d.funnel ? { ...d.funnel, events: d.funnel.events ?? [], visited2: d.funnel.visited2 ?? [] } : null,
+    funnel: d.funnel ? { ...d.funnel, events: d.funnel.events ?? [], visited2: d.funnel.visited2 ?? [], visited3: d.funnel.visited3 ?? [] } : null,
   };
 }
 

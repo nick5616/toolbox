@@ -1,4 +1,4 @@
-/** "Show the rest of this set": the photos you didn't like in Round 1, to remind you of context. Read-only. */
+/** "Show the rest of this set": the photos not on screen, to remind you of context. Read-only. */
 import { useEffect } from "react";
 import { IconButton } from "@/components";
 import type { Doc } from "../logic";
@@ -21,7 +21,7 @@ export function RestOfSet({ items, doc, onClose }: { items: number[]; doc: Doc; 
   return (
     <div className={styles.overlay} role="dialog" aria-label="The rest of this set" data-testid="rest-of-set">
       <div className={styles.overlayBar}>
-        <span>The rest of this set, as you left it in round 1 (look only)</span>
+        <span>The rest of this set, the photos not on screen (look only)</span>
         <IconButton icon="x" label="Close" size="sm" onClick={onClose} />
       </div>
       <div className={styles.overlayWall}>

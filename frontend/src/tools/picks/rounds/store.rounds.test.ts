@@ -41,7 +41,7 @@ describe("Rounds in the store", () => {
     open();
     expect(st().handleKey("w")).toBe(true);
     expect(st().mode).toBe("rounds");
-    expect(st().doc?.funnel).toMatchObject({ round: 1, reached: 1, cap1: 7, cap3: 20 });
+    expect(st().doc?.funnel).toMatchObject({ round: 1, reached: 1, cap1: 7, cap4: 20 });
   });
 
   it("asks for picture sizes only when some are unknown", async () => {
@@ -130,11 +130,12 @@ describe("Rounds in the store", () => {
     expect(st().doc!.funnel).toMatchObject({ round: 1, reached: 3 });
   });
 
-  it("Cap3 follows the target", () => {
+  it("Cap4 follows the target", () => {
     open();
     st().startRounds();
     st().setTarget(12);
-    expect(st().doc!.funnel!.cap3).toBe(12);
+    expect(st().doc!.funnel!.cap4).toBe(12);
+    expect("cap3" in st().doc!.funnel!).toBe(false);
   });
 
   it("raises seen and records visited sets once", () => {
@@ -142,9 +143,46 @@ describe("Rounds in the store", () => {
     st().startRounds();
     st().roundsSeen(5);
     st().roundsSeen(3);
+    st().setRound(2);
     st().roundsVisit(0);
     st().roundsVisit(0);
-    expect(st().doc!.funnel).toMatchObject({ seen1: 5, visited2: [0] });
+    st().roundsVisit(1, 3);
+    st().setRound(3);
+    st().roundsVisit(4);
+    expect(st().doc!.funnel).toMatchObject({ seen1: 5, visited2: [0], visited3: [1, 4] });
+    // Not a set round: nothing to record.
+    st().setRound(1);
+    st().roundsVisit(9);
+    expect(st().doc!.funnel).toMatchObject({ visited2: [0], visited3: [1, 4] });
+  });
+
+  it("saves the set on screen per round in funnel.set2 / set3", () => {
+    open(makeDoc({ setups: 3, bursts: 2, per: 2 }));
+    st().startRounds();
+    st().setRound(2);
+    st().setRoundsSet(2);
+    expect(st().doc!.funnel).toMatchObject({ set2: 2 });
+    expect(st().doc!.funnel!.set3 ?? null).toBeNull();
+    st().setRound(3);
+    st().setRoundsSet(1);
+    expect(st().doc!.funnel).toMatchObject({ set2: 2, set3: 1 });
+    st().setRoundsSet(null);
+    expect(st().doc!.funnel!.set3).toBeUndefined();
+    expect(st().doc!.funnel!.set2).toBe(2);
+    // Plain chunks forget both (the keys mean something else).
+    st().setRoundsSet(0, 3);
+    st().setRoundsChunks(true);
+    expect(st().doc!.funnel!.set2).toBeUndefined();
+    expect(st().doc!.funnel!.set3).toBeUndefined();
+  });
+
+  it("Screen 5 is the report: the tabs reach 1..5", () => {
+    open();
+    st().startRounds();
+    st().setRound(5);
+    expect(st().doc!.funnel).toMatchObject({ round: 5, reached: 5 });
+    st().setRound(6 as never);
+    expect(st().doc!.funnel!.round).toBe(5);
   });
 
   it("remembers rows and Fit per session and round", () => {
@@ -173,9 +211,9 @@ describe("Rounds in the store", () => {
     st().startRounds();
     st().roundsVote(1, 0, 1);
     const d = st().doc!;
-    api.FinishRounds.mockResolvedValue({ ...d, funnel: { ...d.funnel!, finished: 5, round: 4, reached: 4 } });
+    api.FinishRounds.mockResolvedValue({ ...d, funnel: { ...d.funnel!, finished: 5, round: 5, reached: 5 } });
     expect(await st().finishRounds()).toBe(true);
-    expect(st().doc!.funnel).toMatchObject({ finished: 5, round: 4 });
+    expect(st().doc!.funnel).toMatchObject({ finished: 5, round: 5 });
   });
 
   it("forwards its actions from a part window", () => {
@@ -193,15 +231,15 @@ describe("Rounds in the store", () => {
 
   it("opens on the wall: at its round, a finished funnel on the Report, a fresh session in Round 1", async () => {
     const base = normalizeDoc({ ...flatDoc(4) });
-    api.Load.mockResolvedValue({ ...base, funnel: { version: 1, started: 1, cap1: 400, cap3: 20, round: 2, reached: 2, seen1: 0, visited2: [], events: [], finished: 0 } });
+    api.Load.mockResolvedValue({ ...base, funnel: { version: 3, started: 1, cap1: 400, cap4: 20, round: 2, reached: 2, seen1: 0, visited2: [], visited3: [], events: [], finished: 0 } });
     const { openSession } = await import("../actions");
     await openSession("p2");
     expect(st().mode).toBe("rounds");
     expect(st().doc?.funnel?.round).toBe(2);
-    api.Load.mockResolvedValue({ ...base, funnel: { version: 1, started: 1, cap1: 400, cap3: 20, round: 1, reached: 3, seen1: 0, visited2: [], events: [], finished: 9 } });
+    api.Load.mockResolvedValue({ ...base, funnel: { version: 3, started: 1, cap1: 400, cap4: 20, round: 1, reached: 4, seen1: 0, visited2: [], visited3: [], events: [], finished: 9 } });
     await openSession("p3");
     expect(st().mode).toBe("rounds");
-    expect(st().doc?.funnel?.round).toBe(4);
+    expect(st().doc?.funnel?.round).toBe(5);
     api.Load.mockResolvedValue({ ...base });
     await openSession("p4");
     expect(st().mode).toBe("rounds");
@@ -319,20 +357,71 @@ describe("mass operations in the store", () => {
     expect(replayRounds(st().doc!).v1[7]).toBe(1);
   });
 
-  it("Round 2: Shift+A keeps and Shift+D cuts the whole set", () => {
+  it("Round 2: Shift+A marks the whole set good enough, Shift+D not, Shift+S clears: one undo step each", () => {
     open(flatDoc(8));
     st().startRounds();
     st().roundsVoteMany(1, items(0, 1, 2, 3), 1);
     st().setRound(2);
     st().setRoundsVisible([0, 1, 2, 3]);
-    st().handleKey("D", { shift: true });
-    expect(replayRounds(st().doc!).count2).toBe(0);
+    expect(replayRounds(st().doc!).count2).toBe(0); // unmarked doesn't go on
+    const before = st().doc!.funnel!.events.length;
     st().handleKey("A", { shift: true });
     expect(replayRounds(st().doc!).count2).toBe(4);
+    expect(st().doc!.funnel!.events).toHaveLength(before + 4);
+    expect(st().roundsUndo()).toBe(true); // the whole batch
+    expect(st().doc!.funnel!.events).toHaveLength(before);
+    st().roundsRedoVote();
+    st().handleKey("D", { shift: true });
+    expect(replayRounds(st().doc!).count2).toBe(0);
+    expect(replayRounds(st().doc!).v2).toEqual([-1, -1, -1, -1, 0, 0, 0, 0]);
+    st().handleKey("S", { shift: true });
+    expect(replayRounds(st().doc!).v2.every((v) => v === 0)).toBe(true);
     // nothing to do: no events added
     const n = st().doc!.funnel!.events.length;
-    st().handleKey("A", { shift: true });
+    st().handleKey("S", { shift: true });
     expect(st().doc!.funnel!.events).toHaveLength(n);
+  });
+
+  it("Round 3: Shift+D cuts the whole set of good-enough photos, Shift+A keeps, as one undo step", () => {
+    open(flatDoc(8));
+    st().startRounds();
+    st().roundsVoteMany(1, items(0, 1, 2, 3), 1);
+    st().setRound(2);
+    st().roundsVoteMany(2, items(0, 1, 2), 1);
+    st().setRound(3);
+    st().setRoundsVisible([0, 1, 2]);
+    const before = st().doc!.funnel!.events.length;
+    st().handleKey("D", { shift: true });
+    expect(replayRounds(st().doc!).count3).toBe(0);
+    expect(st().doc!.funnel!.events).toHaveLength(before + 3);
+    expect(st().roundsUndo()).toBe(true);
+    expect(st().doc!.funnel!.events).toHaveLength(before);
+    expect(replayRounds(st().doc!).count3).toBe(3);
+    st().roundsRedoVote();
+    st().handleKey("A", { shift: true });
+    expect(replayRounds(st().doc!).count3).toBe(3);
+    // Item 3 was liked but never marked good enough: Round 3 never takes it.
+    expect(st().roundsVoteMany(3, items(3), -1)).toBe(0);
+    // A, D and S on one photo follow the round's rules.
+    st().setRoundsFocus(1);
+    st().handleKey("d");
+    expect(replayRounds(st().doc!).v3[1]).toBe(-1);
+    st().handleKey("s");
+    expect(replayRounds(st().doc!).v3[1]).toBe(0);
+  });
+
+  it("Round 4 refuses likes over the cap and names Cap4 in the toast", () => {
+    open(flatDoc(8, 2));
+    st().startRounds();
+    st().roundsVoteMany(1, items(0, 1, 2, 3), 1);
+    st().setRound(2);
+    st().roundsVoteMany(2, items(0, 1, 2, 3), 1);
+    st().setRound(4);
+    expect(st().roundsVoteMany(4, items(0, 1, 2), 1)).toBe(2);
+    expect(replayRounds(st().doc!).count4).toBe(2);
+    expect(toasts.toast).toHaveBeenCalledWith(expect.objectContaining({ title: "Liked 2; 1 more would pass 2" }));
+    expect(st().roundsVote(4, 3, 1)).toBe(false);
+    expect(st().roundsRefused?.item).toBe(3);
   });
 
   it("the part window can forward the mass actions", () => {

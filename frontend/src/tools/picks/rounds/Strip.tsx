@@ -26,15 +26,18 @@ export interface StripProps {
   hover: string;
   /** "Changed since you finished…" */
   changed: boolean;
-  /** Round 1 and 3: liked / cap. Round 2 uses the set fields. */
+  /** Round 1 and 4: liked / cap. Rounds 2 and 3 use the set fields. */
   liked: number;
   cap: number;
   /** Round 1. */
   seen: number;
   total: number;
-  /** Round 2. */
-  setInfo?: { label: string; likedHere: number; goingHere: number; goingAll: number; sets: SetRow[]; current: number; onJump: (key: number) => void };
-  /** Round 3: how many are in the final. */
+  /**
+   * Rounds 2 and 3: "Set 7 of 31", the photos here, the secondary counters ("9 good enough", "210 good enough in all")
+   * and the set list.
+   */
+  setInfo?: { label: string; here: number; extra: string[]; sets: SetRow[]; current: number; onJump: (key: number) => void; emptyTip: string };
+  /** Round 4: how many are in the final. */
   inFinal: number;
   flash: boolean;
   rows: number;
@@ -53,7 +56,7 @@ export interface StripProps {
   target: number;
   onCap1: (n: number) => void;
   onTarget: (n: number) => void;
-  /** Like / dislike / clear everything on screen (Round 2: the whole set). */
+  /** Like / dislike / clear everything on screen (Rounds 2 and 3: the whole set). */
   onAllOnScreen: (what: "like" | "dislike" | "clear") => void;
   /** Show the one-time hint about dragging and ranges (Round 1); null when it isn't wanted. */
   hint: { onDismiss: () => void } | null;
@@ -63,10 +66,19 @@ export interface StripProps {
 
 const TABS: { n: Screen; label: string }[] = [
   { n: 1, label: "Sweep" },
-  { n: 2, label: "Sets" },
-  { n: 3, label: "Final" },
-  { n: 4, label: "Report" },
+  { n: 2, label: "Good enough" },
+  { n: 3, label: "Flaws" },
+  { n: 4, label: "Final" },
+  { n: 5, label: "Report" },
 ];
+
+/** The "all in this set" menu entries of each round (Shift+A / D / S). */
+const ALL_LABELS: Record<number, [string, string, string]> = {
+  1: ["Like everything on screen (Shift+A)", "Dislike everything on screen (Shift+D)", "Clear everything on screen (Shift+S)"],
+  2: ["Mark all in this set good enough (Shift+A)", "Mark all in this set not (Shift+D)", "Clear all in this set (Shift+S)"],
+  3: ["Keep all in this set (Shift+A)", "Cut all in this set (Shift+D)", "Un-cut all in this set (Shift+S)"],
+  4: ["Like everything on screen (Shift+A)", "Dislike everything on screen (Shift+D)", "Clear everything on screen (Shift+S)"],
+};
 
 const COMPACT_PX = 1040;
 
@@ -75,21 +87,24 @@ export function Strip(p: StripProps) {
   const { width } = useElementSize(el);
   const compact = width > 0 && width < COMPACT_PX;
   const [limits, setLimits] = useState(false);
-  const level = p.round === 1 ? levelOf(p.liked, p.cap) : p.round === 3 ? levelOf(p.liked, p.cap) : "ok";
-  const wall = p.round >= 1 && p.round <= 3;
+  const capped = p.round === 1 || p.round === 4;
+  const level = capped ? levelOf(p.liked, p.cap) : "ok";
+  const wall = p.round >= 1 && p.round <= 4;
+  const setRound = p.round === 2 || p.round === 3;
+  const all = ALL_LABELS[p.round] ?? ALL_LABELS[1];
 
   const secondary: string[] = [];
   if (p.round === 1) secondary.push(`seen ${Math.min(p.total, p.seen + 1).toLocaleString()} of ${p.total.toLocaleString()}`);
-  if (p.round === 2 && p.setInfo) secondary.push(`${p.setInfo.goingHere} going on`, `${p.setInfo.goingAll} going on in all`);
-  if (p.round === 3) secondary.push(`${p.inFinal} in the final`);
+  if (setRound && p.setInfo) secondary.push(...p.setInfo.extra);
+  if (p.round === 4) secondary.push(`${p.inFinal} in the final`);
 
   const moreItems = () => [
     ...(compact ? secondary.map((t, i) => ({ id: `s${i}`, label: t, disabled: true, onSelect: () => undefined })) : []),
-    ...(wall
+    ...(wall && all
       ? [
-          { id: "all-like", label: p.round === 2 ? "Keep all in this set (Shift+A)" : "Like everything on screen (Shift+A)", icon: "heart", onSelect: () => p.onAllOnScreen("like") },
-          { id: "all-dislike", label: p.round === 2 ? "Cut all in this set (Shift+D)" : "Dislike everything on screen (Shift+D)", icon: "x", onSelect: () => p.onAllOnScreen("dislike") },
-          ...(p.round === 2 ? [] : [{ id: "all-clear", label: "Clear everything on screen (Shift+S)", icon: "eraser", onSelect: () => p.onAllOnScreen("clear") }]),
+          { id: "all-like", label: all[0], icon: "heart", onSelect: () => p.onAllOnScreen("like") },
+          { id: "all-dislike", label: all[1], icon: "x", onSelect: () => p.onAllOnScreen("dislike") },
+          { id: "all-clear", label: all[2], icon: "eraser", onSelect: () => p.onAllOnScreen("clear") },
         ]
       : []),
     { id: "limits", label: "Limits: like cap and picks…", icon: "settings", onSelect: () => openLimits() },
@@ -107,7 +122,7 @@ export function Strip(p: StripProps) {
     <div className={styles.strip} ref={setEl} role="toolbar" aria-label="Rounds" data-testid="rounds-strip" data-compact={compact ? "" : undefined}>
       <div className={styles.tabs} role="tablist">
         {TABS.map((t) => {
-          const reachable = t.n === 4 || t.n <= p.reached;
+          const reachable = t.n === 5 || t.n <= p.reached;
           return (
             <button
               key={t.n}
@@ -119,7 +134,7 @@ export function Strip(p: StripProps) {
               data-tip={reachable ? undefined : "Not reached yet"}
               onClick={() => reachable && p.onRound(t.n)}
             >
-              {t.n < 4 ? `${t.n} ${t.label}` : t.label}
+              {t.n < 5 ? `${t.n} ${t.label}` : t.label}
             </button>
           );
         })}
@@ -133,16 +148,16 @@ export function Strip(p: StripProps) {
           <Icon name="x" size={11} />
         </button>
       )}
-      {(p.round === 1 || p.round === 3) && (
+      {capped && (
         <span className={styles.counter} data-level={level} data-flash={p.flash ? "" : undefined} role="status" data-testid="strip-liked" aria-label={`${p.liked} of ${p.cap} ${p.round === 1 ? "liked" : "picked"}`}>
           <Icon name="heart" size={13} /> {p.liked.toLocaleString()} / {p.cap.toLocaleString()}
         </span>
       )}
-      {p.round === 2 && p.setInfo && (
+      {setRound && p.setInfo && (
         <>
-          <SetList sets={p.setInfo.sets} current={p.setInfo.current} label={p.setInfo.label} onJump={p.setInfo.onJump} />
+          <SetList sets={p.setInfo.sets} current={p.setInfo.current} label={p.setInfo.label} onJump={p.setInfo.onJump} emptyTip={p.setInfo.emptyTip} />
           <span className={styles.counter} data-level="ok" data-testid="strip-liked">
-            <Icon name="heart" size={13} /> {p.setInfo.likedHere} here
+            <Icon name="heart" size={13} /> {p.setInfo.here} here
           </span>
         </>
       )}

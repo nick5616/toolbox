@@ -45,8 +45,8 @@ export function sortSets(r: PicksFunnelReport, by: SortKey): number[] {
 export function headline(r: PicksFunnelReport): string {
   const total = r.total.toLocaleString();
   const time = r.activeMs > 0 ? ` ${duration(r.activeMs)} of deciding.` : "";
-  const flow = `${r.liked1.toLocaleString()} liked in round 1, ${r.survived.toLocaleString()} went on to the final.`;
-  if (r.finished) return `You picked ${r.picked} from ${total} in 3 rounds: ${flow}${time}`;
+  const flow = `${r.liked1.toLocaleString()} liked in round 1, ${r.good.toLocaleString()} good enough, ${r.survived.toLocaleString()} went on to the final.`;
+  if (r.finished) return `You picked ${r.picked} from ${total} in 4 rounds: ${flow}${time}`;
   return `So far you've picked ${r.picked} from ${total}: ${flow}${time}`;
 }
 
@@ -65,7 +65,7 @@ function Timeline({ report }: { report: PicksFunnelReport }) {
         const y = H - h;
         return (
           <g key={s.key} data-testid="timeline-set">
-            <title>{`${s.name}: ${s.liked} of ${s.size} liked (${Math.round(s.likeRate * 100)} %), ${s.survived} went on, ${s.picked} ${s.picked === 1 ? "pick" : "picks"}`}</title>
+            <title>{`${s.name}: ${s.liked} of ${s.size} liked (${Math.round(s.likeRate * 100)} %), ${s.good} good enough, ${s.survived} went on, ${s.picked} ${s.picked === 1 ? "pick" : "picks"}`}</title>
             <rect className={styles.bar} x={x + 1} y={y} width={Math.max(1, bw - 2)} height={h} />
             {s.picked > 0 && <circle className={styles.dot} cx={x + bw / 2} cy={Math.max(6, y - 6)} r={Math.min(10, 3 + 2 * Math.sqrt(s.picked))} />}
           </g>
@@ -232,7 +232,7 @@ export function Report() {
             value={by}
             onChange={(v) => setBy(v as SortKey)}
             options={[
-              { value: "ranked", label: "Liked most", tip: "Picks × 9 + went on × 3 + liked; ties by like rate, then shooting order" },
+              { value: "ranked", label: "Liked most", tip: "Picks × 9 + went on × 3 + good enough × 2 + liked; ties by like rate, then shooting order" },
               { value: "rate", label: "Like rate" },
               { value: "picks", label: "Picks" },
               { value: "order", label: "Shooting order" },
@@ -246,6 +246,7 @@ export function Report() {
               <th>Set</th>
               <th>Photos</th>
               <th>Liked</th>
+              <th>Good enough</th>
               <th>Went on</th>
               <th>Picks</th>
               <th />
@@ -264,6 +265,7 @@ export function Report() {
                   <td>
                     {s.liked} <span className={styles.muted}>({Math.round(s.likeRate * 100)} %)</span>
                   </td>
+                  <td>{s.good}</td>
                   <td>{s.survived}</td>
                   <td>{s.picked}</td>
                   <td>
