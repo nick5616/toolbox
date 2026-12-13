@@ -143,7 +143,7 @@ func (s *Service) warmThumbs(id string, maxDim int, order []int) (<-chan struct{
 	return warmerFor(s.m).start(id, paths, maxDim), nil
 }
 
-// FinishRounds makes the funnel's Round 3 likes the session's picks
+// FinishRounds makes the funnel's final likes the session's picks
 // (SPEC §4.5) and returns the doc.
 func (s *Service) FinishRounds(id string) (Doc, error) {
 	d, _, err := s.m.update(context.Background(), id, func(d *Doc) error {
@@ -151,26 +151,26 @@ func (s *Service) FinishRounds(id string) (Doc, error) {
 			return core.ValidationError("Rounds haven't started in this session", nil)
 		}
 		st := ReplayFunnel(d)
-		if st.Count3 == 0 {
+		if st.Count4 == 0 {
 			return core.ValidationError("Like at least one photo in the final first", nil)
 		}
-		// Picks come in the order of their latest Round 3 like.
+		// Picks come in the order of their latest final like.
 		last := make([]int, len(d.Items))
 		for k, e := range d.Funnel.Events {
-			if e.R == 3 && e.V == 1 && e.I >= 0 && e.I < len(d.Items) {
+			if e.R == 4 && e.V == 1 && e.I >= 0 && e.I < len(d.Items) {
 				last[e.I] = k
 			}
 		}
 		picks := []int{}
 		for i := range d.Items {
-			if st.Picked3[i] {
+			if st.Picked[i] {
 				picks = append(picks, i)
 			}
 		}
 		slices.SortStableFunc(picks, func(a, b int) int { return last[a] - last[b] })
 		for i := range d.Items {
 			switch {
-			case st.Picked3[i]:
+			case st.Picked[i]:
 				d.Items[i].State = StatePicked
 			case d.Items[i].State == StatePicked:
 				d.Items[i].State = StateNone
@@ -186,13 +186,13 @@ func (s *Service) FinishRounds(id string) (Doc, error) {
 		order := make([]int, 0, len(d.Items))
 		order = append(order, picks...)
 		for _, i := range base {
-			if !st.Picked3[i] {
+			if !st.Picked[i] {
 				order = append(order, i)
 			}
 		}
 		d.Order = order
 		d.Funnel.Finished = time.Now().UnixMilli()
-		d.Funnel.Round, d.Funnel.Reached = 4, 4
+		d.Funnel.Round, d.Funnel.Reached = 5, 5
 		return nil
 	})
 	return d, err

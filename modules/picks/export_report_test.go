@@ -18,7 +18,7 @@ func TestExportReportOnly(t *testing.T) {
 	for i := range 5 {
 		e.add(1, i, 1, int64(i)*1000)
 	}
-	e.add(3, 1, 1, 9000)
+	e.add(4, 1, 1, 9000) // not good enough: ignored
 	setFunnel(t, m, id, funnelOf(e))
 
 	// Nothing is picked and only the report is asked for: it works.
@@ -70,7 +70,8 @@ func TestExportReportWithListAndUniqueNames(t *testing.T) {
 	e := &evs{}
 	e.add(1, 0, 1, 0)
 	e.add(1, 1, 1, 1000)
-	e.add(3, 0, 1, 2000)
+	e.add(2, 0, 1, 1500)
+	e.add(4, 0, 1, 2000)
 	setFunnel(t, m, id, funnelOf(e))
 	if _, err := svc(m).FinishRounds(id); err != nil {
 		t.Fatal(err)
@@ -91,7 +92,7 @@ func TestExportReportWithListAndUniqueNames(t *testing.T) {
 	var res ExportResult
 	_ = json.Unmarshal(rec.result, &res)
 	raw, _ := os.ReadFile(res.Report)
-	if !strings.Contains(string(raw), "You picked 1 from 6 in 3 rounds") {
+	if !strings.Contains(string(raw), "You picked 1 from 6 in 4 rounds") {
 		t.Fatalf("markdown: %s", raw)
 	}
 	// A report with no funnel at all still exports.

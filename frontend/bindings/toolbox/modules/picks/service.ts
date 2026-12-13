@@ -72,7 +72,7 @@ export function FillSizes(id: string): $CancellablePromise<$models.Doc> {
 }
 
 /**
- * FinishRounds makes the funnel's Round 3 likes the session's picks
+ * FinishRounds makes the funnel's final likes the session's picks
  * (SPEC §4.5) and returns the doc.
  */
 export function FinishRounds(id: string): $CancellablePromise<$models.Doc> {

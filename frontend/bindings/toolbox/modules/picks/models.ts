@@ -263,7 +263,7 @@ export interface ExportResult {
 }
 
 /**
- * Funnel is the three-round funnel ("Rounds"). It's a log of votes; both
+ * Funnel is the four-round funnel ("Rounds"). It's a log of votes; both
  * sides derive the state by replaying it, so Undo drops the last event.
  */
 export interface Funnel {
@@ -278,22 +278,22 @@ export interface Funnel {
     "started": number;
 
     /**
-     * Round 1 like cap, default 400, 1..MaxItems
+     * Round 1 like cap, default DefaultCap1 (2/3 of the photos), 1..MaxItems
      */
     "cap1": number;
 
     /**
-     * Round 3 like cap (= Doc.Target)
+     * the final's like cap (= Doc.Target)
      */
-    "cap3": number;
+    "cap4": number;
 
     /**
-     * the round on screen: 1, 2, 3; 4 = Report
+     * the round on screen: 1..4; 5 = Report
      */
     "round": number;
 
     /**
-     * the furthest round opened (1..4)
+     * the furthest round opened (1..5)
      */
     "reached": number;
 
@@ -303,9 +303,18 @@ export interface Funnel {
     "seen1": number;
 
     /**
-     * set keys opened in Round 2; cleared by Regroup
+     * Visited2 and Visited3 are the set keys opened in Rounds 2 and 3;
+     * Regroup clears them.
      */
     "visited2": number[] | null;
+    "visited3": number[] | null;
+
+    /**
+     * Set2 and Set3 are the set on screen in Rounds 2 and 3 (a set key); nil
+     * = the first set with something to show.
+     */
+    "set2"?: number | null;
+    "set3"?: number | null;
 
     /**
      * oldest first
@@ -316,6 +325,12 @@ export interface Funnel {
      * when Finish was pressed (Unix ms; 0 = not yet)
      */
     "finished": number;
+
+    /**
+     * Cap3 is version 2's name for Cap4; read only to migrate (always 0 after
+     * normalize, so it's never written).
+     */
+    "cap3"?: number;
 }
 
 /**
@@ -323,7 +338,7 @@ export interface Funnel {
  */
 export interface FunnelEvent {
     /**
-     * round 1..3
+     * round 1..4
      */
     "r": number;
 
@@ -333,7 +348,7 @@ export interface FunnelEvent {
     "i": number;
 
     /**
-     * 1 like / keep, -1 dislike / cut, 0 clear
+     * 1 like / good enough / keep, -1 dislike / not / cut, 0 clear
      */
     "v": number;
 
@@ -355,6 +370,15 @@ export interface FunnelEvent {
 export interface FunnelReport {
     "total": number;
     "liked1": number;
+
+    /**
+     * marked good enough in Round 2
+     */
+    "good": number;
+
+    /**
+     * went on to the final
+     */
     "survived": number;
     "picked": number;
     "target": number;
@@ -362,7 +386,12 @@ export interface FunnelReport {
     "finished": boolean;
     "activeMs": number;
     "round1MedianMs": number;
-    "round3MedianMs": number;
+    "finalMedianMs": number;
+
+    /**
+     * Cut is how many good-enough photos Round 3 (Flaws) cut.
+     */
+    "cut": number;
 
     /**
      * Sets in shooting order.
@@ -631,6 +660,15 @@ export interface SetReport {
     "last": string;
     "size": number;
     "liked": number;
+
+    /**
+     * good enough (Round 2)
+     */
+    "good": number;
+
+    /**
+     * went on to the final
+     */
     "survived": number;
     "picked": number;
 
@@ -640,12 +678,12 @@ export interface SetReport {
     "likeRate": number;
 
     /**
-     * Picked×9 + Survived×3 + Liked
+     * Picked×9 + Survived×3 + Good×2 + Liked
      */
     "score": number;
 
     /**
-     * Thumbs are ≤ 6 item indexes: picks, then survivors, then liked.
+     * Thumbs are ≤ 6 item indexes: picks, then survivors, then good enough, then liked.
      */
     "thumbs": number[] | null;
 }

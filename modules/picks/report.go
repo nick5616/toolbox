@@ -11,7 +11,7 @@ import (
 	"strings"
 )
 
-// The Rounds report (SPEC Phase 27 §4.6, §5): which sets you liked most.
+// The Rounds report (SPEC Phase 27 §4.6, §5, §15.2): which sets you liked most.
 // Go computes everything; the UI, the Markdown and the CSV render the same
 // FunnelReport. W1 builds the bodies.
 
@@ -19,14 +19,17 @@ import (
 type FunnelReport struct {
 	Total          int   `json:"total"`
 	Liked1         int   `json:"liked1"`
-	Survived       int   `json:"survived"`
+	Good           int   `json:"good"`     // marked good enough in Round 2
+	Survived       int   `json:"survived"` // went on to the final
 	Picked         int   `json:"picked"`
 	Target         int   `json:"target"`
 	Cap1           int   `json:"cap1"`
 	Finished       bool  `json:"finished"`
 	ActiveMs       int64 `json:"activeMs"`
 	Round1MedianMs int64 `json:"round1MedianMs"`
-	Round3MedianMs int64 `json:"round3MedianMs"`
+	FinalMedianMs  int64 `json:"finalMedianMs"`
+	// Cut is how many good-enough photos Round 3 (Flaws) cut.
+	Cut int `json:"cut"`
 	// Sets in shooting order.
 	Sets []SetReport `json:"sets"`
 	// Ranked holds indexes into Sets, liked most first.
@@ -44,11 +47,12 @@ type SetReport struct {
 	Last     string  `json:"last"`
 	Size     int     `json:"size"`
 	Liked    int     `json:"liked"`
-	Survived int     `json:"survived"`
+	Good     int     `json:"good"`     // good enough (Round 2)
+	Survived int     `json:"survived"` // went on to the final
 	Picked   int     `json:"picked"`
 	LikeRate float64 `json:"likeRate"` // Liked / Size
-	Score    float64 `json:"score"`    // Picked×9 + Survived×3 + Liked
-	// Thumbs are ≤ 6 item indexes: picks, then survivors, then liked.
+	Score    float64 `json:"score"`    // Picked×9 + Survived×3 + Good×2 + Liked
+	// Thumbs are ≤ 6 item indexes: picks, then survivors, then good enough, then liked.
 	Thumbs []int `json:"thumbs"`
 }
 
@@ -121,34 +125,37 @@ func BuildReport(d *Doc) FunnelReport {
 	chunks := d.Analyzed == 0 || len(d.Setups) == 0
 	fsets := FunnelSets(d, chunks)
 	r := FunnelReport{
-		Total: len(d.Items), Liked1: st.Count1, Survived: st.Count2, Picked: st.Count3,
+		Total: len(d.Items), Liked1: st.Count1, Good: st.Count2, Survived: st.Count3, Picked: st.Count4, Cut: st.Count2 - st.Count3,
 		Target: d.Target, Chunks: chunks,
 		Sets: make([]SetReport, 0, len(fsets)), Ranked: []int{}, Findings: []string{},
 	}
 	if f := d.Funnel; f != nil {
 		r.Cap1, r.Finished = f.Cap1, f.Finished != 0
-		r.ActiveMs, r.Round1MedianMs, r.Round3MedianMs = funnelTimings(f)
+		r.ActiveMs, r.Round1MedianMs, r.FinalMedianMs = funnelTimings(f)
 	}
 	for _, fs := range fsets {
 		sr := SetReport{Key: fs.Key, Name: fs.Name, Size: len(fs.Items), Thumbs: []int{}}
 		sr.First, sr.Last = cameraOf(d, fs.Items[0]), cameraOf(d, fs.Items[len(fs.Items)-1])
-		var picks, went, liked []int
+		var picks, went, good, liked []int
 		for _, i := range fs.Items {
 			switch {
-			case st.Picked3[i]:
+			case st.Picked[i]:
 				picks = append(picks, i)
 			case st.Survives[i]:
 				went = append(went, i)
+			case st.Good2[i]:
+				good = append(good, i)
 			case st.Liked1[i]:
 				liked = append(liked, i)
 			}
 		}
 		sr.Picked = len(picks)
 		sr.Survived = len(picks) + len(went)
-		sr.Liked = sr.Survived + len(liked)
+		sr.Good = sr.Survived + len(good)
+		sr.Liked = sr.Good + len(liked)
 		sr.LikeRate = float64(sr.Liked) / float64(sr.Size)
-		sr.Score = float64(sr.Picked*9 + sr.Survived*3 + sr.Liked)
-		for _, list := range [][]int{picks, went, liked} {
+		sr.Score = float64(sr.Picked*9 + sr.Survived*3 + sr.Good*2 + sr.Liked)
+		for _, list := range [][]int{picks, went, good, liked} {
 			for _, i := range list {
 				if len(sr.Thumbs) < 6 {
 					sr.Thumbs = append(sr.Thumbs, i)
@@ -193,7 +200,7 @@ func cameraOf(d *Doc, i int) string {
 }
 
 // funnelTimings reads the events' T: the active time (gaps capped at 2 min,
-// negative gaps 0) and each of rounds 1 and 3's median gap between its own
+// negative gaps 0) and each of rounds 1 and 4's (the final's) median gap between its own
 // consecutive events (gaps over 2 min left out; an even count takes the mean
 // of the middle two).
 func funnelTimings(f *Funnel) (active, med1, med3 int64) {
@@ -229,7 +236,7 @@ func funnelTimings(f *Funnel) (active, med1, med3 int64) {
 		}
 		return (gaps[m-1] + gaps[m]) / 2
 	}
-	return active, median(1), median(3)
+	return active, median(1), median(4)
 }
 
 func pct(x float64) int { return int(math.Round(x * 100)) }
@@ -338,15 +345,33 @@ func findings(d *Doc, r *FunnelReport) []string {
 			out = append(out, fmt.Sprintf("You liked the %s of the shoot most: %d%% vs %d%%.", end, pct(hi), pct(lo)))
 		}
 	}
-	// 6. Pace.
-	if r.Round1MedianMs > 0 {
-		s := fmt.Sprintf("Round 1 took %.1f s a photo (median)", float64(r.Round1MedianMs)/1000)
-		if r.Round3MedianMs > 0 {
-			s += fmt.Sprintf("; the final took %.1f s", float64(r.Round3MedianMs)/1000)
+	// 6. Flaws: how hard the critical pass was, and on which set.
+	if r.Cut > 0 && r.Good > 0 {
+		s := fmt.Sprintf("Flaws cut %d of your %s good-enough photos (%d%%)", r.Cut, thousands(r.Good), pct(float64(r.Cut)/float64(r.Good)))
+		hard, rate := -1, 0.0
+		for i, set := range r.Sets {
+			if set.Good < 3 {
+				continue
+			}
+			if x := float64(set.Good-set.Survived) / float64(set.Good); x > rate {
+				hard, rate = i, x
+			}
+		}
+		if hard >= 0 {
+			h := r.Sets[hard]
+			s += fmt.Sprintf("; hardest on %s (%d of %d)", h.Name, h.Good-h.Survived, h.Good)
 		}
 		out = append(out, s+".")
 	}
-	return out[:min(6, len(out))]
+	// 7. Pace.
+	if r.Round1MedianMs > 0 {
+		s := fmt.Sprintf("Round 1 took %.1f s a photo (median)", float64(r.Round1MedianMs)/1000)
+		if r.FinalMedianMs > 0 {
+			s += fmt.Sprintf("; the final took %.1f s", float64(r.FinalMedianMs)/1000)
+		}
+		out = append(out, s+".")
+	}
+	return out[:min(7, len(out))]
 }
 
 // joinNames is "A", "A and B", "A, B and C".
@@ -387,12 +412,12 @@ func (r FunnelReport) Markdown(sessionName string) string {
 	var b strings.Builder
 	b.WriteString("# Rounds report: " + sessionName + "\n\n")
 	if r.Finished {
-		fmt.Fprintf(&b, "You picked %d from %s in 3 rounds: %s liked in round 1, %s went on to the final.", r.Picked, thousands(r.Total), thousands(r.Liked1), thousands(r.Survived))
+		fmt.Fprintf(&b, "You picked %d from %s in 4 rounds: %s liked in round 1, %s good enough, %s went on to the final.", r.Picked, thousands(r.Total), thousands(r.Liked1), thousands(r.Good), thousands(r.Survived))
 		if r.ActiveMs > 0 {
 			b.WriteString(" " + duration(r.ActiveMs) + " of deciding.")
 		}
 	} else {
-		fmt.Fprintf(&b, "You've liked %s of %s so far, %s went on to the final and %d are picked so far.", thousands(r.Liked1), thousands(r.Total), thousands(r.Survived), r.Picked)
+		fmt.Fprintf(&b, "You've liked %s of %s so far, %s are good enough, %s went on to the final and %d are picked so far.", thousands(r.Liked1), thousands(r.Total), thousands(r.Good), thousands(r.Survived), r.Picked)
 		if r.ActiveMs > 0 {
 			b.WriteString(" " + duration(r.ActiveMs) + " of deciding so far.")
 		}
@@ -402,15 +427,15 @@ func (r FunnelReport) Markdown(sessionName string) string {
 		b.WriteString("The photos weren't grouped into setups, so the sets are plain chunks of 30.\n\n")
 	}
 	if len(r.Sets) > 0 {
-		b.WriteString("Liked most first: most picks, then the score (picks × 9 + went on × 3 + liked).\n\n")
-		b.WriteString("| Set | Photos | Liked | Went on | Picks | Score |\n|---|---|---|---|---|---|\n")
+		b.WriteString("Liked most first: most picks, then the score (picks × 9 + went on × 3 + good enough × 2 + liked).\n\n")
+		b.WriteString("| Set | Photos | Liked | Good enough | Went on | Picks | Score |\n|---|---|---|---|---|---|---|\n")
 		for _, i := range r.Ranked {
 			s := r.Sets[i]
 			photos := s.First
 			if s.Last != s.First {
 				photos += "–" + s.Last
 			}
-			fmt.Fprintf(&b, "| %s | %s | %d of %d (%d%%) | %d | %d | %d |\n", mdCell(s.Name), mdCell(photos), s.Liked, s.Size, pct(s.LikeRate), s.Survived, s.Picked, int(s.Score))
+			fmt.Fprintf(&b, "| %s | %s | %d of %d (%d%%) | %d | %d | %d | %d |\n", mdCell(s.Name), mdCell(photos), s.Liked, s.Size, pct(s.LikeRate), s.Good, s.Survived, s.Picked, int(s.Score))
 		}
 		b.WriteString("\n")
 	}
@@ -429,7 +454,7 @@ func mdCell(s string) string { return strings.ReplaceAll(s, "|", `\|`) }
 func (r FunnelReport) CSV() []byte {
 	var buf bytes.Buffer
 	w := csv.NewWriter(&buf)
-	_ = w.Write([]string{"set", "key", "first", "last", "photos", "liked", "like_rate", "went_on", "picks", "score", "rank"})
+	_ = w.Write([]string{"set", "key", "first", "last", "photos", "liked", "like_rate", "good_enough", "went_on", "picks", "score", "rank"})
 	rank := make([]int, len(r.Sets))
 	for pos, i := range r.Ranked {
 		if i >= 0 && i < len(rank) {
@@ -438,7 +463,7 @@ func (r FunnelReport) CSV() []byte {
 	}
 	for i, s := range r.Sets {
 		_ = w.Write([]string{s.Name, strconv.Itoa(s.Key), s.First, s.Last, strconv.Itoa(s.Size), strconv.Itoa(s.Liked),
-			strconv.FormatFloat(s.LikeRate, 'f', 3, 64), strconv.Itoa(s.Survived), strconv.Itoa(s.Picked),
+			strconv.FormatFloat(s.LikeRate, 'f', 3, 64), strconv.Itoa(s.Good), strconv.Itoa(s.Survived), strconv.Itoa(s.Picked),
 			strconv.FormatFloat(s.Score, 'f', -1, 64), strconv.Itoa(rank[i])})
 	}
 	w.Flush()

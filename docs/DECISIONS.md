@@ -1213,3 +1213,16 @@ Nine packages (F1 engine, F2 runner, F3 repos/git/claims/hook, F4 PTY, F5 Obelis
 
 - You asked for Round 1 to keep up to "2/3 of the set". I read "the set" as the whole session (1,300 photos → 867), because "per setup" would make the cap change with every setup the analysis finds. `DefaultCap1(n)` = ceil(2n/3) in Go and `defaultCap1` in TS; `FunnelVersion` 2.
 - Sessions already started at the old default (400) are raised on load; a cap set by hand to anything else is kept (SPEC §14).
+
+## Rounds: "Good enough" then "Flaws" (2026-12-13)
+
+- **Why:** you said the order of analysis matters: first pick what's good enough, then look for flaws. The sets round is now two: Round 2 **Good enough** (only what you mark goes on) and Round 3 **Flaws** (the old cut round, on the good-enough photos). The final is Round 4; the Report is screen 5 (SPEC §15). `FunnelVersion` 3; `cap3` is now `cap4`.
+- **Your session is safe:**
+  - Before any change, the whole database (an online `VACUUM INTO` copy) and every Picks session as JSON were copied to `<support>/backups/picks-2026-12-13/`.
+  - The migration never touches Round 1 votes. A dry run on that copy kept all 1,316 Round 1 events unchanged (744 liked), Round 2, and the 21 visited sets.
+- **Migration rules:**
+  - Old Round 2 events become Round 3 events and old Round 3 events become Round 4. The screens move up one from the old final on.
+  - A funnel that had passed the old Sets round gets one synthetic "good enough" batch, so everything that went on still does. It goes before the first non-Round-1 event, plus a follow-up after each later Round 1 like.
+  - The set on screen was never saved before version 3, so a funnel that was in the old Sets round starts Round 2 at its first set. Your session was on set 2: `set2` is put on that set by hand, once, with Toolbox closed, after a fresh backup.
+- **The set you're on is saved now** (`Funnel.Set2/Set3`), so quitting comes back to it.
+- **Report:** a "good enough" column, score `picks × 9 + went on × 3 + good enough × 2 + liked`, and a "Flaws cut …" finding (at most 7 findings).

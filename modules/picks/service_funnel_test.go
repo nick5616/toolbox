@@ -110,18 +110,21 @@ func TestFinishRounds(t *testing.T) {
 	if _, err := sv.FinishRounds(id); !isValidation(err) {
 		t.Fatalf("no picks: %v", err)
 	}
-	if d := loadDoc(t, m, id); d.Funnel.Finished != 0 || d.Funnel.Round == 4 {
+	if d := loadDoc(t, m, id); d.Funnel.Finished != 0 || d.Funnel.Round == 5 {
 		t.Fatalf("a refusal changed the funnel: %+v", d.Funnel)
 	}
 
-	// Round 3 likes 5, 2, 7; 2 liked twice (latest like decides); 6 was cut in round 2.
-	e.add(2, 6, -1, 20)
-	e.add(3, 2, 1, 30)
-	e.add(3, 5, 1, 31)
-	e.add(3, 6, 1, 32) // not a survivor: ignored
-	e.add(3, 2, 0, 33)
-	e.add(3, 7, 1, 34)
-	e.add(3, 2, 1, 35)
+	// All 8 good enough; final likes 5, 2, 7; 2 liked twice (latest like decides); 6 was cut in round 3.
+	for i := range 8 {
+		e.add(2, i, 1, 10)
+	}
+	e.add(3, 6, -1, 20)
+	e.add(4, 2, 1, 30)
+	e.add(4, 5, 1, 31)
+	e.add(4, 6, 1, 32) // not a survivor: ignored
+	e.add(4, 2, 0, 33)
+	e.add(4, 7, 1, 34)
+	e.add(4, 2, 1, 35)
 	setFunnel(t, m, id, funnelOf(e))
 	// Earlier picks: 0 stays a leftover from the pair rounds, 5 is already picked. Order has a custom base.
 	if _, _, err := m.update(context.Background(), id, func(d *Doc) error {
@@ -155,7 +158,7 @@ func TestFinishRounds(t *testing.T) {
 	if got := d.PickedInOrder(); !slices.Equal(got, []int{5, 7, 2}) {
 		t.Fatalf("picked in order %v", got)
 	}
-	if d.Funnel.Round != 4 || d.Funnel.Reached != 4 || d.Funnel.Finished < before {
+	if d.Funnel.Round != 5 || d.Funnel.Reached != 5 || d.Funnel.Finished < before {
 		t.Fatalf("funnel: %+v", d.Funnel)
 	}
 	if saved := loadDoc(t, m, id); !slices.Equal(saved.Order, d.Order) || saved.Funnel.Finished != d.Funnel.Finished {
@@ -170,7 +173,8 @@ func TestFinishRounds(t *testing.T) {
 	e2 := &evs{}
 	e2.add(1, 4, 1, 1)
 	e2.add(1, 1, 1, 2)
-	e2.add(3, 4, 1, 3)
+	e2.add(2, 4, 1, 2)
+	e2.add(4, 4, 1, 3)
 	setFunnel(t, m, id2, funnelOf(e2))
 	d2, err := sv.FinishRounds(id2)
 	if err != nil || !slices.Equal(d2.Order, []int{4, 0, 1, 2, 3, 5}) {

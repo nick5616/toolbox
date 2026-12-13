@@ -36,11 +36,12 @@ type evs struct{ list []FunnelEvent }
 func (e *evs) add(r, i, v int, t int64) { e.list = append(e.list, FunnelEvent{R: r, I: i, V: v, T: t}) }
 
 func funnelOf(e *evs) *Funnel {
-	return &Funnel{Version: 1, Cap1: 1000, Cap3: 1000, Round: 1, Reached: 1, Events: e.list}
+	return &Funnel{Version: FunnelVersion, Cap1: 1000, Cap4: 1000, Round: 1, Reached: 1, Events: e.list}
 }
 
-// votes likes the first liked[s] items of each set in round 1, cuts all but
-// the first went[s] of those in round 2 and likes the first picks[s] in round 3.
+// votes likes the first liked[s] items of each set in round 1, marks them all
+// good enough in round 2, cuts all but the first went[s] of those in round 3
+// and likes the first picks[s] in the final.
 func votes(d *Doc, liked, went, picks []int) {
 	e := &evs{}
 	t := int64(0)
@@ -55,15 +56,20 @@ func votes(d *Doc, liked, went, picks []int) {
 		}
 	}
 	for s, items := range sets {
+		for k := 0; k < liked[s]; k++ {
+			e.add(2, items[k], 1, t)
+		}
+	}
+	for s, items := range sets {
 		for k := went[s]; k < liked[s]; k++ {
 			t += 1000
-			e.add(2, items[k], -1, t)
+			e.add(3, items[k], -1, t)
 		}
 	}
 	for s, items := range sets {
 		for k := 0; k < picks[s]; k++ {
 			t += 1000
-			e.add(3, items[k], 1, t)
+			e.add(4, items[k], 1, t)
 		}
 	}
 	d.Funnel = funnelOf(e)
@@ -80,24 +86,27 @@ func TestBuildReportNumbers(t *testing.T) {
 		e.add(1, i, 1, 1000)
 	}
 	e.add(1, 3, -1, 2000)
-	e.add(2, 1, -1, 3000) // cut in round 2
-	e.add(3, 2, 1, 4000)
-	e.add(3, 0, 1, 5000)
+	for _, i := range []int{0, 1, 2, 4, 5, 9} {
+		e.add(2, i, 1, 2500)
+	}
+	e.add(3, 1, -1, 3000) // cut in round 3
+	e.add(4, 2, 1, 4000)
+	e.add(4, 0, 1, 5000)
 	d.Funnel = funnelOf(e)
 	d.Funnel.Cap1 = 400
 
 	r := BuildReport(d)
-	if r.Total != 10 || r.Liked1 != 6 || r.Survived != 5 || r.Picked != 2 || r.Target != 20 || r.Cap1 != 400 || r.Finished || r.Chunks {
+	if r.Total != 10 || r.Liked1 != 6 || r.Good != 6 || r.Survived != 5 || r.Cut != 1 || r.Picked != 2 || r.Target != 20 || r.Cap1 != 400 || r.Finished || r.Chunks {
 		t.Fatalf("totals: %+v", r)
 	}
 	if len(r.Sets) != 4 || r.Sets[3].Name != "Not grouped" || r.Sets[3].Key != -1 {
 		t.Fatalf("sets: %+v", r.Sets)
 	}
 	s0 := r.Sets[0]
-	if s0.Size != 4 || s0.Liked != 3 || s0.Survived != 2 || s0.Picked != 2 || s0.LikeRate != 0.75 || s0.Score != 2*9+2*3+3 {
+	if s0.Size != 4 || s0.Liked != 3 || s0.Good != 3 || s0.Survived != 2 || s0.Picked != 2 || s0.LikeRate != 0.75 || s0.Score != 2*9+2*3+3*2+3 {
 		t.Fatalf("set 0: %+v", s0)
 	}
-	if !slices.Equal(s0.Thumbs, []int{0, 2, 1}) { // picks, then ... item 1 was cut: liked only
+	if !slices.Equal(s0.Thumbs, []int{0, 2, 1}) { // picks, then ... item 1 was cut: good enough only
 		t.Fatalf("thumbs: %v", s0.Thumbs)
 	}
 	if s0.First != "DSC01001.ARW" || s0.Last != "DSC01004.ARW" {
@@ -106,7 +115,7 @@ func TestBuildReportNumbers(t *testing.T) {
 	if r.Sets[3].First != "DSC01010.ARW" || r.Sets[3].Last != "DSC01010.ARW" || r.Sets[3].Liked != 1 || r.Sets[3].Survived != 1 {
 		t.Fatalf("ungrouped: %+v", r.Sets[3])
 	}
-	// Scores: set0 33, set1 (liked 4,5 → 2, went 2) = 8, ungrouped 4.
+	// Scores: set0 33, set1 (liked 4,5 → 2, good 2, went 2) = 12, ungrouped 6.
 	if want := []int{0, 1, 3, 2}; !slices.Equal(r.Ranked, want) {
 		t.Fatalf("ranked %v want %v (%+v)", r.Ranked, want, r.Sets)
 	}
@@ -125,9 +134,12 @@ func TestBuildReportThumbsAreSixAtMost(t *testing.T) {
 	for i := range 12 {
 		e.add(1, i, 1, 1)
 	}
-	e.add(2, 0, -1, 2)
-	e.add(2, 1, -1, 2)
-	e.add(3, 9, 1, 3)
+	for i := range 12 {
+		e.add(2, i, 1, 2)
+	}
+	e.add(3, 0, -1, 2)
+	e.add(3, 1, -1, 2)
+	e.add(4, 9, 1, 3)
 	d.Funnel = funnelOf(e)
 	if got := BuildReport(d).Sets[0].Thumbs; !slices.Equal(got, []int{9, 2, 3, 4, 5, 6}) {
 		t.Fatalf("thumbs %v", got)
@@ -181,11 +193,11 @@ func TestTimings(t *testing.T) {
 	e.add(1, 3, 1, 504000)
 	// Round 2 events sit between; they count for active time only.
 	e.add(2, 0, -1, 504500)
-	// Round 3: gaps 2000 and 6000 → median 4000 (even count: mean).
-	e.add(3, 1, 1, 510000)
-	e.add(3, 2, 1, 512000)
-	e.add(3, 3, 1, 518000)
-	e.add(3, 3, 0, 517000) // a backwards clock counts as 0
+	// The final: gaps 2000 and 6000 → median 4000 (even count: mean).
+	e.add(4, 1, 1, 510000)
+	e.add(4, 2, 1, 512000)
+	e.add(4, 3, 1, 518000)
+	e.add(4, 3, 0, 517000) // a backwards clock counts as 0
 	d.Funnel = funnelOf(e)
 	r := BuildReport(d)
 	// Active: 1000+3000+120000+500+5500+2000+6000+0 = 138000.
@@ -196,14 +208,14 @@ func TestTimings(t *testing.T) {
 	if r.Round1MedianMs != 2000 {
 		t.Fatalf("round 1 median %d", r.Round1MedianMs)
 	}
-	// Round 3 gaps: 2000, 6000, 0 → median 2000.
-	if r.Round3MedianMs != 2000 {
-		t.Fatalf("round 3 median %d", r.Round3MedianMs)
+	// Final gaps: 2000, 6000, 0 → median 2000.
+	if r.FinalMedianMs != 2000 {
+		t.Fatalf("final median %d", r.FinalMedianMs)
 	}
 
 	// Fewer than two events of a round: 0.
-	d.Funnel = funnelOf(&evs{list: []FunnelEvent{{R: 1, I: 0, V: 1, T: 5}, {R: 3, I: 0, V: 1, T: 9}}})
-	if r := BuildReport(d); r.Round1MedianMs != 0 || r.Round3MedianMs != 0 || r.ActiveMs != 4 {
+	d.Funnel = funnelOf(&evs{list: []FunnelEvent{{R: 1, I: 0, V: 1, T: 5}, {R: 4, I: 0, V: 1, T: 9}}})
+	if r := BuildReport(d); r.Round1MedianMs != 0 || r.FinalMedianMs != 0 || r.ActiveMs != 4 {
 		t.Fatalf("single events: %+v", r)
 	}
 	// Odd count picks the middle gap.
@@ -360,8 +372,8 @@ func TestFindingPace(t *testing.T) {
 	if !hasFinding(r, "Round 1 took 2.1 s a photo (median).") || hasFinding(r, "the final") {
 		t.Fatalf("round 1 only: %q", r.Findings)
 	}
-	e.add(3, 0, 1, 10000)
-	e.add(3, 1, 1, 19000)
+	e.add(4, 0, 1, 10000)
+	e.add(4, 1, 1, 19000)
 	d.Funnel = funnelOf(e)
 	if r := BuildReport(d); !hasFinding(r, "Round 1 took 2.1 s a photo (median); the final took 9.0 s.") {
 		t.Fatalf("both: %q", r.Findings)
@@ -373,6 +385,29 @@ func TestFindingPace(t *testing.T) {
 	}
 }
 
+func TestFindingFlaws(t *testing.T) {
+	d := repDoc(20, 10, 10)
+	// Setup 1: 6 good enough, 2 go on (4 cut); Setup 2: 2 good enough, both cut (too small to be "hardest").
+	votes(d, []int{6, 2}, []int{2, 0}, []int{0, 0})
+	r := BuildReport(d)
+	if r.Good != 8 || r.Survived != 2 || r.Cut != 6 {
+		t.Fatalf("numbers: %+v", r)
+	}
+	if !hasFinding(r, "Flaws cut 6 of your 8 good-enough photos (75%); hardest on Setup 1 (4 of 6).") {
+		t.Fatalf("present: %q", r.Findings)
+	}
+	// Nothing cut: absent.
+	votes(d, []int{6, 2}, []int{6, 2}, []int{0, 0})
+	if r := BuildReport(d); hasFinding(r, "Flaws cut") {
+		t.Fatalf("absent: %q", r.Findings)
+	}
+	// Only small sets: no hardest set named.
+	votes(d, []int{2, 2}, []int{1, 1}, []int{0, 0})
+	if r := BuildReport(d); !hasFinding(r, "Flaws cut 2 of your 4 good-enough photos (50%).") {
+		t.Fatalf("small sets: %q", r.Findings)
+	}
+}
+
 func TestFindingsOrderAndLimit(t *testing.T) {
 	d := repDoc(60, 10, 10, 10, 10, 10, 10)
 	votes(d, []int{9, 0, 0, 0, 1, 0}, []int{9, 0, 0, 0, 1, 0}, []int{5, 0, 0, 0, 0, 0})
@@ -380,10 +415,10 @@ func TestFindingsOrderAndLimit(t *testing.T) {
 		d.Funnel.Events[k].T = int64(k) * 1500
 	}
 	r := BuildReport(d)
-	if len(r.Findings) > 6 || len(r.Findings) < 4 {
+	if len(r.Findings) > 7 || len(r.Findings) < 4 {
 		t.Fatalf("findings: %q", r.Findings)
 	}
-	order := []string{"favourite", "come from", "none of it", "no likes at all", "of the shoot most", "took"}
+	order := []string{"favourite", "come from", "none of it", "no likes at all", "of the shoot most", "Flaws cut", "took"}
 	last := -1
 	for _, f := range r.Findings {
 		pos := slices.IndexFunc(order, func(s string) bool { return strings.Contains(f, s) })
@@ -400,9 +435,12 @@ func goldenReport() (FunnelReport, string) {
 	for _, i := range []int{0, 1, 2, 4, 5, 9} {
 		e.add(1, i, 1, int64(i)*1000+1000)
 	}
-	e.add(2, 1, -1, 20000)
-	e.add(3, 2, 1, 24000)
-	e.add(3, 0, 1, 27000)
+	for _, i := range []int{0, 1, 2, 4, 5, 9} {
+		e.add(2, i, 1, 20000)
+	}
+	e.add(3, 1, -1, 21000)
+	e.add(4, 2, 1, 24000)
+	e.add(4, 0, 1, 27000)
 	d.Funnel = funnelOf(e)
 	d.Name = "Spring | proofs"
 	return BuildReport(d), d.Name
@@ -412,22 +450,23 @@ func TestMarkdownGolden(t *testing.T) {
 	r, name := goldenReport()
 	want := `# Rounds report: Spring | proofs
 
-You've liked 6 of 10 so far, 5 went on to the final and 2 are picked so far. 26 s of deciding so far.
+You've liked 6 of 10 so far, 6 are good enough, 5 went on to the final and 2 are picked so far. 26 s of deciding so far.
 
-Liked most first: most picks, then the score (picks × 9 + went on × 3 + liked).
+Liked most first: most picks, then the score (picks × 9 + went on × 3 + good enough × 2 + liked).
 
-| Set | Photos | Liked | Went on | Picks | Score |
-|---|---|---|---|---|---|
-| Setup 1 | DSC01001.ARW–DSC01004.ARW | 3 of 4 (75%) | 2 | 2 | 27 |
-| Setup 2 | DSC01005.ARW–DSC01007.ARW | 2 of 3 (67%) | 2 | 0 | 8 |
-| Not grouped | DSC01010.ARW | 1 of 1 (100%) | 1 | 0 | 4 |
-| Setup 3 | DSC01008.ARW–DSC01009.ARW | 0 of 2 (0%) | 0 | 0 | 0 |
+| Set | Photos | Liked | Good enough | Went on | Picks | Score |
+|---|---|---|---|---|---|---|
+| Setup 1 | DSC01001.ARW–DSC01004.ARW | 3 of 4 (75%) | 3 | 2 | 2 | 33 |
+| Setup 2 | DSC01005.ARW–DSC01007.ARW | 2 of 3 (67%) | 2 | 2 | 0 | 12 |
+| Not grouped | DSC01010.ARW | 1 of 1 (100%) | 1 | 1 | 0 | 6 |
+| Setup 3 | DSC01008.ARW–DSC01009.ARW | 0 of 2 (0%) | 0 | 0 | 0 | 0 |
 
 ## Findings
 
 - Setup 1 is your favourite: 2 of your 2 picks, and you liked 3 of its 4.
 - 1 set got no likes at all (Setup 3).
 - You liked the start of the shoot most: 100% vs 33%.
+- Flaws cut 1 of your 6 good-enough photos (17%); hardest on Setup 1 (1 of 3).
 - Round 1 took 1.0 s a photo (median); the final took 3.0 s.
 `
 	if got := r.Markdown(name); got != want {
@@ -435,7 +474,7 @@ Liked most first: most picks, then the score (picks × 9 + went on × 3 + liked)
 	}
 	r.Finished = true
 	got := r.Markdown("S")
-	if !strings.Contains(got, "You picked 2 from 10 in 3 rounds: 6 liked in round 1, 5 went on to the final. 26 s of deciding.") || strings.Contains(got, "so far") {
+	if !strings.Contains(got, "You picked 2 from 10 in 4 rounds: 6 liked in round 1, 6 good enough, 5 went on to the final. 26 s of deciding.") || strings.Contains(got, "so far") {
 		t.Fatalf("finished headline:\n%s", got)
 	}
 	r.Chunks = true
@@ -470,15 +509,15 @@ func TestCSV(t *testing.T) {
 	if len(rows) != 5 {
 		t.Fatalf("rows: %d", len(rows))
 	}
-	if got := strings.Join(rows[0], ","); got != "set,key,first,last,photos,liked,like_rate,went_on,picks,score,rank" {
+	if got := strings.Join(rows[0], ","); got != "set,key,first,last,photos,liked,like_rate,good_enough,went_on,picks,score,rank" {
 		t.Fatalf("header: %s", got)
 	}
 	// Shooting order, quoting survives a round trip.
 	want := [][]string{
-		{"Setup 1", "0", "DSC01001.ARW", "DSC01004.ARW", "4", "3", "0.750", "2", "2", "27", "1"},
-		{`Setup "2", second`, "1", "DSC01005.ARW", "DSC01007.ARW", "3", "2", "0.667", "2", "0", "8", "2"},
-		{"Setup 3", "2", "DSC01008.ARW", "DSC01009.ARW", "2", "0", "0.000", "0", "0", "0", "4"},
-		{"Not grouped", "-1", "DSC01010.ARW", "DSC01010.ARW", "1", "1", "1.000", "1", "0", "4", "3"},
+		{"Setup 1", "0", "DSC01001.ARW", "DSC01004.ARW", "4", "3", "0.750", "3", "2", "2", "33", "1"},
+		{`Setup "2", second`, "1", "DSC01005.ARW", "DSC01007.ARW", "3", "2", "0.667", "2", "2", "0", "12", "2"},
+		{"Setup 3", "2", "DSC01008.ARW", "DSC01009.ARW", "2", "0", "0.000", "0", "0", "0", "0", "4"},
+		{"Not grouped", "-1", "DSC01010.ARW", "DSC01010.ARW", "1", "1", "1.000", "1", "1", "0", "6", "3"},
 	}
 	for i, w := range want {
 		if !slices.Equal(rows[i+1], w) {

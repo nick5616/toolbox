@@ -381,3 +381,67 @@ Every round's wall gets **mass operations**, on top of the one-click halves. Eac
 ## 14. Amendment (2026-12-12): Round 1 keeps up to two thirds
 
 Your words: "raise the picks in round one to be 2/3 of the set". Round 1's like cap (Cap1) defaults to **two thirds of the session's photos, rounded up** (867 of 1,300) instead of 400. `FunnelVersion` is 2. A version 1 funnel still at the old default of 400 is raised to two thirds when it loads; a cap you set yourself is kept. You can still change the cap in the strip's Limits.
+
+## 15. Amendment (2026-12-13): two set rounds, "good enough" then "flaws"
+
+Your words: "split phase 2 sets into picking which move on, and then another set round eliminating. I find that the order of analysis matters. Good enough, then find flaws and be critical."
+
+Rounds become four, then the Report:
+
+```
+Round 1  Sweep        all N photos                                   left = like, right = dislike   likes ≤ Cap1 (two thirds)
+Round 2  Good enough  one set at a time, the set's Round 1 likes      left = good enough, right = not   only "good enough" goes on
+Round 3  Flaws        one set at a time, the set's good-enough photos  everything starts in; right = cut, left = keep
+Round 4  Final        every survivor on one wall                       likes ≤ Target (Cap4)
+Report   (screen 5)
+```
+
+- **Round 2 picks, it doesn't cut.** A photo goes on only when you mark it good enough (left half, A, drag, Shift+click, Shift+A = the whole set). Unmarked photos don't go on. A right-half "not" is an explicit no (dimmed). Tile words: **good** (left) and **not** (right).
+- **Round 3 is the critical pass** (the old Round 2): the set's good-enough photos fill the screen with Fit, everything starts in, you **cut** the flawed ones (right half, D, drag, Shift+D = the whole set). Tile words: **keep** and **cut**.
+- **Navigation** in rounds 2 and 3 is the old Round 2's: Enter / Shift+Enter, "Next set →", the set list (each round skips sets with nothing to show: Round 2 sets without Round 1 likes, Round 3 sets without good-enough photos). "Show the rest of this set (n)" peeks at the set's photos not on screen, read-only.
+- **The set you're on is saved** (`Funnel.Set2`, `Funnel.Set3`, the set key; absent = the first set with something to show), so quitting Toolbox comes back to the same set.
+- **Leaving Round 2** (Next round →) asks when anything in a set with likes is unanswered: "41 photos in 6 sets have no answer yet. They don't go on. Go to Flaws?" Leaving Round 3 asks as the old Round 2 did: "3 sets you haven't looked at go on with all their photos (24). Go to the final?"
+- **Strip:** `1 Sweep · 2 Good enough · 3 Flaws · 4 Final · Report`. Counters: Round 2 `Set 7 of 31 · 12 here · 9 good enough · 210 good enough in all`; Round 3 `Set 7 of 24 · 9 here · 2 cut · 143 going to the final`; Round 4 as the old Round 3.
+
+### 15.1 Data (FunnelVersion 3)
+
+```go
+type Funnel struct {
+	Version  int           `json:"version"`  // 3
+	Started  int64         `json:"started"`
+	Cap1     int           `json:"cap1"`
+	Cap4     int           `json:"cap4"`     // the final's like cap (= Doc.Target); was cap3
+	Round    int           `json:"round"`    // 1..4; 5 = Report
+	Reached  int           `json:"reached"`  // 1..5
+	Seen1    int           `json:"seen1"`
+	Visited2 []int         `json:"visited2"` // set keys opened in Round 2; cleared by Regroup
+	Visited3 []int         `json:"visited3"` // set keys opened in Round 3; cleared by Regroup
+	Set2     *int          `json:"set2,omitempty"` // the set on screen in Round 2 (key); nil = the first with likes
+	Set3     *int          `json:"set3,omitempty"` // the same for Round 3
+	Events   []FunnelEvent `json:"events"`   // R is 1..4
+	Finished int64         `json:"finished"`
+}
+type FunnelState struct {
+	V1, V2, V3, V4 []int
+	Liked1   []bool // v1 = 1
+	Good2    []bool // liked1 ∧ v2 = 1            (goes to Round 3)
+	Survives []bool // good2 ∧ v3 ≠ −1            (goes to the final)
+	Picked   []bool // survives ∧ v4 = 1          (after the over-cap trim)
+	Count1, Count2, Count3, Count4 int // liked1, good2, survives, picked
+}
+```
+
+**Replay:** Round 1 as before. Round 2 events apply only to items liked1 at that moment; Round 3 only to items good2 at that moment; Round 4 as the old Round 3 (survivors only, likes capped at Cap4, the same over-cap trim keeping the earliest by their latest like event). In TS: `RoundNo = 1|2|3|4`, `Screen = 1..5`, `FunnelState` gets `v4`, `good2`, `picked` (replacing `picked3`), `count4`; `FUNNEL_VERSION = 3`; `cap4`. The shared vectors (`core/testdata/picks-rounds.json`) are regenerated.
+
+**Migration (Go `normalize`, version < 3; your session is the reason it exists):**
+- Old Round 2 events (cuts and keeps) become Round 3 events; old Round 3 events become Round 4. Your Round 1 votes don't change.
+- `Round`/`Reached`: 4 → 5, 3 → 4; 2 stays 2 (Good enough). `Visited2` stays; `Visited3` starts empty. `cap3` is dropped (Cap4 comes from Target).
+- A funnel that had **passed** the old Round 2 (`Reached ≥ 3`) gets one synthetic batch of Round 2 "good enough" votes, inserted before the first non-Round-1 event, for every photo liked in Round 1 at that point (plus one right after each later Round 1 like), so everything that went on still goes on.
+- A funnel **in** the old Round 2 keeps its position: sets before the one on screen were already judged under the old rule (everything not cut went on), so they get the same synthetic "good enough" batch. Only the person can say which set is on screen (it wasn't saved before version 3), so for your session it's done once, by hand, after a backup (DECISIONS 2026-12-13).
+
+### 15.2 Report
+
+- Per set: `liked`, `good` (good enough), `survived` (went to the final), `picked`. Score: `picks × 9 + final × 3 + good enough × 2 + liked`; ranking stays picks first, then score, then like rate.
+- Headline: "You picked 20 from 1,284 in 4 rounds: 767 liked in round 1, 210 good enough, 143 went on to the final."
+- A new finding after the shoot arc: "Flaws cut 67 of your 210 good-enough photos (32 %); hardest on Setup 7 (9 of 12)." (only with ≥ 1 cut; the hardest set needs ≥ 3 good-enough photos). At most 7 findings.
+- Pace reads round 1 and round 4 ("the final"). Markdown and CSV gain the good-enough column (`good_enough`).

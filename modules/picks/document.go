@@ -272,7 +272,7 @@ func (d *Doc) Normalize() {
 	d.normalizeOrder()
 	d.normalizeLabels()
 	if d.Funnel != nil {
-		d.Funnel.Cap3 = d.Target // Round 3's cap follows the session's target
+		d.Funnel.Cap4 = d.Target // the final's cap follows the session's target
 		d.Funnel.normalize(len(d.Items))
 	}
 	if r := d.Rank; r != nil {

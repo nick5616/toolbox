@@ -77,7 +77,7 @@ func adoptAnalysis(doc *Doc, stored Doc) {
 	}
 	doc.Setups, doc.Bursts = setups, bursts
 	if doc.Funnel != nil {
-		doc.Funnel.Visited2 = []int{} // the sets changed
+		doc.Funnel.Visited2, doc.Funnel.Visited3 = []int{}, []int{} // the sets changed
 	}
 	doc.Signals = append([]string{}, stored.Signals...)
 	doc.Analyzed = stored.Analyzed
