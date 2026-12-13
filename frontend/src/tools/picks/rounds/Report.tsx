@@ -4,13 +4,13 @@
  */
 import { memo, useEffect, useMemo, useState } from "react";
 import { Banner, Button, SegmentedControl, useClickIn } from "@/components";
-import { PicksService, type PicksFunnelReport, type PicksSetReport } from "@/lib/api";
+import { LibraryService, PicksService, type PicksExportResult, type PicksFunnelReport, type PicksSetReport } from "@/lib/api";
 import { toAppError } from "@/lib/errors";
 import { useLazyThumb } from "@/lib/thumbs";
 import { isActive, useJob } from "@/state/jobs";
 import { panelDrawerId } from "@/workspace";
 import { ResultRow } from "../../_kit/ResultRow";
-import { copyRoundsReport, flushSave, saveRoundsReport } from "../actions";
+import { copyPickNames, copyRoundsReport, flushSave, makeRoundsFolders, saveRoundsReport } from "../actions";
 import { baseName } from "../logic";
 import { replayRounds, setsOf } from "../rounds";
 import { usePicks } from "../store";
@@ -40,6 +40,17 @@ export function sortSets(r: PicksFunnelReport, by: SortKey): number[] {
     const d = by === "rate" ? set(b).likeRate - set(a).likeRate : set(b).picked - set(a).picked;
     return d !== 0 ? d : (rank.get(a) ?? 0) - (rank.get(b) ?? 0);
   });
+}
+
+/** An export job's result (the folders Make folders wrote); null when missing or malformed. */
+export function parseExportResult(json: string | undefined): PicksExportResult | null {
+  if (!json) return null;
+  try {
+    const r = JSON.parse(json) as PicksExportResult;
+    return r && typeof r.folder === "string" && r.folder !== "" ? r : null;
+  } catch {
+    return null;
+  }
 }
 
 export function headline(r: PicksFunnelReport): string {
@@ -107,6 +118,8 @@ export function Report() {
   const [open, setOpen] = useState<number | null>(null);
   const [jobId, setJobId] = useState("");
   const job = useJob(jobId);
+  const [foldersJobId, setFoldersJobId] = useState("");
+  const foldersJob = useJob(foldersJobId);
   const { open: openPanel } = useClickIn();
 
   useEffect(() => {
@@ -166,11 +179,37 @@ export function Report() {
   const sets = report.sets ?? [];
   const active = !!job && isActive(job);
   const saved = job && !active ? (job.outputs ?? []) : [];
+  const picks = report.picks ?? [];
+  const names = picks.join("\n");
+  const collections = report.collections ?? [];
+  const foldersActive = !!foldersJob && isActive(foldersJob);
+  const foldersResult = foldersJob && !foldersActive && !foldersJob.error ? parseExportResult(foldersJob.resultJson) : null;
+  const written = foldersResult?.collections ?? [];
   return (
     <div className={styles.report} data-testid="report">
       <h2 className={styles.headline} data-testid="headline">
         {headline(report)}
       </h2>
+      <section className={styles.section} data-testid="names">
+        <div className={styles.namesHead}>
+          <div className={styles.sectionTitle}>{`Your ${picks.length} ${picks.length === 1 ? "pick" : "picks"}`}</div>
+          {picks.length > 0 && (
+            <Button size="sm" variant="secondary" icon="copy" data-tip="Copy the names, one per line" onClick={() => void copyPickNames(names)}>
+              Copy names
+            </Button>
+          )}
+        </div>
+        {picks.length === 0 ? (
+          <div className={styles.muted}>No picks yet: like photos in the final and their names show up here.</div>
+        ) : (
+          <>
+            {!report.finished && <div className={styles.muted}>These are the final's likes so far; Finish makes them your picks.</div>}
+            <pre className={styles.names} data-testid="names-box" tabIndex={0} aria-label="Names of your picks">
+              {names}
+            </pre>
+          </>
+        )}
+      </section>
       <div className={styles.actions}>
         <Button
           size="sm"
@@ -183,6 +222,18 @@ export function Report() {
           data-tip="Write the report (.md and .csv) to the Picks folder of your library"
         >
           Save report
+        </Button>
+        <Button
+          size="sm"
+          variant="secondary"
+          icon="folder"
+          loading={foldersActive}
+          onClick={async () => {
+            setFoldersJobId(await makeRoundsFolders());
+          }}
+          data-tip="Copy your photos into folders: your picks, close calls, finalists and more, with the report"
+        >
+          Make folders
         </Button>
         <Button size="sm" variant="secondary" icon="copy" data-tip="Copy the report as Markdown" onClick={() => void copyRoundsReport()}>
           Copy
@@ -202,6 +253,42 @@ export function Report() {
         <Banner tone="danger" title="Couldn't save the report">
           {job.error}
         </Banner>
+      )}
+      {foldersJob && !foldersActive && foldersJob.error && (
+        <Banner tone="danger" title="Couldn't make the folders">
+          {foldersJob.error}
+        </Banner>
+      )}
+      {foldersResult ? (
+        <div className={styles.saved} data-testid="folders-made">
+          <ResultRow path={foldersResult.folder} name={foldersResult.folder.split(/[\\/]/).filter(Boolean).pop() ?? foldersResult.folder} icon="folder" moduleId="picks" meta="Parent folder" />
+          <ul className={styles.folderList}>
+            {written.map((c) => (
+              <li key={c.folder} className={styles.folderRow} data-testid="folder-made">
+                <span className={styles.folderName}>{c.name}</span>
+                <span className={styles.folderCount}>{c.count}</span>
+                <Button size="sm" variant="ghost" icon="folder-open" data-tip={`Show ${c.name} in its folder`} onClick={() => void LibraryService.RevealPath(c.folder)}>
+                  Reveal
+                </Button>
+              </li>
+            ))}
+          </ul>
+        </div>
+      ) : (
+        collections.length > 0 &&
+        !foldersActive && (
+          <div className={styles.legend} data-testid="folders-preview">
+            Make folders copies your photos into:
+            <ul className={styles.folderList}>
+              {collections.map((c) => (
+                <li key={c.folder} className={styles.folderRow} data-tip={c.about}>
+                  <span className={styles.folderName}>{c.folder}</span>
+                  <span className={styles.folderCount}>{c.count}</span>
+                </li>
+              ))}
+            </ul>
+          </div>
+        )
       )}
 
       <section className={styles.section}>

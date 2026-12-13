@@ -165,3 +165,57 @@
   flex: 1 1 0;
   min-height: 0;
 }
+
+.namesHead {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.names {
+  margin: 0;
+  padding: var(--space-2) var(--space-3);
+  background: var(--bg-inset);
+  border: 1px solid var(--line);
+  border-radius: var(--r-md);
+  font-family: var(--font-mono);
+  font-size: var(--text-sm);
+  line-height: var(--text-sm-lh);
+  white-space: pre;
+  overflow: auto;
+  min-width: 18em;
+  width: fit-content;
+  max-width: 100%;
+  /* 20 lines without scrolling, where the window allows */
+  max-height: min(calc(20 * var(--text-sm-lh) + 2 * var(--space-2)), 40vh);
+  color: var(--fg);
+}
+
+.folderList {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.folderRow {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: 28px;
+  font-size: var(--text-sm);
+}
+
+.folderName {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.folderCount {
+  color: var(--fg-muted);
+  font-variant-numeric: tabular-nums;
+}

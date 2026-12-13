@@ -49,7 +49,7 @@ beforeEach(() => {
   Object.values(api).forEach((m) => m.mockReset());
   api.Sessions.mockResolvedValue([]);
   api.Save.mockResolvedValue({});
-  api.DefaultExport.mockResolvedValue({ projectId: "", list: true, sheet: true, copies: false, report: false, folder: "" });
+  api.DefaultExport.mockResolvedValue({ projectId: "", list: true, sheet: true, copies: false, report: false, collections: false, folder: "" });
   api.ImageThumb.mockResolvedValue("data:image/jpeg;base64,AAAA");
   api.URLFor.mockImplementation(async (p: string) => `/media/t/${p}`);
   api.Stat.mockImplementation(async (paths: string[]) => paths.map((path) => ({ path, exists: true, isDir: false })));
@@ -174,7 +174,7 @@ describe("export panel", () => {
     await userEvent.click(screen.getByRole("switch", { name: /Copy the pictures/ }));
     await userEvent.click(screen.getByRole("button", { name: /Send to the photographer/ }));
     await waitFor(() => expect(api.Export).toHaveBeenCalled());
-    expect(api.Export).toHaveBeenCalledWith({ projectId: "p1", list: true, sheet: true, copies: true, report: false, folder: "" });
+    expect(api.Export).toHaveBeenCalledWith({ projectId: "p1", list: true, sheet: true, copies: true, report: false, collections: false, folder: "" });
     expect(usePicks.getState().exportJobId).toBe("j9");
   });
 

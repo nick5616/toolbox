@@ -8,6 +8,7 @@ const api = vi.hoisted(() => ({
   Save: vi.fn(),
   ImageThumb: vi.fn(),
   CopyText: vi.fn(),
+  RevealPath: vi.fn(),
 }));
 
 vi.mock("@/lib/api", async (orig) => {
@@ -16,6 +17,7 @@ vi.mock("@/lib/api", async (orig) => {
     ...actual,
     FilesService: { ImageThumb: api.ImageThumb },
     ClipboardService: { CopyText: api.CopyText },
+    LibraryService: { RevealPath: api.RevealPath },
     PicksService: { RoundsReport: api.RoundsReport, ReportMarkdown: api.ReportMarkdown, Export: api.Export, Save: api.Save },
   };
 });
@@ -56,6 +58,11 @@ const fixture: PicksFunnelReport = {
   round1MedianMs: 2100,
   finalMedianMs: 9000,
   cut: 3,
+  picks: ["DSC09967.ARW", "DSC09970.ARW", "IMG_4.jpg"],
+  collections: [
+    { folder: "1 Picks", about: "Your final picks.", count: 3 },
+    { folder: "3 Finalists", about: "Made the final, not picked.", count: 2 },
+  ],
   sets: [set(0, "Setup 1", 2, 2, 1, 0), set(1, "Setup 2", 6, 5, 4, 3), set(2, "Setup 3", 4, 2, 1, 0)],
   ranked: [1, 2, 0],
   findings: ["Setup 2 is your favourite: 3 of your 3 picks.", "9 sets got no likes at all."],
@@ -119,6 +126,71 @@ describe("Report", () => {
     expect(screen.getByRole("radio", { name: "Liked most" }).closest("[data-tip]")?.getAttribute("data-tip") ?? screen.getByRole("radio", { name: "Liked most" }).getAttribute("data-tip")).toContain("good enough × 2");
   });
 
+  it("shows the names box with the real count and copies the names", async () => {
+    mount();
+    expect(await screen.findByText("Your 3 picks")).toBeTruthy();
+    expect(screen.getByTestId("names-box").textContent).toBe("DSC09967.ARW\nDSC09970.ARW\nIMG_4.jpg");
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Copy names" }));
+    });
+    expect(api.CopyText).toHaveBeenCalledWith("DSC09967.ARW\nDSC09970.ARW\nIMG_4.jpg");
+  });
+
+  it("says the names are the final's current likes before Finish, and has an empty state", async () => {
+    api.RoundsReport.mockResolvedValue({ ...fixture, finished: false });
+    const { unmount } = mount();
+    expect(await screen.findByText(/final's likes so far/)).toBeTruthy();
+    unmount();
+    api.RoundsReport.mockResolvedValue({ ...fixture, picks: [] });
+    mount();
+    expect(await screen.findByText("Your 0 picks")).toBeTruthy();
+    expect(screen.getByText(/No picks yet/)).toBeTruthy();
+    expect(screen.queryByTestId("names-box")).toBeNull();
+    expect(screen.queryByRole("button", { name: "Copy names" })).toBeNull();
+  });
+
+  it("lists the folders Make folders will write, then submits exactly its options", async () => {
+    api.Export.mockResolvedValue({ id: "j2", moduleId: "picks", status: "running", inputs: [], outputs: [], progress: 0.1, message: "" });
+    mount();
+    const preview = await screen.findByTestId("folders-preview");
+    expect(within(preview).getByText("1 Picks")).toBeTruthy();
+    expect(within(preview).getByText("3 Finalists").closest("li")?.getAttribute("data-tip")).toBe("Made the final, not picked.");
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Make folders" }));
+    });
+    await waitFor(() => expect(api.Export).toHaveBeenCalledWith({ projectId: "p1", list: false, sheet: false, copies: false, report: true, collections: true, folder: "" }));
+  });
+
+  it("shows the parent folder and each child folder with its count once the job is done", async () => {
+    const result = { folder: "C:/Lib/Picks/Test shoot", collections: [{ name: "1 Picks", folder: "C:/Lib/Picks/Test shoot/1 Picks", count: 3 }, { name: "3 Finalists", folder: "C:/Lib/Picks/Test shoot/3 Finalists", count: 2 }] };
+    api.Export.mockResolvedValue({ id: "j3", moduleId: "picks", status: "done", inputs: [], outputs: [], progress: 1, message: "", resultJson: JSON.stringify(result) });
+    api.RevealPath.mockResolvedValue(undefined);
+    mount();
+    await screen.findByTestId("headline");
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Make folders" }));
+    });
+    const made = await screen.findByTestId("folders-made");
+    expect(within(made).getByText("Test shoot")).toBeTruthy();
+    const rows = within(made).getAllByTestId("folder-made");
+    expect(rows.map((r) => r.textContent)).toEqual([expect.stringContaining("1 Picks"), expect.stringContaining("3 Finalists")]);
+    expect(rows[0]?.textContent).toContain("3");
+    fireEvent.click(within(rows[1] as HTMLElement).getByRole("button", { name: "Reveal" }));
+    expect(api.RevealPath).toHaveBeenCalledWith("C:/Lib/Picks/Test shoot/3 Finalists");
+    expect(screen.queryByTestId("folders-preview")).toBeNull();
+  });
+
+  it("shows a failed Make folders job as an error", async () => {
+    api.Export.mockResolvedValue({ id: "j4", moduleId: "picks", status: "failed", inputs: [], outputs: [], progress: 0, message: "", error: "disk full" });
+    mount();
+    await screen.findByTestId("headline");
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Make folders" }));
+    });
+    expect(await screen.findByText("Couldn't make the folders")).toBeTruthy();
+    expect(screen.getByText("disk full")).toBeTruthy();
+  });
+
   it("says so when the report can't be made", async () => {
     api.RoundsReport.mockRejectedValue(new Error("nope"));
     mount();
@@ -140,7 +212,7 @@ describe("Report", () => {
     await act(async () => {
       fireEvent.click(screen.getByRole("button", { name: "Save report" }));
     });
-    await waitFor(() => expect(api.Export).toHaveBeenCalledWith({ projectId: "p1", list: false, sheet: false, copies: false, report: true, folder: "" }));
+    await waitFor(() => expect(api.Export).toHaveBeenCalledWith({ projectId: "p1", list: false, sheet: false, copies: false, report: true, collections: false, folder: "" }));
     expect(useJobs.getState().byId["j1"]).toBeTruthy();
   });
 
