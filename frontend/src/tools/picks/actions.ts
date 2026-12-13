@@ -45,7 +45,7 @@ export async function openSession(id: string): Promise<boolean> {
     if (want === "rounds") {
       st().startRounds();
       const f = st().doc?.funnel;
-      if (f && f.finished > 0 && f.round !== 4) st().setRound(4);
+      if (f && f.finished > 0 && f.round !== 5) st().setRound(5);
     } else if (want === "grid") st().setMode("grid");
     return true;
   } catch (e) {

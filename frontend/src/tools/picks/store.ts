@@ -584,9 +584,7 @@ export interface PicksState {
   roundsVisible: number[];
   /** The last like the cap refused (the wall shakes that tile; the strip flashes). */
   roundsRefused: { item: number; at: number } | null;
-  /** Round 2's set (a set key); null = the first set with likes. */
-  roundsSet: number | null;
-  /** Round 2 uses plain chunks instead of setups. */
+  /** Rounds 2 and 3 use plain chunks instead of setups. (The set on screen is saved in funnel.set2 / set3.) */
   roundsChunks: boolean;
   /** Rows per screen chosen per round, and Fit on/off per round (absent = the round's default). */
   roundsRows: Record<number, number>;
@@ -610,7 +608,7 @@ export interface PicksState {
    * last item). Returns how many changed; at the cap shows one toast with the counts.
    */
   roundsVoteMany: (round: RoundNo, items: readonly number[], v: Vote, anchor?: number) => number;
-  /** Shift+A / D / S: like (keep), dislike (cut) or clear everything on screen. */
+  /** Shift+A / D / S: like (good, keep), dislike (not, cut) or clear everything on screen (Rounds 2 and 3: the whole set). */
   roundsActVisible: (what: "like" | "dislike" | "clear") => void;
   setRoundsVisible: (items: number[]) => void;
   /** A, D or S on `item`: like/keep, dislike/cut, clear. */
@@ -620,8 +618,10 @@ export interface PicksState {
   setRound: (n: Screen) => void;
   setRoundsCap1: (n: number) => void;
   roundsSeen: (pos: number) => void;
-  roundsVisit: (setKey: number) => void;
-  setRoundsSet: (key: number | null) => void;
+  /** Records that a set was opened in Round 2 or 3 (`round` defaults to the round on screen). */
+  roundsVisit: (setKey: number, round?: 2 | 3) => void;
+  /** Sets the set on screen in Round 2 or 3 (saved in funnel.set2 / set3; null = the first with something to show). */
+  setRoundsSet: (key: number | null, round?: 2 | 3) => void;
   setRoundsChunks: (on: boolean) => void;
   setRoundsRows: (round: number, rows: number) => void;
   setRoundsFit: (round: number, on: boolean) => void;
@@ -681,7 +681,6 @@ const initial = {
   roundsAnchor: {} as Record<number, number>,
   roundsVisible: [] as number[],
   roundsRefused: null as { item: number; at: number } | null,
-  roundsSet: null as number | null,
   roundsChunks: false,
   roundsRows: {} as Record<number, number>,
   roundsFit: {} as Record<number, boolean>,
@@ -884,7 +883,7 @@ function roundsKeys(s: PicksState, k: string, shift: boolean): boolean {
   const f = s.doc?.funnel;
   if (!f) return false;
   const round = f.round;
-  const wall = round >= 1 && round <= 3;
+  const wall = round >= 1 && round <= 4;
   const t = s.actTarget();
   switch (k) {
     case "a":
@@ -1361,7 +1360,6 @@ export const usePicks = create<PicksState>((set, get) => {
         roundsAnchor: {},
         roundsVisible: [],
         roundsRefused: null,
-        roundsSet: null,
         roundsRows: prefs.rows,
         roundsFit: prefs.fit,
         roundsFocus: -1,
@@ -1379,13 +1377,14 @@ export const usePicks = create<PicksState>((set, get) => {
       set({ roundsAnchor: { ...roundsAnchor, [round]: item } });
       const next = vote(doc, round, item, v, Date.now());
       if (!next) {
-        if (v === 1 && round !== 2) {
+        // Only Round 1 and the final have a like cap.
+        if (v === 1 && (round === 1 || round === 4)) {
           const st = replayRounds(doc);
           const f = doc.funnel;
-          const full = round === 1 ? st.count1 >= f.cap1 && st.v1[item] !== 1 : st.count3 >= f.cap3 && st.survives[item] === true && st.v3[item] !== 1;
+          const full = round === 1 ? st.count1 >= f.cap1 && st.v1[item] !== 1 : st.count4 >= f.cap4 && st.survives[item] === true && st.v4[item] !== 1;
           if (full) {
             set({ roundsRefused: { item, at: Date.now() } });
-            showCapToast(0, 1, round === 1 ? f.cap1 : f.cap3);
+            showCapToast(0, 1, round === 1 ? f.cap1 : f.cap4);
           }
         }
         return false;
@@ -1409,14 +1408,14 @@ export const usePicks = create<PicksState>((set, get) => {
       }
       if (r.refused.length > 0) {
         set({ roundsRefused: { item: r.refused[0] as number, at: Date.now() } });
-        showCapToast(r.applied.length, r.refused.length, round === 1 ? f.cap1 : f.cap3);
+        showCapToast(r.applied.length, r.refused.length, round === 1 ? f.cap1 : f.cap4);
       }
       return r.applied.length;
     },
     roundsActVisible: (what) => {
       const { doc, roundsVisible } = get();
       const f = doc?.funnel;
-      if (!doc || !f || f.round < 1 || f.round > 3) return;
+      if (!doc || !f || f.round < 1 || f.round > 4) return;
       get().roundsVoteMany(f.round as RoundNo, roundsVisible, what === "like" ? 1 : what === "dislike" ? -1 : 0);
     },
     setRoundsVisible: (items) => {
@@ -1427,7 +1426,7 @@ export const usePicks = create<PicksState>((set, get) => {
     roundsAct: (item, what) => {
       const { doc } = get();
       const f = doc?.funnel;
-      if (!doc || !f || f.round < 1 || f.round > 3) return;
+      if (!doc || !f || f.round < 1 || f.round > 4) return;
       const round = f.round as RoundNo;
       const v = voteForAct(round, what, markOf(replayRounds(doc), round, item));
       if (v !== null) get().roundsVote(round, item, v);
@@ -1452,7 +1451,7 @@ export const usePicks = create<PicksState>((set, get) => {
     setRound: (n) =>
       withDoc((doc) => {
         const f = doc.funnel;
-        if (!f || n < 1 || n > 4) return doc;
+        if (!f || n < 1 || n > 5) return doc;
         const reached = Math.max(f.reached, n);
         return f.round === n && f.reached === reached ? doc : { ...doc, funnel: { ...f, round: n, reached } };
       }),
@@ -1469,13 +1468,36 @@ export const usePicks = create<PicksState>((set, get) => {
         const f = doc.funnel;
         return f && pos > f.seen1 ? { ...doc, funnel: { ...f, seen1: pos } } : doc;
       }),
-    roundsVisit: (key) =>
+    roundsVisit: (key, round) =>
       withDoc((doc) => {
         const f = doc.funnel;
-        return f && !f.visited2.includes(key) ? { ...doc, funnel: { ...f, visited2: [...f.visited2, key] } } : doc;
+        const r = round ?? f?.round;
+        if (!f || (r !== 2 && r !== 3)) return doc;
+        const seen = r === 2 ? f.visited2 : f.visited3;
+        if (seen.includes(key)) return doc;
+        return { ...doc, funnel: r === 2 ? { ...f, visited2: [...seen, key] } : { ...f, visited3: [...seen, key] } };
       }),
-    setRoundsSet: (key) => set({ roundsSet: key, hover: -1, roundsFocus: -1 }),
-    setRoundsChunks: (on) => set({ roundsChunks: on, roundsSet: null }),
+    setRoundsSet: (key, round) => {
+      set({ hover: -1, roundsFocus: -1 });
+      withDoc((doc) => {
+        const f = doc.funnel;
+        const r = round ?? f?.round;
+        if (!f || (r !== 2 && r !== 3)) return doc;
+        const field = r === 2 ? "set2" : "set3";
+        if ((f[field] ?? null) === key) return doc;
+        const { [field]: _old, ...rest } = f;
+        return { ...doc, funnel: key === null ? rest : { ...rest, [field]: key } };
+      });
+    },
+    setRoundsChunks: (on) => {
+      set({ roundsChunks: on });
+      withDoc((doc) => {
+        const f = doc.funnel;
+        if (!f || (f.set2 == null && f.set3 == null)) return doc;
+        const { set2: _a, set3: _b, ...rest } = f;
+        return { ...doc, funnel: rest };
+      });
+    },
     setRoundsRows: (round, rows) => {
       const r = Math.min(MAX_ROWS, Math.max(1, Math.round(rows)));
       const s = get();
@@ -1513,7 +1535,7 @@ export const usePicks = create<PicksState>((set, get) => {
     adoptFinished: (server) => {
       const f = server.funnel;
       set({ doc: server, roundsFinishedOnce: true, roundsRedo: [] });
-      if (f && f.round !== 4) get().setRound(4);
+      if (f && f.round !== 5) get().setRound(5);
     },
     finishRounds: async () => {
       const server = await finishRoundsCall();
@@ -1644,7 +1666,7 @@ export const usePicks = create<PicksState>((set, get) => {
         if (!(n >= 1 && n <= 500 && n !== doc.target)) return doc;
         const target = Math.round(n);
         // The final round's cap follows the target (SPEC Phase 27 §3.3).
-        return { ...doc, target, ...(doc.funnel ? { funnel: { ...doc.funnel, cap3: target } } : {}) };
+        return { ...doc, target, ...(doc.funnel ? { funnel: { ...doc.funnel, cap4: target } } : {}) };
       }),
     acceptAll: () => withDoc(acceptAllSuggestions),
     dismissSuggestions: () => withDoc(clearSuggestions),
@@ -2263,7 +2285,6 @@ export interface PicksBridgeValues extends Record<string, unknown> {
   inspectList: number[];
   inspectView: InspectView;
   elimShown: number[];
-  roundsSet: number | null;
   roundsChunks: boolean;
   roundsRows: Record<number, number>;
   roundsFit: Record<number, boolean>;
@@ -2306,7 +2327,6 @@ export function pickPicksValues(s: PicksState): PicksBridgeValues {
     inspectList: s.inspectList,
     inspectView: s.inspectView,
     elimShown: s.elimShown,
-    roundsSet: s.roundsSet,
     roundsChunks: s.roundsChunks,
     roundsRows: s.roundsRows,
     roundsFit: s.roundsFit,

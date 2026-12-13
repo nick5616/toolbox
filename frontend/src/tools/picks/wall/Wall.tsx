@@ -107,7 +107,7 @@ const Tile = memo(function Tile({ api, item, pos, path, name, left, top, width, 
     el.addEventListener("animationend", off, { once: true });
     return () => el.removeEventListener("animationend", off);
   }, [shakeAt]);
-  const label = mode === "keep" ? ["Keep", "Cut"] : ["Like", "Dislike"];
+  const label = mode === "keep" ? ["Keep", "Cut"] : mode === "good" ? ["Good", "Not"] : ["Like", "Dislike"];
   const dimmed = mark === -1;
   const on = mode === "keep" ? mark !== -1 : mark === 1;
   return (
@@ -122,7 +122,7 @@ const Tile = memo(function Tile({ api, item, pos, path, name, left, top, width, 
       data-pos={pos}
       data-mark={mark}
       data-mode={mode}
-      data-liked={mode === "like" && mark === 1 ? "" : undefined}
+      data-liked={mode !== "keep" && mark === 1 ? "" : undefined}
       data-dimmed={dimmed ? "" : undefined}
       data-missing={missing ? "" : undefined}
       data-setstart={setStart ? "" : undefined}
@@ -140,7 +140,7 @@ const Tile = memo(function Tile({ api, item, pos, path, name, left, top, width, 
     >
       {last.current && !missing ? <img src={last.current} alt="" draggable={false} /> : null}
       {missing && <span className={styles.missing}>File not found</span>}
-      {on && mode === "like" && (
+      {on && mode !== "keep" && (
         <span className={styles.heart} aria-hidden="true">
           <Icon name="heart" size={14} />
         </span>

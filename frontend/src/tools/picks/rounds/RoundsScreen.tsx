@@ -1,6 +1,6 @@
 /**
  * Rounds (SPEC Phase 27 §4): a strip on top, the wall below, in Studio mode so the wall has the whole window.
- * Round 1 Sweep, Round 2 Sets (one set at a time), Round 3 Final, Round 4 the Report.
+ * Round 1 Sweep, Round 2 Good enough and Round 3 Flaws (one set at a time), Round 4 Final, screen 5 the Report (SPEC §15).
  */
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Button, ConfirmDialog } from "@/components";
@@ -63,7 +63,6 @@ export function RoundsScreen() {
 
   const st = useMemo(() => (doc ? replayRounds(doc) : null), [doc?.funnel, doc?.items.length]); // eslint-disable-line react-hooks/exhaustive-deps
   const chunks = usePicks((s) => s.roundsChunks);
-  const roundsSet = usePicks((s) => s.roundsSet);
   const rowsPref = usePicks((s) => s.roundsRows);
   const fitPref = usePicks((s) => s.roundsFit);
   const refused = usePicks((s) => s.roundsRefused);
@@ -78,27 +77,32 @@ export function RoundsScreen() {
     return m;
   }, [sets]);
 
-  // Round 2's sets.
-  const withLikes = useMemo(() => (st ? sets.filter((s) => s.items.some((i) => st.liked1[i])) : []), [sets, st]);
-  const visited = useMemo(() => new Set(funnel?.visited2 ?? []), [funnel?.visited2]);
+  // The set rounds: Round 2 (Good enough) shows each set's Round 1 likes, Round 3 (Flaws) its good-enough photos.
+  const setRoundNo = round === 2 || round === 3;
+  /** The photos a set round takes from a set. */
+  const takes = useCallback((i: number) => (st ? (round === 3 ? st.good2[i] === true : st.liked1[i] === true) : false), [st, round]);
+  const withItems = useMemo(() => (st && setRoundNo ? sets.filter((s) => s.items.some(takes)) : []), [sets, st, setRoundNo, takes]);
+  const visited = useMemo(() => new Set((round === 3 ? funnel?.visited3 : funnel?.visited2) ?? []), [round, funnel?.visited2, funnel?.visited3]);
+  // The set on screen is saved in the funnel (set2 / set3); none saved = the first with something to show.
+  const savedSet = round === 3 ? funnel?.set3 : round === 2 ? funnel?.set2 : undefined;
   const curSet = useMemo(() => {
-    const keyed = roundsSet === null ? undefined : withLikes.find((s) => s.key === roundsSet);
-    return keyed ?? withLikes.find((s) => !visited.has(s.key)) ?? withLikes[0];
-  }, [withLikes, roundsSet, visited]);
-  const curIdx = curSet ? withLikes.indexOf(curSet) : -1;
+    const keyed = savedSet == null ? undefined : withItems.find((s) => s.key === savedSet);
+    return keyed ?? withItems[0];
+  }, [withItems, savedSet]);
+  const curIdx = curSet ? withItems.indexOf(curSet) : -1;
 
   const rawItems = useMemo(() => {
     if (!doc || !st) return [];
     if (round === 1) return doc.items.map((_, i) => i);
-    if (round === 2) return curSet ? curSet.items.filter((i) => st.liked1[i]) : [];
-    if (round === 3) return doc.items.map((_, i) => i).filter((i) => st.survives[i]);
+    if (setRoundNo) return curSet ? curSet.items.filter(takes) : [];
+    if (round === 4) return doc.items.map((_, i) => i).filter((i) => st.survives[i]);
     return [];
-  }, [doc, st, round, curSet]);
+  }, [doc, st, round, setRoundNo, curSet, takes]);
   const items = useStableList(rawItems);
 
   useEffect(() => {
-    if (round === 2 && curSet && !replica) usePicks.getState().roundsVisit(curSet.key);
-  }, [round, curSet, replica]);
+    if (setRoundNo && curSet && !replica) usePicks.getState().roundsVisit(curSet.key, round as 2 | 3);
+  }, [round, setRoundNo, curSet, replica]);
 
   // Size: rows per screen, with Fit.
   const [body, setBody] = useState<HTMLDivElement | null>(null);
@@ -116,7 +120,6 @@ export function RoundsScreen() {
   const [rest, setRest] = useState(false);
   useEffect(() => usePicks.getState().setRoundsDialog(confirm !== null), [confirm]);
   useEffect(() => setRest(false), [curSet?.key, round]);
-
   const act = usePicks.getState;
   const [hintGone, setHintGone] = useState(() => {
     try {
@@ -143,14 +146,14 @@ export function RoundsScreen() {
   );
   const getAnchor = useCallback(() => act().roundsAnchor[round] ?? -1, [round, act]);
   const onVisible = useCallback((list: number[]) => act().setRoundsVisible(list), [act]);
-  // A round 2 set fits one screen by default: "everything on screen" is the whole set.
+  // A set fits one screen by default (Fit): "everything on screen" in Rounds 2 and 3 is the whole set.
   useEffect(() => {
-    if (replica || round !== 2) return;
+    if (replica || !setRoundNo) return;
     act().setRoundsVisible(items);
-  }, [replica, round, items, act]);
+  }, [replica, setRoundNo, items, act]);
   useEffect(() => () => act().setRoundsVisible([]), [act]);
   const marks = useCallback(
-    (item: number): -1 | 0 | 1 => (st && round >= 1 && round <= 3 ? markOf(st, round as RoundNo, item) : 0),
+    (item: number): -1 | 0 | 1 => (st && round >= 1 && round <= 4 ? markOf(st, round as RoundNo, item) : 0),
     [st, round],
   );
 
@@ -164,7 +167,7 @@ export function RoundsScreen() {
 
   // Navigation.
   const goRound = (n: Screen) => act().setRound(n);
-  const unvisited = withLikes.filter((s) => !visited.has(s.key) && s.key !== curSet?.key);
+  const unvisited = withItems.filter((s) => !visited.has(s.key) && s.key !== curSet?.key);
   const go2 = () => {
     if (!funnel || !st) return;
     if (funnel.seen1 < (doc?.items.length ?? 0) - 1) {
@@ -177,36 +180,58 @@ export function RoundsScreen() {
       });
     } else goRound(2);
   };
+  // Leaving Round 2: a photo in a set with likes that has no answer yet doesn't go on.
   const go3 = () => {
     if (!st) return;
-    const photos = unvisited.reduce((n, s) => n + s.items.filter((i) => st.liked1[i]).length, 0);
-    if (unvisited.length > 0) {
+    let photos = 0;
+    let inSets = 0;
+    for (const s of withItems) {
+      const open = s.items.filter((i) => st.liked1[i] && st.v2[i] === 0).length;
+      if (open > 0) {
+        photos += open;
+        inSets++;
+      }
+    }
+    if (photos > 0) {
       setConfirm({
-        title: "Go to the final?",
-        body: `${unvisited.length} ${unvisited.length === 1 ? "set" : "sets"} you haven't looked at go on with all their likes (${photos} ${photos === 1 ? "photo" : "photos"}). Go to the final?`,
-        label: "Go to the final",
+        title: "Go to Flaws?",
+        body: `${photos.toLocaleString()} ${photos === 1 ? "photo" : "photos"} in ${inSets} ${inSets === 1 ? "set has" : "sets have"} no answer yet. They don't go on. Go to Flaws?`,
+        label: "Go to Flaws",
         run: () => goRound(3),
       });
     } else goRound(3);
   };
+  // Leaving Round 3: a set you never opened goes on with all its good-enough photos.
+  const go4 = () => {
+    if (!st) return;
+    const photos = unvisited.reduce((n, s) => n + s.items.filter((i) => st.good2[i]).length, 0);
+    if (unvisited.length > 0) {
+      setConfirm({
+        title: "Go to the final?",
+        body: `${unvisited.length} ${unvisited.length === 1 ? "set" : "sets"} you haven't looked at go on with all their photos (${photos} ${photos === 1 ? "photo" : "photos"}). Go to the final?`,
+        label: "Go to the final",
+        run: () => goRound(4),
+      });
+    } else goRound(4);
+  };
   const jump = (key: number) => act().setRoundsSet(key);
   const nextSet = () => {
-    const n = withLikes[curIdx + 1];
+    const n = withItems[curIdx + 1];
     if (n) jump(n.key);
   };
   const prevSet = () => {
-    const n = withLikes[curIdx - 1];
+    const n = withItems[curIdx - 1];
     if (n) jump(n.key);
   };
   const finish = () => {
     if (!doc || !st || !funnel) return;
-    const replaced = doc.items.filter((it, i) => it.state === PICKED && !st.picked3[i]).length;
-    const short = st.count3 < funnel.cap3;
+    const replaced = doc.items.filter((it, i) => it.state === PICKED && !st.picked[i]).length;
+    const short = st.count4 < funnel.cap4;
     const run = () => void act().finishRounds();
     if (!short && replaced === 0) return run();
     const lines: string[] = [];
-    if (short) lines.push(`${st.count3} ${st.count3 === 1 ? "pick" : "picks"}, not ${funnel.cap3}. Finish anyway?`);
-    else lines.push(`Make these ${st.count3} your picks?`);
+    if (short) lines.push(`${st.count4} ${st.count4 === 1 ? "pick" : "picks"}, not ${funnel.cap4}. Finish anyway?`);
+    else lines.push(`Make these ${st.count4} your picks?`);
     if (replaced > 0) lines.push(`Replaces your ${replaced} earlier ${replaced === 1 ? "pick" : "picks"}.`);
     setConfirm({ title: "Finish", body: lines.join(" "), label: "Finish", run });
   };
@@ -215,10 +240,14 @@ export function RoundsScreen() {
     if (!st || !funnel) return null;
     if (round === 1) return { label: "Next round →", why: st.count1 === 0 ? "Like at least one photo first" : "", onClick: go2 };
     if (round === 2) {
-      if (curIdx >= 0 && curIdx < withLikes.length - 1) return { label: "Next set →", why: "", onClick: nextSet };
-      return { label: "Next round →", why: st.count2 === 0 ? "Every photo was cut: keep at least one" : "", onClick: go3 };
+      if (curIdx >= 0 && curIdx < withItems.length - 1) return { label: "Next set →", why: "", onClick: nextSet };
+      return { label: "Next round →", why: st.count2 === 0 ? "Mark at least one photo good enough first" : "", onClick: go3 };
     }
-    if (round === 3) return { label: "Finish", why: st.count3 === 0 ? "Like at least one photo first" : "", onClick: finish };
+    if (round === 3) {
+      if (curIdx >= 0 && curIdx < withItems.length - 1) return { label: "Next set →", why: "", onClick: nextSet };
+      return { label: "Next round →", why: st.count3 === 0 ? "Every photo was cut: keep at least one" : "", onClick: go4 };
+    }
+    if (round === 4) return { label: "Finish", why: st.count4 === 0 ? "Like at least one photo first" : "", onClick: finish };
     return null;
   })();
   const mainRef = useRef(main);
@@ -232,7 +261,8 @@ export function RoundsScreen() {
         if (m && !m.why) m.onClick();
       },
       prev: () => {
-        if (usePicks.getState().doc?.funnel?.round === 2) prevRef.current();
+        const r = usePicks.getState().doc?.funnel?.round;
+        if (r === 2 || r === 3) prevRef.current();
       },
     });
     return () => setRoundsHandlers(null);
@@ -240,31 +270,41 @@ export function RoundsScreen() {
 
   if (!doc || !funnel || !st) return null;
 
-  const hoverName = hover >= 0 && round <= 3 ? nameOf(doc, hover) : "";
+  const hoverName = hover >= 0 && round <= 4 ? nameOf(doc, hover) : "";
   const topSet = top >= 0 ? setOf.get(top) : undefined;
-  const label = round === 4 ? "" : round === 2 ? (curSet?.name ?? "") : topSet ? `${topSet.name}${top >= 0 ? ` · ${nameOf(doc, top)}` : ""}` : "";
+  const label = round === 5 ? "" : setRoundNo ? (curSet?.name ?? "") : topSet ? `${topSet.name}${top >= 0 ? ` · ${nameOf(doc, top)}` : ""}` : "";
 
-  const setRows = withLikes.length;
+  // Rounds 2 and 3: "Set 7 of 31 · 12 here · 9 good enough · 210 good enough in all" / "… · 2 cut · 143 going to the final".
+  const count = (s: FunnelSet, on: (i: number) => boolean) => s.items.filter(on).length;
   const setInfo =
-    round === 2 && curSet
+    setRoundNo && curSet
       ? {
-          label: `Set ${curIdx + 1} of ${setRows}`,
-          likedHere: curSet.items.filter((i) => st.liked1[i]).length,
-          goingHere: curSet.items.filter((i) => st.survives[i]).length,
-          goingAll: st.count2,
+          label: `Set ${curIdx + 1} of ${withItems.length}`,
+          here: items.length,
+          extra:
+            round === 2
+              ? [`${count(curSet, (i) => st.good2[i] === true)} good enough`, `${st.count2} good enough in all`]
+              : [`${count(curSet, (i) => st.good2[i] === true && st.v3[i] === -1)} cut`, `${st.count3} going to the final`],
           current: curSet.key,
           onJump: jump,
-          sets: sets.map((s) => ({ key: s.key, name: s.name, liked: s.items.filter((i) => st.liked1[i]).length, going: s.items.filter((i) => st.survives[i]).length, visited: visited.has(s.key) })),
+          emptyTip: round === 2 ? "No likes in round 1: nothing to look at" : "Nothing good enough here: nothing to look at",
+          sets: sets.map((s) => {
+            const liked = count(s, (i) => st.liked1[i] === true);
+            const good = count(s, (i) => st.good2[i] === true);
+            return round === 2
+              ? { key: s.key, name: s.name, here: liked, counts: `${liked} liked · ${good} good enough`, visited: visited.has(s.key) }
+              : { key: s.key, name: s.name, here: good, counts: `${good} good enough · ${count(s, (i) => st.good2[i] === true && st.v3[i] === -1)} cut`, visited: visited.has(s.key) };
+          }),
         }
       : undefined;
 
-  const mode: WallMode = round === 2 ? "keep" : "like";
-  const setStarts = round === 1 || round === 3 ? items.flatMap((it, p) => (p === 0 || setOf.get(it) !== setOf.get(items[p - 1] as number) ? [p] : [])) : undefined;
+  const mode: WallMode = round === 2 ? "good" : round === 3 ? "keep" : "like";
+  const setStarts = round === 1 || round === 4 ? items.flatMap((it, p) => (p === 0 || setOf.get(it) !== setOf.get(items[p - 1] as number) ? [p] : [])) : undefined;
 
   let content: ReactNode;
-  if (round === 4) {
+  if (round === 5) {
     content = <Report />;
-  } else if (round === 2 && doc.analyzed === 0 && !chunks) {
+  } else if (setRoundNo && doc.analyzed === 0 && !chunks) {
     content = (
       <div className={styles.state} data-testid="rounds-grouping">
         <div className={styles.stateTitle}>Grouping your photos…</div>
@@ -277,21 +317,26 @@ export function RoundsScreen() {
   } else if (items.length === 0) {
     content = (
       <div className={styles.state} data-testid="rounds-empty">
-        <div className={styles.stateTitle}>{round === 1 ? "No photos in this session" : round === 2 ? "No likes to go through" : "Nothing made it to the final"}</div>
-        <div className={styles.stateBody}>{round === 1 ? "" : "Go back to round 1 and like some photos."}</div>
+        <div className={styles.stateTitle}>
+          {round === 1 ? "No photos in this session" : round === 2 ? "No likes to go through" : round === 3 ? "Nothing is good enough yet" : "Nothing made it to the final"}
+        </div>
+        <div className={styles.stateBody}>
+          {round === 1 ? "" : round === 2 ? "Go back to round 1 and like some photos." : round === 3 ? "Go back to round 2 and mark some photos good enough." : "Go back to round 3: every photo was cut."}
+        </div>
         {round !== 1 && (
-          <Button size="sm" variant="secondary" onClick={() => goRound(1)}>
-            Back to round 1
+          <Button size="sm" variant="secondary" onClick={() => goRound((round - 1) as Screen)}>
+            Back to round {round - 1}
           </Button>
         )}
       </div>
     );
   } else {
-    const restItems = round === 2 && curSet ? curSet.items.filter((i) => !st.liked1[i]) : [];
+    // The set's photos that aren't on screen (Round 2: not liked in round 1; Round 3: not good enough).
+    const restItems = setRoundNo && curSet ? curSet.items.filter((i) => !takes(i)) : [];
     content = (
       <>
         <Wall
-          key={round === 2 ? `2:${curSet?.key ?? ""}` : round} // only Round 2 has one wall per set; a like must never remount the wall
+          key={setRoundNo ? `${round}:${curSet?.key ?? ""}` : round} // Rounds 2 and 3 have one wall per set; a like must never remount the wall
           items={items}
           doc={doc}
           marks={marks}
@@ -302,7 +347,7 @@ export function RoundsScreen() {
           onVote={vote}
           onVoteMany={replica ? undefined : voteMany}
           getAnchor={getAnchor}
-          onVisible={replica || round === 2 ? undefined : onVisible}
+          onVisible={replica || setRoundNo ? undefined : onVisible}
           onSeen={round === 1 ? (p) => act().roundsSeen(p) : undefined}
           setStarts={setStarts}
           focusItem={round === 1 && funnel.seen1 > 0 ? items[Math.min(funnel.seen1, items.length - 1)] : undefined}
@@ -314,7 +359,7 @@ export function RoundsScreen() {
           onFocusItem={(i) => act().setRoundsFocus(i)}
           onZoom={(d) => act().setRoundsRows(round, rows - d)}
         />
-        {round === 2 && restItems.length > 0 && (
+        {setRoundNo && restItems.length > 0 && (
           <button type="button" className={styles.rest} onClick={() => setRest(true)}>
             Show the rest of this set ({restItems.length})
           </button>
@@ -332,13 +377,13 @@ export function RoundsScreen() {
         onRound={goRound}
         label={label}
         hover={hoverName}
-        changed={finishedOnce && funnel.finished === 0 && round !== 4}
-        liked={round === 3 ? st.count3 : st.count1}
-        cap={round === 3 ? funnel.cap3 : funnel.cap1}
+        changed={finishedOnce && funnel.finished === 0 && round !== 5}
+        liked={round === 4 ? st.count4 : st.count1}
+        cap={round === 4 ? funnel.cap4 : funnel.cap1}
         seen={funnel.seen1}
         total={doc.items.length}
         setInfo={setInfo}
-        inFinal={st.count2}
+        inFinal={st.count3}
         flash={flash}
         rows={rows}
         fit={fit}
