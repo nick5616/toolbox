@@ -213,13 +213,33 @@ export async function saveRoundsReport(): Promise<string> {
   if (!id) return "";
   await flushSave();
   try {
-    const job = await PicksService.Export({ projectId: id, list: false, sheet: false, copies: false, report: true, folder: "" });
+    const job = await PicksService.Export({ projectId: id, list: false, sheet: false, copies: false, report: true, collections: false, folder: "" });
     useJobs.getState().upsert(job);
     return job.id;
   } catch (e) {
     toast({ title: toAppError(e).message, description: toAppError(e).hint, tone: "danger" });
     return "";
   }
+}
+
+/** Writes the report and the collection folders (SPEC §16) into the Picks folder; the job id ("" after a toast). */
+export async function makeRoundsFolders(): Promise<string> {
+  const { id } = st();
+  if (!id) return "";
+  await flushSave();
+  try {
+    const job = await PicksService.Export({ projectId: id, list: false, sheet: false, copies: false, report: true, collections: true, folder: "" });
+    useJobs.getState().upsert(job);
+    return job.id;
+  } catch (e) {
+    toast({ title: toAppError(e).message, description: toAppError(e).hint, tone: "danger" });
+    return "";
+  }
+}
+
+/** Puts the final picks' names (one per line) on the clipboard. */
+export async function copyPickNames(text: string): Promise<void> {
+  await copyText(text, { what: "the names" });
 }
 
 /** Puts the report's Markdown on the clipboard. */
