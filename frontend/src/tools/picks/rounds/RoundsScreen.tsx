@@ -208,7 +208,10 @@ export function RoundsScreen() {
     if (unvisited.length > 0) {
       setConfirm({
         title: "Go to the final?",
-        body: `${unvisited.length} ${unvisited.length === 1 ? "set" : "sets"} you haven't looked at go on with all their photos (${photos} ${photos === 1 ? "photo" : "photos"}). Go to the final?`,
+        body:
+          unvisited.length === 1
+            ? `1 set you haven't looked at goes on with all its photos (${photos} ${photos === 1 ? "photo" : "photos"}). Go to the final?`
+            : `${unvisited.length} sets you haven't looked at go on with all their photos (${photos} ${photos === 1 ? "photo" : "photos"}). Go to the final?`,
         label: "Go to the final",
         run: () => goRound(4),
       });
@@ -235,6 +238,15 @@ export function RoundsScreen() {
     if (replaced > 0) lines.push(`Replaces your ${replaced} earlier ${replaced === 1 ? "pick" : "picks"}.`);
     setConfirm({ title: "Finish", body: lines.join(" "), label: "Finish", run });
   };
+
+  // The next round's tab works any time, through the same check as leaving by the main button.
+  const next = ((): { n: Screen; why: string; run: () => void } | null => {
+    if (!st) return null;
+    if (round === 1) return { n: 2, why: st.count1 === 0 ? "Like at least one photo first" : "", run: go2 };
+    if (round === 2) return { n: 3, why: st.count2 === 0 ? "Mark at least one photo good enough first" : "", run: go3 };
+    if (round === 3) return { n: 4, why: st.count3 === 0 ? "Every photo was cut: keep at least one" : "", run: go4 };
+    return null;
+  })();
 
   const main = (() => {
     if (!st || !funnel) return null;
@@ -375,6 +387,7 @@ export function RoundsScreen() {
         round={round}
         reached={funnel.reached}
         onRound={goRound}
+        next={next}
         label={label}
         hover={hoverName}
         changed={finishedOnce && funnel.finished === 0 && round !== 5}

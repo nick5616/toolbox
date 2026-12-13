@@ -21,6 +21,8 @@ export interface StripProps {
   round: Screen;
   reached: number;
   onRound: (n: Screen) => void;
+  /** The next round's tab, clickable before it's reached ("Next round → any time", SPEC §4.4): it runs the same check as the main button. */
+  next?: { n: Screen; why: string; run: () => void } | null;
   /** The set or photo name shown while nothing is hovered; `hover` replaces it. */
   label: string;
   hover: string;
@@ -122,7 +124,8 @@ export function Strip(p: StripProps) {
     <div className={styles.strip} ref={setEl} role="toolbar" aria-label="Rounds" data-testid="rounds-strip" data-compact={compact ? "" : undefined}>
       <div className={styles.tabs} role="tablist">
         {TABS.map((t) => {
-          const reachable = t.n === 5 || t.n <= p.reached;
+          const early = !!p.next && p.next.n === t.n && t.n > p.reached;
+          const reachable = t.n === 5 || t.n <= p.reached || (early && p.next?.why === "");
           return (
             <button
               key={t.n}
@@ -131,8 +134,12 @@ export function Strip(p: StripProps) {
               className={styles.tab}
               aria-selected={p.round === t.n}
               aria-disabled={!reachable || undefined}
-              data-tip={reachable ? undefined : "Not reached yet"}
-              onClick={() => reachable && p.onRound(t.n)}
+              data-tip={reachable ? undefined : early && p.next ? p.next.why : "Not reached yet"}
+              onClick={() => {
+                if (!reachable) return;
+                if (early && p.next) p.next.run();
+                else p.onRound(t.n);
+              }}
             >
               {t.n < 5 ? `${t.n} ${t.label}` : t.label}
             </button>

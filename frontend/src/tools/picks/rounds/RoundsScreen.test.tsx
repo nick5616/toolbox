@@ -250,6 +250,23 @@ describe("RoundsScreen", () => {
     expect(st().doc!.funnel!.round).toBe(3);
   });
 
+  it("the next round's tab leaves early, through the same question", () => {
+    open();
+    like(0, 1, 2, 4, 5, 8);
+    good(0);
+    st().setRound(2);
+    mount();
+    // On set 1 of 3, the main button is "Next set", but the Flaws tab works already.
+    expect(screen.getByTestId("strip-main").textContent).toBe("Next set →");
+    const tab = screen.getByRole("tab", { name: "3 Flaws" });
+    expect(tab.getAttribute("aria-disabled")).toBeNull();
+    expect(screen.getByRole("tab", { name: "4 Final" }).getAttribute("aria-disabled")).toBe("true");
+    fireEvent.click(tab);
+    expect(screen.getByText("5 photos in 3 sets have no answer yet. They don't go on. Go to Flaws?")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Go to Flaws" }));
+    expect(st().doc!.funnel!.round).toBe(3);
+  });
+
   it("leaving round 2 doesn't ask when every photo has an answer", () => {
     open();
     like(0, 1);
