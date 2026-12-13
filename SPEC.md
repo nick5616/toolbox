@@ -445,3 +445,20 @@ type FunnelState struct {
 - Headline: "You picked 20 from 1,284 in 4 rounds: 767 liked in round 1, 210 good enough, 143 went on to the final."
 - A new finding after the shoot arc: "Flaws cut 67 of your 210 good-enough photos (32 %); hardest on Setup 7 (9 of 12)." (only with ≥ 1 cut; the hardest set needs ≥ 3 good-enough photos). At most 7 findings.
 - Pace reads round 1 and round 4 ("the final"). Markdown and CSV gain the good-enough column (`good_enough`).
+
+## 16. Amendment (2026-12-13): your picks' names and folders you might want
+
+Your words: "make the report include the 20 names in a copy-paste box and a parent folder with the 20 photos in a child [folder], but also different photo collections in folders that I might want anyway based on how i engaged with the pick activity."
+
+- **Names box:** the Report shows the final picks' names (camera names, e.g. `DSC09967.ARW`, else the file name), one per line, in the order you picked them, in a read-only box with **Copy names**. `FunnelReport.Picks` (Go). Before Finish it shows the final's current likes. The Markdown report ends with the same list in a `text` block.
+- **Make folders** (Report action; export job with `ExportOptions{Report, Collections}`): one parent folder `<library>/Picks/<session>/` with the report (`.md`, `.csv`), `About these folders.txt` (what each folder is, with counts, then the names) and child folders of **copies** (originals untouched; files named by camera name). Empty folders are left out. Tiers 1–5 don't overlap; 6–8 cut across them:
+  1. `1 Picks`: the final picks.
+  2. `2 Close calls`: in the final, liked at some point, then let go.
+  3. `3 Finalists`: made the final, not picked.
+  4. `4 Cut for flaws`: good enough, then cut in Flaws.
+  5. `5 Liked in the sweep`: liked in round 1, not marked good enough.
+  6. `6 Second thoughts`: photos liked in round 1 whose mark you changed or took back at least once, in any round.
+  7. `7 Best of each set`: per set with any like, the photo in the highest tier (earliest first).
+  8. `8 Favourite set - <name>`: everything you liked in the report's first set.
+- `FunnelReport.Collections` (`folder`, `about`, `count`) lets the Report show what "Make folders" will write before it runs. `ExportResult.Collections` lists the folders written (`name`, `folder`, `count`); the Report shows the parent with the kit's `ResultRow` (Reveal, Open, Save a copy) and each child folder with its count.
+- The folders need Rounds (a funnel), not picks: they work before Finish.

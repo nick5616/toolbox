@@ -6,6 +6,38 @@
 import * as contactsheet$0 from "../../core/contactsheet/models.js";
 
 /**
+ * CollectionResult is one collection folder written by the export.
+ */
+export interface CollectionResult {
+    /**
+     * "1 Picks"
+     */
+    "name": string;
+
+    /**
+     * its full path
+     */
+    "folder": string;
+    "count": number;
+}
+
+/**
+ * CollectionSummary is one folder the export would make.
+ */
+export interface CollectionSummary {
+    /**
+     * the child folder's name ("1 Picks")
+     */
+    "folder": string;
+
+    /**
+     * one plain sentence
+     */
+    "about": string;
+    "count": number;
+}
+
+/**
  * Doc is a picks session (projectdocs kind "picks", SPEC §2.3).
  */
 export interface Doc {
@@ -212,6 +244,12 @@ export interface ExportOptions {
     "report": boolean;
 
     /**
+     * Collections copies the photos into child folders by how you engaged
+     * with Rounds ("1 Picks", "2 Close calls", …; SPEC Phase 27 §16).
+     */
+    "collections": boolean;
+
+    /**
      * Folder names the output folder under <library>/Picks/; "" = the
      * session's name.
      */
@@ -245,6 +283,11 @@ export interface ExportResult {
      */
     "report": string;
     "reportCsv": string;
+
+    /**
+     * Collections are the child folders written (Collections on).
+     */
+    "collections": CollectionResult[] | null;
 
     /**
      * the picked originals, in session order
@@ -408,6 +451,17 @@ export interface FunnelReport {
      * Chunks says the sets are plain chunks of 30, not setups.
      */
     "chunks": boolean;
+
+    /**
+     * Picks are the final picks' names (camera names, else file names) in
+     * the order you picked them, for the copy box (SPEC §16).
+     */
+    "picks": string[] | null;
+
+    /**
+     * Collections are the folders "Make folders" would write, with counts.
+     */
+    "collections": CollectionSummary[] | null;
 }
 
 /**

@@ -13,6 +13,8 @@ export {
 } from "./models.js";
 
 export type {
+    CollectionResult,
+    CollectionSummary,
     Doc,
     ElimEntry,
     Elimination,

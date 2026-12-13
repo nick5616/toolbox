@@ -37,6 +37,11 @@ type FunnelReport struct {
 	Findings []string `json:"findings"`
 	// Chunks says the sets are plain chunks of 30, not setups.
 	Chunks bool `json:"chunks"`
+	// Picks are the final picks' names (camera names, else file names) in
+	// the order you picked them, for the copy box (SPEC §16).
+	Picks []string `json:"picks"`
+	// Collections are the folders "Make folders" would write, with counts.
+	Collections []CollectionSummary `json:"collections"`
 }
 
 // SetReport is one set's line in the report.
@@ -188,6 +193,14 @@ func BuildReport(d *Doc) FunnelReport {
 		return a - b
 	})
 	r.Findings = findings(d, &r)
+	r.Picks = []string{}
+	for _, i := range finalPicksInOrder(d, st) {
+		r.Picks = append(r.Picks, cameraOf(d, i))
+	}
+	r.Collections = []CollectionSummary{}
+	for _, c := range funnelCollections(d, st, &r) {
+		r.Collections = append(r.Collections, c.CollectionSummary)
+	}
 	return r
 }
 
@@ -444,6 +457,13 @@ func (r FunnelReport) Markdown(sessionName string) string {
 		for _, f := range r.Findings {
 			b.WriteString("- " + f + "\n")
 		}
+	}
+	if len(r.Picks) > 0 {
+		b.WriteString("\n## Your picks\n\n```text\n")
+		for _, p := range r.Picks {
+			b.WriteString(p + "\n")
+		}
+		b.WriteString("```\n")
 	}
 	return b.String()
 }

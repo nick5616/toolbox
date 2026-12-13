@@ -13,6 +13,9 @@ type ExportOptions struct {
 	Sheet     bool   `json:"sheet"`  // picks-sheet.pdf (default true)
 	Copies    bool   `json:"copies"` // copy the picked pictures, named by camera stem (default false)
 	Report    bool   `json:"report"` // the Rounds report: "Report <date>.md" + ".csv" (SPEC Phase 27 §4.6)
+	// Collections copies the photos into child folders by how you engaged
+	// with Rounds ("1 Picks", "2 Close calls", …; SPEC Phase 27 §16).
+	Collections bool `json:"collections"`
 	// Folder names the output folder under <library>/Picks/; "" = the
 	// session's name.
 	Folder string `json:"folder"`
@@ -26,7 +29,7 @@ func (o ExportOptions) Validate() error {
 	if o.ProjectID == "" {
 		return core.ValidationError("Open a picks session first", nil)
 	}
-	if !o.List && !o.Sheet && !o.Copies && !o.Report {
+	if !o.List && !o.Sheet && !o.Copies && !o.Report && !o.Collections {
 		return core.ValidationError("Choose something to export", nil)
 	}
 	return nil
@@ -40,11 +43,20 @@ type ExportResult struct {
 	Sheet  string   `json:"sheet"` // picks-sheet.pdf
 	Copies []string `json:"copies"`
 	// Report and ReportCSV are "Report <date>.md" and ".csv" ("" when not written).
-	Report    string   `json:"report"`
-	ReportCSV string   `json:"reportCsv"`
-	Picked    []string `json:"picked"` // the picked originals, in session order
-	Count     int      `json:"count"`  // pictures picked
-	Text      string   `json:"text"`   // picks.txt's content (for Copy and {list})
+	Report    string `json:"report"`
+	ReportCSV string `json:"reportCsv"`
+	// Collections are the child folders written (Collections on).
+	Collections []CollectionResult `json:"collections"`
+	Picked      []string           `json:"picked"` // the picked originals, in session order
+	Count       int                `json:"count"`  // pictures picked
+	Text        string             `json:"text"`   // picks.txt's content (for Copy and {list})
+}
+
+// CollectionResult is one collection folder written by the export.
+type CollectionResult struct {
+	Name   string `json:"name"`   // "1 Picks"
+	Folder string `json:"folder"` // its full path
+	Count  int    `json:"count"`
 }
 
 // AnalyzeOptions are the hidden analysis job's options.

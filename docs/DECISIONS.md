@@ -1226,3 +1226,9 @@ Nine packages (F1 engine, F2 runner, F3 repos/git/claims/hook, F4 PTY, F5 Obelis
   - The set on screen was never saved before version 3, so a funnel that was in the old Sets round starts Round 2 at its first set. Your session was on set 2: `set2` is put on that set by hand, once, with Toolbox closed, after a fresh backup.
 - **The set you're on is saved now** (`Funnel.Set2/Set3`), so quitting comes back to it.
 - **Report:** a "good enough" column, score `picks × 9 + went on × 3 + good enough × 2 + liked`, and a "Flaws cut …" finding (at most 7 findings).
+
+## Report: names box and folders (2026-12-13)
+
+- **Names** are camera names (what a photographer's contact sheet calls them), else file names, in the order you picked them: the same names as `picks.txt`.
+- **Folders** are copies in child folders of one export folder (SPEC §16). I chose eight collections from what Rounds records. Five tiers by how far a photo got (picks, close calls, finalists, cut for flaws, liked in the sweep) never overlap. Three cut across them: second thoughts (any mark changed or taken back), the best photo of each set, and your favourite set.
+- They come from the funnel, not the picked state, so they work before Finish.

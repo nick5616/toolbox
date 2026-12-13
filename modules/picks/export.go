@@ -145,8 +145,12 @@ func (m *Module) export(ctx context.Context, job *core.JobContext, o ExportOptio
 	}
 	doc.Normalize()
 	picked := doc.PickedInOrder()
-	reportOnly := o.Report && !o.List && !o.Sheet && !o.Copies
-	if len(picked) == 0 && !reportOnly {
+	// The report and the collections come from Rounds, not from the picked state.
+	roundsOnly := (o.Report || o.Collections) && !o.List && !o.Sheet && !o.Copies
+	if o.Collections && doc.Funnel == nil {
+		return core.ValidationError("The folders come from Rounds. Go through Rounds first.", nil)
+	}
+	if len(picked) == 0 && !roundsOnly {
 		return core.ValidationError("Nothing is picked yet. Pick some pictures, then export.", nil)
 	}
 	originals := make([]string, len(picked))
@@ -161,9 +165,9 @@ func (m *Module) export(ctx context.Context, job *core.JobContext, o ExportOptio
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		return fmt.Errorf("create the export folder: %w", err)
 	}
-	res := ExportResult{Folder: dir, Copies: []string{}, Picked: originals, Count: len(picked), Text: listText(doc)}
+	res := ExportResult{Folder: dir, Copies: []string{}, Collections: []CollectionResult{}, Picked: originals, Count: len(picked), Text: listText(doc)}
 	steps := 0
-	for _, on := range []bool{o.List, o.Sheet, o.Copies, o.Report} {
+	for _, on := range []bool{o.List, o.Sheet, o.Copies, o.Report, o.Collections} {
 		if on {
 			steps++
 		}
@@ -237,6 +241,14 @@ func (m *Module) export(ctx context.Context, job *core.JobContext, o ExportOptio
 			res.Copies = append(res.Copies, dst)
 			job.Progress((float64(stepDone)+float64(k+1)/float64(len(picked)))/float64(steps), "Copying the pictures")
 		}
+		stepDone++
+	}
+	if o.Collections {
+		progress("Sorting the photos into folders")
+		if err := m.writeCollections(ctx, job, &doc, dir, stepDone, steps, &res); err != nil {
+			return err
+		}
+		stepDone++
 	}
 	if o.Report {
 		progress("Writing the report")

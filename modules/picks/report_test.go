@@ -468,7 +468,7 @@ Liked most first: most picks, then the score (picks × 9 + went on × 3 + good e
 - You liked the start of the shoot most: 100% vs 33%.
 - Flaws cut 1 of your 6 good-enough photos (17%); hardest on Setup 1 (1 of 3).
 - Round 1 took 1.0 s a photo (median); the final took 3.0 s.
-`
+` + "\n## Your picks\n\n```text\nDSC01003.ARW\nDSC01001.ARW\n```\n"
 	if got := r.Markdown(name); got != want {
 		t.Fatalf("markdown mismatch\n--- got ---\n%s\n--- want ---\n%s", got, want)
 	}
