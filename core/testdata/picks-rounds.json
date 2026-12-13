@@ -3,17 +3,19 @@
   "name": "empty",
   "items": 5,
   "cap1": 400,
-  "cap3": 20,
+  "cap4": 20,
   "setups": null,
   "chunks": false,
   "events": null,
   "want": {
    "liked1": [],
+   "good2": [],
    "survives": [],
-   "picked3": [],
+   "picked": [],
    "count1": 0,
    "count2": 0,
    "count3": 0,
+   "count4": 0,
    "sets": [
     {
      "key": -1000,
@@ -33,7 +35,7 @@
   "name": "likes and dislikes in round 1",
   "items": 6,
   "cap1": 400,
-  "cap3": 20,
+  "cap4": 20,
   "setups": null,
   "chunks": false,
   "events": [
@@ -67,14 +69,13 @@
     0,
     2
    ],
-   "survives": [
-    0,
-    2
-   ],
-   "picked3": [],
+   "good2": [],
+   "survives": [],
+   "picked": [],
    "count1": 2,
-   "count2": 2,
+   "count2": 0,
    "count3": 0,
+   "count4": 0,
    "sets": [
     {
      "key": -1000,
@@ -95,7 +96,7 @@
   "name": "clear a like",
   "items": 4,
   "cap1": 400,
-  "cap3": 20,
+  "cap4": 20,
   "setups": null,
   "chunks": false,
   "events": [
@@ -122,13 +123,13 @@
    "liked1": [
     1
    ],
-   "survives": [
-    1
-   ],
-   "picked3": [],
+   "good2": [],
+   "survives": [],
+   "picked": [],
    "count1": 1,
-   "count2": 1,
+   "count2": 0,
    "count3": 0,
+   "count4": 0,
    "sets": [
     {
      "key": -1000,
@@ -147,7 +148,7 @@
   "name": "dislike after like",
   "items": 4,
   "cap1": 400,
-  "cap3": 20,
+  "cap4": 20,
   "setups": null,
   "chunks": false,
   "events": [
@@ -166,11 +167,13 @@
   ],
   "want": {
    "liked1": [],
+   "good2": [],
    "survives": [],
-   "picked3": [],
+   "picked": [],
    "count1": 0,
    "count2": 0,
    "count3": 0,
+   "count4": 0,
    "sets": [
     {
      "key": -1000,
@@ -189,7 +192,7 @@
   "name": "like twice counts once",
   "items": 4,
   "cap1": 2,
-  "cap3": 20,
+  "cap4": 20,
   "setups": null,
   "chunks": false,
   "events": [
@@ -223,14 +226,13 @@
     0,
     1
    ],
-   "survives": [
-    0,
-    1
-   ],
-   "picked3": [],
+   "good2": [],
+   "survives": [],
+   "picked": [],
    "count1": 2,
-   "count2": 2,
+   "count2": 0,
    "count3": 0,
+   "count4": 0,
    "sets": [
     {
      "key": -1000,
@@ -249,7 +251,7 @@
   "name": "round 1 cap refuses the extra like",
   "items": 6,
   "cap1": 3,
-  "cap3": 20,
+  "cap4": 20,
   "setups": null,
   "chunks": false,
   "events": [
@@ -290,15 +292,13 @@
     1,
     2
    ],
-   "survives": [
-    0,
-    1,
-    2
-   ],
-   "picked3": [],
+   "good2": [],
+   "survives": [],
+   "picked": [],
    "count1": 3,
-   "count2": 3,
+   "count2": 0,
    "count3": 0,
+   "count4": 0,
    "sets": [
     {
      "key": -1000,
@@ -319,7 +319,7 @@
   "name": "cap frees up after an unlike",
   "items": 6,
   "cap1": 3,
-  "cap3": 20,
+  "cap4": 20,
   "setups": null,
   "chunks": false,
   "events": [
@@ -366,15 +366,13 @@
     2,
     3
    ],
-   "survives": [
-    0,
-    2,
-    3
-   ],
-   "picked3": [],
+   "good2": [],
+   "survives": [],
+   "picked": [],
    "count1": 3,
-   "count2": 3,
+   "count2": 0,
    "count3": 0,
+   "count4": 0,
    "sets": [
     {
      "key": -1000,
@@ -392,10 +390,65 @@
   }
  },
  {
-  "name": "round 2 cut",
+  "name": "round 2 nothing marked goes nowhere",
   "items": 5,
   "cap1": 400,
-  "cap3": 20,
+  "cap4": 20,
+  "setups": null,
+  "chunks": false,
+  "events": [
+   {
+    "r": 1,
+    "i": 0,
+    "v": 1,
+    "t": 0
+   },
+   {
+    "r": 1,
+    "i": 1,
+    "v": 1,
+    "t": 0
+   },
+   {
+    "r": 1,
+    "i": 2,
+    "v": 1,
+    "t": 0
+   }
+  ],
+  "want": {
+   "liked1": [
+    0,
+    1,
+    2
+   ],
+   "good2": [],
+   "survives": [],
+   "picked": [],
+   "count1": 3,
+   "count2": 0,
+   "count3": 0,
+   "count4": 0,
+   "sets": [
+    {
+     "key": -1000,
+     "name": "Photos 1–5",
+     "items": [
+      0,
+      1,
+      2,
+      3,
+      4
+     ]
+    }
+   ]
+  }
+ },
+ {
+  "name": "round 2 good enough",
+  "items": 5,
+  "cap1": 400,
+  "cap4": 20,
   "setups": null,
   "chunks": false,
   "events": [
@@ -419,8 +472,14 @@
    },
    {
     "r": 2,
-    "i": 1,
-    "v": -1,
+    "i": 0,
+    "v": 1,
+    "t": 0
+   },
+   {
+    "r": 2,
+    "i": 2,
+    "v": 1,
     "t": 0
    }
   ],
@@ -430,14 +489,19 @@
     1,
     2
    ],
+   "good2": [
+    0,
+    2
+   ],
    "survives": [
     0,
     2
    ],
-   "picked3": [],
+   "picked": [],
    "count1": 3,
    "count2": 2,
-   "count3": 0,
+   "count3": 2,
+   "count4": 0,
    "sets": [
     {
      "key": -1000,
@@ -454,10 +518,10 @@
   }
  },
  {
-  "name": "round 2 cut then keep",
+  "name": "round 2 not, then good",
   "items": 5,
   "cap1": 400,
-  "cap3": 20,
+  "cap4": 20,
   "setups": null,
   "chunks": false,
   "events": [
@@ -481,8 +545,20 @@
    },
    {
     "r": 2,
+    "i": 0,
+    "v": 1,
+    "t": 0
+   },
+   {
+    "r": 2,
     "i": 1,
     "v": 1,
+    "t": 0
+   },
+   {
+    "r": 2,
+    "i": 0,
+    "v": 0,
     "t": 0
    }
   ],
@@ -491,14 +567,17 @@
     0,
     1
    ],
-   "survives": [
-    0,
+   "good2": [
     1
    ],
-   "picked3": [],
+   "survives": [
+    1
+   ],
+   "picked": [],
    "count1": 2,
-   "count2": 2,
-   "count3": 0,
+   "count2": 1,
+   "count3": 1,
+   "count4": 0,
    "sets": [
     {
      "key": -1000,
@@ -518,7 +597,7 @@
   "name": "round 2 vote on a photo not liked is ignored",
   "items": 5,
   "cap1": 400,
-  "cap3": 20,
+  "cap4": 20,
   "setups": null,
   "chunks": false,
   "events": [
@@ -531,7 +610,7 @@
    {
     "r": 2,
     "i": 3,
-    "v": -1,
+    "v": 1,
     "t": 0
    },
    {
@@ -546,14 +625,13 @@
     0,
     3
    ],
-   "survives": [
-    0,
-    3
-   ],
-   "picked3": [],
+   "good2": [],
+   "survives": [],
+   "picked": [],
    "count1": 2,
-   "count2": 2,
+   "count2": 0,
    "count3": 0,
+   "count4": 0,
    "sets": [
     {
      "key": -1000,
@@ -570,10 +648,246 @@
   }
  },
  {
-  "name": "round 3 likes",
+  "name": "round 3 cut",
+  "items": 5,
+  "cap1": 400,
+  "cap4": 20,
+  "setups": null,
+  "chunks": false,
+  "events": [
+   {
+    "r": 1,
+    "i": 0,
+    "v": 1,
+    "t": 0
+   },
+   {
+    "r": 1,
+    "i": 1,
+    "v": 1,
+    "t": 0
+   },
+   {
+    "r": 1,
+    "i": 2,
+    "v": 1,
+    "t": 0
+   },
+   {
+    "r": 2,
+    "i": 0,
+    "v": 1,
+    "t": 0
+   },
+   {
+    "r": 2,
+    "i": 1,
+    "v": 1,
+    "t": 0
+   },
+   {
+    "r": 2,
+    "i": 2,
+    "v": 1,
+    "t": 0
+   },
+   {
+    "r": 3,
+    "i": 1,
+    "v": -1,
+    "t": 0
+   }
+  ],
+  "want": {
+   "liked1": [
+    0,
+    1,
+    2
+   ],
+   "good2": [
+    0,
+    1,
+    2
+   ],
+   "survives": [
+    0,
+    2
+   ],
+   "picked": [],
+   "count1": 3,
+   "count2": 3,
+   "count3": 2,
+   "count4": 0,
+   "sets": [
+    {
+     "key": -1000,
+     "name": "Photos 1–5",
+     "items": [
+      0,
+      1,
+      2,
+      3,
+      4
+     ]
+    }
+   ]
+  }
+ },
+ {
+  "name": "round 3 cut then keep",
+  "items": 5,
+  "cap1": 400,
+  "cap4": 20,
+  "setups": null,
+  "chunks": false,
+  "events": [
+   {
+    "r": 1,
+    "i": 0,
+    "v": 1,
+    "t": 0
+   },
+   {
+    "r": 1,
+    "i": 1,
+    "v": 1,
+    "t": 0
+   },
+   {
+    "r": 2,
+    "i": 0,
+    "v": 1,
+    "t": 0
+   },
+   {
+    "r": 2,
+    "i": 1,
+    "v": 1,
+    "t": 0
+   },
+   {
+    "r": 3,
+    "i": 1,
+    "v": -1,
+    "t": 0
+   },
+   {
+    "r": 3,
+    "i": 1,
+    "v": 1,
+    "t": 0
+   }
+  ],
+  "want": {
+   "liked1": [
+    0,
+    1
+   ],
+   "good2": [
+    0,
+    1
+   ],
+   "survives": [
+    0,
+    1
+   ],
+   "picked": [],
+   "count1": 2,
+   "count2": 2,
+   "count3": 2,
+   "count4": 0,
+   "sets": [
+    {
+     "key": -1000,
+     "name": "Photos 1–5",
+     "items": [
+      0,
+      1,
+      2,
+      3,
+      4
+     ]
+    }
+   ]
+  }
+ },
+ {
+  "name": "round 3 cut on a photo not good enough is ignored",
+  "items": 5,
+  "cap1": 400,
+  "cap4": 20,
+  "setups": null,
+  "chunks": false,
+  "events": [
+   {
+    "r": 1,
+    "i": 0,
+    "v": 1,
+    "t": 0
+   },
+   {
+    "r": 1,
+    "i": 1,
+    "v": 1,
+    "t": 0
+   },
+   {
+    "r": 2,
+    "i": 0,
+    "v": 1,
+    "t": 0
+   },
+   {
+    "r": 3,
+    "i": 1,
+    "v": -1,
+    "t": 0
+   },
+   {
+    "r": 2,
+    "i": 1,
+    "v": 1,
+    "t": 0
+   }
+  ],
+  "want": {
+   "liked1": [
+    0,
+    1
+   ],
+   "good2": [
+    0,
+    1
+   ],
+   "survives": [
+    0,
+    1
+   ],
+   "picked": [],
+   "count1": 2,
+   "count2": 2,
+   "count3": 2,
+   "count4": 0,
+   "sets": [
+    {
+     "key": -1000,
+     "name": "Photos 1–5",
+     "items": [
+      0,
+      1,
+      2,
+      3,
+      4
+     ]
+    }
+   ]
+  }
+ },
+ {
+  "name": "final likes",
   "items": 6,
   "cap1": 400,
-  "cap3": 20,
+  "cap4": 20,
   "setups": null,
   "chunks": false,
   "events": [
@@ -602,13 +916,37 @@
     "t": 0
    },
    {
-    "r": 3,
+    "r": 2,
+    "i": 0,
+    "v": 1,
+    "t": 0
+   },
+   {
+    "r": 2,
     "i": 1,
     "v": 1,
     "t": 0
    },
    {
-    "r": 3,
+    "r": 2,
+    "i": 2,
+    "v": 1,
+    "t": 0
+   },
+   {
+    "r": 2,
+    "i": 3,
+    "v": 1,
+    "t": 0
+   },
+   {
+    "r": 4,
+    "i": 1,
+    "v": 1,
+    "t": 0
+   },
+   {
+    "r": 4,
     "i": 3,
     "v": 1,
     "t": 0
@@ -621,19 +959,26 @@
     2,
     3
    ],
+   "good2": [
+    0,
+    1,
+    2,
+    3
+   ],
    "survives": [
     0,
     1,
     2,
     3
    ],
-   "picked3": [
+   "picked": [
     1,
     3
    ],
    "count1": 4,
    "count2": 4,
-   "count3": 2,
+   "count3": 4,
+   "count4": 2,
    "sets": [
     {
      "key": -1000,
@@ -651,10 +996,10 @@
   }
  },
  {
-  "name": "round 3 cap",
+  "name": "final cap",
   "items": 8,
   "cap1": 400,
-  "cap3": 2,
+  "cap4": 2,
   "setups": null,
   "chunks": false,
   "events": [
@@ -689,19 +1034,49 @@
     "t": 0
    },
    {
-    "r": 3,
+    "r": 2,
     "i": 0,
     "v": 1,
     "t": 0
    },
    {
-    "r": 3,
+    "r": 2,
     "i": 1,
     "v": 1,
     "t": 0
    },
    {
-    "r": 3,
+    "r": 2,
+    "i": 2,
+    "v": 1,
+    "t": 0
+   },
+   {
+    "r": 2,
+    "i": 3,
+    "v": 1,
+    "t": 0
+   },
+   {
+    "r": 2,
+    "i": 4,
+    "v": 1,
+    "t": 0
+   },
+   {
+    "r": 4,
+    "i": 0,
+    "v": 1,
+    "t": 0
+   },
+   {
+    "r": 4,
+    "i": 1,
+    "v": 1,
+    "t": 0
+   },
+   {
+    "r": 4,
     "i": 2,
     "v": 1,
     "t": 0
@@ -715,6 +1090,13 @@
     3,
     4
    ],
+   "good2": [
+    0,
+    1,
+    2,
+    3,
+    4
+   ],
    "survives": [
     0,
     1,
@@ -722,13 +1104,14 @@
     3,
     4
    ],
-   "picked3": [
+   "picked": [
     0,
     1
    ],
    "count1": 5,
    "count2": 5,
-   "count3": 2,
+   "count3": 5,
+   "count4": 2,
    "sets": [
     {
      "key": -1000,
@@ -748,10 +1131,10 @@
   }
  },
  {
-  "name": "round 3 like on a cut photo is ignored",
+  "name": "final like on a cut photo is ignored",
   "items": 5,
   "cap1": 400,
-  "cap3": 20,
+  "cap4": 20,
   "setups": null,
   "chunks": false,
   "events": [
@@ -769,18 +1152,30 @@
    },
    {
     "r": 2,
-    "i": 1,
-    "v": -1,
+    "i": 0,
+    "v": 1,
     "t": 0
    },
    {
-    "r": 3,
+    "r": 2,
     "i": 1,
     "v": 1,
     "t": 0
    },
    {
     "r": 3,
+    "i": 1,
+    "v": -1,
+    "t": 0
+   },
+   {
+    "r": 4,
+    "i": 1,
+    "v": 1,
+    "t": 0
+   },
+   {
+    "r": 4,
     "i": 0,
     "v": 1,
     "t": 0
@@ -791,15 +1186,20 @@
     0,
     1
    ],
+   "good2": [
+    0,
+    1
+   ],
    "survives": [
     0
    ],
-   "picked3": [
+   "picked": [
     0
    ],
    "count1": 2,
-   "count2": 1,
+   "count2": 2,
    "count3": 1,
+   "count4": 1,
    "sets": [
     {
      "key": -1000,
@@ -816,57 +1216,10 @@
   }
  },
  {
-  "name": "round 3 like on a photo never liked is ignored",
+  "name": "final like on a photo not good enough is ignored",
   "items": 5,
   "cap1": 400,
-  "cap3": 20,
-  "setups": null,
-  "chunks": false,
-  "events": [
-   {
-    "r": 1,
-    "i": 0,
-    "v": 1,
-    "t": 0
-   },
-   {
-    "r": 3,
-    "i": 2,
-    "v": 1,
-    "t": 0
-   }
-  ],
-  "want": {
-   "liked1": [
-    0
-   ],
-   "survives": [
-    0
-   ],
-   "picked3": [],
-   "count1": 1,
-   "count2": 1,
-   "count3": 0,
-   "sets": [
-    {
-     "key": -1000,
-     "name": "Photos 1–5",
-     "items": [
-      0,
-      1,
-      2,
-      3,
-      4
-     ]
-    }
-   ]
-  }
- },
- {
-  "name": "unlike in round 1 after round 3 drops the pick",
-  "items": 5,
-  "cap1": 400,
-  "cap3": 20,
+  "cap4": 20,
   "setups": null,
   "chunks": false,
   "events": [
@@ -883,13 +1236,154 @@
     "t": 0
    },
    {
-    "r": 3,
+    "r": 2,
     "i": 0,
     "v": 1,
     "t": 0
    },
    {
-    "r": 3,
+    "r": 4,
+    "i": 1,
+    "v": 1,
+    "t": 0
+   },
+   {
+    "r": 4,
+    "i": 0,
+    "v": 1,
+    "t": 0
+   }
+  ],
+  "want": {
+   "liked1": [
+    0,
+    1
+   ],
+   "good2": [
+    0
+   ],
+   "survives": [
+    0
+   ],
+   "picked": [
+    0
+   ],
+   "count1": 2,
+   "count2": 1,
+   "count3": 1,
+   "count4": 1,
+   "sets": [
+    {
+     "key": -1000,
+     "name": "Photos 1–5",
+     "items": [
+      0,
+      1,
+      2,
+      3,
+      4
+     ]
+    }
+   ]
+  }
+ },
+ {
+  "name": "final like on a photo never liked is ignored",
+  "items": 5,
+  "cap1": 400,
+  "cap4": 20,
+  "setups": null,
+  "chunks": false,
+  "events": [
+   {
+    "r": 1,
+    "i": 0,
+    "v": 1,
+    "t": 0
+   },
+   {
+    "r": 2,
+    "i": 0,
+    "v": 1,
+    "t": 0
+   },
+   {
+    "r": 4,
+    "i": 2,
+    "v": 1,
+    "t": 0
+   }
+  ],
+  "want": {
+   "liked1": [
+    0
+   ],
+   "good2": [
+    0
+   ],
+   "survives": [
+    0
+   ],
+   "picked": [],
+   "count1": 1,
+   "count2": 1,
+   "count3": 1,
+   "count4": 0,
+   "sets": [
+    {
+     "key": -1000,
+     "name": "Photos 1–5",
+     "items": [
+      0,
+      1,
+      2,
+      3,
+      4
+     ]
+    }
+   ]
+  }
+ },
+ {
+  "name": "unlike in round 1 after the final drops the pick",
+  "items": 5,
+  "cap1": 400,
+  "cap4": 20,
+  "setups": null,
+  "chunks": false,
+  "events": [
+   {
+    "r": 1,
+    "i": 0,
+    "v": 1,
+    "t": 0
+   },
+   {
+    "r": 1,
+    "i": 1,
+    "v": 1,
+    "t": 0
+   },
+   {
+    "r": 2,
+    "i": 0,
+    "v": 1,
+    "t": 0
+   },
+   {
+    "r": 2,
+    "i": 1,
+    "v": 1,
+    "t": 0
+   },
+   {
+    "r": 4,
+    "i": 0,
+    "v": 1,
+    "t": 0
+   },
+   {
+    "r": 4,
     "i": 1,
     "v": 1,
     "t": 0
@@ -905,15 +1399,19 @@
    "liked1": [
     0
    ],
+   "good2": [
+    0
+   ],
    "survives": [
     0
    ],
-   "picked3": [
+   "picked": [
     0
    ],
    "count1": 1,
    "count2": 1,
    "count3": 1,
+   "count4": 1,
    "sets": [
     {
      "key": -1000,
@@ -933,7 +1431,7 @@
   "name": "re-like in round 1 brings the pick back",
   "items": 5,
   "cap1": 400,
-  "cap3": 20,
+  "cap4": 20,
   "setups": null,
   "chunks": false,
   "events": [
@@ -950,13 +1448,25 @@
     "t": 0
    },
    {
-    "r": 3,
+    "r": 2,
     "i": 0,
     "v": 1,
     "t": 0
    },
    {
-    "r": 3,
+    "r": 2,
+    "i": 1,
+    "v": 1,
+    "t": 0
+   },
+   {
+    "r": 4,
+    "i": 0,
+    "v": 1,
+    "t": 0
+   },
+   {
+    "r": 4,
     "i": 1,
     "v": 1,
     "t": 0
@@ -979,17 +1489,22 @@
     0,
     1
    ],
+   "good2": [
+    0,
+    1
+   ],
    "survives": [
     0,
     1
    ],
-   "picked3": [
+   "picked": [
     0,
     1
    ],
    "count1": 2,
    "count2": 2,
    "count3": 2,
+   "count4": 2,
    "sets": [
     {
      "key": -1000,
@@ -1006,10 +1521,10 @@
   }
  },
  {
-  "name": "cut in round 2 after round 3 drops the pick",
+  "name": "not good enough after the final drops the pick",
   "items": 5,
   "cap1": 400,
-  "cap3": 20,
+  "cap4": 20,
   "setups": null,
   "chunks": false,
   "events": [
@@ -1026,13 +1541,25 @@
     "t": 0
    },
    {
-    "r": 3,
+    "r": 2,
     "i": 0,
     "v": 1,
     "t": 0
    },
    {
-    "r": 3,
+    "r": 2,
+    "i": 1,
+    "v": 1,
+    "t": 0
+   },
+   {
+    "r": 4,
+    "i": 0,
+    "v": 1,
+    "t": 0
+   },
+   {
+    "r": 4,
     "i": 1,
     "v": 1,
     "t": 0
@@ -1049,15 +1576,19 @@
     0,
     1
    ],
+   "good2": [
+    1
+   ],
    "survives": [
     1
    ],
-   "picked3": [
+   "picked": [
     1
    ],
    "count1": 2,
    "count2": 1,
    "count3": 1,
+   "count4": 1,
    "sets": [
     {
      "key": -1000,
@@ -1074,10 +1605,95 @@
   }
  },
  {
-  "name": "a dropped pick frees round 3's cap",
+  "name": "cut in round 3 after the final drops the pick",
+  "items": 5,
+  "cap1": 400,
+  "cap4": 20,
+  "setups": null,
+  "chunks": false,
+  "events": [
+   {
+    "r": 1,
+    "i": 0,
+    "v": 1,
+    "t": 0
+   },
+   {
+    "r": 1,
+    "i": 1,
+    "v": 1,
+    "t": 0
+   },
+   {
+    "r": 2,
+    "i": 0,
+    "v": 1,
+    "t": 0
+   },
+   {
+    "r": 2,
+    "i": 1,
+    "v": 1,
+    "t": 0
+   },
+   {
+    "r": 4,
+    "i": 0,
+    "v": 1,
+    "t": 0
+   },
+   {
+    "r": 4,
+    "i": 1,
+    "v": 1,
+    "t": 0
+   },
+   {
+    "r": 3,
+    "i": 0,
+    "v": -1,
+    "t": 0
+   }
+  ],
+  "want": {
+   "liked1": [
+    0,
+    1
+   ],
+   "good2": [
+    0,
+    1
+   ],
+   "survives": [
+    1
+   ],
+   "picked": [
+    1
+   ],
+   "count1": 2,
+   "count2": 2,
+   "count3": 1,
+   "count4": 1,
+   "sets": [
+    {
+     "key": -1000,
+     "name": "Photos 1–5",
+     "items": [
+      0,
+      1,
+      2,
+      3,
+      4
+     ]
+    }
+   ]
+  }
+ },
+ {
+  "name": "a dropped pick frees the final's cap",
   "items": 6,
   "cap1": 400,
-  "cap3": 2,
+  "cap4": 2,
   "setups": null,
   "chunks": false,
   "events": [
@@ -1100,25 +1716,43 @@
     "t": 0
    },
    {
-    "r": 3,
+    "r": 2,
     "i": 0,
     "v": 1,
     "t": 0
    },
    {
-    "r": 3,
+    "r": 2,
     "i": 1,
     "v": 1,
     "t": 0
    },
    {
     "r": 2,
+    "i": 2,
+    "v": 1,
+    "t": 0
+   },
+   {
+    "r": 4,
+    "i": 0,
+    "v": 1,
+    "t": 0
+   },
+   {
+    "r": 4,
+    "i": 1,
+    "v": 1,
+    "t": 0
+   },
+   {
+    "r": 3,
     "i": 0,
     "v": -1,
     "t": 0
    },
    {
-    "r": 3,
+    "r": 4,
     "i": 2,
     "v": 1,
     "t": 0
@@ -1130,17 +1764,23 @@
     1,
     2
    ],
+   "good2": [
+    0,
+    1,
+    2
+   ],
    "survives": [
     1,
     2
    ],
-   "picked3": [
+   "picked": [
     1,
     2
    ],
    "count1": 3,
-   "count2": 2,
+   "count2": 3,
    "count3": 2,
+   "count4": 2,
    "sets": [
     {
      "key": -1000,
@@ -1161,7 +1801,7 @@
   "name": "coming back over the cap keeps the earliest",
   "items": 6,
   "cap1": 400,
-  "cap3": 2,
+  "cap4": 2,
   "setups": null,
   "chunks": false,
   "events": [
@@ -1184,31 +1824,49 @@
     "t": 0
    },
    {
-    "r": 3,
+    "r": 2,
     "i": 0,
     "v": 1,
     "t": 0
    },
    {
-    "r": 3,
+    "r": 2,
     "i": 1,
     "v": 1,
     "t": 0
    },
    {
     "r": 2,
-    "i": 0,
-    "v": -1,
-    "t": 0
-   },
-   {
-    "r": 3,
     "i": 2,
     "v": 1,
     "t": 0
    },
    {
-    "r": 2,
+    "r": 4,
+    "i": 0,
+    "v": 1,
+    "t": 0
+   },
+   {
+    "r": 4,
+    "i": 1,
+    "v": 1,
+    "t": 0
+   },
+   {
+    "r": 3,
+    "i": 0,
+    "v": -1,
+    "t": 0
+   },
+   {
+    "r": 4,
+    "i": 2,
+    "v": 1,
+    "t": 0
+   },
+   {
+    "r": 3,
     "i": 0,
     "v": 1,
     "t": 0
@@ -1220,18 +1878,24 @@
     1,
     2
    ],
+   "good2": [
+    0,
+    1,
+    2
+   ],
    "survives": [
     0,
     1,
     2
    ],
-   "picked3": [
+   "picked": [
     0,
     1
    ],
    "count1": 3,
    "count2": 3,
-   "count3": 2,
+   "count3": 3,
+   "count4": 2,
    "sets": [
     {
      "key": -1000,
@@ -1249,10 +1913,10 @@
   }
  },
  {
-  "name": "round 3 dislike and clear",
+  "name": "final dislike and clear",
   "items": 5,
   "cap1": 400,
-  "cap3": 20,
+  "cap4": 20,
   "setups": null,
   "chunks": false,
   "events": [
@@ -1275,19 +1939,37 @@
     "t": 0
    },
    {
-    "r": 3,
+    "r": 2,
     "i": 0,
     "v": 1,
     "t": 0
    },
    {
-    "r": 3,
+    "r": 2,
+    "i": 1,
+    "v": 1,
+    "t": 0
+   },
+   {
+    "r": 2,
+    "i": 2,
+    "v": 1,
+    "t": 0
+   },
+   {
+    "r": 4,
+    "i": 0,
+    "v": 1,
+    "t": 0
+   },
+   {
+    "r": 4,
     "i": 1,
     "v": -1,
     "t": 0
    },
    {
-    "r": 3,
+    "r": 4,
     "i": 0,
     "v": 0,
     "t": 0
@@ -1299,15 +1981,21 @@
     1,
     2
    ],
+   "good2": [
+    0,
+    1,
+    2
+   ],
    "survives": [
     0,
     1,
     2
    ],
-   "picked3": [],
+   "picked": [],
    "count1": 3,
    "count2": 3,
-   "count3": 0,
+   "count3": 3,
+   "count4": 0,
    "sets": [
     {
      "key": -1000,
@@ -1324,10 +2012,10 @@
   }
  },
  {
-  "name": "round 3 like at the cap after a clear",
+  "name": "final like at the cap after a clear",
   "items": 6,
   "cap1": 400,
-  "cap3": 1,
+  "cap4": 1,
   "setups": null,
   "chunks": false,
   "events": [
@@ -1344,25 +2032,37 @@
     "t": 0
    },
    {
-    "r": 3,
+    "r": 2,
     "i": 0,
     "v": 1,
     "t": 0
    },
    {
-    "r": 3,
+    "r": 2,
     "i": 1,
     "v": 1,
     "t": 0
    },
    {
-    "r": 3,
+    "r": 4,
+    "i": 0,
+    "v": 1,
+    "t": 0
+   },
+   {
+    "r": 4,
+    "i": 1,
+    "v": 1,
+    "t": 0
+   },
+   {
+    "r": 4,
     "i": 0,
     "v": 0,
     "t": 0
    },
    {
-    "r": 3,
+    "r": 4,
     "i": 1,
     "v": 1,
     "t": 0
@@ -1373,16 +2073,21 @@
     0,
     1
    ],
+   "good2": [
+    0,
+    1
+   ],
    "survives": [
     0,
     1
    ],
-   "picked3": [
+   "picked": [
     1
    ],
    "count1": 2,
    "count2": 2,
-   "count3": 1,
+   "count3": 2,
+   "count4": 1,
    "sets": [
     {
      "key": -1000,
@@ -1403,7 +2108,7 @@
   "name": "out of range events are skipped",
   "items": 3,
   "cap1": 400,
-  "cap3": 20,
+  "cap4": 20,
   "setups": null,
   "chunks": false,
   "events": [
@@ -1414,7 +2119,13 @@
     "t": 0
    },
    {
-    "r": 4,
+    "r": 5,
+    "i": 0,
+    "v": 1,
+    "t": 0
+   },
+   {
+    "r": 0,
     "i": 0,
     "v": 1,
     "t": 0
@@ -1442,13 +2153,13 @@
    "liked1": [
     1
    ],
-   "survives": [
-    1
-   ],
-   "picked3": [],
+   "good2": [],
+   "survives": [],
+   "picked": [],
    "count1": 1,
-   "count2": 1,
+   "count2": 0,
    "count3": 0,
+   "count4": 0,
    "sets": [
     {
      "key": -1000,
@@ -1466,7 +2177,7 @@
   "name": "round 1 cap of 1",
   "items": 4,
   "cap1": 1,
-  "cap3": 1,
+  "cap4": 1,
   "setups": null,
   "chunks": false,
   "events": [
@@ -1483,7 +2194,19 @@
     "t": 0
    },
    {
-    "r": 3,
+    "r": 2,
+    "i": 2,
+    "v": 1,
+    "t": 0
+   },
+   {
+    "r": 2,
+    "i": 0,
+    "v": 1,
+    "t": 0
+   },
+   {
+    "r": 4,
     "i": 2,
     "v": 1,
     "t": 0
@@ -1493,15 +2216,19 @@
    "liked1": [
     2
    ],
+   "good2": [
+    2
+   ],
    "survives": [
     2
    ],
-   "picked3": [
+   "picked": [
     2
    ],
    "count1": 1,
    "count2": 1,
    "count3": 1,
+   "count4": 1,
    "sets": [
     {
      "key": -1000,
@@ -1520,7 +2247,7 @@
   "name": "cap1 lowered below the likes keeps them",
   "items": 6,
   "cap1": 2,
-  "cap3": 20,
+  "cap4": 20,
   "setups": null,
   "chunks": false,
   "events": [
@@ -1548,14 +2275,13 @@
     0,
     1
    ],
-   "survives": [
-    0,
-    1
-   ],
-   "picked3": [],
+   "good2": [],
+   "survives": [],
+   "picked": [],
    "count1": 2,
-   "count2": 2,
+   "count2": 0,
    "count3": 0,
+   "count4": 0,
    "sets": [
     {
      "key": -1000,
@@ -1576,7 +2302,7 @@
   "name": "whole funnel",
   "items": 10,
   "cap1": 6,
-  "cap3": 2,
+  "cap4": 2,
   "setups": null,
   "chunks": false,
   "events": [
@@ -1630,30 +2356,66 @@
    },
    {
     "r": 2,
-    "i": 2,
-    "v": -1,
+    "i": 0,
+    "v": 1,
     "t": 0
    },
    {
     "r": 2,
-    "i": 5,
-    "v": -1,
+    "i": 2,
+    "v": 1,
     "t": 0
    },
    {
-    "r": 3,
+    "r": 2,
     "i": 3,
     "v": 1,
     "t": 0
    },
    {
-    "r": 3,
+    "r": 2,
+    "i": 5,
+    "v": 1,
+    "t": 0
+   },
+   {
+    "r": 2,
     "i": 7,
     "v": 1,
     "t": 0
    },
    {
+    "r": 2,
+    "i": 8,
+    "v": -1,
+    "t": 0
+   },
+   {
     "r": 3,
+    "i": 2,
+    "v": -1,
+    "t": 0
+   },
+   {
+    "r": 3,
+    "i": 5,
+    "v": -1,
+    "t": 0
+   },
+   {
+    "r": 4,
+    "i": 3,
+    "v": 1,
+    "t": 0
+   },
+   {
+    "r": 4,
+    "i": 7,
+    "v": 1,
+    "t": 0
+   },
+   {
+    "r": 4,
     "i": 0,
     "v": 1,
     "t": 0
@@ -1668,19 +2430,26 @@
     7,
     8
    ],
+   "good2": [
+    0,
+    2,
+    3,
+    5,
+    7
+   ],
    "survives": [
     0,
     3,
-    7,
-    8
+    7
    ],
-   "picked3": [
+   "picked": [
     3,
     7
    ],
    "count1": 6,
-   "count2": 4,
-   "count3": 2,
+   "count2": 5,
+   "count3": 3,
+   "count4": 2,
    "sets": [
     {
      "key": -1000,
@@ -1705,7 +2474,7 @@
   "name": "sets from setups with ungrouped",
   "items": 10,
   "cap1": 400,
-  "cap3": 20,
+  "cap4": 20,
   "setups": [
    {
     "id": 0,
@@ -1739,11 +2508,13 @@
   "events": null,
   "want": {
    "liked1": [],
+   "good2": [],
    "survives": [],
-   "picked3": [],
+   "picked": [],
    "count1": 0,
    "count2": 0,
    "count3": 0,
+   "count4": 0,
    "sets": [
     {
      "key": 0,
@@ -1786,7 +2557,7 @@
   "name": "sets as chunks when asked",
   "items": 65,
   "cap1": 400,
-  "cap3": 20,
+  "cap4": 20,
   "setups": [
    {
     "id": 0,
@@ -1820,11 +2591,13 @@
   "events": null,
   "want": {
    "liked1": [],
+   "good2": [],
    "survives": [],
-   "picked3": [],
+   "picked": [],
    "count1": 0,
    "count2": 0,
    "count3": 0,
+   "count4": 0,
    "sets": [
     {
      "key": -1000,
@@ -1916,17 +2689,19 @@
   "name": "sets as chunks without setups",
   "items": 31,
   "cap1": 400,
-  "cap3": 20,
+  "cap4": 20,
   "setups": null,
   "chunks": false,
   "events": null,
   "want": {
    "liked1": [],
+   "good2": [],
    "survives": [],
-   "picked3": [],
+   "picked": [],
    "count1": 0,
    "count2": 0,
    "count3": 0,
+   "count4": 0,
    "sets": [
     {
      "key": -1000,
