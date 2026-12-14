@@ -29,7 +29,7 @@ export function WidgetFrame({ id, empty, count, children }: WidgetFrameProps) {
         <h3 className={styles.title} data-tip={meta.tip}>
           {meta.title}
         </h3>
-        {count && count > 0 ? <span className={cx(styles.count, id === "needs" && "forge-pulse")}>{count}</span> : null}
+        {count && count > 0 ? <span className={cx(styles.count, (id === "needs" || id === "inbox") && "forge-pulse")}>{count}</span> : null}
         <MenuButton
           label={`${meta.title} options`}
           icon="ellipsis"

@@ -7,17 +7,22 @@ import { cx } from "@/components";
 import { usePrefs, type WidgetId } from "../prefs";
 import { ContinueWidget } from "./ContinueWidget";
 import { JobsWidget } from "./JobsWidget";
+import { ActionsWidget, InboxWidget, LaterWidget, ResurfaceWidget } from "./MindWidgets";
 import { NeedsWidget } from "./NeedsWidget";
 import { NextWidget } from "./NextWidget";
 import { ResultsWidget } from "./ResultsWidget";
 import styles from "./Widgets.module.css";
 
-const WIDGETS: Record<WidgetId, () => React.JSX.Element> = {
+const WIDGETS: Record<WidgetId, () => React.JSX.Element | null> = {
   jobs: JobsWidget,
   needs: NeedsWidget,
   results: ResultsWidget,
   continue: ContinueWidget,
   next: NextWidget,
+  inbox: InboxWidget,
+  actions: ActionsWidget,
+  later: LaterWidget,
+  resurface: ResurfaceWidget,
 };
 
 export function WidgetStack({ compact = false }: { compact?: boolean }) {

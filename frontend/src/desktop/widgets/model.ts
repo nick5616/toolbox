@@ -15,6 +15,10 @@ export const WIDGET_META: Record<WidgetId, { title: string; icon: string; tip: s
   results: { title: "Latest results", icon: "image", tip: "The last files your tools made; drag one into a tool" },
   continue: { title: "Pick up again", icon: "history", tip: "Your most recent projects" },
   next: { title: "Next up", icon: "calendar-clock", tip: "Scheduled pipeline runs, watch folders and your Focus session" },
+  inbox: { title: "Inbox", icon: "inbox", tip: "Things you captured that wait to be sorted; shows only when there are some" },
+  actions: { title: "Next actions", icon: "list-checks", tip: "The next thing to do in each of your projects" },
+  later: { title: "Continue", icon: "play", tip: "The video, article or file you were in the middle of in Later" },
+  resurface: { title: "Resurface", icon: "lightbulb", tip: "One older note or board each day" },
 };
 
 type WidgetPrefs = { id: WidgetId; on: boolean }[];
