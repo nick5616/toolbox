@@ -73,6 +73,7 @@ func (m *Module) SaveVoiceMemo(ctx context.Context, dataBase64, ext string) (Ite
 	if path == "" {
 		return Item{}, fmt.Errorf("save voice memo: name kept clashing")
 	}
+	m.listInLibrary(path)
 	it, err := m.add(ctx, store.InboxItem{Kind: store.InboxVoice, Path: path, Source: "voice", CreatedAt: now.UnixMilli()})
 	if err != nil {
 		_ = os.Remove(path)

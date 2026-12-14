@@ -26,6 +26,9 @@ import type * as workspace$0 from "../../../../../toolbox/core/workspace/models.
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
 // @ts-ignore: Unused imports
 import type * as captions$0 from "../../../../../toolbox/modules/captions/models.js";
+// eslint-disable-next-line @typescript-eslint/ban-ts-comment
+// @ts-ignore: Unused imports
+import type * as inbox$0 from "../../../../../toolbox/modules/inbox/models.js";
 
 declare module "@wailsio/runtime" {
     namespace Events {
@@ -50,6 +53,7 @@ declare module "@wailsio/runtime" {
             "foundry:status": foundry$0.Status;
             "foundry:term": foundry$0.TermChunk;
             "hotkeys:status": core$0.HotkeysChanged;
+            "inbox:changed": inbox$0.Changed;
             "jobs:changed": core$0.Job;
             "jobs:log": core$0.JobLogBatch;
             "jobs:progress": core$0.JobProgress;

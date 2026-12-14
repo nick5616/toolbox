@@ -453,7 +453,10 @@ func TestStepAndJob(t *testing.T) {
 		ID: "j", ModuleID: ModuleID, Inputs: []string{src}, OutputDir: out,
 		Options: []byte(`{"text":"https://example.com/a","project":"Amp"}`),
 	}, core.JobHooks{
-		Output: func(p string) (core.Output, error) { registered = append(registered, p); return core.Output{Path: p}, nil },
+		Output: func(p string) (core.Output, error) {
+			registered = append(registered, p)
+			return core.Output{Path: p}, nil
+		},
 	})
 	if err := r.m.Run(context.Background(), jc); err != nil {
 		t.Fatal(err)

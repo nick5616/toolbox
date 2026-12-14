@@ -48,6 +48,8 @@ type Deps struct {
 	Transcribe func(path string) (jobID string, err error)
 	// Observe follows jobs (core.Jobs.Observe); it carries a transcript back to its item.
 	Observe func(fn func(core.Job)) (stop func())
+	// Register lists a file the Inbox copied or recorded in the Library (nil = not listed).
+	Register func(path string)
 	// Now is the clock (tests).
 	Now func() time.Time
 }
@@ -248,4 +250,11 @@ func inside(dir, path string) bool {
 		return false
 	}
 	return rel != ".." && !strings.HasPrefix(rel, ".."+string(filepath.Separator)) && !filepath.IsAbs(rel)
+}
+
+// listInLibrary lists a file in the Library, if the app asked for that.
+func (m *Module) listInLibrary(path string) {
+	if m.d.Register != nil && path != "" {
+		m.d.Register(path)
+	}
 }

@@ -137,6 +137,7 @@ func (m *Module) Capture(ctx context.Context, req CaptureRequest) (CaptureResult
 				}
 				continue
 			}
+			m.listInLibrary(dst)
 			it, err := m.add(ctx, store.InboxItem{Kind: store.InboxFile, Path: dst, Project: req.Project, Source: source})
 			if err != nil {
 				return res, err

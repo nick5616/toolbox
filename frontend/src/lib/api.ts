@@ -729,3 +729,17 @@ export type {
   TermChunk as FoundryTermChunk,
   TranscriptPage as FoundryTranscriptPage,
 } from "@bindings/core/foundry/models";
+
+// ── Phase 28 Part B: Inbox ──
+export * as InboxService from "@bindings/modules/inbox/service";
+export { CaptureKind as InboxCaptureKind, DestKind as InboxDestKind, LinkAction as InboxLinkAction } from "@bindings/modules/inbox/models";
+export type {
+  CaptureRequest as InboxCaptureRequest,
+  CaptureResult as InboxCaptureResult,
+  Changed as InboxChanged,
+  Destination as InboxDestination,
+  Item as InboxItem,
+  Options as InboxOptions,
+  RouteResult as InboxRouteResult,
+} from "@bindings/modules/inbox/models";
+export { InboxKind } from "@bindings/core/store/models";

@@ -109,6 +109,11 @@ export const FoundryTerm = "foundry:term";
 export const HotkeysStatus = "hotkeys:status";
 
 /**
+ * Name of the custom event "inbox:changed".
+ */
+export const InboxChanged = "inbox:changed";
+
+/**
  * Name of the custom event "jobs:changed".
  */
 export const JobsChanged = "jobs:changed";
