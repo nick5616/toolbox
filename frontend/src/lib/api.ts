@@ -729,3 +729,25 @@ export type {
   TermChunk as FoundryTermChunk,
   TranscriptPage as FoundryTranscriptPage,
 } from "@bindings/core/foundry/models";
+
+// --- Phase 28 Part B: Atlas and Recall ---
+export * as AtlasService from "@bindings/modules/atlas/service";
+export { EdgeKind as AtlasEdgeKind, NodeKind as AtlasNodeKind } from "@bindings/modules/atlas/models";
+export type {
+  Edge as AtlasEdge,
+  Graph as AtlasGraph,
+  Node as AtlasNode,
+  Options as AtlasOptions,
+  RelatedItem as AtlasRelatedItem,
+} from "@bindings/modules/atlas/models";
+export * as RecallService from "@bindings/modules/recall/service";
+export { ScopeKind as RecallScopeKind, SourceKind as RecallSourceKind } from "@bindings/modules/recall/models";
+export type {
+  Answer as RecallAnswer,
+  AskRequest as RecallAskRequest,
+  Options as RecallOptions,
+  ProjectChip as RecallProjectChip,
+  Scope as RecallScope,
+  Source as RecallSource,
+  Status as RecallStatus,
+} from "@bindings/modules/recall/models";
