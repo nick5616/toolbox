@@ -1,4 +1,4 @@
-import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -124,6 +124,6 @@ describe("Paint+ window state", () => {
     act(() => useUI.getState().handOff({ moduleId: "paint", inputs: [], project: { id: "p1" } }));
     await screen.findByTestId("paint-editor");
     expect(h.paint.Load).toHaveBeenCalledWith("p1");
-    expect(useDesktop.getState().windows[id]?.doc?.name).toBeTruthy();
+    await waitFor(() => expect(useDesktop.getState().windows[id]?.doc?.name).toBeTruthy());
   });
 });

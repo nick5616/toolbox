@@ -225,6 +225,16 @@ describe("drop routing", () => {
     expect(h.svc.ImportPackage).toHaveBeenCalledWith("toy.flipbook");
   });
 
+  it("a hand-off carrying a project opens that flipbook", async () => {
+    h.svc.Load = vi.fn(async () => makeDoc(2));
+    render(<FlipbookView moduleId="flipbook" />);
+    await screen.findByTestId("flipbook-shelf");
+    act(() => useUI.getState().handOff({ moduleId: "flipbook", inputs: [], project: { id: "p7" } }));
+    await waitFor(() => expect(useFlipbook.getState().id).toBe("p7"));
+    expect(h.svc.Load).toHaveBeenCalledWith("p7");
+    expect(await screen.findByTestId("flipbook-studio")).toBeTruthy();
+  });
+
   it("pictures sent to an open flipbook ask before adding frames", async () => {
     h.svc.Load = vi.fn(async () => makeDoc(2));
     render(<FlipbookView moduleId="flipbook" />);

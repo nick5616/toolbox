@@ -163,7 +163,7 @@ export default function Editor({ projectId, initialName, studio, onToggleStudio,
   // Phase 28: the window shows the painting's name; its GL draws only while visible; a resize in progress defers reallocation.
   const win = useAppWindow();
   const saveState = usePaintUI((s) => s.saveState);
-  useWindowDocument(name || null, saveState === "dirty" || saveState === "saving");
+  useWindowDocument(name || "Untitled painting", saveState === "dirty" || saveState === "saving");
   const visibleRef = useRef(true);
   const resizingRef = useRef(false);
   visibleRef.current = win ? win.visible : true;
