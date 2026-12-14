@@ -23,14 +23,17 @@
 .running {
   background: var(--accent-soft);
   color: var(--accent);
+  box-shadow: 0 0 calc(8px * var(--light-level)) color-mix(in srgb, var(--light-ember) 35%, transparent);
 }
 
 .done {
   background: var(--ok-soft);
   color: var(--ok);
+  box-shadow: 0 0 calc(8px * var(--light-level)) color-mix(in srgb, var(--light-ok) 30%, transparent);
 }
 
 .failed {
   background: var(--danger-soft);
   color: var(--danger);
+  box-shadow: 0 0 calc(8px * var(--light-level)) color-mix(in srgb, var(--light-alarm) 40%, transparent);
 }

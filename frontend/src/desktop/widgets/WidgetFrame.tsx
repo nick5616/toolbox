@@ -23,13 +23,13 @@ export function WidgetFrame({ id, empty, count, children }: WidgetFrameProps) {
   const on = widgets.filter((w) => w.on);
   const at = on.findIndex((w) => w.id === id);
   return (
-    <section className={cx(styles.widget, empty && styles.empty)} aria-label={meta.title} data-widget={id} data-empty={empty ? "" : undefined}>
+    <section className={cx(styles.widget, "forge-chrome", "forge-sheen", empty && styles.empty)} aria-label={meta.title} data-widget={id} data-empty={empty ? "" : undefined}>
       <header className={styles.head}>
         <Icon name={meta.icon} size={14} className={styles.headIcon} />
         <h3 className={styles.title} data-tip={meta.tip}>
           {meta.title}
         </h3>
-        {count && count > 0 ? <span className={styles.count}>{count}</span> : null}
+        {count && count > 0 ? <span className={cx(styles.count, id === "needs" && "forge-pulse")}>{count}</span> : null}
         <MenuButton
           label={`${meta.title} options`}
           icon="ellipsis"

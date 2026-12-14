@@ -3,8 +3,10 @@
   flex: none;
   display: flex;
   flex-direction: column;
-  background: var(--bg-panel);
-  border-top: 1px solid var(--line);
+  background-color: var(--metal-bottom);
+  background-image: var(--chrome-grain), var(--chrome-bg);
+  border-top: 1px solid var(--line-strong);
+  box-shadow: var(--chrome-bevel);
   overflow: hidden;
   transition: height var(--dur-panel) var(--ease-panel);
 }
@@ -53,7 +55,8 @@
 }
 
 .failed {
-  color: var(--danger);
+  color: var(--light-alarm);
+  text-shadow: 0 0 calc(8px * var(--light-level)) color-mix(in srgb, var(--light-alarm) 45%, transparent);
 }
 
 .spacer {
@@ -75,7 +78,8 @@
   border-top: 1px solid var(--line);
   font-size: var(--text-xs);
   text-transform: uppercase;
-  letter-spacing: 0.06em;
+  letter-spacing: 0.12em;
+  text-shadow: 0 1px 0 rgba(0, 0, 0, 0.4);
   color: var(--fg-subtle);
 }
 

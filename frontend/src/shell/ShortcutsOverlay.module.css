@@ -6,7 +6,7 @@
   justify-content: center;
   align-items: flex-start;
   padding-top: 12vh;
-  background: rgba(0, 0, 0, 0.35);
+  background: rgba(4, 6, 10, 0.55);
 }
 
 .dialog {
@@ -15,10 +15,11 @@
   max-height: 70vh;
   display: flex;
   flex-direction: column;
-  background: var(--bg-raised);
+  background-color: var(--metal-bottom);
+  background-image: var(--chrome-grain), var(--chrome-bg);
   border: 1px solid var(--pop-border);
   border-radius: var(--r-lg);
-  box-shadow: var(--shadow-pop);
+  box-shadow: var(--chrome-bevel), var(--shadow-pop);
   overflow: hidden;
 }
 
@@ -38,9 +39,10 @@
 .heading {
   margin: var(--space-3) 0 var(--space-1);
   font-size: var(--text-xs);
-  font-weight: 500;
+  font-weight: 600;
   text-transform: uppercase;
-  letter-spacing: 0.06em;
+  letter-spacing: 0.12em;
+  text-shadow: 0 1px 0 rgba(0, 0, 0, 0.4);
   color: var(--fg-subtle);
 }
 

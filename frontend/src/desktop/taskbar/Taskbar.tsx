@@ -176,7 +176,7 @@ export function Taskbar() {
     <RovingProvider initial={TASKBAR_ENTRY}>
       <div className={cx(styles.root, hidden && styles.hidden)} data-region="taskbar" data-hidden={hidden ? "true" : undefined} data-reduce-motion={reduce ? "true" : undefined} {...handlers}>
         <div className={styles.edge} aria-hidden="true" />
-        <div className={styles.bar} role="toolbar" aria-label="Taskbar" aria-orientation="horizontal" onKeyDown={rovingKeyDown}>
+        <div className={cx(styles.bar, "forge-chrome", "forge-sheen")} role="toolbar" aria-label="Taskbar" aria-orientation="horizontal" onKeyDown={rovingKeyDown}>
           <StartButton />
           <div
             ref={setAppsEl}

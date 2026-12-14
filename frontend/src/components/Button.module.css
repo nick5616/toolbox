@@ -35,15 +35,20 @@
   opacity: 0.8;
 }
 
+/* Primary: a lit ember plate. It glows on hover and presses into the metal. */
 .primary {
-  background: var(--accent);
+  background-color: var(--accent);
+  background-image: linear-gradient(180deg, color-mix(in srgb, #fff 22%, transparent), transparent 55%, color-mix(in srgb, #000 14%, transparent));
   color: var(--accent-fg);
+  box-shadow: inset 0 1px 0 color-mix(in srgb, #fff 45%, transparent), 0 0 calc(10px * var(--light-level)) color-mix(in srgb, var(--light-ember) 35%, transparent);
 }
 .primary:hover {
-  background: color-mix(in srgb, var(--accent) 88%, var(--fg));
+  background-color: color-mix(in srgb, var(--accent) 88%, var(--fg));
+  box-shadow: inset 0 1px 0 color-mix(in srgb, #fff 45%, transparent), 0 0 calc(18px * var(--light-level)) color-mix(in srgb, var(--light-ember) 60%, transparent);
 }
 .primary:active {
-  background: color-mix(in srgb, var(--accent) 76%, var(--bg-app));
+  background-color: color-mix(in srgb, var(--accent) 76%, var(--bg-app));
+  box-shadow: var(--inset-bevel);
 }
 .primary .kbd {
   color: inherit;
@@ -56,15 +61,20 @@
 }
 
 .secondary {
-  background: var(--bg-raised);
+  background-color: var(--bg-raised);
+  background-image: var(--chrome-bg);
   border-color: var(--line-strong);
   color: var(--fg);
+  box-shadow: var(--chrome-bevel);
 }
 .secondary:hover {
-  background: var(--bg-hover);
+  background-color: var(--bg-hover);
+  background-image: none;
 }
 .secondary:active {
-  background: var(--bg-active);
+  background-color: var(--bg-active);
+  background-image: none;
+  box-shadow: var(--inset-bevel);
 }
 
 .ghost {
@@ -79,6 +89,9 @@
   background: var(--bg-active);
 }
 
+.danger:hover {
+  box-shadow: var(--glow-alarm);
+}
 .danger {
   background: var(--danger-soft);
   border-color: color-mix(in srgb, var(--danger) 40%, transparent);
@@ -96,6 +109,12 @@
 .button[aria-disabled="true"] {
   cursor: not-allowed;
   opacity: 0.55;
+}
+.primary[aria-disabled="true"],
+.primary[aria-disabled="true"]:hover,
+.secondary[aria-disabled="true"] {
+  box-shadow: none;
+  background-image: none;
 }
 .primary[aria-disabled="true"]:not(.loading),
 .primary[aria-disabled="true"]:not(.loading):hover,

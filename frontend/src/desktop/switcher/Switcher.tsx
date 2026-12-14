@@ -64,7 +64,7 @@ export function Switcher() {
   if (!open) return null;
   return (
     <div className={styles.scrim} style={{ zIndex: Z.switcher }} onMouseDown={(e) => e.target === e.currentTarget && useSwitcher.getState().cancel()} data-switcher>
-      <div ref={listRef} role="listbox" aria-label="Open windows" aria-activedescendant={`switcher-${index}`} className={styles.list}>
+      <div ref={listRef} role="listbox" aria-label="Open windows" aria-activedescendant={`switcher-${index}`} className={cx(styles.list, "forge-chrome")}>
         {ids.map((id, i) => (
           <Card key={id} id={id} domId={`switcher-${i}`} selected={i === index} onPick={() => useSwitcher.getState().commit(i)} onHover={() => useSwitcher.getState().setIndex(i)} />
         ))}

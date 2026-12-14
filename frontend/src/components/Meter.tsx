@@ -35,7 +35,7 @@ export function Meter({ value, status = "running", size = "md", label = "Progres
       aria-busy={status === "running" || undefined}
       className={cx(styles.meter, styles[size], styles[status], indeterminate && styles.indeterminate, className)}
     >
-      <div className={styles.fill} style={{ width: `${pct}%` }} />
+      <div className={cx(styles.fill, status === "running" && "forge-run")} style={{ width: `${pct}%` }} />
     </div>
   );
 }

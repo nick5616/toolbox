@@ -5,8 +5,10 @@
   gap: var(--space-2);
   height: var(--titlebar-h);
   padding: 0 var(--space-1) 0 var(--space-1);
-  background: var(--bg-sidebar);
-  border-bottom: 1px solid var(--line);
+  background-color: var(--metal-bottom);
+  background-image: var(--chrome-grain), var(--chrome-bg);
+  box-shadow: var(--chrome-bevel);
+  border-bottom: 1px solid var(--line-strong);
   color: var(--text-2, var(--fg-muted));
   container: toolbar-compact / inline-size;
   user-select: none;
@@ -35,6 +37,11 @@
   color: var(--accent);
 }
 
+/* A focused window's app icon is lit. */
+:global([data-window][data-active="true"]) .icon {
+  filter: drop-shadow(var(--text-glow-ember));
+}
+
 .title {
   flex: 0 1 auto;
   min-width: 0;
@@ -45,6 +52,11 @@
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+  text-shadow: 0 1px 0 rgba(0, 0, 0, 0.35);
+}
+
+:global(:root[data-theme="light"]) .title {
+  text-shadow: 0 1px 0 rgba(255, 255, 255, 0.8);
 }
 
 .doc {
@@ -81,6 +93,7 @@
 .close:hover {
   background: var(--danger, var(--bg-hover));
   color: var(--on-danger, var(--fg));
+  box-shadow: var(--glow-alarm);
 }
 
 /* On a narrow title bar the app name drops first when a document name exists (§5.1). */

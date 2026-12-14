@@ -306,7 +306,7 @@ function StartPanel({ onClose }: { onClose: () => void }) {
     <>
       <div className={styles.backdrop} onMouseDown={onClose} data-testid="start-backdrop" />
       <div
-        className={styles.panel}
+        className={cx(styles.panel, "forge-chrome", "forge-sheen")}
         role="dialog"
         aria-modal="true"
         aria-label="Start"

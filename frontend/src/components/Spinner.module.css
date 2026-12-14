@@ -1,6 +1,7 @@
 .spinner {
   display: inline-flex;
-  color: currentColor;
+  color: var(--light-ember);
+  filter: drop-shadow(var(--text-glow-ember));
 }
 
 .spinner > svg {

@@ -132,7 +132,7 @@ export function TitleBar({ id, titleId, setSlot, gestures, trafficLights, hideDo
 
   return (
     <header
-      className={cx(styles.titlebar, w.doc && !hideDoc && styles.hasDoc, isMac && maximized && styles.drag)}
+      className={cx(styles.titlebar, "forge-chrome", "forge-sheen", w.doc && !hideDoc && styles.hasDoc, isMac && maximized && styles.drag)}
       style={style}
       onPointerDown={gestures.onTitlePointerDown}
       onDoubleClick={(e) => {

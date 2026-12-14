@@ -12,10 +12,11 @@
   flex-direction: column;
   overflow-y: auto;
   overscroll-behavior: contain;
-  background: var(--bg-raised);
+  background-color: var(--metal-bottom);
+  background-image: var(--chrome-grain), var(--chrome-bg);
   border: 1px solid var(--pop-border);
   border-radius: var(--r-md);
-  box-shadow: var(--shadow-pop);
+  box-shadow: var(--chrome-bevel), var(--shadow-pop);
   animation: fade var(--dur-fade) var(--ease-out);
 }
 
@@ -54,6 +55,7 @@
 
 .active:not([aria-disabled="true"]) {
   background: var(--bg-hover);
+  box-shadow: inset 2px 0 0 var(--light-ember);
 }
 
 @keyframes fade {

@@ -49,7 +49,7 @@ function ToastItem({ data }: { data: ToastItemData }) {
       onFocus={pause}
       onBlur={start}
     >
-      <Icon name={iconFor[tone]} size={16} className={styles.icon} />
+      <Icon name={iconFor[tone]} size={16} className={cx(styles.icon, tone === "success" && "forge-flare")} />
       <div className={styles.content}>
         <div className={styles.title}>{title}</div>
         {description && <div className={styles.description}>{description}</div>}

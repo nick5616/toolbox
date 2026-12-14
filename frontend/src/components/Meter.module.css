@@ -26,11 +26,12 @@
 }
 
 .running {
-  --meter-fill: var(--accent);
+  --meter-fill: var(--light-ember);
+  --run-color: var(--light-ember);
 }
 
 .done {
-  --meter-fill: var(--ok);
+  --meter-fill: var(--light-ok);
 }
 
 .done .fill {
@@ -38,39 +39,35 @@
 }
 
 .failed {
-  --meter-fill: var(--danger);
+  --meter-fill: var(--light-alarm);
+}
+
+/* Indeterminate: a dim lit track with the Run light (forge-run) travelling along it. */
+.indeterminate {
+  --run-color: var(--light-ember);
+}
+
+.indeterminate {
+  background: color-mix(in srgb, var(--light-ember) 22%, var(--line-strong));
 }
 
 .indeterminate .fill {
-  width: 30% !important;
+  width: 100% !important;
+  background: transparent;
   transition: none;
-  animation: sweep 1.2s linear infinite;
-}
-
-@keyframes sweep {
-  from {
-    transform: translateX(-100%);
-  }
-  to {
-    transform: translateX(333.34%);
-  }
 }
 
 @keyframes brighten {
   0% {
-    filter: brightness(1.7);
+    opacity: 0.5;
   }
   100% {
-    filter: brightness(1);
+    opacity: 1;
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .indeterminate .fill,
   .done .fill {
     animation: none;
-  }
-  .indeterminate .fill {
-    transform: none;
   }
 }
