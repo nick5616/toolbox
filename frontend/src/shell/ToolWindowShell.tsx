@@ -1,4 +1,5 @@
 import { LibraryPickerHost } from "@/blocks/library-picker";
+import { useForge } from "@/forge/light";
 import { Suspense, useCallback, useEffect, useMemo, useState } from "react";
 import { HeaderPresenceContext } from "@/components/ToolHeader";
 import { Button, ClickInHost, HeaderSlotProvider, ErrorBoundary, Icon, Toaster, toast } from "@/components";
@@ -48,6 +49,7 @@ export function resetInitialHandoffForTest(): void {
 
 /** Root of a tool window (`/?window=tool&view=<id>`): a slim top bar and the tool, nothing else. */
 export function ToolWindowShell({ view }: ToolWindowShellProps) {
+  useForge();
   const mod = useModules((s) => s.byId[view]);
   const [ready, setReady] = useState(false);
   // A handoff that carries an embed link: this window was popped out of another tool's click-in.

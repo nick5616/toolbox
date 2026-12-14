@@ -25,6 +25,8 @@ export interface DesktopShortcut {
 
 export type Wallpaper = { kind: "gradient" } | { kind: "picture"; path: string };
 export type AutoHide = "never" | "short" | "always";
+/** Forge's light level (Part B §B1.3): lively (default) | calm | off. */
+export type LightLevel = "lively" | "calm" | "off";
 
 export interface DesktopPrefs {
   v: 1;
@@ -39,6 +41,10 @@ export interface DesktopPrefs {
   sleepMinutes: number;
   /** Settings → Appearance → Reduce motion (on top of the OS setting). */
   reduceMotion: boolean;
+  /** How much the Forge light glows and moves (§B1.3). */
+  light: LightLevel;
+  /** Desktop tool groups the user collapsed (§23), by category id. */
+  collapsedGroups: string[];
 }
 
 interface PrefsStore extends DesktopPrefs {
@@ -51,6 +57,8 @@ interface PrefsStore extends DesktopPrefs {
   setRestore: (on: boolean) => void;
   setSleepMinutes: (m: number) => void;
   setReduceMotion: (on: boolean) => void;
+  setLight: (l: LightLevel) => void;
+  toggleGroup: (id: string) => void;
 }
 
 const KEY = "toolbox.desktop.prefs";
@@ -69,6 +77,8 @@ function defaults(): DesktopPrefs {
     restore: true,
     sleepMinutes: 20,
     reduceMotion: false,
+    light: "lively",
+    collapsedGroups: [],
   };
 }
 
@@ -132,6 +142,8 @@ export function parsePrefs(raw: unknown): DesktopPrefs {
     restore: typeof r.restore === "boolean" ? r.restore : d.restore,
     sleepMinutes: sleep,
     reduceMotion: r.reduceMotion === true,
+    light: r.light === "calm" || r.light === "off" || r.light === "lively" ? r.light : d.light,
+    collapsedGroups: strings(r.collapsedGroups),
   };
 }
 
@@ -160,6 +172,8 @@ export const usePrefs = create<PrefsStore>((set) => ({
   setRestore: (restore) => set({ restore }),
   setSleepMinutes: (m) => set({ sleepMinutes: Math.min(120, Math.max(5, Math.round(m))) }),
   setReduceMotion: (reduceMotion) => set({ reduceMotion }),
+  setLight: (light) => set({ light }),
+  toggleGroup: (id) => set((s) => ({ collapsedGroups: s.collapsedGroups.includes(id) ? s.collapsedGroups.filter((g) => g !== id) : [...s.collapsedGroups, id] })),
 }));
 
 let timer: ReturnType<typeof setTimeout> | undefined;
@@ -177,6 +191,8 @@ usePrefs.subscribe((s) => {
       restore: s.restore,
       sleepMinutes: s.sleepMinutes,
       reduceMotion: s.reduceMotion,
+      light: s.light,
+      collapsedGroups: s.collapsedGroups,
     };
     try {
       localStorage.setItem(KEY, JSON.stringify(p));

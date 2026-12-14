@@ -1,0 +1,280 @@
+/*
+ * Forge (Phase 28 Part B §B1): machined gunmetal lit by light that means
+ * something. Global on purpose: CSS Modules would rename the keyframes, so the
+ * light vocabulary lives here as tokens, keyframes and `forge-*` classes that
+ * any component adds.
+ *
+ * The light vocabulary (§B1.3), and nothing else animates:
+ *   Pulse  waiting for you        .forge-pulse   (ice by default; --pulse-color to change)
+ *   Run    working                .forge-run     (a hot head travelling along a track)
+ *   Flow   moving from A to B     .forge-flow    (on an SVG path: dashes travelling)
+ *   Flare  finished / arrived     .forge-flare   (one shot; re-add the class to replay)
+ *   Rim    the focused window     .forge-rim     (a slow conic light around the border)
+ *   Sheen  it's metal             .forge-sheen   (a specular highlight under the pointer)
+ *
+ * Light level (`:root[data-light]`, Settings → Desktop): lively (default) | calm | off.
+ * Calm keeps static glows and Run/Pulse/Flare but no Rim, Flow or Sheen. Off is flat gunmetal.
+ * Reduced motion keeps every light and stops every movement.
+ */
+
+@property --forge-rim-angle {
+  syntax: "<angle>";
+  inherits: false;
+  initial-value: 0deg;
+}
+
+:root,
+:root[data-theme="dark"] {
+  /* The light palette (§B1.2). */
+  --light-ember: #ff8c42;
+  --light-signal: #4fd1ff;
+  --light-ok: #5cf2a0;
+  --light-alarm: #ff4d5e;
+  --light-ai: #b48cff;
+  --light-you: #e8f4ff;
+
+  /* How strongly light blooms (lively 1, calm 0.6, off 0). */
+  --light-level: 1;
+
+  /* Metal: chrome gets a bevel, a faint brushed grain and the pointer's sheen. */
+  --metal-top: #262c36;
+  --metal-bottom: #1b1f27;
+  --chrome-bg: linear-gradient(180deg, var(--metal-top) 0%, var(--metal-bottom) 100%);
+  --chrome-grain: repeating-linear-gradient(90deg, rgba(255, 255, 255, 0.018) 0 1px, transparent 1px 3px);
+  --chrome-bevel: inset 0 1px 0 rgba(255, 255, 255, 0.08), inset 0 -1px 0 rgba(0, 0, 0, 0.45);
+  --inset-bevel: inset 0 1px 2px rgba(0, 0, 0, 0.6), inset 0 -1px 0 rgba(255, 255, 255, 0.04);
+  --sheen-color: rgba(170, 200, 240, 0.07);
+}
+
+:root[data-theme="light"] {
+  --light-ember: #e06a1c;
+  --light-signal: #0a8fc4;
+  --light-ok: #138a4c;
+  --light-alarm: #d42a3c;
+  --light-ai: #7a4fd6;
+  --light-you: #2b6cb0;
+
+  --metal-top: #fbfcfd;
+  --metal-bottom: #e3e7ec;
+  --chrome-grain: repeating-linear-gradient(90deg, rgba(20, 30, 50, 0.025) 0 1px, transparent 1px 3px);
+  --chrome-bevel: inset 0 1px 0 rgba(255, 255, 255, 0.9), inset 0 -1px 0 rgba(20, 30, 50, 0.12);
+  --inset-bevel: inset 0 1px 2px rgba(20, 30, 50, 0.18), inset 0 -1px 0 rgba(255, 255, 255, 0.7);
+  --sheen-color: rgba(255, 255, 255, 0.55);
+}
+
+:root[data-light="calm"] {
+  --light-level: 0.6;
+}
+
+:root[data-light="off"] {
+  --light-level: 0;
+}
+
+/*
+ * Glows: a rim, an inner bloom and an outer haze, scaled by --light-level.
+ * Use as box-shadow: `box-shadow: var(--glow-ember)`. On light ("Steel") the
+ * glow becomes a saturated rim and a tinted shadow.
+ */
+:root {
+  --glow-ember: 0 0 0 1px color-mix(in srgb, var(--light-ember) calc(70% * var(--light-level) + 20%), transparent), 0 0 calc(10px * var(--light-level)) color-mix(in srgb, var(--light-ember) 45%, transparent), 0 0 calc(28px * var(--light-level)) color-mix(in srgb, var(--light-ember) 18%, transparent);
+  --glow-signal: 0 0 0 1px color-mix(in srgb, var(--light-signal) calc(70% * var(--light-level) + 20%), transparent), 0 0 calc(10px * var(--light-level)) color-mix(in srgb, var(--light-signal) 45%, transparent), 0 0 calc(28px * var(--light-level)) color-mix(in srgb, var(--light-signal) 18%, transparent);
+  --glow-ok: 0 0 0 1px color-mix(in srgb, var(--light-ok) calc(70% * var(--light-level) + 20%), transparent), 0 0 calc(10px * var(--light-level)) color-mix(in srgb, var(--light-ok) 45%, transparent), 0 0 calc(28px * var(--light-level)) color-mix(in srgb, var(--light-ok) 18%, transparent);
+  --glow-alarm: 0 0 0 1px color-mix(in srgb, var(--light-alarm) calc(70% * var(--light-level) + 20%), transparent), 0 0 calc(10px * var(--light-level)) color-mix(in srgb, var(--light-alarm) 45%, transparent), 0 0 calc(28px * var(--light-level)) color-mix(in srgb, var(--light-alarm) 18%, transparent);
+  --glow-ai: 0 0 0 1px color-mix(in srgb, var(--light-ai) calc(70% * var(--light-level) + 20%), transparent), 0 0 calc(10px * var(--light-level)) color-mix(in srgb, var(--light-ai) 45%, transparent), 0 0 calc(28px * var(--light-level)) color-mix(in srgb, var(--light-ai) 18%, transparent);
+  --glow-you: 0 0 0 1px color-mix(in srgb, var(--light-you) calc(70% * var(--light-level) + 20%), transparent), 0 0 calc(12px * var(--light-level)) color-mix(in srgb, var(--light-you) 50%, transparent), 0 0 calc(30px * var(--light-level)) color-mix(in srgb, var(--light-you) 20%, transparent);
+  /* Text and icons that glow (drop-shadow keeps the shape). */
+  --text-glow-ember: 0 0 calc(8px * var(--light-level)) color-mix(in srgb, var(--light-ember) 70%, transparent);
+  --text-glow-signal: 0 0 calc(8px * var(--light-level)) color-mix(in srgb, var(--light-signal) 70%, transparent);
+  /* Focus is signal light. */
+  --focus-ring: 0 0 0 1px var(--bg-panel), 0 0 0 2px var(--light-signal), 0 0 calc(12px * var(--light-level)) color-mix(in srgb, var(--light-signal) 45%, transparent);
+}
+
+/* --- Chrome: machined metal ------------------------------------------------ */
+
+.forge-chrome {
+  background-color: var(--metal-bottom);
+  background-image: var(--chrome-grain), var(--chrome-bg);
+  box-shadow: var(--chrome-bevel);
+}
+
+/* The pointer's specular sheen (lively only): a fixed-attachment gradient, so every
+   chrome surface reads the same light position with no per-element maths. */
+:root[data-light="lively"] .forge-sheen,
+:root:not([data-light]) .forge-sheen {
+  background-image:
+    radial-gradient(420px 300px at var(--light-x, -999px) var(--light-y, -999px), var(--sheen-color), transparent 70%),
+    var(--chrome-grain),
+    var(--chrome-bg);
+  background-attachment: fixed, scroll, scroll;
+}
+
+/* --- Keyframes ------------------------------------------------------------- */
+
+@keyframes forge-pulse {
+  0%,
+  100% {
+    box-shadow:
+      0 0 0 1px color-mix(in srgb, var(--pulse-color, var(--light-you)) 55%, transparent),
+      0 0 calc(6px * var(--light-level)) color-mix(in srgb, var(--pulse-color, var(--light-you)) 35%, transparent);
+  }
+  50% {
+    box-shadow:
+      0 0 0 1px var(--pulse-color, var(--light-you)),
+      0 0 calc(14px * var(--light-level)) color-mix(in srgb, var(--pulse-color, var(--light-you)) 70%, transparent),
+      0 0 calc(34px * var(--light-level)) color-mix(in srgb, var(--pulse-color, var(--light-you)) 30%, transparent);
+  }
+}
+
+@keyframes forge-run-head {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(var(--run-travel, 500%));
+  }
+}
+
+@keyframes forge-flow {
+  to {
+    stroke-dashoffset: -40;
+  }
+}
+
+@keyframes forge-flare {
+  0% {
+    box-shadow: 0 0 0 0 color-mix(in srgb, var(--flare-color, var(--light-ok)) 80%, transparent);
+  }
+  30% {
+    box-shadow: 0 0 0 2px var(--flare-color, var(--light-ok)), 0 0 calc(26px * var(--light-level)) color-mix(in srgb, var(--flare-color, var(--light-ok)) 60%, transparent);
+  }
+  100% {
+    box-shadow: 0 0 0 0 transparent;
+  }
+}
+
+@keyframes forge-rim {
+  to {
+    --forge-rim-angle: 360deg;
+  }
+}
+
+/* --- The vocabulary as classes --------------------------------------------- */
+
+.forge-pulse {
+  animation: forge-pulse 2.4s ease-in-out infinite;
+}
+
+/* Run: put on a positioned track (overflow hidden); the ::after is the travelling head. */
+.forge-run {
+  position: relative;
+  overflow: hidden;
+}
+
+.forge-run::after {
+  content: "";
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 22%;
+  background: linear-gradient(90deg, transparent, color-mix(in srgb, #fff 85%, var(--run-color, var(--light-ember))), transparent);
+  opacity: calc(0.35 + 0.65 * var(--light-level));
+  animation: forge-run-head 1.6s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+  pointer-events: none;
+}
+
+.forge-flow {
+  stroke-dasharray: 6 14;
+  animation: forge-flow 1s linear infinite;
+}
+
+.forge-flare {
+  animation: forge-flare 0.6s ease-out 1;
+}
+
+/* Rim: the focused window's border light. The element needs a 1 px padding box
+   or a pseudo-element host; this paints the border as a rotating conic light. */
+.forge-rim {
+  position: relative;
+}
+
+.forge-rim::before {
+  content: "";
+  position: absolute;
+  inset: -1px;
+  border-radius: inherit;
+  padding: 1px;
+  background: conic-gradient(
+    from var(--forge-rim-angle),
+    transparent 0deg,
+    color-mix(in srgb, var(--light-signal) 90%, transparent) 40deg,
+    transparent 90deg,
+    transparent 180deg,
+    color-mix(in srgb, var(--light-ember) 85%, transparent) 220deg,
+    transparent 270deg
+  );
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+  opacity: var(--light-level);
+  animation: forge-rim 14s linear infinite;
+  pointer-events: none;
+  z-index: 3;
+}
+
+/* --- Light levels ---------------------------------------------------------- */
+
+:root[data-light="calm"] .forge-flow,
+:root[data-light="calm"] .forge-rim::before {
+  animation: none;
+}
+
+:root[data-light="off"] .forge-pulse,
+:root[data-light="off"] .forge-run::after,
+:root[data-light="off"] .forge-flow,
+:root[data-light="off"] .forge-flare,
+:root[data-light="off"] .forge-rim::before {
+  animation: none;
+}
+
+:root[data-light="off"] .forge-rim::before,
+:root[data-light="off"] .forge-run::after {
+  display: none;
+}
+
+/* Hidden pages and hidden windows don't animate (§B1.3). */
+:root[data-page-hidden] .forge-pulse,
+:root[data-page-hidden] .forge-run::after,
+:root[data-page-hidden] .forge-flow,
+:root[data-page-hidden] .forge-rim::before,
+[data-window-hidden] .forge-pulse,
+[data-window-hidden] .forge-run::after,
+[data-window-hidden] .forge-flow {
+  animation-play-state: paused;
+}
+
+/* Reduced motion keeps the light, stops the movement. */
+@media (prefers-reduced-motion: reduce) {
+  .forge-pulse,
+  .forge-run::after,
+  .forge-flow,
+  .forge-flare,
+  .forge-rim::before {
+    animation: none;
+  }
+  .forge-run::after {
+    display: none;
+  }
+}
+
+:root[data-reduce-motion] .forge-pulse,
+:root[data-reduce-motion] .forge-run::after,
+:root[data-reduce-motion] .forge-flow,
+:root[data-reduce-motion] .forge-flare,
+:root[data-reduce-motion] .forge-rim::before {
+  animation: none;
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  .forge-sheen {
+    background-attachment: scroll;
+  }
+}

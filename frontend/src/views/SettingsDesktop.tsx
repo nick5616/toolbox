@@ -1,7 +1,7 @@
 import { Button, IconButton, Section, SegmentedControl, Stepper, Switch } from "@/components";
 import { displayPath } from "@/lib/displayPath";
 import { chooseWallpaper } from "@/desktop/surface/wallpaper";
-import { usePrefs, type AutoHide } from "@/desktop/prefs";
+import { usePrefs, type AutoHide, type LightLevel } from "@/desktop/prefs";
 import { moveWidget, setWidgetOn, WIDGET_META } from "@/desktop/widgets/model";
 import styles from "./SettingsDesktop.module.css";
 
@@ -9,6 +9,12 @@ const AUTO_HIDE: { value: AutoHide; label: string; tip: string }[] = [
   { value: "never", label: "Never", tip: "The taskbar is always showing" },
   { value: "short", label: "Short windows", tip: "Hides when the focused window is maximised and the window is short" },
   { value: "always", label: "Always", tip: "Hides until you move the pointer to the bottom edge" },
+];
+
+const LIGHT_LEVELS: { value: LightLevel; label: string; tip: string }[] = [
+  { value: "lively", label: "Lively", tip: "Glows, a sheen that follows the pointer, a light around the focused window, flowing pipeline wires" },
+  { value: "calm", label: "Calm", tip: "Glows and progress light, but nothing that moves for its own sake" },
+  { value: "off", label: "Off", tip: "Flat gunmetal: no glow and no light animation" },
 ];
 
 function baseName(p: string): string {
@@ -28,12 +34,20 @@ export function SettingsDesktop() {
   const widgets = usePrefs((s) => s.widgets);
   const sleepMinutes = usePrefs((s) => s.sleepMinutes);
   const reduceMotion = usePrefs((s) => s.reduceMotion);
+  const light = usePrefs((s) => s.light);
   const set = usePrefs.getState();
 
   return (
     <Section label="Desktop" tip="How the desktop, its windows and its taskbar behave">
       <div className={styles.stack}>
         <Switch checked={restore} onChange={(v) => set.setRestore(v)} label="Reopen my windows at start" tip="Bring back the windows you had open, where you left them. They start asleep, except the one you were using" />
+
+        <div className={styles.row}>
+          <span id="desk-light" data-tip="How much Toolbox glows and moves. The light always means something: ember is working, blue is flow and focus, white pulsing needs you">
+            Light
+          </span>
+          <SegmentedControl<LightLevel> aria-labelledby="desk-light" size="sm" value={light} options={LIGHT_LEVELS} onChange={(v) => set.setLight(v)} />
+        </div>
 
         <div className={styles.row}>
           <span id="desk-autohide" data-tip="When the taskbar slides out of the way">

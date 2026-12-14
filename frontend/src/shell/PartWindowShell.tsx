@@ -1,4 +1,5 @@
 import { LibraryPickerHost } from "@/blocks/library-picker";
+import { useForge } from "@/forge/light";
 import { Suspense, useEffect, useState } from "react";
 import { Banner, Button, EmptyState, ErrorBoundary, Icon, Toaster, toast } from "@/components";
 import { TooltipLayer } from "@/components/TooltipLayer";
@@ -21,6 +22,7 @@ export interface PartWindowShellProps {
 
 /** Root of a part window (`/?window=part&part=<id>`): connects to the host's store, then renders the part. */
 export function PartWindowShell({ part }: PartWindowShellProps) {
+  useForge();
   // The tool's part definitions load on demand (parts/index.ts), not with the entry bundle.
   const [loaded, setLoaded] = useState(() => !!getPart(part));
   useEffect(() => {

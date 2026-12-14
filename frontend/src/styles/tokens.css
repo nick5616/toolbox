@@ -1,4 +1,5 @@
-/* Design tokens ("Console", SPEC 8.4). Dark is the default; light via data-theme. */
+/* Design tokens: "Forge" (Phase 28 Part B §B1): gunmetal surfaces, light that means something.
+   Dark is the default; light ("Steel", brushed aluminium) via data-theme. Light tokens: styles/forge.css. */
 :root {
   --font-ui: "Geist Variable", system-ui, -apple-system, "Segoe UI", sans-serif;
   --font-mono: "Geist Mono Variable", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
@@ -48,19 +49,19 @@
 :root,
 :root[data-theme="dark"] {
   color-scheme: dark;
-  --bg-app: #0b0c0e;
-  --bg-sidebar: #0f1012;
-  --bg-panel: #131417;
-  --bg-raised: #1a1b1f;
-  --bg-hover: #212227;
-  --bg-active: #292b31;
-  --bg-inset: #0d0e10;
-  --line: rgba(255, 255, 255, 0.07);
-  --line-strong: rgba(255, 255, 255, 0.12);
-  --fg: #ededef;
-  --fg-muted: #a1a2aa;
-  --fg-subtle: #9092a0;
-  --fg-faint: #45474f;
+  --bg-app: #14171c;
+  --bg-sidebar: #111419;
+  --bg-panel: #181c22;
+  --bg-raised: #222730;
+  --bg-hover: #2a303a;
+  --bg-active: #333a46;
+  --bg-inset: #0e1115;
+  --line: rgba(170, 195, 230, 0.08);
+  --line-strong: rgba(170, 195, 230, 0.15);
+  --fg: #e6eaf0;
+  --fg-muted: #b3bbc7;
+  --fg-subtle: #9aa4b2;
+  --fg-faint: #474f5c;
   --accent: #ff8c42;
   --accent-fg: #1a0b02;
   --accent-soft: rgba(255, 140, 66, 0.14);
@@ -70,27 +71,27 @@
   --warn-soft: rgba(245, 196, 81, 0.14);
   --danger: #ff5c5c;
   --danger-soft: rgba(255, 92, 92, 0.14);
-  --shadow-pop: 0 16px 48px rgba(0, 0, 0, 0.45);
-  --pop-border: var(--line-strong);
-  --scrollbar-thumb: rgba(255, 255, 255, 0.14);
-  --scrollbar-thumb-hover: rgba(255, 255, 255, 0.24);
+  --shadow-pop: 0 18px 52px rgba(0, 0, 0, 0.6), 0 0 0 1px rgba(170, 195, 230, 0.06);
+  --pop-border: rgba(170, 195, 230, 0.16);
+  --scrollbar-thumb: rgba(170, 195, 230, 0.16);
+  --scrollbar-thumb-hover: rgba(170, 195, 230, 0.28);
 }
 
 :root[data-theme="light"] {
   color-scheme: light;
-  --bg-app: #e8e8eb;
-  --bg-sidebar: #eeeef1;
-  --bg-panel: #f7f7f9;
-  --bg-raised: #ffffff;
-  --bg-hover: #ededf0;
-  --bg-active: #e3e3e8;
-  --bg-inset: #f0f0f3;
-  --line: rgba(10, 10, 20, 0.08);
-  --line-strong: rgba(10, 10, 20, 0.15);
-  --fg: #121316;
-  --fg-muted: #55575f;
-  --fg-subtle: #62646d;
-  --fg-faint: #b4b5bc;
+  --bg-app: #dfe3e8;
+  --bg-sidebar: #e6e9ee;
+  --bg-panel: #eef0f3;
+  --bg-raised: #f8f9fb;
+  --bg-hover: #e3e7ec;
+  --bg-active: #d6dbe2;
+  --bg-inset: #e9ecf0;
+  --line: rgba(20, 30, 50, 0.1);
+  --line-strong: rgba(20, 30, 50, 0.17);
+  --fg: #10141a;
+  --fg-muted: #4d5562;
+  --fg-subtle: #555d6a;
+  --fg-faint: #a9b0bb;
   --accent: #bd5310;
   --accent-fg: #ffffff;
   --accent-soft: rgba(189, 83, 16, 0.12);
@@ -100,8 +101,8 @@
   --warn-soft: rgba(161, 98, 7, 0.14);
   --danger: #dc2626;
   --danger-soft: rgba(220, 38, 38, 0.14);
-  --shadow-pop: 0 16px 48px rgba(0, 0, 0, 0.45);
-  --pop-border: rgba(20, 20, 40, 0.18);
+  --shadow-pop: 0 18px 48px rgba(20, 30, 50, 0.28), 0 0 0 1px rgba(20, 30, 50, 0.06);
+  --pop-border: rgba(20, 30, 50, 0.2);
   --scrollbar-thumb: rgba(10, 10, 20, 0.2);
   --scrollbar-thumb-hover: rgba(10, 10, 20, 0.34);
 }
@@ -115,16 +116,16 @@
 
 :root,
 :root[data-theme="dark"] {
-  --desk-bg-1: #1b1815;
-  --desk-bg-2: #0b0c0e;
-  --win-shadow-active: 0 0 0 1px rgba(255, 255, 255, 0.06), 0 24px 64px rgba(0, 0, 0, 0.55);
-  --win-shadow-inactive: 0 10px 28px rgba(0, 0, 0, 0.38);
+  --desk-bg-1: #1d232c;
+  --desk-bg-2: #0c0e11;
+  --win-shadow-active: 0 0 0 1px rgba(170, 195, 230, 0.1), 0 30px 80px rgba(0, 0, 0, 0.65);
+  --win-shadow-inactive: 0 0 0 1px rgba(170, 195, 230, 0.05), 0 12px 32px rgba(0, 0, 0, 0.5);
   --taskbar-bg: color-mix(in srgb, var(--bg-sidebar) 88%, transparent);
 }
 
 :root[data-theme="light"] {
-  --desk-bg-1: #f3efe9;
-  --desk-bg-2: #dcdce1;
+  --desk-bg-1: #f2f4f7;
+  --desk-bg-2: #c9ced6;
   --win-shadow-active: 0 0 0 1px rgba(10, 10, 20, 0.06), 0 24px 64px rgba(0, 0, 0, 0.22);
   --win-shadow-inactive: 0 8px 24px rgba(0, 0, 0, 0.14);
   --taskbar-bg: color-mix(in srgb, var(--bg-sidebar) 90%, transparent);

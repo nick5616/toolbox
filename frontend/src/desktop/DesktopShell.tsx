@@ -33,6 +33,7 @@ import { MacStrip } from "./window/MacStrip";
 import { Switcher } from "./switcher/Switcher";
 import { Widgets } from "./widgets/Widgets";
 import { useDesktopEffects } from "./useDesktopEffects";
+import { useForge } from "@/forge/light";
 import styles from "./DesktopShell.module.css";
 
 const SetupView = lazy(() => import("@/views/setup/SetupView").then((m) => ({ default: m.SetupView })));
@@ -143,6 +144,7 @@ export function DesktopShell() {
   usePipelineNotices();
   useDesktopBridge();
   useDesktopEffects();
+  useForge();
   useMeasure(areaRef, screenRef);
 
   return (
