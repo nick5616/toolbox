@@ -729,3 +729,30 @@ export type {
   TermChunk as FoundryTermChunk,
   TranscriptPage as FoundryTranscriptPage,
 } from "@bindings/core/foundry/models";
+
+// --- Phase 28 Part B: Workbench and Later ---
+export * as WorkbenchService from "@bindings/modules/workbench/service";
+export {
+  Attach as WorkbenchAttach,
+  SessionSource as WorkbenchSessionSource,
+  Status as WorkbenchStatus,
+  TimelapseFormat as WorkbenchTimelapseFormat,
+} from "@bindings/modules/workbench/models";
+export type {
+  Action as WorkbenchAction,
+  Card as WorkbenchCard,
+  Doc as WorkbenchDoc,
+  FileRef as WorkbenchFileRef,
+  LogEntry as WorkbenchLogEntry,
+  Metric as WorkbenchMetric,
+  NextAction as WorkbenchNextAction,
+  Picture as WorkbenchPicture,
+  Point as WorkbenchPoint,
+  Project as WorkbenchProject,
+  Session as WorkbenchSession,
+  StepOptions as WorkbenchStepOptions,
+  TimelapseOptions as WorkbenchTimelapseOptions,
+} from "@bindings/modules/workbench/models";
+export * as LaterService from "@bindings/modules/later/service";
+export type { AddResult as LaterAddResult, NewItem as LaterNewItem, StepOptions as LaterStepOptions } from "@bindings/modules/later/models";
+export type { LaterItem } from "@bindings/core/store/models";
