@@ -153,5 +153,19 @@ export function wrapRunGraph(g: Graph, width: number, readableZoom = 0.85): Grap
   };
 }
 
+/** The run graph as plain text, for screen readers (the graph itself is hidden from them; the cells table has the detail). */
+export function runSummaryText(run: RunView, statsOf: (stepId: string) => StepRunStats): string {
+  const parts = run.steps.map((s, i) => {
+    const t = statsText(statsOf(s.id));
+    return `Step ${i + 1}, ${s.type}: ${t || "not started"}`;
+  });
+  return `${run.name}. ${parts.join(". ")}.`;
+}
+
+/** Items that have reached a step (anything but not-started and not-run). */
+export function reachedCount(s: StepRunStats): number {
+  return s.done + s.running + s.waiting + s.needsYou + s.failed + s.skipped;
+}
+
 const RUN_COL_GAP = 60;
 const RUN_ROW_GAP = 72;

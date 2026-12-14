@@ -4,6 +4,7 @@ import { PackState, type PipelineTemplate, type StepType } from "@/lib/api";
 import { usePacks } from "@/state/packs";
 import { usePipelines } from "@/state/pipelines";
 import { createPipeline, openToolPacks } from "./createPipeline";
+import { TemplatePreview } from "./circuit/TemplatePreview";
 import styles from "./TemplateGallery.module.css";
 
 export interface TemplateGalleryProps {
@@ -36,6 +37,7 @@ export function TemplateGallery({ open, onClose }: TemplateGalleryProps) {
   const catalog = usePipelines((s) => s.catalog);
   const packs = usePacks((s) => s.byId);
   const [busy, setBusy] = useState<string | null>(null);
+  const [hot, setHot] = useState<string | null>(null);
 
   useEffect(() => {
     if (!open) return;
@@ -60,7 +62,7 @@ export function TemplateGallery({ open, onClose }: TemplateGalleryProps) {
     const names = (t.packs ?? []).map((id, i) => needs[i]?.name ?? id);
     const missing = needs.some((p) => p !== undefined && p.state !== PackState.PackInstalled);
     return (
-      <div key={t.id} className={styles.card}>
+      <div key={t.id} className={styles.card} onMouseEnter={() => setHot(t.id)} onMouseLeave={() => setHot((h) => (h === t.id ? null : h))} onFocus={() => setHot(t.id)} onBlur={() => setHot((h) => (h === t.id ? null : h))}>
         <button type="button" className={styles.main} disabled={busy !== null} onClick={() => void choose(t.id)} aria-label={t.pipeline.name} data-tip={missing ? `Create this pipeline; install the ${names.join(", ")} pack to run it` : "Create a pipeline from this template; you can change every step"}>
           <span className={styles.cardHead}>
             <Icon name={t.icon} size={18} className={styles.icon} />
@@ -68,11 +70,7 @@ export function TemplateGallery({ open, onClose }: TemplateGalleryProps) {
             {busy === t.id && <Spinner size={14} label="Creating" />}
           </span>
           <span className={styles.blurb}>{t.blurb}</span>
-          <span className={styles.steps} aria-hidden="true" data-tip="The tools this template uses, in order">
-            {stepIcons(t, catalog).map((icon, i) => (
-              <Icon key={i} name={icon} size={14} />
-            ))}
-          </span>
+          <TemplatePreview icons={stepIcons(t, catalog)} lit={hot === t.id} />
         </button>
         {names.length > 0 && (
           <div className={styles.needs}>

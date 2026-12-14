@@ -1,4 +1,7 @@
-import type { KeyboardEvent as ReactKeyboardEvent, PointerEvent, ReactNode } from "react";
+import { useEffect, useRef, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent, type ReactNode } from "react";
+import { LIGHT, flare } from "@/forge/light";
+import { ledState } from "./circuit/ledModel";
+import circuit from "./circuit/Circuit.module.css";
 import { Badge, Icon, IconButton, cx } from "@/components";
 import type { PipelineStep, StepCheck, StepType } from "@/lib/api";
 import { VALUE_TYPE_LABELS } from "@/pipelines/params";
@@ -68,6 +71,14 @@ export function GraphNodeView({ node, step, type, check, counts, selected, dropS
   const problems = check?.problems ?? [];
   const live = countsText(counts);
   const needsYou = counts.needsYou > 0;
+  const led = isInput ? "idle" : ledState(counts);
+  const nodeRef = useRef<HTMLDivElement>(null);
+  const prevLed = useRef(led);
+  // A flare when the module turns done or failed (not when it first appears that way).
+  useEffect(() => {
+    if (prevLed.current !== led && (led === "done" || led === "failed")) flare(nodeRef.current, led === "failed" ? "var(--light-alarm)" : "var(--light-ok)");
+    prevLed.current = led;
+  }, [led]);
   const summary = summaryOverride ?? (isInput ? "Starts every run" : problems[0] ? problems[0] : live ? live : step?.manual ? "You do this step" : (check?.info.summary ?? ""));
 
   const keyOf = (kind: PortKind, id: string, act: () => void) => (e: ReactKeyboardEvent<HTMLElement>) => {
@@ -223,13 +234,15 @@ export function GraphNodeView({ node, step, type, check, counts, selected, dropS
 
   return (
     <div
-      className={cx(styles.node, selected && styles.nodeSelected, problems.length > 0 && styles.nodeProblem, isInput && styles.nodeInput, dropState === "ok" && styles.dropOk, dropState === "bad" && styles.dropBad, className)}
+      ref={nodeRef}
+      className={cx(LIGHT.chrome, styles.node, led === "you" && cx(LIGHT.pulse, circuit.beacon), selected && styles.nodeSelected, problems.length > 0 && styles.nodeProblem, isInput && styles.nodeInput, dropState === "ok" && styles.dropOk, dropState === "bad" && styles.dropBad, className)}
       style={{ left: node.x, top: node.y, width: node.w, height: node.h }}
       data-node-id={node.id}
       role="group"
       aria-label={`${name} node`}
       onPointerDown={onPointerDown}
     >
+      <div className={cx(circuit.led, led === "running" && LIGHT.run)} data-led={led} data-testid="led" aria-hidden="true" />
       <div className={styles.head} style={{ height: HEAD_H }}>
         <Icon name={isInput ? "arrow-down-to-line" : (type?.icon ?? "box")} size={16} className={styles.nodeIcon} />
         <span className={styles.nodeName}>{name}</span>

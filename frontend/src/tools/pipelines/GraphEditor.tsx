@@ -48,8 +48,11 @@ import {
   type Pt,
   type View,
 } from "./graphModel";
-import { WireCanvas, type WireSpec } from "./graph/WireCanvas";
-import { svgWireStyle, type WireVisualState } from "./graph/wireStyle";
+import type { WireSpec } from "./graph/WireCanvas";
+import type { WireVisualState } from "./graph/wireStyle";
+import { LightWire } from "./circuit/LightWire";
+import { Sources, type SourcesState } from "./circuit/Sources";
+import { useLightActive } from "./circuit/useLightActive";
 import { GraphNodeView, type NodePortApi, type PortKind, type PortState } from "./GraphNodeView";
 import { Legend } from "./Legend";
 import { DRAG_TYPE, QuickAdd, ToolStore } from "./ToolStore";
@@ -63,6 +66,8 @@ export interface GraphEditorProps {
   modules: readonly ModuleView[];
   /** Active runs of this pipeline (nodes show their live status). */
   runs: readonly RunView[];
+  /** Which triggers are armed (drawn as light sources at the left edge). */
+  sources?: SourcesState;
   onEdit: (fn: (p: Pipeline) => Pipeline) => void;
   /** Layout-only changes: saved, but nothing to re-check. */
   onLayout: (layout: string, undoable?: boolean) => void;
@@ -114,7 +119,7 @@ interface PortMenuState {
 }
 
 /** The node-graph editor of a pipeline (SPEC.md §12): tool store, canvas, options drawer. */
-export function GraphEditor({ pipeline, check, catalog, modules, runs, onEdit, onLayout, onOpenStep, touchedKeep, dropTargetId }: GraphEditorProps) {
+export function GraphEditor({ pipeline, check, catalog, modules, runs, sources, onEdit, onLayout, onOpenStep, touchedKeep, dropTargetId }: GraphEditorProps) {
   const steps = stepsOf(pipeline);
   const runParams = pipeline.params ?? [];
   const [root, setRoot] = useState<HTMLDivElement | null>(null);
@@ -142,7 +147,7 @@ export function GraphEditor({ pipeline, check, catalog, modules, runs, onEdit, o
   const [quick, setQuick] = useState<{ sx: number; sy: number; wx: number; wy: number } | null>(null);
   const [portMenu, setPortMenu] = useState<PortMenuState | null>(null);
   const [box, setBox] = useState<{ x0: number; y0: number; x1: number; y1: number } | null>(null);
-  const [glActive, setGlActive] = useState(false);
+  const lightOn = useLightActive();
   const [vp, setVp] = useState<HTMLDivElement | null>(null);
   const size = useElementSize(vp);
 
@@ -855,7 +860,7 @@ export function GraphEditor({ pipeline, check, catalog, modules, runs, onEdit, o
           onDrop={onDrop}
           onDoubleClick={onDoubleClick}
         >
-          <WireCanvas wires={wireSpecs} view={view} width={size.width} height={size.height} onGL={setGlActive} />
+          {sources && <Sources state={sources} firedAt={runs.length} />}
           <div className={styles.layer} data-bg="1" style={{ transform: `translate(${view.x}px, ${view.y}px) scale(${view.zoom})` }}>
             <svg className={styles.wires} width="1" height="1" aria-hidden="true">
               {wireSpecs.map((w) => {
@@ -863,13 +868,7 @@ export function GraphEditor({ pipeline, check, catalog, modules, runs, onEdit, o
                 const real = w.id !== "__drag";
                 const info = wireByIdMap.get(w.id);
                 return (
-                  <g key={w.id}>
-                    <path
-                      d={d}
-                      className={[styles.wire, glActive ? styles.wireHidden : "", w.state === "selected" || w.state === "drag" ? styles.wireOn : "", w.state === "failed" ? styles.wireFailed : ""].join(" ")}
-                      style={svgWireStyle(w.type, w.value === true, w.dashed === true, w.state === "failed")}
-                      data-wire-channel={w.value ? "value" : "files"}
-                    />
+                  <LightWire key={w.id} d={d} type={w.type} value={w.value === true} dashed={w.dashed === true} state={w.state} active={lightOn}>
                     {real && (
                       <path
                         d={d}
@@ -885,7 +884,7 @@ export function GraphEditor({ pipeline, check, catalog, modules, runs, onEdit, o
                         <title>{info?.loose ? "A value that may not fit: the run fails if it doesn't. Click to select this wire, then press Delete to remove it" : "Click to select this wire, then press Delete to remove it"}</title>
                       </path>
                     )}
-                  </g>
+                  </LightWire>
                 );
               })}
             </svg>

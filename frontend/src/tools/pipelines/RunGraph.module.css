@@ -14,17 +14,26 @@
   min-width: 0;
 }
 
+div.flying {
+  transition: transform 400ms cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  div.flying {
+    transition: none;
+  }
+}
+
 path.wireDim {
   opacity: 0.3;
 }
 
 div.attention {
-  border-color: var(--accent);
-  box-shadow: 0 0 0 1px var(--accent), 0 0 12px var(--accent-soft);
+  border-color: var(--light-you);
 }
 
 div.failed {
-  border-color: var(--danger);
+  border-color: var(--light-alarm);
 }
 
 .foot {

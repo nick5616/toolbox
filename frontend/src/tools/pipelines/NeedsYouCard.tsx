@@ -9,6 +9,7 @@ import { baseName } from "./RunGridModel";
 import { adoptedJobs, continueCheck, continueManual, doItMyself, hasDoneAdopted, retryStep, skipStep, stopItem } from "./NeedsYouCardActions";
 import { Capped } from "./Capped";
 import { FileActions } from "@/tools/_kit";
+import { requestFly } from "./circuit/fly";
 import { KIND_ICON } from "./RunResultsFileRow";
 import styles from "./NeedsYouCard.module.css";
 
@@ -221,7 +222,10 @@ export function NeedsYouCard({ w, showRun = false }: { w: WaitingCell; showRun?:
           <div className={styles.sub}>{w.step.note ? `${label} · ${w.step.note}` : label}</div>
         </div>
         {showRun && (
-          <Button size="sm" variant="ghost" className={styles.showRun} data-tip="Open this run to see all its steps" onClick={() => usePipelines.getState().showRun(w.run.id)}>
+          <Button size="sm" variant="ghost" className={styles.showRun} data-tip="Open this run to see all its steps" onClick={() => {
+              requestFly(w.run.id, w.step.id);
+              usePipelines.getState().showRun(w.run.id);
+            }}>
             Show run
           </Button>
         )}
