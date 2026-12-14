@@ -3,8 +3,30 @@ import type { FilesDropped, TimedLine } from "@/lib/api";
 import { matchesNow, NARROW_QUERY, useMediaQuery } from "@/lib/media";
 import { currentWindow } from "@/lib/windows";
 
-/** View ids: "library", "settings", "setup" (the setup overlay), or a module id. */
+/**
+ * View ids: "library", "settings", "setup" (the setup overlay), or a module id.
+ * Phase 28: in the main window `view` is the focused desktop window's app, or
+ * "desktop" when no window is focused.
+ */
 export type ViewId = string;
+
+/** The view id while the desktop itself (no window) is focused. */
+export const DESKTOP_VIEW = "desktop";
+
+type Navigator = (view: ViewId) => void;
+let navigator: Navigator | null = null;
+
+/**
+ * The desktop registers how `navigate`/`handOff` open a view (a window). With
+ * none registered (OS tool windows, tests without a desktop) they set `view`
+ * as before. Returns the unregister function.
+ */
+export function setNavigator(fn: Navigator | null): () => void {
+  navigator = fn;
+  return () => {
+    if (navigator === fn) navigator = null;
+  };
+}
 
 export interface Handoff {
   moduleId: string;
@@ -19,6 +41,8 @@ export interface Handoff {
   action?: string;
   /** Set when the tool was opened from another tool's click-in into its own window: its "Use" sends results back (Phase 11 §4). */
   embed?: EmbedLink;
+  /** Open this saved project (Phase 28 §12): project tools load it with their existing open-project code. */
+  project?: { id: string };
 }
 
 /** Text handed to a tool (a transcript, OCR text, a clipboard item). */
@@ -143,7 +167,7 @@ interface UIState {
 export const RECENT_TOOLS = 5;
 
 /** Views that are not tools: they never count as a "recent tool". */
-const NOT_TOOLS = new Set(["library", "settings", "setup", "gallery", "pipelines", ""]);
+const NOT_TOOLS = new Set(["library", "settings", "setup", "gallery", "pipelines", "desktop", ""]);
 
 /** The recent list after using `view` (unchanged for non-tool views). */
 export function withRecent(list: readonly string[], view: string): string[] {
@@ -217,8 +241,14 @@ export const useUI = create<UIState>((set, get) => ({
   studioLease: null,
   seenFailed: [],
 
-  navigate: (view) =>
-    set((s) => (view === "setup" && s.view !== "setup" ? { view, returnView: s.view } : { view, recentTools: withRecent(s.recentTools, view) })),
+  navigate: (view) => {
+    if (view !== "setup" && navigator) {
+      set((s) => ({ recentTools: withRecent(s.recentTools, view) }));
+      navigator(view);
+      return;
+    }
+    set((s) => (view === "setup" && s.view !== "setup" ? { view, returnView: s.view } : { view, recentTools: withRecent(s.recentTools, view) }));
+  },
   setSidebarCollapsed: (sidebarCollapsed) => set({ sidebarCollapsed }),
   sidebarNarrowOpen: false,
   toggleSidebar: () => set((s) => (matchesNow(NARROW_QUERY) ? { sidebarNarrowOpen: !s.sidebarNarrowOpen } : { sidebarCollapsed: !s.sidebarCollapsed })),
@@ -227,7 +257,14 @@ export const useUI = create<UIState>((set, get) => ({
   setTrayHeight: (trayHeight) => set({ trayHeight }),
   setPaletteOpen: (paletteOpen) => set({ paletteOpen }),
   setDrop: (drop) => set({ drop }),
-  handOff: (h) => set((s) => ({ handoff: h, view: h.moduleId, drop: null, recentTools: withRecent(s.recentTools, h.moduleId) })),
+  handOff: (h) => {
+    if (navigator) {
+      set((s) => ({ handoff: h, drop: null, recentTools: withRecent(s.recentTools, h.moduleId) }));
+      navigator(h.moduleId);
+      return;
+    }
+    set((s) => ({ handoff: h, view: h.moduleId, drop: null, recentTools: withRecent(s.recentTools, h.moduleId) }));
+  },
   takeHandoff: (moduleId) => {
     const h = get().handoff;
     if (!h || h.moduleId !== moduleId) return null;

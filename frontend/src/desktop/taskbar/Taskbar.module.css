@@ -1,0 +1,88 @@
+.bar {
+  position: relative;
+  z-index: 1000;
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  height: var(--taskbar-h);
+  padding-left: var(--space-2);
+  background: var(--taskbar-bg);
+  backdrop-filter: blur(16px);
+  border-top: 1px solid var(--line-strong);
+}
+
+.apps {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  overflow: hidden;
+}
+
+.app {
+  position: relative;
+  flex: 0 1 auto;
+  min-width: 40px;
+  max-width: 180px;
+  height: 36px;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: 0 var(--space-3);
+  border: 0;
+  border-radius: var(--r-md);
+  background: transparent;
+  color: var(--fg);
+  font: inherit;
+  font-size: var(--text-sm);
+}
+
+.app:hover {
+  background: var(--bg-hover);
+}
+
+.app::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  bottom: 2px;
+  width: 6px;
+  height: 3px;
+  margin-left: -3px;
+  border-radius: 2px;
+  background: var(--fg-muted);
+}
+
+.focused {
+  background: var(--bg-active);
+}
+
+.focused::after {
+  width: 18px;
+  margin-left: -9px;
+  background: var(--accent);
+}
+
+.app > svg {
+  flex: none;
+  color: var(--accent);
+}
+
+.label {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.showDesktop {
+  width: 8px;
+  height: 100%;
+  border: 0;
+  border-left: 1px solid var(--line-strong);
+  background: transparent;
+}
+
+.showDesktop:hover {
+  background: var(--bg-hover);
+}

@@ -14,6 +14,7 @@ import { toolViews } from "@/tools";
 // Outside tools ("ext-*") have no view of their own: the registered fallback.
 import { getToolView } from "@/lib/toolActions";
 import { ComingSoonView } from "@/views/ComingSoonView";
+import { OsWindowProvider } from "@/desktop/window/OsWindowProvider";
 import { CompositionBar } from "./CompositionBar";
 import { ConstituentDrawer } from "./ConstituentDrawer";
 import { DropOverlay } from "./DropOverlay";
@@ -148,7 +149,9 @@ export function ToolWindowShell({ view }: ToolWindowShellProps) {
       <HeaderPresenceContext.Provider value={reportHeader}>
         <HeaderSlotProvider value={slot}>
           <ClickInHost className={styles.host}>
-            <main className={styles.view}>{embed ? <EmbedContext.Provider value={embed}>{body}</EmbedContext.Provider> : body}</main>
+            <main className={styles.view}>
+              <OsWindowProvider app={view}>{embed ? <EmbedContext.Provider value={embed}>{body}</EmbedContext.Provider> : body}</OsWindowProvider>
+            </main>
             <ConstituentDrawer view={view} />
           </ClickInHost>
         </HeaderSlotProvider>

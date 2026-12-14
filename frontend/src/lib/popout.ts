@@ -44,6 +44,14 @@ export async function runBeforePopOut(moduleId: string): Promise<void> {
   await parkForPopOut(moduleId).catch(() => undefined);
 }
 
+/** Phase 28 name for `useBeforePopOut`: the flusher also runs before a desktop window sleeps or closes. */
+export const useBeforeLeave = useBeforePopOut;
+
+/** Runs the module's flushers (at most 3 s) without parking history: before a desktop window sleeps or closes. */
+export async function runBeforeLeave(moduleId: string): Promise<void> {
+  await flushAll(moduleId);
+}
+
 async function flushAll(moduleId: string): Promise<void> {
   const set = flushers.get(moduleId);
   if (!set || set.size === 0) return;

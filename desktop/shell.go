@@ -217,6 +217,28 @@ func (s *Shell) ShowMain(view string) error {
 	return nil
 }
 
+// SetMainTitle sets the main window's title to "<app> — Toolbox[ — <workspace>]"
+// ("" = no app). The desktop calls it when the focused window changes.
+func (s *Shell) SetMainTitle(app string) error {
+	if s.o.Main == nil {
+		return nil
+	}
+	s.o.Main.SetTitle(MainTitle(app, s.o.WorkspaceName))
+	return nil
+}
+
+// MainTitle is the main window's title for the focused app and workspace.
+func MainTitle(app, workspace string) string {
+	t := "Toolbox"
+	if workspace != "" {
+		t += " — " + workspace
+	}
+	if app != "" {
+		t = app + " — " + t
+	}
+	return t
+}
+
 // HotkeyStatus returns the last registration result for every action.
 func (s *Shell) HotkeyStatus() []core.HotkeyStatus {
 	if s.hk == nil {

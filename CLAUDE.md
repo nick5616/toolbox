@@ -559,10 +559,26 @@ A tool may have **its own design language** when its spec says so. **Paint+ and 
 - **Super likes and turning** (SPEC §17): a super like is a like event with `s: 1` (far-left strip, Q), starred from its round on (`FunnelState.Super`/`stars`); turning is `Item.Rot`, display only (top-middle ↺ ↻, R / Shift+R). Never rotate or rewrite the files.
 - **Mass operations come first** (SPEC §13). Drag to paint, Shift+click ranges and Shift+A/D/S (everything on screen) are each one batch (`FunnelEvent.b`, `voteMany`), and Undo pops a whole batch. Picks opens on the wall; the loupe is only where you left a session. Any new picking or sorting screen starts as a dense wall with mass gestures, never one item at a time.
 
+## The Desktop (Phase 28)
+
+The main window is a **desktop** (`frontend/src/desktop/`): every tool, the Library and Settings open as **windows**; a taskbar, Start and widgets replace the sidebar and the one-view router. `shell/Shell.tsx` is gone from the main window (`App.tsx` mounts `DesktopShell`); OS pop-outs (`ToolWindowShell`, `PartWindowShell`) are unchanged.
+- **Window manager:** `desktop/store.ts` (`useDesktop`; types frozen in `desktop/types.ts`). Select narrowly (`useWindow(id)`, `useOrder()`, `useFocused()`); never subscribe to the whole store. A drag writes styles directly and commits on release. Frames use `left/top`, never `transform` (fixed-position popovers inside tools keep their viewport maths).
+- **One window per shared-store family** (`familyRoot`: Video Editor + Edit Studio); variants with their own store get their own window.
+- **`useUI` is the compatibility layer:** `navigate(view)` and `handOff(h)` open or focus the window (`setNavigator`); `useUI.view` is the focused window's app, or `"desktop"`.
+- **The window contract** (SPEC §11), for every tool:
+  - `useAppWindow()` (`desktop/window/context.ts`) gives `{id, app, focused, visible, resizing, mode, size, root}`; OS windows provide the same through `OsWindowProvider`.
+  - **Keys reach only the focused window:** `useShortcut` scopes itself (shell shortcuts pass `global: true`); raw listeners use `useWindowKey` (`lib/shortcuts`); non-React code uses `windowFocusChecker(id)`. `desktop/contract.test.ts` fails on new raw `addEventListener("keydown"|"keyup")`.
+  - **Layout follows the window:** `useMediaQuery` evaluates width/height against the window; CSS uses `@container app (...)` and `cqw/cqh`, never width/height `@media` or `vh/vw` (`npm run check:css`). Clamp popovers with `viewportRect(el)` (`lib/viewport.ts`). Full-cover overlays use `inset: var(--win-inset, 0)`.
+  - **Commands are scoped** to their window (`Command.scope`); `currentCommand(id)` finds the focused window's.
+  - `useBeforePopOut` (alias `useBeforeLeave`) also runs before a window sleeps or closes; `useWindowDocument(name, dirty)` and `useKeepAwake(reason)` tell the desktop about the tool's document and anything that must not sleep.
+- **Sleep:** windows out of the way unmount (their jobs keep running) and wake on click; the camera and microphone stop when Flipbook's window is minimised, asleep, closed or covered by a full-screen window.
+- **Studio mode is full screen:** `setMode(id, "fullscreen")`; `leaseStudio(id)` leases it.
+- **Window shortcuts** (`desktop/shortcuts.ts`) are never bound by tools.
+
 ## Polish rules (every screen)
 
 Full list in docs/specs/phase-12.md §13.1. In short:
-- **One header row.** A tool's header (name, save state, undo/redo, More, primary action) goes through `<ToolHeader>` (`components/ToolHeader.tsx`), which portals into the shell's top bar (or a tool window's title bar) and renders inline when embedded. `StudioLayout` and `EditorShell` already do. With a tool header present the shell shows Search and the composition chips as icons. Don't give a header class its own `container: toolbar-compact` (ToolHeader sets it when the window is narrow).
+- **One header row.** A tool's header (name, save state, undo/redo, More, primary action) goes through `<ToolHeader>` (`components/ToolHeader.tsx`), which portals into its desktop window's title bar (or an OS tool window's title bar) and renders inline when embedded or full screen. `StudioLayout` and `EditorShell` already do. With a tool header present the shell shows Search and the composition chips as icons. Don't give a header class its own `container: toolbar-compact` (ToolHeader sets it when the window is narrow).
 - **No frames around a page, never a border inside a border**; one `--line` divider between regions. Canvases run edge to edge with floating toolbars. Bottom click-in bars are one line.
 - **Never repeat a title**; taglines only in empty states; dense lists (≈ 32 px rows, secondary actions on hover/focus); form pages use their width with `--space-4` padding.
 - One `DepsGate` banner names what's missing and carries the pack buttons. Check every change at 1180×720 and 960×600 (baseline shots in `.dev/polish/`).
@@ -573,5 +589,5 @@ Full list in docs/specs/phase-12.md §13.1. In short:
 - **Go**: idiomatic, context-aware, wrapped errors, stdlib `testing` only (no testify), table tests, `t.TempDir()` for files. No goroutine leaks: everything stops on ctx cancel.
 - **TS**: strict + `noUncheckedIndexedAccess`; no `any` in `src/**` (enforced by `npm run check:any`). Import bindings only through `@/lib/api`. Zustand stores in `state/`; selectors must return stable references (use the provided hooks or `useMemo`, never build new arrays inside a selector).
 - **CSS**: CSS Modules (`*.module.css`) + tokens from `styles/tokens.css`. No component libraries, no CSS frameworks. Every colour comes from a token.
-- **Small windows**: every view must work at the 960 × 600 minimum. Workspace tools set `height: 100%` on their root so the shell's `<main>` never scrolls them (form tools may scroll as pages). Use `useMediaQuery(NARROW_QUERY | SHORT_QUERY)` from `lib/media.ts`, `useElementSize` for container-driven columns, and `collapsible` buttons inside a `container: toolbar-compact / inline-size` toolbar. Check with the survey scripts (`QA_W=960 QA_H=600`).
+- **Small windows**: every app works in a desktop window at its minimum size (`desktop/apps.ts`, default 900 × 540 content) and maximised in a 960 × 600 main window. Workspace tools set `height: 100%` on their root so the shell's `<main>` never scrolls them (form tools may scroll as pages). Use `useMediaQuery(NARROW_QUERY | SHORT_QUERY)` from `lib/media.ts`, `useElementSize` for container-driven columns, and `collapsible` buttons inside a `container: toolbar-compact / inline-size` toolbar. Check with the survey scripts (`QA_W=960 QA_H=600`).
 - **Commits**: small and descriptive, one concern each. Never push.

@@ -1,4 +1,5 @@
-import { useEffect, useRef } from "react";
+import { useContext, useEffect, useRef } from "react";
+import { AppWindowContext, windowAcceptsKeys } from "@/desktop/window/context";
 import { isMac } from "./platform";
 
 /**
@@ -17,6 +18,12 @@ export interface ShortcutOptions {
   allowInInputs?: boolean;
   /** Call preventDefault when matched (default true). */
   preventDefault?: boolean;
+  /**
+   * Fire whichever window is focused (shell shortcuts). By default a shortcut
+   * bound inside a desktop window fires only while that window is focused
+   * (Phase 28 §11.2); outside any window it always fires.
+   */
+  global?: boolean;
 }
 
 /** True when focus is in something the user types into. */
@@ -57,16 +64,19 @@ export function useShortcut(
   handler: (e: KeyboardEvent) => void,
   opts: ShortcutOptions = {},
 ): void {
-  const { when = true, allowInInputs = false, preventDefault = true } = opts;
+  const { when = true, allowInInputs = false, preventDefault = true, global = false } = opts;
   const ref = useRef(handler);
   ref.current = handler;
   const combos = Array.isArray(combo) ? combo : [combo];
   const key = combos.join("|");
+  const win = useContext(AppWindowContext);
+  const winId = global ? null : (win?.id ?? null);
 
   useEffect(() => {
     if (!when) return;
     const list = key.split("|");
     const onKey = (e: KeyboardEvent) => {
+      if (!windowAcceptsKeys(winId)) return;
       if (!allowInInputs && isEditableTarget(e.target)) return;
       if (list.some((c) => matches(e, c))) {
         if (preventDefault) e.preventDefault();
@@ -75,5 +85,35 @@ export function useShortcut(
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [key, when, allowInInputs, preventDefault]);
+  }, [key, when, allowInInputs, preventDefault, winId]);
+}
+
+export interface WindowKeyOptions {
+  /** Listen in the capture phase (default false). */
+  capture?: boolean;
+  /** Only bound while true (default true). */
+  when?: boolean;
+}
+
+/**
+ * A raw key listener on `window`, as tools used to add themselves, that only
+ * sees events while the calling desktop window is focused (Phase 28 §11.2).
+ * Outside any window (or in an OS window) it sees every event. The handler may
+ * change between renders without re-binding.
+ */
+export function useWindowKey(type: "keydown" | "keyup", handler: (e: KeyboardEvent) => void, opts: WindowKeyOptions = {}): void {
+  const { capture = false, when = true } = opts;
+  const ref = useRef(handler);
+  ref.current = handler;
+  const win = useContext(AppWindowContext);
+  const winId = win?.id ?? null;
+  useEffect(() => {
+    if (!when) return;
+    const on = (e: KeyboardEvent) => {
+      if (!windowAcceptsKeys(winId)) return;
+      ref.current(e);
+    };
+    window.addEventListener(type, on, capture);
+    return () => window.removeEventListener(type, on, capture);
+  }, [type, capture, when, winId]);
 }

@@ -1,4 +1,4 @@
-import { useCommandRegistry } from "@/lib/commands";
+import { currentCommand } from "@/lib/commands";
 import { useShortcut } from "@/lib/shortcuts";
 import { useUI } from "@/state/ui";
 import { useNavGroups } from "./nav";
@@ -8,7 +8,7 @@ export const ADD_FILES_COMMAND = "tool.addFiles";
 
 /** Runs the current tool's "add files" command. Returns false when no tool registered one. */
 export function runAddFiles(): boolean {
-  const c = useCommandRegistry.getState().commands[ADD_FILES_COMMAND];
+  const c = currentCommand(ADD_FILES_COMMAND);
   if (!c || !(c.enabled?.() ?? true)) return false;
   void Promise.resolve(c.run());
   return true;

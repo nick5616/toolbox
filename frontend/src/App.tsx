@@ -15,7 +15,7 @@ const load = {
   popup: () => import("@/shell/PopupShell"),
   tool: () => import("@/shell/ToolWindowShell"),
   part: () => import("@/shell/PartWindowShell"),
-  shell: () => import("@/shell/Shell"),
+  shell: () => import("@/desktop/DesktopShell"),
   renderHost: () => import("@/viz/RenderHost"),
   setup: () => import("@/views/setup/SetupView"),
   tools: () => import("@/tools"),
@@ -25,7 +25,7 @@ const load = {
 const PopupShell = lazy(() => load.popup().then((m) => ({ default: m.PopupShell })));
 const ToolWindowShell = lazy(() => load.tool().then((m) => ({ default: m.ToolWindowShell })));
 const PartWindowShell = lazy(() => load.part().then((m) => ({ default: m.PartWindowShell })));
-const Shell = lazy(() => load.shell().then((m) => ({ default: m.Shell })));
+const DesktopShell = lazy(() => load.shell().then((m) => ({ default: m.DesktopShell })));
 const RenderHost = lazy(load.renderHost);
 const SetupView = lazy(() => load.setup().then((m) => ({ default: m.SetupView })));
 const VizLab = lazy(() => import("@/viz/lab/VizLab"));
@@ -43,7 +43,7 @@ function preloadWindow(w: WindowIdentity): Promise<unknown> {
     case "part":
       return quiet(Promise.all([load.part(), load.parts().then((m) => m.loadPartHost(w.part))]));
     case "main":
-      return quiet(Promise.all([load.shell().then((m) => m.preloadShellView(useUI.getState().view)), load.renderHost(), load.tools().then(() => preloadToolView(useUI.getState().view))]));
+      return quiet(Promise.all([load.shell(), load.renderHost(), load.tools().then(() => preloadToolView(useUI.getState().view))]));
     default:
       return Promise.resolve();
   }
@@ -57,7 +57,7 @@ export function windowKind(search: string = window.location.search): { popup: bo
   return { popup: q.get("window") === "popup", view: q.get("view") ?? "", vizlab: q.get("window") === "vizlab" };
 }
 
-/** The main window: first-run setup until `setup.done`, then the shell. */
+/** The main window: first-run setup until `setup.done`, then the desktop (Phase 28). */
 function MainWindow() {
   usePacksSync();
   const done = useSettings((s) => s.settings.setup.done);
@@ -65,7 +65,7 @@ function MainWindow() {
     <Suspense fallback={null}>
       <RenderHost />
       <TooltipLayer />
-      {done ? <Shell /> : <SetupView />}
+      {done ? <DesktopShell /> : <SetupView />}
     </Suspense>
   );
 }

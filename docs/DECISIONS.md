@@ -1242,3 +1242,14 @@ Nine packages (F1 engine, F2 runner, F3 repos/git/claims/hook, F4 PTY, F5 Obelis
 - **The far-left strip is 22 % of the photo**, so the like half shrinks to the next 28 %. A narrower strip was hard to hit on small tiles.
 - **Turning is display only** (`Item.Rot`), as "Picks never edits pictures" requires. Exported copies aren't turned: that would mean re-encoding or writing EXIF orientation into copies, which can come later if wanted. A turn changes the wall's layout, but the wall no longer re-anchors its scroll for that, only for size changes, so tiles don't jump under the pointer.
 - **QA** (sandbox, 120 synthetic photos, 1180×720 dark and 960×600 light): ↺ ↻ appear only at the top middle. Turning laid the photo out on its side without scrolling. The far-left click, a drag across the strip and Q all gave stars, while a plain like click kept only the heart. All five stars carried over to Good enough, and the sticky peek showed the star.
+
+## Phase 28 foundation (W0, 2026-12-13)
+
+- **Approved** with Q1–Q7 as proposed ("yes this is wonderful").
+- **`container-type: size` doesn't trap fixed-position children.** Checked in headless Edge 158: a `position: fixed` child of a `container-type: size; isolation: isolate` box stays at viewport coordinates, and `inset: 0` covers the viewport. So the window content root is the `app` container directly, and full-cover overlays are kept inside their window with `--win-inset`. WebKit (macOS) is assumed to match the spec change that removed layout containment from `container-type`.
+- **A family is a shared-store family, not `Descriptor.Base`.** Only Video Editor + Edit Studio share a store (`registerSharedStoreFamily`); Subtitles and Selective Color have their own stores, so they get their own windows, as their pop-outs already do. SPEC §3 was corrected.
+- **`DesktopService.SetMainTitle(app)` takes the app's name**, and Go composes `"<app> — Toolbox[ — <workspace>]"` (`desktop.MainTitle`), so the workspace suffix the title already had is kept.
+- **`useUI` stays the compatibility layer.** `navigate`/`handOff` call a navigator the desktop registers (`setNavigator`); without one (OS windows, tests) they behave as before. `view` is the focused window's app, or `"desktop"`.
+- **Commands are keyed `<window>\u0000<id>`** when registered inside a window; `currentCommand(id)` prefers the focused window's.
+- **Enforcement starts with allow-lists:** `desktop/contract.test.ts` (33 files with raw key listeners) and `scripts/check-css-viewport.mjs` (39 CSS files) list today's offenders; W4a/W4b empty them, and both checks fail if an entry is stale. The Toaster, BootError and the Library picker stay screen-relative: they are app-wide.
+- **Pre-existing test failures** (not from this phase): `GradeView.test.tsx` "writes a .cube only when the baker exists" fails on main without these changes; `flipbook/frames/saver.test.ts` is timing-flaky under a full parallel run and passes alone.

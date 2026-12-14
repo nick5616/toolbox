@@ -9,7 +9,7 @@
  * 2. Shared code (`blocks/`, `components/`, `editor/`, `lib/`, `state/`,
  *    `viz/`, `workspace/`, `parts/` except its index) imports no tool. The
  *    editor may use the kit's DepsGate (`@/tools/_kit`, `@/tools/_kit/accepts`).
- * 3. Composition roots may import tools: `tools/index.ts`, `parts/index.ts`,
+ * 3. Composition roots may import tools: `desktop/` (Phase 28), `tools/index.ts`, `parts/index.ts`,
  *    `shell/`, `views/`, `pipelines/` (step options reuse tool option schemas),
  *    `App.tsx`, `main.tsx`.
  */
@@ -22,7 +22,7 @@ const VARIANT_OF: Record<string, string> = { "edit-studio": "video-studio", subt
 
 const EDITOR_ALLOWED = new Set(["@/tools/_kit", "@/tools/_kit/accepts"]);
 
-const ROOTS = [/^tools\/index\.ts$/, /^parts\/index\.ts$/, /^shell\//, /^views\//, /^pipelines\//, /^App\.tsx$/, /^main\.tsx$/, /architecture\.test\.ts$/];
+const ROOTS = [/^desktop\//, /^tools\/index\.ts$/, /^parts\/index\.ts$/, /^shell\//, /^views\//, /^pipelines\//, /^App\.tsx$/, /^main\.tsx$/, /architecture\.test\.ts$/];
 
 const SHARED = [/^blocks\//, /^components\//, /^editor\//, /^lib\//, /^state\//, /^viz\//, /^workspace\//, /^parts\//, /^paint\//, /^flipbook\//, /^glam\//];
 

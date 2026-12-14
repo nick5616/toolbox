@@ -91,6 +91,14 @@ export function RequestPastePermission(): $CancellablePromise<void> {
 }
 
 /**
+ * SetMainTitle puts the focused desktop app's name in the main window's
+ * title ("" = no app), so the OS's window switcher names what you're doing.
+ */
+export function SetMainTitle(app: string): $CancellablePromise<void> {
+    return $Call.ByID(964557707, app);
+}
+
+/**
  * ShowMain shows and focuses the main window, optionally navigating to view
  * ("palette", "settings", "library" or a module ID).
  */

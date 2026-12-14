@@ -1,0 +1,6 @@
+.surface {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  background: radial-gradient(110% 80% at 28% 0%, var(--desk-bg-1) 0%, var(--desk-bg-2) 70%);
+}

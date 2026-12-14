@@ -106,6 +106,30 @@
   --scrollbar-thumb-hover: rgba(10, 10, 20, 0.34);
 }
 
+/* Desktop (Phase 28 §17). Part B (the light language) restyles these. */
+:root {
+  --taskbar-h: 44px;
+  --titlebar-h: 36px;
+  --win-radius: 8px;
+}
+
+:root,
+:root[data-theme="dark"] {
+  --desk-bg-1: #1b1815;
+  --desk-bg-2: #0b0c0e;
+  --win-shadow-active: 0 0 0 1px rgba(255, 255, 255, 0.06), 0 24px 64px rgba(0, 0, 0, 0.55);
+  --win-shadow-inactive: 0 10px 28px rgba(0, 0, 0, 0.38);
+  --taskbar-bg: color-mix(in srgb, var(--bg-sidebar) 88%, transparent);
+}
+
+:root[data-theme="light"] {
+  --desk-bg-1: #f3efe9;
+  --desk-bg-2: #dcdce1;
+  --win-shadow-active: 0 0 0 1px rgba(10, 10, 20, 0.06), 0 24px 64px rgba(0, 0, 0, 0.22);
+  --win-shadow-inactive: 0 8px 24px rgba(0, 0, 0, 0.14);
+  --taskbar-bg: color-mix(in srgb, var(--bg-sidebar) 90%, transparent);
+}
+
 /* Checkerboard under transparent previews. */
 :root {
   --checker-a: #2a2c32;

@@ -6,6 +6,7 @@ import { toAppError } from "@/lib/errors";
 import { closeWindow, currentWindow, focusWindow } from "@/lib/windows";
 import { loadPartHost } from "@/parts";
 import { getPart } from "@/parts/registry";
+import { OsWindowProvider } from "@/desktop/window/OsWindowProvider";
 import { useBridgesStatus } from "@/state/bridge";
 import { useModules } from "@/state/modules";
 import styles from "./PartWindowShell.module.css";
@@ -124,7 +125,9 @@ export function PartWindowShell({ part }: PartWindowShellProps) {
           Bring back
         </Button>
       </header>
-      <main className={styles.view}>{body}</main>
+      <main className={styles.view}>
+        <OsWindowProvider app={currentWindow().view || part}>{body}</OsWindowProvider>
+      </main>
       <Toaster />
       <LibraryPickerHost />
       <TooltipLayer />

@@ -7,6 +7,8 @@ type DesktopShell interface {
 	HotkeyStatus() []core.HotkeyStatus
 	HidePopup() error
 	ShowMain(view string) error
+	// SetMainTitle names the focused desktop app in the main window's title (Phase 28).
+	SetMainTitle(app string) error
 	PastePermission() string
 	RequestPastePermission() error
 	PasteAfterCopy() error
@@ -58,6 +60,16 @@ func (s *DesktopService) ShowMain(view string) error {
 		return err
 	}
 	return sh.ShowMain(view)
+}
+
+// SetMainTitle puts the focused desktop app's name in the main window's
+// title ("" = no app), so the OS's window switcher names what you're doing.
+func (s *DesktopService) SetMainTitle(app string) error {
+	sh, err := s.shell()
+	if err != nil {
+		return err
+	}
+	return sh.SetMainTitle(app)
 }
 
 // PastePermission reports whether auto-paste can send keystrokes:

@@ -67,6 +67,12 @@ export function sharedStoreFamily(moduleId: string): string[] {
 // The Video Editor and Edit Studio edit one document through one store.
 registerSharedStoreFamily(["video-studio", "edit-studio"]);
 
+/** The first registered member of the tool's shared-store family (video-studio for edit-studio), else the tool itself. */
+export function familyRoot(moduleId: string): string {
+  const group = sharedStoreFamilies.find((f) => f.includes(moduleId));
+  return group?.[0] ?? moduleId;
+}
+
 /** The key of the open window that holds this tool or a tool sharing its store (video-studio ⇔ edit-studio), else null. */
 export function openToolWindow(moduleId: string, open: string[]): string | null {
   for (const id of sharedStoreFamily(moduleId)) {
