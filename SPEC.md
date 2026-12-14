@@ -1,471 +1,720 @@
-# Toolbox — Phase 27 Spec: Picks Rounds (20 from 1,300, in broad strokes)
+# Toolbox — Phase 28 Spec: The Desktop (tools as programs in windows)
 
-Status: **Built** (2026-12-12; approved the same day, Q1–Q5 as proposed; see DECISIONS "Phase 27 build and QA" for what changed). Phase 26 (Foundry) is archived in `docs/specs/phase-26.md`. Every earlier rule still holds unless §0 changes it. That includes:
+Status: **Approved** (2026-12-13; Q1–Q7 as proposed). Phase 27 (Picks Rounds) is archived in `docs/specs/phase-27.md`. Every earlier rule still holds unless §0 changes it. That includes:
 - every tool standing on its own, and every sidebar tool being a pipeline step;
 - the file contract (`ResultRow`, Reveal/Open/Save a copy);
-- accessibility, 960 × 600, light/dark;
-- the performance rules and workspace isolation;
-- "Private material": your own shoot never goes into the repo, a fixture, a test or a screenshot.
+- accessibility, light/dark, the performance rules and workspace isolation;
+- the camera/microphone, Focus, Foundry and privacy rules.
 
-**What you asked for:** "redesign photo picker yet again. as it stands, i have 20 photos to pick from 1300. i need to be able to make quick decisions and broad strokes. i want to see maximal photos for my screen. like maximize photo size AND photos shown concurrently. I think we should do multiple phases. Also at the end analyze and report on which sets i liked the most. Phase 1 is just scroll and click the left half if you like it and right half if you dislike it. liking it is the only way it moves on to the next round. Phase 2 is looking at each of the remaining photos from each set, like one set at a time, decide which ones are moving on. Then Phase 3 is all the liked photos, and I have to narrow it down to 20. Like the first phase, only i get likes capped at 20. In phase 1, cap likes at 400."
+**What you asked for:** "rewrite the whole UI to be like a desktop OS with programs you are running in windows (the tools). It doesnt have to mirror a desktop exactly, like make sure the info displayed is actually useful. but the design pattern is desktop OS now. You can reference nickeltools repo for how to do this in a web stack, but remember there is always room to improve or optimize or customize further"
 
-**The answer in one paragraph:** Picks gets **Rounds**, a three-round funnel that becomes how a new session starts. Your "phases" are called *rounds* here, so they don't get mixed up with the project's phases. Every round is a **wall**: your photos edge to edge with Toolbox's sidebar and top bar hidden. The rows are justified, so nothing is cropped, the gaps are 2 px, and one key or Ctrl+wheel trades size for count. **Round 1, Sweep:** scroll through everything. Click the left half of a photo to like it and the right half to dislike it, up to 400 likes. Only likes go on. **Round 2, Sets:** one set at a time, the set's likes fill the screen as large as they fit, and you cut the ones that don't go on. **Round 3, Final:** every photo still in, on one wall, with likes capped at 20. Finish makes those 20 your picks. Then the **Report** ranks your sets by how much you liked them, with numbers, a timeline of the shoot and a few plain-language findings. You can save it or copy it. Nothing is ever deleted or moved: the rounds are marks in the session, like everything else Picks does.
+**The answer in one paragraph:** Toolbox's main window becomes a **desktop**. The sidebar and the single tool view go away. Every tool, and the Library and Settings, is an **app** that opens in its own **window** on the desktop. You can move, resize, snap, maximise, minimise and close windows, and several can be open side by side, so you can drag a result from one straight into another. A **taskbar** at the bottom has **Start** (search plus every tool), your pinned apps and the running ones. Each button shows the work that app is doing: job progress fills the button, a badge counts what is waiting for you, and a dot means something failed. The right end of the taskbar has the live status that used to be scattered around: Focus, receiving files, clipboard recording, jobs and the workspace. The **desktop surface** itself is only there to be useful. It has **shortcuts** (tools and pipelines) that you can drop files on, and a column of **widgets** with real data: what's running, what needs you, your latest results, the projects you can pick up again, and what's scheduled next. Windows that are out of the way **sleep**, which frees memory and GPU, and wake up when you click them. Your layout comes back the next time you start. The tools themselves barely change: they get a small window contract (keys only reach the focused window, layout follows the window's size not the screen's), and their header moves from the old top bar into their window's title bar.
+
+I studied nickel-tools' `components/desktop` (zustand window store, react-rnd frames, framer-motion dock). This spec keeps its good ideas: snapping with a preview, animations from the launching icon's real position, animating only programmatic frame changes, and focus taken in the capture phase. It fixes its limits: whole-store subscriptions, z-index that grows forever, no saved layout, nothing refitted when the screen resizes, minimise as a toggle, no keyboard window control, and every minimised app kept running. It also adds no new dependencies: no react-rnd, no framer-motion. Pointer capture, direct style writes and the Web Animations API do the job in a few hundred lines.
 
 ---
 
 ## 0. Rule amendments (need your OK)
 
-**0.1 Picks may use Studio mode on its Rounds screens.** Studio mode hides the shell's sidebar and top bar. Today only bespoke tools have it (Paint+, Flipbook, Glam, Foundry). Picks keeps the shared design language. It only borrows Studio mode while a Rounds screen is open, so the wall gets the whole window. Leaving Rounds (Esc, or the strip's ✕) brings the shell back. The job tray, toasts and palette stay available as they do in other Studio tools.
+**0.1 The shell is a desktop.** CLAUDE.md's "Desktop shell", "Composable tools and pop-outs", "Every tool composes → Shell" and "Polish rules" sections are rewritten for windows:
+- **One header row** is now the **window's title bar**: `<ToolHeader>` portals into the title bar of the tool's window, not into a shell top bar. "Never repeat a title" means the window title appears once, in its title bar.
+- **The sidebar is gone.** Its groups, Pinned and Recent move to Start and the taskbar. Mod+1…9 open or focus the taskbar's apps.
+- **Studio mode becomes full screen.** A window can go **full screen**: it covers the whole desktop and the taskbar hides. Bespoke tools (Paint+, Flipbook, Glam, Foundry) may start full screen, as Studio mode did. `leaseStudio` (Picks Rounds) now means "this window is full screen while leased". The job tray, toasts and palette stay reachable as before.
 
-That is the only amendment.
+**0.2 Size rule.** "Every view must work at 960 × 600" becomes:
+- every app works in a window at its declared minimum content size (§4.3; the default is 900 × 540, the old tool area at 960 × 600);
+- every app works **maximised** in a 960 × 600 main window.
+
+**0.3 Drags cross desktop windows.** "Drags don't cross windows" still holds for OS windows (pop-outs). Desktop windows share one page, so a file dragged from one desktop window drops into another, exactly like dropping it on a sidebar tool did.
+
+**0.4 Camera and microphone: one more automatic stop.** "When the window is hidden or minimised" now also covers Flipbook's **desktop window** being minimised, put to sleep, closed or covered by a full-screen window. It still covers the main OS window being hidden or minimised. Nothing else changes: Flipbook is in the main OS window, which holds the permission.
 
 ---
 
 ## 1. Goals and non-goals
 
 **Goals**
-1. **Fast, broad decisions.** One click per photo in Round 1, no dialogs, feedback within a frame, and Undo for anything.
-2. **Maximal photos on screen.** A justified wall that uses every pixel of the window. You choose the trade between photo size and count (rows per screen), and it starts at a sensible size for your screen.
-3. **A funnel with hard caps.** Round 1 keeps at most 400. Round 2 thins each set. Round 3 keeps at most the session's target (20).
-4. **A report** on which sets you liked most, built from what you actually did.
-5. **Nothing is lost.** You can go back to any round and change your mind, the funnel flows forward again, and the photos are never touched.
+1. **Several tools at once.** Open, arrange and switch between tools like programs. Results move between them by drag and drop.
+2. **The pattern of a desktop OS, built for this app.** Windows, a taskbar, Start, a desktop and widgets, each one showing something you'd act on. There is no decoration for its own sake: no clock (your OS has one), no fake file manager, no fake system settings.
+3. **Status where you look.** Every app's progress, waiting work and failures are visible on its taskbar button without opening it.
+4. **Fast.** Dragging and resizing run at 60 fps with several windows open. Start-up stays light: only the focused window loads at launch. Windows out of the way sleep.
+5. **Keyboard complete.** Every window operation has a shortcut, and keys only reach the window you're in.
+6. **Tools barely change.** The window contract is a handful of hooks, enforced by tests, plus a mechanical sweep.
 
 **Non-goals**
-- Removing the other Picks modes (loupe, grid, compare, narrow, This or this?, elimination, Lineup). They stay reachable as they are. Whether to retire some of them is §12 Q3.
-- Any new analysis model. Sets are the setups Picks already computes.
-- Video.
+- Several windows of the same tool (two Paint+ documents side by side). Tools have one store each today; this is a candidate for a later phase (§20).
+- A frameless native main window. The OS title bar stays on Windows; macOS keeps its hidden-inset title bar.
+- Desktop parts (a tool's preview as its own *desktop* window). `PartFrame` pop-outs stay OS windows, for second screens.
+- A file manager. The Library is the file app.
+- Virtual desktops. Workspaces already separate your worlds.
+- New backend features, apart from §12.
 
 ---
 
-## 2. The flow
+## 2. The picture
 
+**1920 × 1080 (dark)**
 ```
-New session ──► Round 1  Sweep   all N photos     left = like, right = dislike     likes ≤ 400 (Cap1)
-                   │  only liked photos go on
-                   ▼
-                Round 2  Sets    one set at a time, its Round 1 likes             cut what doesn't go on
-                   │  liked and not cut go on
-                   ▼
-                Round 3  Final   all survivors on one wall                       likes ≤ Target (20, Cap3)
-                   │  Finish: the Round 3 likes become the session's picks
-                   ▼
-                Report   sets ranked by how much you liked them                    save .md + .csv / copy
+┌────────────────────────────────────────────────────────────────────────────────────────────────┐
+│  ▣ Downloader   ⠿ Video URL  [ Download ]                       ⤢ ─ □ ✕ │  ┌─ Working on it ──┐│
+│ ┌───────────────────────────────────────────────────────────────┐        │  │ yt-dlp  ▓▓▓░ 62% ││
+│ │                                                               │        │  │ Stems   queued   ││
+│ │   (tool content)              ┌─────────────────────────────────────┐ │  ├─ Needs you ──────┤│
+│ │                               │ ✎ Paint+ — Fox sketch •   ⤢ ─ □ ✕ │ │  │ Pipeline: 2 checks│
+│ └───────────────────────────────│                                     │─┘  ├─ Latest results ─┤│
+│  ⧉ Proofs to picks   ⬚ Stems    │      (tool content)                 │    │ ▢ ▢ ▢ ▢          ││
+│  ⧉ Upscale             ✂ Trim   │                                     │    │ ▢ ▢ ▢ ▢          ││
+│  (desktop shortcuts: drop files └─────────────────────────────────────┘    ├─ Pick up again ──┤│
+│   on them)                                                                  │ Fox sketch · 2 m  ││
+│                                                                             ├─ Next up ────────┤│
+│                                                                             │ Morning work 7:00 ││
+├────────────────────────────────────────────────────────────────────────────────────────────────┤
+│ ⊞ │ ▤Library │ ⤓Downloader▓▓▓ │ ✎Paint+• │ ⧉Pipelines ② │ ◎Picks │ …      ◉Focus 24m  ⇣  ▣3  ☰ ▌│
+└────────────────────────────────────────────────────────────────────────────────────────────────┘
+  Start   pinned + running (progress fill, badges, dots)          status area (Focus, receiving,
+                                                                  clipboard, jobs, workspace) + show desktop
 ```
 
-- **A new session opens in Round 1.** Creating a session (Start screen, drop, hand-off, "Ask me" pipeline step) goes straight to Rounds once the session exists. Analysis keeps running in the background as it does today. Round 1 doesn't need it.
-- **An existing session** with Rounds in progress (`Doc.Funnel != nil && Finished == 0`) opens in Rounds at its current round. Other sessions open as they do today.
-- **From any other mode:** **W** (for "wall"), or the **Rounds** button in the bar, which sits next to This or this? and Elimination. It starts or resumes Rounds.
-- **Round tabs:** the strip (§4.2) shows `1 Sweep · 2 Sets · 3 Final · Report`. Every round you've reached is clickable. Going back never loses anything downstream (§3.3).
+**960 × 600:** new windows open maximised and the widgets fold into the taskbar's **Today** flyout. When the focused window is maximised and the main window is shorter than 760 px, the taskbar auto-hides: a 2 px edge brings it back, and so do Mod+K and hovering with a drag.
 
 ---
 
-## 3. Data model
+## 3. Words
 
-### 3.1 `Doc.Funnel` (Go, `modules/picks/document.go`; frozen in W0)
+| Word | Meaning |
+|---|---|
+| **App** | Something that opens in a window. Every visible module, plus the Library and Settings. `AppId` is the module id, or `"library"`/`"settings"`. |
+| **Family** | Tools that share one store (`registerSharedStoreFamily`: today only Video Editor + Edit Studio). A family is **one window** that shows one member at a time. Variants with their own store (Subtitles on Transcribe, Selective Color on Color Grader) get their own windows, as their pop-outs already do. |
+| **Window** | One open family or app on the desktop. `WindowId` is the family's first registered `AppId` (`familyRoot`), else the app id. |
+| **Awake / asleep** | An awake window's React tree is mounted. An asleep window keeps its frame on the desktop and its button on the taskbar, but its tree is unmounted (§4.7). |
+| **Desktop area** | The main OS window minus the taskbar. That is where windows live. |
+| **Pop out** | Moving a window into its own **OS** window (the existing tool windows). It leaves the desktop until you bring it back. |
 
-```go
-// Funnel is the three-round funnel ("Rounds") (SPEC Phase 27). It's a log of votes;
-// both sides derive the state by replaying it (Go: rounds.go, TS:
-// tools/picks/rounds.ts) with the same rules and shared vectors, so Undo
-// drops the last event.
-type Funnel struct {
-	Version  int           `json:"version"`  // FunnelVersion = 1
-	Started  int64         `json:"started"`  // Unix ms
-	Cap1     int           `json:"cap1"`     // Round 1 like cap, default 400, 1..MaxItems
-	Cap3     int           `json:"cap3"`     // Round 3 like cap, = Doc.Target when Rounds started (changes with Target)
-	Round    int           `json:"round"`    // the round on screen: 1, 2, 3; 4 = Report
-	Reached  int           `json:"reached"`  // the furthest round opened (1..4)
-	Seen1    int           `json:"seen1"`    // furthest wall position scrolled to in Round 1 (index into the wall order), -1 = none
-	Visited2 []int         `json:"visited2"` // set keys (§3.4) opened in Round 2; cleared by Regroup
-	Events   []FunnelEvent `json:"events"`   // oldest first
-	Finished int64         `json:"finished"` // when Finish was pressed (Unix ms; 0 = not yet)
+---
+
+## 4. Window manager (`frontend/src/desktop/`)
+
+### 4.1 State (frozen in W0: `desktop/types.ts`)
+
+```ts
+export type AppId = string;             // module id | "library" | "settings"
+export type WindowId = AppId;           // the family's base app id
+export interface Frame { x: number; y: number; w: number; h: number }   // CSS px, desktop-area coordinates
+export type SnapZone =
+  | "left" | "right" | "top-left" | "top-right" | "bottom-left" | "bottom-right"
+  | "left-third" | "center-third" | "right-third" | "left-two-thirds" | "right-two-thirds";
+export type WindowMode = "normal" | "maximized" | "fullscreen";
+
+export interface WindowState {
+  id: WindowId;
+  app: AppId;              // the family member shown
+  frame: Frame;            // the normal frame (kept while maximised/snapped/full screen)
+  mode: WindowMode;
+  snap: SnapZone | null;   // a normal-mode window placed by a snap; its rect comes from the zone
+  minimized: boolean;
+  awake: boolean;
+  /** Full screen only because the tool leased it (Picks Rounds); ends when the lease does. */
+  leased: boolean;
+  /** Monotonic counter of the last focus (not a time); orders the switcher and the sleep policy. */
+  focusSeq: number;
+  /** Set by the tool (§11.4): shown in the title bar, taskbar preview and the switcher. */
+  doc: { name: string; dirty: boolean } | null;
+  openedAt: number;        // ms, for "opened 2 h ago" on a sleeping card
 }
 
-// FunnelEvent is one vote. Short keys: a 1,300-photo session logs a few thousand.
-type FunnelEvent struct {
-	R int   `json:"r"` // round 1..3
-	I int   `json:"i"` // item index
-	V int   `json:"v"` // 1 like / keep, -1 dislike / cut, 0 clear
-	T int64 `json:"t"` // ms since Started (for the report's timings)
+export interface DesktopState {
+  windows: Record<WindowId, WindowState>;
+  order: WindowId[];        // back → front; z-index = base + index (never grows)
+  focused: WindowId | null; // null = the desktop itself
+  seq: number;
+  showingDesktop: { restore: WindowId[] } | null;
 }
-const FunnelVersion = 1
-const DefaultCap1 = 400
 ```
 
-`Doc` gains `Funnel *Funnel \`json:"funnel,omitempty"\`` (`Doc.Rounds` is already the narrow history, so the type is named Funnel; the feature is still "Rounds"). The UI owns it. `PicksService.Save` keeps the UI's copy, the same as `Elim` and `Order`.
+The store is a zustand store, `useDesktop`. Every consumer selects narrowly: `useWindow(id)`, `useOrder()`, `useFocused()` with stable references. No component subscribes to the whole state. A frame being dragged or resized is **not** in the store (§4.4).
 
-### 3.2 Replay (the one definition; Go and TS must agree on the vectors)
+### 4.2 Actions (`desktop/store.ts`)
 
-State, per item: `v1`, `v2`, `v3` ∈ {−1, 0, 1}, all 0 at start. Events are applied in order:
+| Action | Behaviour |
+|---|---|
+| `open(app, o?: {handoff?, from?: DOMRect, mode?, focus?=true})` | Finds the window of `app`'s family. If none, creates it at the placement (§4.3) and awake. Sets `app` (the member to show), un-minimises, wakes and focuses. A handoff is stored with `useUI.handOff` semantics, keyed by module id as today. `from` is the launcher's rect, for the open animation. Returns the `WindowId`. |
+| `focus(id)` | Moves it to the front of `order`, bumps `focusSeq`, wakes it and un-minimises it. It is a no-op when the window is already focused, so it does no store write (this is checked first, in the capture-phase pointerdown). |
+| `minimize(id)` / `restore(id)` | Explicit, never a toggle. Minimising focuses the next window in `order` that isn't minimised, or the desktop. |
+| `toggleMaximize(id)`, `setMode(id, mode, {leased?})` | Full screen hides the taskbar for that window. `leased` full screen ends when the tool calls `leaseStudio(null)`. |
+| `snap(id, zone \| null)` | Places the window in a zone's rect; `null` restores the normal frame. |
+| `commitFrame(id, frame)` | Called at the end of a drag or resize. Clears `snap` and sets mode `normal`. |
+| `close(id)` | Runs the window's before-close flush (§11.6, `useBeforePopOut`'s registry), then removes it. A flush failure keeps it open and toasts why. |
+| `sleep(id)` / `wake(id)` | §4.7. |
+| `showDesktop()` | Toggles: minimises every window and remembers them, then a second call restores them. |
+| `cycle(dir)` | The switcher (§10): most recently focused first. |
+| `popOut(id)` | Flushes, closes the desktop window and calls `popOutTool(app)`. While the OS window is open (`useToolPoppedOut`), the taskbar shows the app with an "in its own window" mark, and clicking it focuses the OS window. "Bring back" in that OS window closes it and calls `open(app)`. |
 
-1. **Out of range** (`I` not an item, `R` not 1..3, `V` not −1/0/1): skipped. Go's `Normalize` also removes such events.
-2. **Round 1:** `v = 1` is applied only if the item isn't already liked and the number of items with `v1 = 1` is < `Cap1`. Otherwise the event is ignored (the UI never sends it). `v = −1` and `v = 0` always apply.
-3. **Round 2:** applied only if the item is **liked in Round 1 at that moment**. Otherwise ignored.
-4. **Round 3:** `v = 1` is applied only if the item **survives** at that moment (below) and fewer than `Cap3` surviving items have `v3 = 1`. `−1` and `0` apply to survivors only.
+`useUI` stays as the compatibility layer, so most call sites don't change:
+- `navigate(view)` → `open(view)`;
+- `handOff(h)` → stores the handoff and calls `open(h.moduleId)`;
+- `view` is kept equal to the focused window's `app`, or `"desktop"` when nothing is focused. Only the shell and the few readers listed in §11 read it, and none of them depends on it being the only tool on screen.
 
-Derived:
-- **liked1** = `v1 = 1`.
-- **survives** (goes to Round 3) = liked1 ∧ `v2 ≠ −1`. Round 2 starts with everything in: you cut, not keep (§12 Q1).
-- **picked3** = survives ∧ `v3 = 1`. This is evaluated on the final state, so un-liking a photo in Round 1 later drops it from Round 3 without deleting the Round 3 event. Liking it again brings it back.
-- **Counts** shown everywhere use the derived values, never raw events.
+### 4.3 Placement and sizes
 
-**Undo** pops the last event (Ctrl+Z). **Redo** (Ctrl+Shift+Z) re-pushes from an in-memory stack that a new vote clears. Redo isn't saved.
+- **App sizes** come from `desktop/apps.ts`: `appSize(app) → {w, h, minW, minH}`.
+  - The default is 1180 × 760, with a minimum of 900 × 540 (content size, excluding the title bar).
+  - Small tools declare less. Clipboard, Dev Utilities, Local Chat, Text to Speech, BPM & Key, Compress, Exif and Hash use 720 × 560 with a minimum of 480 × 360.
+  - Settings is 980 × 720. The Library is 1280 × 820.
+  - W4 checks each tool at its minimum and adjusts the table.
+- **First open:** the last frame used for that app (persisted per app, §13), clamped to the desktop area. Otherwise the window is centred, then cascaded 28 px down and right per window already open, cycling every 6.
+- **Small desktops:** when the desktop area is under 1280 × 760, new windows open **maximised**. Their normal frame is still computed, so un-maximising gives a sensible window.
+- **Constraints:** a window keeps at least 120 px of its title bar inside the desktop area, never goes above the top (or above the 32 px macOS strip, §5.6), and never shrinks below its minimum. When the desktop area resizes, maximised, snapped and full-screen windows refit, and normal windows are re-clamped (nickel-tools refit nothing).
 
-**Shared vectors:** `core/testdata/picks-rounds.json`, written by Go (`go test ./modules/picks -run TestWriteRoundsVectors -update`): about 30 cases of `{items, cap1, cap3, events}` → `{liked1, survives, picked3, counts}`, including cap overflow, votes on ineligible items, un-like after Round 3, and clears. Vitest reads the same file.
+### 4.4 Drag, resize and snap
 
-### 3.3 Going back
+- **Our own code, no library:**
+  - `pointerdown` on the title bar (not on a control) → `setPointerCapture`;
+  - moves are coalesced to one `requestAnimationFrame` and written straight to the frame element's `style.left/top/width/height`, with no React render;
+  - `pointerup` → `commitFrame`.
+- **Frames use `left/top`, never `transform`**, so the containing block of `position: fixed` elements inside tools doesn't change. Those elements' viewport maths keep working (§11.3).
+- **Handles:** 8 resize handles, 6 px wide (10 px at the corners), outside the content. Resizing respects the minimum size.
+- **Edge snapping while dragging:** the pointer within 8 px of an edge of the desktop area shows a translucent preview of the target zone, under the window.
+  - Left or right edge → that half; the top or bottom 22 % of that edge → the quarter.
+  - Top edge → maximise.
+  - The preview animates in (120 ms; none with reduced motion). The zone is only computed when the pointer changes region, not on every move.
+- **Magnet:** while dragging or resizing, a window edge within 8 px of another visible window's edge, or of the desktop's edge, snaps to it. Hold Alt to turn it off.
+- **Dragging a maximised or snapped window** restores its normal size under the pointer, keeping the grab point proportional, as desktop OSes do.
+- **Double-click the title bar** toggles maximise.
+- **Snap layouts:** hovering the maximise button for 400 ms opens a small flyout with the zone layouts (halves, quarters, thirds, two thirds + one third). It also opens with Mod+Alt+Z. A click places the window.
+- **Shields during a drag or resize:** `body[data-wm-interacting]` turns off pointer events on all window content (`iframe`, `canvas`, `video` included), so content never steals the pointer mid-drag. The cursor is set on `body`.
+- **Live resize:** content re-lays out live. `useAppWindow().resizing` is true during the gesture, so heavy tools (Paint+, the editor preview, the Visualizer) may wait for the end to reallocate GL buffers; they keep the old buffer scaled until then.
 
-- Changing Round 1 after Round 2 or 3: new likes join their set in Round 2 as "in". Un-liked photos leave Round 2 and Round 3 (their later events stay in the log and come back if re-liked).
-- Changing Round 2 after Round 3: a cut photo leaves Round 3. An un-cut one returns, with its old Round 3 vote if it had one.
-- If going back pushes Round 3 likes over Cap3 (re-liked photos coming back), the replay rule keeps the earliest Cap3 by event order. The strip shows "20 / 20" and the photos that didn't fit read "liked before, over the cap".
-- After **Finish**, any change sets `Finished = 0` and the strip says "Changed since you finished. Finish again to update your picks."
+### 4.5 Focus and stacking
 
-### 3.4 Sets
+- Each window's frame takes focus in `onPointerDownCapture`, so the click still goes through to the content. Clicking an unfocused window both focuses it and does what you clicked (Windows' behaviour). The capture handler returns early when the window is already focused.
+- **z-index:** windows sit in the window layer, at `100 + index in order`. The taskbar, flyouts, the palette, toasts, the tooltip layer and the drop overlay are layers above it with fixed z-indexes (`desktop/layers.ts`).
+- Each window frame has `isolation: isolate`. A tool's internal z-indexes can't climb over the taskbar or other windows, and a tool's modal paints at its own window's depth.
+- **DOM focus:** focusing a window from the taskbar, the switcher or a shortcut restores the element that last had focus in it (remembered on `focusout`). Otherwise it focuses the window's content root (`tabIndex=-1`).
+- **Inactive windows:** a flatter shadow and a dimmed title bar (text `--text-2`, controls at 0.7). Their content looks the same, so you can read and compare.
 
-- A **set** is a setup from the analysis (`Doc.Setups`, `Item.Setup`). Its **key** is the setup's `ID`. Pictures with `Setup = −1` form the set "Not grouped" (key −1).
-- **Before the analysis has grouped anything** (`Doc.Analyzed == 0`): Round 2 shows "Grouping your photos… (it takes about a minute for 1,300)" with the analysis job's progress, and "Use plain chunks" as an escape. That falls back to **chunks** of 30 photos in shooting order, named "Photos 1–30", with keys `-1000 - n`. If the analysis failed, chunks are used without asking. The report labels chunks as such.
-- Set order everywhere is shooting order (the set's first item index).
-- **Regroup** (existing) clears `Visited2`. Votes are per item, so they survive regrouping.
+### 4.6 Animations (Web Animations API, `desktop/motion.ts`)
 
-### 3.5 Picture sizes
+- **Open:** from the launching element's rect (`from`) to the frame, scale + fade, 180 ms `--ease-panel`. With no `from` (a shortcut, a handoff), it scales from 0.96.
+- **Minimise:** to the taskbar button's rect (`[data-taskbar-app="<id>"]`), 160 ms. Restore runs it in reverse.
+- **Close:** fade + 0.97 scale, 120 ms. The tree unmounts after the animation.
+- **Maximise, snap and refit glide** (180 ms on left/top/width/height) only when the window manager moves the frame. A drag is always 1:1. This is nickel-tools' `frameAnimating` idea.
+- `prefers-reduced-motion: reduce`, or Settings → Appearance → Reduce motion, turns all of these into instant changes.
 
-The wall needs every photo's aspect before it loads any pixels. `Item.W/H` are filled by the analysis. When Rounds starts and any item has `W == 0`, the UI calls the new `PicksService.FillSizes(id)`. It reads headers with `imaging.Size` (EXIF orientation applied, `par.CPUHalf()`), saves, and returns the doc. Until it returns, unknown photos lay out as 3:2 landscape. A photo whose real aspect differs re-flows only its own row, and only if it's below the viewport (no jump on screen).
+### 4.7 Sleep
 
----
+The aim is that nobody has to think about memory. A window that is out of the way gives back its memory and GPU and comes back when you need it.
 
-## 4. Screens
+- **When a window sleeps:**
+  - At start-up, restored windows other than the focused one start **asleep** (§13).
+  - A window that has been **minimised for 20 minutes** sleeps.
+  - When more than **6 windows are awake** (heavy apps count 2: Paint+, Flipbook, Glam, Color Grader, Video Editor/Edit Studio, Visualizer, Photo Composer, Lyric Video), the least recently focused one that is minimised or fully covered sleeps. If none is, the least recently focused one that isn't the focused window sleeps.
+  - The policy never sleeps the focused window or a window holding a **keep-awake** (§11.6).
+- **Going to sleep:** the window runs its `useBeforePopOut` flushers. The pop-out path already proved that every tool with unsaved work can hand it over this way. If a flush fails, it stays awake. Then its React tree unmounts. Jobs it started keep running in Go and still show on its taskbar button.
+- **The sleeping card** fills the window with:
+  - the app icon and name;
+  - `doc.name` ("Fox sketch") when the tool had set one;
+  - the app's live jobs (progress) and anything waiting for you;
+  - "Asleep since 14:02 · Click to wake".
+  
+  Any click on it, `focus`, `open` or a handoff wakes it: the tree remounts and the tool restores itself from its saved state, exactly as it does in a fresh pop-out window.
+- Sleeping is visible: the taskbar button shows a faint "z" in its tooltip and preview. The window's menu has Sleep / Wake.
 
-### 4.1 The wall (shared by every round)
+### 4.8 Visibility
 
-- **Layout: justified rows.** Photos keep their aspect. A row is filled until its natural width at the target row height `h` exceeds the wall width, then scaled to exactly the width (with a ≤ 1 px rounding error absorbed by the last photo). Gap 2 px, no padding at the edges. The **last row** stays at `h`, left-aligned. A single photo wider than the wall at `h` is a row by itself, scaled to fit.
-- **Size = rows per screen `k`** (1..8). `h = (viewportH − (k − 1)·gap) / k`. Changing `k` keeps the photo under the screen's centre in place.
-  - **Default** `k = clamp(round(viewportH / 240), 2, 6)`: 3 at 720 px, 3 at 600, 5 at 1200, 6 at 1440.
-  - **Fit** (Rounds 2 and 3): the smallest `k` ≤ 8 at which every photo shown fits on one screen, so they're as big as possible. If none fits, the default `k` with scrolling.
-  - Changing size: `−` / `=` keys, Ctrl+wheel, or the strip's − / + buttons. It's remembered per session per round (module state). Choosing a size in Rounds 2 and 3 turns Fit off until you press **Fit** again.
-- **Virtualised:** only rows within the viewport ± 1.5 screens are in the DOM. At 1,300 photos the DOM holds ≤ 200 tiles at any size.
-- **Pixels:** `lib/thumbs.ts` (`loadThumb`, the shared queue and LRU) at a **tier**: the smallest of 384, 640, 960, 1280, 1600 that is ≥ the tile's long side × devicePixelRatio. All tiles of a wall use one tier, so the cache is shared and scrolling back is instant. Changing size changes the tier only when it changes. Until then the old tier shows, upscaled.
-- **Warm-up:** when a round opens, the UI calls `PicksService.WarmThumbs(id, tier, order)`. A Go goroutine builds the disk-cached thumbnails in wall order (`par.CPUHalf()`, cancelled by the next call or by closing the session), so the screens ahead are ready before you get there. On screen, the visible tiles come first through the normal queue, and the next 2 screens are prefetched at low priority.
-- **Tiles** have no captions. The camera name (`DSC09967`) is in the tooltip and in the strip while you hover.
-- **The halves:**
-  - While the pointer is over a tile, its half shows a faint wash (left: `--ok` at 18 % with a heart; right: `--danger` at 18 % with an ✕), so it's always obvious what a click will do.
-  - **Click left** = like. **Click right** = dislike. Clicking the half that's already on clears it.
-  - A **liked** tile gets a 3 px `--ok` inner border and a small heart in the top-left corner.
-  - A **disliked** tile dims to 35 % with an ✕ in the top-right corner. It stays in place, so the layout never jumps.
-  - In Round 2 the words are **keep** (left) and **cut** (right), and a cut tile dims the same way.
-- **Peek:** **hold Space** (or hold the middle mouse button) over a tile to see it at full window size, fit to the screen, with the same halves still clickable. Release to return. **Shift+Space** toggles peek on, so you can step with ← / → inside it.
-- **Keyboard:**
-  - Arrows move a focus ring (roving tabindex; the wall scrolls to keep it in view). **A** like/keep, **D** dislike/cut, **S** clear, all on the hovered tile, else the focused one.
-  - **PageDown / PageUp** scroll one screen minus one row.
-  - **Ctrl+Z / Ctrl+Shift+Z** undo and redo. **Esc** leaves peek, then leaves Rounds.
-  - **Enter:** next set in Round 2, otherwise the strip's main button.
-  - Every tile has an `aria-label` ("DSC09967, liked") and `aria-pressed`. The halves are two buttons inside the tile for assistive tech.
-- **Set markers:** in Rounds 1 and 3 the wall is continuous in shooting order, with no breaks, so no space is wasted. The first photo of each set has a 3 px accent bar on its left edge, and the strip names the set at the top of the screen ("Setup 7"). There are no gaps between sets.
+`useAppWindow().visible` is false when the window is minimised, asleep, or behind a maximised or full-screen window that is above it in `order`. It is also false when the main OS window is hidden (`document.hidden`).
 
-### 4.2 The strip
-
-One 32 px line above the wall: the only chrome in Rounds.
-
-`[1 Sweep] [2 Sets] [3 Final] [Report]   ·   Setup 7 · DSC09967   ·   ♥ 132 / 400   ·   seen 640 of 1,284   ·   [−] [+] [Fit]   [↶]   [Next round →]   [✕]`
-
-- **Counters per round:**
-  - Round 1: `♥ liked / Cap1` and `seen n of N`.
-  - Round 2: `Set 7 of 31 · ♥ 12 here · 9 going on · 143 going on in all`.
-  - Round 3: `♥ picked / Cap3 · 143 in the final`.
-- The like counter turns `--warn` at 90 % of the cap and `--danger` at the cap.
-- **At the cap:** a left click on an un-liked tile flashes the counter, shakes the tile once (reduced-motion: no shake) and shows a toast: "400 liked: that's the cap. Unlike one to like this." Nothing else happens.
-- **Cap1** can be changed in the strip's "…" menu (a stepper, from the current like count up to N). Cap3 follows the session's Target, which you can change there too.
-- The strip collapses its counters at 960 px wide (`toolbar-compact`, "More…" overflow). It never wraps.
-
-### 4.3 Round 1: Sweep
-
-- Every photo, shooting order. You start at the top, or where you left off (`Seen1`, scrolled so that photo is in the top row).
-- `Seen1` advances as rows reach the bottom of the screen (saved, debounced).
-- **Next round →** works any time you have ≥ 1 like. If `Seen1` < the last photo, it asks first: "You've looked at 640 of 1,284. Go to round 2 anyway? (Unseen photos don't go on.)"
-
-### 4.4 Round 2: Sets
-
-- One set at a time, in shooting order, **skipping sets with no Round 1 likes** (they appear dimmed in the set list).
-- The wall shows the set's liked photos with **Fit**, so a set of up to about 20 likes fills the screen with big photos.
-- The set's other photos (not liked in Round 1) are **not shown**: you asked to see "the remaining photos from each set". A "Show the rest of this set (18)" link opens them read-only in a peek strip to remind you of context, and liking one there isn't possible (that's Round 1's job, one click away).
-- Everything starts **in** (§12 Q1). Cut with the right half or D. Keep (undo a cut) with the left half or A.
-- **Navigation:** Enter or "Next set →", Shift+Enter or "← Previous set". The set list (strip: "Set 7 of 31 ▾") lists every set with liked and going-on counts and a ✓ for visited, and jumps.
-- **Next round →** any time. If some sets with likes are unvisited: "3 sets you haven't looked at go on with all their likes (24 photos). Go to the final?"
-
-### 4.5 Round 3: Final
-
-- Every survivor on one wall, shooting order, with **Fit** (about 140 photos at 1180×720 fit at k = 6–8; more scroll).
-- Like/dislike as in Round 1, with the cap at Cap3 (20).
-- **Finish** (the strip's main button; enabled at ≥ 1 like): confirms if fewer than Cap3 are liked ("14 picks, not 20. Finish anyway?"). Then it calls `PicksService.FinishRounds(id)`:
-  - the picked3 items become `StatePicked`;
-  - items that were `StatePicked` before and aren't picked3 become `StateNone` (the dialog says how many: "Replaces your 6 earlier picks");
-  - `Doc.Order`: the picks move to the top in the order you liked them in Round 3, and the rest keep their relative order;
-  - it sets `Finished` and opens the Report.
-
-  Exports (picks.txt, sheet, copies) and the pipeline's "Ask me" step then work exactly as today.
-
-### 4.6 Report
-
-Reachable from the strip at any time. Before Finish it reports on what's there so far, and says so in the headline.
-
-- **Headline:** "You picked 20 from 1,284 in 3 rounds: 388 liked in round 1, 143 went on to the final. 1 h 12 min of deciding."
-- **Timeline of the shoot:** one bar per set in shooting order. Bar height = Round 1 like rate. A dot on top shows that set's final picks, sized by count. Hover gives the numbers. Bars use `--accent`; picks dots use `--ok`; all colours come from tokens and both themes work.
-- **Sets table, liked most first:**
-  - Columns: Set · photos (`DSC09931–DSC09977`) · liked (rate) · went on · picks · a strip of up to 6 thumbnails (picks first, then went on, then liked).
-  - The sort can switch to like rate, picks or shooting order.
-  - Click a row to see that set's photos on a read-only wall with their marks.
-- **"Liked most" score:** `picks × 9 + went-on × 3 + liked`. Ties break on like rate, then shooting order. The table says so in a tooltip.
-- **Findings,** plain sentences, each only when its condition holds, at most 6, in this order:
-  1. Favourite set: "Setup 12 is your favourite: 6 of your 20 picks, and you liked 31 of its 44."
-  2. Concentration: "14 of your 20 picks come from 3 sets (12, 4 and 19)." Only if the top 3 sets hold ≥ 50 % of picks.
-  3. Loved but left out: sets with like rate ≥ 2 × the overall rate and 0 picks (≤ 2 named).
-  4. Skipped: "9 sets got no likes at all (Setup 2, 3, 27…)" (≤ 3 named).
-  5. Shoot arc: Round 1 like rate in the first third of the shoot's photos vs the last third, when one is ≥ 1.5 × the other ("You liked the end of the shoot most: 41 % vs 18 %").
-  6. Pace: "Round 1 took 2.1 s a photo (median); the final took 9 s."
-- **Timings** come from event `T`: the active time sums gaps between consecutive events, with gaps > 2 min counted as 2 min.
-- **Actions:**
-  - **Save report** runs the export job (`ExportOptions.Report`) and writes `<library>/Picks/<folder>/Report <YYYY-MM-DD>.md` and `.csv` (one row per set with every number). The result appears with the kit's `ResultRow` (Reveal, Open, Save a copy, Send to).
-  - **Copy** puts the same Markdown on the clipboard.
-  - **Export picks…** opens the existing export.
-- **Go computes it all** (§5). The UI renders `FunnelReport` and never recomputes numbers, so the screen, the Markdown and the CSV can't disagree.
+Tools use it to stop **drawing**: preview rAF loops, wall thumbnail work and animated widgets stop. Playback is never stopped by visibility, since an OS app keeps playing music when minimised. The **camera and microphone** are the exception (§0.4).
 
 ---
 
-## 5. Go (`modules/picks`)
+## 5. The window frame (`desktop/window/`)
 
-- `rounds.go`:
-  - `type FunnelState struct { Liked1, Survives, Picked3 []bool; Count1, Count2, Count3 int }`;
-  - `func ReplayFunnel(d *Doc) FunnelState` (§3.2);
-  - `func (f *Funnel) normalize(n int)` (drop bad events, clamp caps, `Round`/`Reached` into range, `Visited2` deduped). It's called from `Normalize`.
-- `report.go`:
-  ```go
-  type FunnelReport struct {
-  	Total, Liked1, Survived, Picked, Target, Cap1 int
-  	Finished bool
-  	ActiveMs, Round1MedianMs, Round3MedianMs int64
-  	Sets     []SetReport // shooting order
-  	Ranked   []int       // indexes into Sets, liked most first
-  	Findings []string
-  	Chunks   bool        // sets are plain chunks, not setups
-  }
-  type SetReport struct {
-  	Key         int
-  	Name        string
-  	First, Last string  // camera names of the set's first and last photo
-  	Size, Liked, Survived, Picked int
-  	LikeRate    float64 // Liked / Size
-  	Score       float64
-  	Thumbs      []int   // ≤ 6 item indexes (picks, then survived, then liked)
-  }
-  func BuildReport(d *Doc) FunnelReport
-  func (r FunnelReport) Markdown(sessionName string) string
-  func (r FunnelReport) CSV() []byte
-  ```
-- `service.go` adds:
-  - `FillSizes(id) (Doc, error)`;
-  - `WarmThumbs(id string, maxDim int, order []int) error` (returns at once; one warm-up per session at a time; the newest replaces the older);
-  - `FinishRounds(id) (Doc, error)` (§4.5, using the saved doc; refuses with a `ValidationError` if Funnel is nil or there are 0 picks);
-  - `RoundsReport(id) (FunnelReport, error)`;
-  - `ReportMarkdown(id) (string, error)`.
-- `ExportOptions` gains `Report bool` (the report files). `Validate` accepts it as the only thing chosen.
-- `Regroup` clears `Funnel.Visited2`.
-- **Tests:** replay table tests and the vectors writer; normalize repairs; report numbers on a hand-made doc (sets, chunks, ungrouped); findings conditions one by one (present and absent); Markdown golden; CSV columns; FinishRounds state/order changes; FillSizes on generated JPEGs in `t.TempDir()` (with an EXIF-rotated one); WarmThumbs cancellation.
+### 5.1 Title bar (36 px, one row, never wraps)
 
----
+```
+[app icon ▾] [Title — doc name •] [ToolHeader slot ……………………] [composition chips] [⤢] [─] [□] [✕]
+```
+- **App icon menu (▾):**
+  - Family members (switch between Video Editor and Edit Studio). The current one is checked.
+  - Pin to taskbar / Unpin, and Add to desktop.
+  - Show in Library (this app's results).
+  - Pop out into its own window.
+  - Full screen (F11 style, Mod+Shift+F).
+  - Sleep.
+  - Close.
+- **Title:** the app name, plus `— <doc name>` when the tool set one, plus `•` when it's dirty. Truncated with the full text in the tooltip. On a narrow title bar, the app name drops first when a doc name exists.
+- **ToolHeader slot:** the tool's own header (`<ToolHeader>` portals here). The existing `toolbar-compact` behaviour applies; ToolHeader already sets it when the window is narrow.
+- **Composition chips:** CompositionBar in its condensed icon form.
+- **Controls:**
+  - ⤢ pop out;
+  - ─ minimise;
+  - □ maximise/restore, which also opens the snap layouts on hover;
+  - ✕ close.
+  
+  They are on the right on both OSes. The macOS traffic lights belong to the OS window, not to these.
+- The title bar's empty space is the drag handle. Controls stop propagation so they never start a drag.
 
-## 6. Frontend
+### 5.2 Content
 
-Each package's files:
+The window's content root provides, per window:
+- `AppWindowContext` (§11.1);
+- `HeaderSlotProvider` (the title bar's slot) and `HeaderPresenceContext`;
+- `ClickInHost` and the `ConstituentDrawer` (click-ins open inside their window);
+- the tool's `PipelineBanner` (a pipeline waiting on this tool shows inside it);
+- an `ErrorBoundary` with a reset that remounts the tool;
+- `data-file-drop-target` with `data-window="<id>"` (§11.7);
+- `container: app / size` (§11.3);
+- `--win-inset` (§11.3), kept up to date during drags.
 
-- `tools/picks/rounds.ts`: `replayRounds(doc)` (§3.2, vectors test), `vote(doc, r, i, v, nowMs)`, `undoVote`, `setsOf(doc)` (§3.4, with chunks), `roundItems(doc, round, setKey?)`, `defaultRows(viewportH)` and `fitRows(...)`.
-- `tools/picks/wall/layout.ts`: `justify(aspects: number[], width: number, rowH: number, gap: number): Row[]` (`Row = {top, height, items: {index, left, width}[]}`), `visibleRange(rows, scrollTop, viewportH, overscan)`, `tierFor(longSide, dpr)`, `anchorAfterResize(...)`. Pure and table-tested: exact widths, aspect kept within 0.5 px, the last row, a lone wide photo, and 1,300 items laid out in < 5 ms.
-- `tools/picks/wall/Wall.tsx` (+ `Wall.module.css`): the virtualised wall with halves, peek, keyboard focus and set markers. It takes `items`, `marks`, `onVote`, `size` and `mode: "like" | "keep"`.
-- `tools/picks/rounds/RoundsScreen.tsx`, `Strip.tsx`, `SetList.tsx`, `Peek.tsx` (reuse or extend `../Peek.tsx` if it fits), `Report.tsx` (+ `Report.module.css`, the timeline as inline SVG).
-- `store.ts`:
-  - `Mode` gains `"rounds"`;
-  - actions `startRounds()`, `roundsVote(r, i, v)`, `roundsUndo/Redo`, `setRound(n)`, `setRoundsCap1(n)`, `finishRounds()`;
-  - key map for mode `rounds` (§4.1), which takes precedence over the global keys while it's on, and the global **W**;
-  - saving is debounced (the existing session save) and flushed on leave and on pop-out (`useBeforePopOut`).
-- `StageSwitch.tsx` renders `RoundsScreen` for mode `rounds`. `Bar.tsx` gets the Rounds button. `Start.tsx`/`actions.ts` open Rounds after creating a session.
-- **Studio mode:** `RoundsScreen` calls `useUI().setStudio(true)` on mount and restores the previous value on unmount.
-- Bindings: the architect regenerates them after W0. `lib/api.ts` re-exports `Funnel`, `FunnelEvent`, `FunnelReport` and `SetReport`.
+### 5.3 Full screen
 
----
+The window covers the whole main OS window and the taskbar hides. A 2 px bottom edge brings the taskbar up as an overlay, and so do Mod+K and a drag over the edge. Esc does **not** leave full screen, because tools own Esc. Leaving goes through Mod+Shift+F, the app icon menu, or the tool's own control (bespoke tools keep their strips' existing "leave Studio" control, now wired to `setMode(id, "normal")`).
 
-## 7. Errors and edge cases
+### 5.4 OS pop-outs
 
-- **Save fails** (disk full): the existing session-save error toast. Votes stay in memory and the next save retries. Leaving Rounds with unsaved votes flushes first and warns if that fails.
-- **Missing photo files:** the tile shows a hatched placeholder ("File not found") and can't be voted on. The report counts it in its set's size.
-- **Pop-out:** the wall works in a pop-out window (replica rules: replicas don't save; votes are forwarded to the host over the store bridge).
-- **Target changed mid-Rounds:** Cap3 = the new Target. If more are liked than the new cap, the earliest by event order stay (§3.3).
-- **Sessions over 1,300:** the limits are `MaxItems` (as today). The layout and virtualisation are sized for 5,000.
+`ToolWindowShell` (OS tool windows) and `PartWindowShell` are unchanged, except for one addition: the OS tool window's title bar gets **Bring back to desktop**. `PoppedOutPlaceholder` is no longer used in the main window, because the desktop window closes on pop-out.
+
+### 5.5 Dialogs and overlays inside a window
+
+Modals belong to their window (window-modal). A tool's full-cover overlay covers its window, not the desktop (§11.3). App-wide dialogs (the setup overlay, Focus friction, quit) stay desktop-wide.
+
+### 5.6 macOS
+
+The hidden-inset OS title bar stays.
+- The desktop area's top 32 px is an OS drag strip (`--wails-draggable: drag`) that holds the traffic lights.
+- Normal windows can't go above it.
+- A **maximised** window's title bar takes that strip: 78 px of left padding for the traffic lights, and its empty parts drag the OS window.
+- `InvisibleTitleBarHeight` in `main.go` goes from 44 to 32.
+
+On Windows the native title bar stays. W5 sets its text to `"<focused app> — Toolbox"` (`DesktopService.SetMainTitle`, §12), so Alt+Tab names what you're doing.
 
 ---
 
-## 8. Performance budgets (Windows dev box, 1,300-photo synthetic session)
+## 6. Taskbar (`desktop/taskbar/`, 44 px, bottom)
+
+```
+[⊞ Start] [pinned + running apps ………………… overflow ⋯] [status area] [▌show desktop]
+```
+
+### 6.1 App buttons
+
+- **Order:** pinned apps first, in your order (drag to reorder), then the running apps that aren't pinned, in open order. The default pins are Library, Pipelines, plus your old sidebar pins (§13).
+- **Content:** icon, plus the label when there is room (running apps first, ≤ 140 px). The bar never wraps: `useElementSize` measures it, labels drop first, and then the extra buttons go into a `⋯` overflow menu. Pinned apps that aren't running show only their icon.
+- **States:**
+
+| State | Look |
+|---|---|
+| Not running | icon only, no underline |
+| Running | short underline |
+| Focused | long accent underline + raised background |
+| Minimised | underline at 50 % opacity |
+| Asleep | underline dotted |
+| Popped out | small ↗ corner mark; click focuses the OS window |
+| Jobs running | the button's background fills left → right with the app's aggregate progress (`--accent` at 18 %); an indeterminate job animates a slow stripe (static with reduced motion) |
+| Waiting for you | numeric badge: pipeline cells (`useNeedsYou`), Foundry items (`useFoundryNeedsYou`), and any app's failed jobs not yet seen |
+| Failed job unseen | red dot; cleared when the window is focused |
+| Focus session / receiving | the existing indicators of Focus Lock and Local File Transfer move onto their buttons |
+
+- **Click** (Windows' taskbar semantics, which fix nickel's toggle): not running → open; running and not focused → focus; focused → minimise.
+- **Middle-click / Shift+click:** the same as a click (a second window of one app isn't possible yet, §1).
+- **Hover (500 ms) → preview card:**
+  - title and doc;
+  - live jobs, up to 3, with progress and Cancel;
+  - the last result, with Reveal/Open;
+  - "Asleep" or "In its own window".
+  
+  It is not a screenshot (that isn't possible cheaply in a webview), but it is more useful than one.
+- **Right-click → jump list:**
+  - recent results of this app (5, draggable, double-click opens);
+  - recent projects of this app (from `LibraryService.Places`);
+  - Pin/Unpin, Add to desktop, Pop out, Close.
+- **Drop target:** dragging files over a button for 600 ms brings its window up (opening it if needed), so you can drop into it. Dropping on the button itself hands the files to the app, as a sidebar drop did.
+
+### 6.2 Start (`desktop/start/`, Mod+K or the ⊞ button)
+
+A panel rising from the bottom left: 640 × min(720, desktop height − 16).
+- **Search box first**, focused. It is the existing palette engine: tools, commands, settings, recent files, pipelines. Typing filters everything below. Enter runs the top hit. Mod+K opens Start with the search focused; "Search" in the palette sense isn't a separate thing any more.
+- **Pinned:** a grid of your pinned apps; drag to reorder.
+- **All tools:** grouped by category, exactly the old sidebar groups (`useNavGroups`), with variants nested under their base and "Coming soon" collapsed at the end. Each tool shows its icon, name and tagline on one line.
+- **Recent:** the last 5 apps used and the last 5 results. Results are draggable.
+- **Footer:** the workspace chip (switch workspace), Settings, Setup (re-run the first-run setup), and Keyboard shortcuts.
+- Every tool item is draggable to the taskbar (pin), to the desktop (shortcut) and onto files. It is also a drop target: drop files on a tool in Start to open it with them.
+
+### 6.3 Status area
+
+From left to right, each item shows only when it has something to say, except Jobs and Notifications:
+1. **Focus** (`FocusPill`, unchanged behaviour): the time left, the profile, and the friction to end.
+2. **Receiving files** (Local File Transfer is listening): a pulsing ⇣. Click → that app.
+3. **Clipboard recording:** a dot while recording. Click → Clipboard. This rule already exists; the status area is now where it shows in the main window.
+4. **Jobs:** the count of running and queued jobs, with a ring for overall progress. Click or Mod+J → the **Activity** flyout (§9).
+5. **Today:** a flyout with the widgets (§8.2). It is shown only when the desktop's widget column is hidden or covered.
+6. **Workspace** name, when it isn't Personal (the `WorkspaceChip`).
+7. **▌Show desktop:** a 6 px sliver at the far right. Click or Mod+Backslash. Hovering it for 600 ms while dragging files shows the desktop, so you can drop on a shortcut.
+
+### 6.4 Auto-hide
+
+Setting `desktop.taskbar.autoHide`: `never` | `short` (default) | `always`. With `short`, the taskbar hides while the focused window is maximised and the main window is shorter than 760 px. A hidden taskbar comes back for a 2 px edge, Mod+K/Mod+J, a drag over the bottom edge, or a toast that needs a click.
+
+---
+
+## 7. Banners and toasts
+
+- **Toasts** sit bottom-right, above the taskbar. Completion toasts are skipped when the job's app window is focused and visible. That replaces "when the tool is on screen", and `announceWhenDone` is unchanged.
+- **ToolsFolderBanner** (the tools folder is missing): a desktop-wide strip at the top of the desktop area. It is the only desktop-wide banner.
+- **PipelineBanner** moves inside the window of the tool it concerns (§5.2).
+
+---
+
+## 8. The desktop surface (`desktop/surface/`)
+
+### 8.1 Wallpaper and shortcuts
+
+- **Wallpaper:** a calm gradient from tokens (`--desk-bg-1/2`, light and dark), or a **picture from your Library** (Settings → Desktop → Wallpaper → "Choose from Library"), dimmed 20 % in dark mode for legibility. The picture is read with `wholeImageUrl`.
+- **Shortcuts:** icons on a grid (88 × 84 cells, flowing down columns from the top left). A shortcut is a tool **or a pipeline**:
+  - **Double-click or Enter** → open (a pipeline opens Pipelines on it).
+  - **Drop files on one** → the tool opens with them, or the pipeline **runs** on them (`Runner.Start` with those inputs, the same as dropping on the pipeline's card today). A run toast confirms it.
+  - **Drag** to rearrange. Positions snap to the grid and are persisted.
+  - **Right-click:** Open, Run on files… (pipelines), Rename label, Remove from desktop.
+  - **Selection:** click selects, Ctrl/Shift extend, a rubber-band selects on empty desktop, Delete removes the shortcuts (never anything else). Arrow keys move the selection, as on a real desktop.
+- **Default shortcuts:** your old sidebar pins, the 4 most-used tools from `recentTools`, and the template pipeline you used last, if any.
+- **Right-click on the empty desktop:** New shortcut… (opens Start in pick mode), Arrange by name, Show widgets / Hide widgets, Change wallpaper…, Desktop settings.
+- **Dropping files on empty desktop** opens the existing "Where should these go?" chooser (`DropOverlay`).
+
+### 8.2 Widgets
+
+The widgets are a right-hand column, 320 px wide, shown when the desktop area is at least 1280 px wide. Otherwise they live in the taskbar's Today flyout. Windows cover them like any desktop; Show desktop reveals them. Each widget can be turned on or off and reordered (Settings → Desktop, or the widget's ⋯). Every widget is a list of things you can act on, and is empty-state silent: a widget with nothing to show collapses to its header.
+
+| Widget | Shows | Actions | Data |
+|---|---|---|---|
+| **Working on it** | running and queued jobs: app icon, title, progress, ETA when the job reports one; then the last 3 finished | Cancel; click → the app's window; finished rows have Reveal/Open | `useJobs` (narrow selectors) |
+| **Needs you** | pipeline cells waiting (grouped by pipeline), Foundry items waiting for review, Picks sessions mid-round, failed jobs you haven't seen | click → the right window and place (Pipelines → Needs you, Foundry item, Picks session) | `useNeedsYou`, `useFoundryNeedsYou`, jobs, `LibraryService.Places` (Picks) |
+| **Latest results** | the last 12 outputs as thumbnails (4 × 3) | drag out (a file drag), double-click opens, right-click = `FileActions` (Send to, Reveal, Open, Save a copy) | `LibraryService.Recent`, `lib/thumbs.ts` |
+| **Pick up again** | the 5 most recent projects (thumb, name, app, "2 h ago") | click → open that project in its tool (§12 `Handoff.project`) | `LibraryService.Places().projects` |
+| **Next up** | the next 3 scheduled pipeline fires, watch folders (how many, last seen), the Focus session if one is on | click → Pipelines / Focus | `usePipelines` (schedules, watch state), `useFocus` |
+
+Widgets refresh on the events their stores already get, not by polling. Latest results and Pick up again reload on `outputs:changed`/`projects:saved` (existing events), at most once a second.
+
+---
+
+## 9. Activity (Mod+J)
+
+The job tray becomes a flyout from the taskbar's Jobs item: 440 × up to 70 % of the desktop height, anchored bottom-right.
+- It contains `JobTray`'s content unchanged: jobs, logs, batch results, failed-seen behaviour.
+- Above it, **Notifications:** the last 30 toasts of this session, so a toast you missed can be found again, with their actions (Reveal etc.).
+- The flyout never covers a modal.
+
+---
+
+## 10. Keyboard
+
+Global shortcuts work everywhere, unless a text field has focus where noted. Window shortcuts act on the focused window. Everything else goes to the focused window only (§11.2).
+
+| Keys | Does | Note |
+|---|---|---|
+| Mod+K | Start, search focused | existing |
+| Mod+1…9 | taskbar app n: open / focus / minimise if focused | was: sidebar tool n |
+| Mod+\` / Mod+Shift+\` | switcher: hold Mod, tap \` to move, release to focus (most recent first; cards show icon, title, doc, live job) | new |
+| Mod+Shift+W | close the focused window | new (Mod+W is left to the OS and to Wails' macOS menu) |
+| Mod+M | minimise the focused window | new |
+| Mod+Shift+M | restore the last minimised window | new |
+| Mod+Alt+↑ / ↓ | maximise / restore (from maximised) or minimise (from normal) | new |
+| Mod+Alt+← / → | snap left / right half; repeat to cycle the thirds | new |
+| Mod+Alt+Z | snap layouts for the focused window | new |
+| Mod+Shift+F | full screen on/off | new |
+| Mod+Backslash | show desktop / bring windows back | was: toggle sidebar |
+| Mod+J | Activity | existing |
+| Mod+L, Mod+, | Library, Settings (open / focus) | existing; the Downloader still owns Mod+L while it is focused |
+| Mod+O | the focused window's "add files" | existing, now scoped |
+| ? | shortcuts overlay (now with a Windows section) | existing |
+| F6 / Shift+F6 | move keyboard focus between the taskbar, the desktop and the focused window | new, for accessibility |
+
+W0 adds `desktop/keys.test.ts`, which collects every combo bound under `src/` and fails on a collision between a global shortcut and a tool's. Mod+D stays with Paint+ and the editor; nothing new uses it.
+
+---
+
+## 11. The tool contract (what changes for tools)
+
+### 11.1 `useAppWindow()` (`desktop/window/context.ts`, frozen in W0)
+
+```ts
+export interface AppWindowInfo {
+  id: WindowId; app: AppId;
+  focused: boolean; visible: boolean; resizing: boolean;
+  mode: WindowMode; minimized: boolean;
+  /** Content box size (CSS px); updates once per frame at most. */
+  size: { w: number; h: number };
+  /** The content root (for container-relative positioning). */
+  root: HTMLElement | null;
+}
+export function useAppWindow(): AppWindowInfo | null;   // null outside any window (e.g. desktop widgets)
+export function isWindowFocused(id: WindowId): boolean; // non-React code (paint canvasInput, sourceDrag)
+```
+
+OS tool and part windows provide the same context: `focused` comes from `document.hasFocus()`, `visible` is `!document.hidden`, and `size` is the viewport. Tools therefore use one API wherever they run.
+
+### 11.2 Keys reach only the focused window
+
+- `useShortcut` (`lib/shortcuts.ts`) scopes itself: inside a window, it fires only while that window is focused and awake. A new option, `global: true`, is for shell shortcuts only.
+- **New** `useWindowKey(type: "keydown" | "keyup", handler, {capture?})` in `lib/shortcuts.ts`. It binds on `window` exactly as the tool does today, but drops events unless the calling window is focused.
+- **Sweep:** the 35 raw `addEventListener("keydown"/"keyup")` sites (the W0 allow-list; W4a and W4b empty it, §20) move to `useWindowKey`. Non-React sites take an `isWindowFocused(id)` guard. Popover and dialog Esc listeners that are only bound while their popover is open may stay, since an open popover belongs to the focused window, but they move too, for uniformity.
+- **Enforcement:** `src/architecture.test.ts` fails on `addEventListener("keydown"|"keyup"` outside `lib/`, `desktop/`, `shell/`, `components/TooltipLayer.tsx` and `views/setup/`.
+
+### 11.3 Layout follows the window, not the screen
+
+- **`useMediaQuery`** (`lib/media.ts`) becomes window-aware. Inside an `AppWindow`, width and height features (`max-width`, `min-width`, `max-height`, `min-height`, joined by `,` or `and`) are evaluated against the window's content size. Other features (`prefers-reduced-motion`, colour scheme) still go to `matchMedia`. The 12 call sites don't change.
+- **CSS:** the window content root is `container: app / size`.
+  - The 11 CSS files with width/height `@media` rules move to `@container app (…)`.
+  - The 51 `vh`/`vw` uses in tool CSS move to `cqh`/`cqw`.
+  - A CSS check in `npm run check` (`scripts/check-css-viewport.mjs`) fails on width/height `@media` or `vh`/`vw` outside `shell/`, `desktop/` and `styles/`.
+- **Full-cover overlays:**
+  - Each window frame sets `--win-inset: <top> <right> <bottom> <left>`: its content box's distances from the viewport edges, updated in the same rAF as a drag. Outside windows it is unset.
+  - The ~25 `position: fixed; inset: 0` overlays (modals, sheets, Picks' loupe, the editor's export dialog, …) change to `inset: var(--win-inset, 0)`, so they cover their window.
+  - `components/Modal` and `ConfirmDialog` do it once for everyone.
+  - Popovers placed with JS in viewport coordinates (MenuButton, ContextMenu, EffectPicker, CellPopover…) keep working unchanged, because frames use `left/top` (§4.4).
+  - The 12 files reading `window.innerWidth/innerHeight` for clamping clamp to the window's content rect instead (`useAppWindow().root.getBoundingClientRect()`), with a `lib/viewport.ts` helper `viewportRect(el)` that returns the window's rect inside a window and the viewport outside one.
+- **W0 spike:** confirm in WebView2 (and the mac WebKit) that `container-type: size` on the content root doesn't become the containing block of `position: fixed` descendants (Chromium dropped layout containment from `container-type`). If it does, the container moves to an inner wrapper with `position: absolute; inset: 0`, and the fixed elements are handled by `--win-inset` as above. Record the result in DECISIONS.
+
+### 11.4 Title, dirty state, keep-awake
+
+- `useWindowDocument(name: string | null, dirty = false)`: the window's `doc`. It is adopted by the project tools (Photo Composer, Video Editor/Edit Studio, Post Builder, Paint+, Flipbook, Picks, Glam, Color Grader, Lyric Video, Visualizer, Pipelines editor, Vault when unlocked shows "Unlocked").
+- `useKeepAwake(reason: string | null)`: holds the window awake and makes the close flow confirm with the reason. Used by:
+  - Flipbook while recording or in Shoot mode;
+  - any tool while a webview render it owns is running (editor export preview, Glam "Make it move");
+  - the Vault while unlocked. Closing locks it, so it confirms "Closing locks the Vault".
+
+### 11.5 Studio → full screen
+
+- `useUI.studio` and `STUDIO_TOOLS` go away. Paint+ and Foundry open full screen when your last session of them was full screen (a per-app `mode` in the persisted frames).
+- `leaseStudio(id)` → `setMode(windowOf(id), "fullscreen", {leased: true})`, and `leaseStudio(null)` restores the previous mode.
+- Bespoke tools' "Studio" toggles call `setMode`. The callers are the 10 files listed under `leaseStudio/studio` (W4).
+
+### 11.6 Handoffs, flushing, commands
+
+- `openTool`, `openToolItems`, `useToolHandoff` and `takeHandoff` are unchanged in signature. Opening a tool now opens or focuses its window. The `{ window }` option (an OS pop-out key) still targets OS windows.
+- `useBeforePopOut(moduleId, flush)` is unchanged and is now also run before sleep and close. It gets the alias `useBeforeLeave` for new code.
+- **Commands are scoped:**
+  - `useCommands` inside a window registers under that window. The registry key becomes `<scope>\u0000<id>`.
+  - The palette (Start) lists the focused window's commands first, under its app name, then global ones. Then come other windows' commands, labelled "Paint+: Export…", and running one focuses that window first.
+  - `runAddFiles` (Mod+O) uses the focused window's `tool.addFiles`.
+- **ToolHeader's Show in Library**, `PartFrame` and `CompositionBar` read `useAppWindow().app` instead of `useUI.view`.
+
+### 11.7 Drops
+
+- **OS file drops** (`files:dropped` with coordinates) route to whatever is under the pointer:
+  - a window's content → that app, through its existing `data-file-drop-target` handling;
+  - a taskbar button, a Start tool or a desktop shortcut → that app or pipeline;
+  - empty desktop → the chooser.
+  
+  `dropRouting.ts` gains the window lookup (`[data-window]`); its rules otherwise stay as they are.
+- **In-app drags** (`lib/fileDrag.ts`) work across desktop windows, the taskbar and shortcuts with the same rules. Hovering a background window's content for 600 ms during a drag brings it to the front.
+
+---
+
+## 12. Go changes (small)
+
+1. **`Handoff.project`** (frontend type, `state/ui.ts`): `{ id: string }` opens that project. Photo Composer, Video Editor, Edit Studio, Post Builder, Paint+, Flipbook and Picks handle it with their existing "open project" code. `views/library/Places.openProject` uses it, which removes the "pick it from its projects" toast. This is frontend only.
+2. **`DesktopService.SetMainTitle(title string)`**: sets the main OS window's title (Windows, so Alt+Tab names the app). It is ignored on macOS and called at most every 250 ms.
+3. **`main.go`:** `InvisibleTitleBarHeight: 32`.
+4. **Bindings** regenerated by the architect after W0.
+
+Nothing else in Go changes. Jobs, events, pop-outs and the relay are as they are.
+
+---
+
+## 13. Persistence and migration
+
+- **`localStorage["toolbox.desktop"]`** (per workspace, because WebView storage is per workspace). Only the main window writes it.
+
+```ts
+interface DesktopPersisted {
+  v: 1;
+  open: { id: WindowId; app: AppId; mode: WindowMode; snap: SnapZone | null; minimized: boolean }[];  // back → front
+  focused: WindowId | null;
+  frames: Record<AppId, Frame & { mode?: WindowMode }>;  // last normal frame (+ full-screen preference) per app, kept after close
+  area: { w: number; h: number };                        // desktop size when saved; frames are rescaled if it changed by > 20 %
+  pins: AppId[];
+  shortcuts: { kind: "tool" | "pipeline"; id: string; label?: string; col: number; row: number }[];
+  widgets: { id: "jobs" | "needs" | "results" | "continue" | "next"; on: boolean }[];
+  wallpaper: { kind: "gradient" } | { kind: "picture"; path: string };
+  autoHide: "never" | "short" | "always";
+  restore: boolean;   // reopen windows at start (default true)
+}
+```
+
+- **Writes** are debounced to 500 ms and never happen during a drag.
+- **Reads** are validated field by field: unknown apps are dropped, frames are clamped, and anything malformed falls back to defaults. It never throws.
+- **Start-up:** with `restore` on, every saved window comes back with its frame. Only the focused window is awake; the others are asleep (§4.7) and load nothing. With `restore` off, or on the very first run of the desktop, the desktop opens with the old `toolbox.ui.view` tool open, if it was a tool.
+- **Migration from `toolbox.ui`**, once, when `toolbox.desktop` is absent:
+  - `pinned` → `pins` (after Library and Pipelines), and also desktop shortcuts;
+  - `recentTools` → Start's Recent and the extra default shortcuts;
+  - `view` → the first window;
+  - `collapsedGroups` → Start's collapsed groups.
+  
+  `toolbox.ui` keeps its `recentTools`, `trayHeight` and `collapsedGroups`; `sidebarCollapsed` and `comingSoonOpen` are dropped.
+- **Settings → Desktop** (a new section in `views/SettingsDesktop.tsx`):
+  - Reopen my windows at start;
+  - Taskbar auto-hide;
+  - Wallpaper;
+  - Widgets (on/off and order);
+  - Sleep windows minimised for N minutes (5–120, default 20);
+  - Reduce motion.
+  
+  These are UI preferences, stored in `toolbox.desktop`, not in Go settings.
+
+---
+
+## 14. Errors and edge cases
+
+- **A tool crashes:** its window's ErrorBoundary shows the error with Reload app. Other windows are unaffected.
+- **A tool fails to load** (chunk error): the window shows "Couldn't load <app>" with Try again.
+- **An unknown app** in a handoff or a saved state is dropped. An outside tool (`ext-*`) that was removed closes its window with a toast.
+- **Module list changes** (`modules:changed`): windows of modules that disappeared close; new outside tools appear in Start.
+- **Close while a job runs:** allowed, and the job continues. The taskbar keeps the app as "running jobs" (a button with progress, no underline) until the jobs end, so the progress stays visible.
+- **Close while a flush fails:** the window stays open with a toast.
+- **Close with a keep-awake:** a confirmation names the reason.
+- **Pop-out while asleep:** wake, flush, then pop out.
+- **Desktop area smaller than a window's minimum:** the window is maximised and its content scrolls (form tools) or clips (workspace tools); nothing breaks.
+- **Main OS window resized:** refit (§4.3), debounced to one rAF.
+- **Several monitors:** the main OS window spans one screen; desktop windows live inside it. OS pop-outs remain the way to use a second screen.
+
+---
+
+## 15. Performance budgets (Windows dev box)
 
 | What | Budget |
 |---|---|
-| Vote click → tile updated | ≤ 16 ms (one frame) |
-| Scroll | 60 fps, no long tasks > 50 ms while scrolling |
-| Thumbnails on screen after a jump (cold disk cache) | ≤ 1.5 s at tier 640; after warm-up ≤ 150 ms |
-| Warm-up of 1,300 at tier 640 | ≤ 90 s, in the background, UI unaffected |
-| Layout of 1,300 | ≤ 5 ms |
-| Report build | ≤ 50 ms |
+| Drag or resize a window with 6 awake windows (Library, Downloader, Picks wall with 400 photos, Video Editor idle, Paint+, Pipelines) | p95 frame ≤ 16.7 ms, zero React commits during the move |
+| Focus a window (click) | ≤ 1 commit touching only the 2 windows whose focus changed + the taskbar buttons |
+| Open an app (chunk cached) | first paint of the frame ≤ 50 ms, tool content as today |
+| Wake a sleeping window | as a fresh open of that tool |
+| Start-up JS (main window, restored session of 6 windows) | ≤ 0.45 MB (was ≈ 0.4); only the focused tool's chunk loads |
+| Taskbar progress | ≤ 1 render per animation frame for all buttons together (jobs progress is already batched per frame) |
+| Idle CPU with 6 windows, nothing running | no rAF loops in windows that aren't visible (§4.8) |
+
+The budget is measured with a CDP trace script, `.dev/p28-qa/perf.mjs`, using the existing sandbox DevTools port.
 
 ---
 
-## 9. Tests and QA
+## 16. Accessibility
 
-- **Unit:** as listed in §5 and §6; the rounds vectors shared by Go and vitest; Wall interaction tests (halves by click position, cap refusal, clear by re-click, keys, peek, aria); Strip counters; Report rendering from a fixture report; `architecture.test.ts` unchanged (no tool imports).
-- **Fixture generator:** `go run ./modules/picks/fixture/gen <dir> [-n 1300] [-sets 32]` writes synthetic JPEGs (3:2 and 2:3, with EXIF orientation on some) in sets with a colour theme and a big number per photo, so sets are visible and the analysis groups them. Output goes into `.dev/` only. **Never the user's shoot.**
-- **Sandbox QA** (dev build, sandbox env vars, CDP harness `.dev/p10-qa/cdp.mjs`):
-  - a 1,300-photo session through all three rounds at 1180×720 and 960×600, light and dark;
-  - screenshots of each round and the report into `.dev/p27-qa/`;
-  - scroll fps and click latency measured with `Performance` traces;
-  - Finish then Export picks;
-  - the report's Save and Copy.
-
-## 10. Acceptance criteria
-
-1. A new 1,300-photo session opens on the Round 1 wall in Studio mode. At 1180×720 it shows 3 rows by default, and −/+ go from 1 to 8 rows. Photos are never cropped and the rows are exactly the window's width.
-2. Left half likes, right half dislikes, a re-click clears, and A/D/S do the same. The 401st like is refused with the toast. Undo/redo work. Nothing on screen jumps.
-3. Round 2 shows each set's likes alone and as big as fit. Cuts work. Sets without likes are skipped. The set list jumps.
-4. Round 3 shows every survivor and caps likes at the session's Target (20). Finish makes exactly those the picks, replaces earlier picks after saying so, and puts them at the top of your order.
-5. Going back and changing Round 1 or 2 updates later rounds as §3.3 says. Go and vitest agree on every vector.
-6. The Report ranks sets by the score, shows the timeline and the findings whose conditions hold, and saves `.md` + `.csv` into the Library (`ResultRow` with Reveal/Open/Save a copy). Copy gives the same Markdown.
-7. Every budget in §8 holds.
-8. The other Picks modes still work on the same session. Exports and the "Proofs to picks" template are unchanged.
-9. 960 × 600 and both themes pass the polish rules: the strip never wraps, and there are no scrollbars except the wall's own.
-10. `go build/vet/test`, `gofmt -l`, `npm run check` pass. The only failure allowed is the known GradeView one.
+- **Windows:** each window is `role="dialog" aria-modal="false" aria-labelledby=<title id>`.
+- **Taskbar:** `role="toolbar"` with roving tabindex across the app buttons.
+- **Start:** a `role="dialog"` with the search input as a combobox, as the palette is today.
+- **Shortcuts:** a grid with arrow keys.
+- **Keyboard parity:** every pointer action has a keyboard path. F6 cycles the regions. Every window operation has a shortcut (§10). The switcher can also be opened from the taskbar's context menu.
+- **Focus:** visible focus rings everywhere. Focus is never lost on close: it goes to the next window, else to the taskbar.
+- **Reduced motion and reduced transparency:** the latter removes the blur behind the taskbar and flyouts.
+- **Contrast:** title bars, taskbar labels and widgets meet 4.5:1 in light and dark.
 
 ---
 
-## 11. Work packages
+## 17. Visual design
+
+- **No new design language.** The existing tokens, with new desktop tokens in `styles/tokens.css`:
+  - `--desk-bg-1/2`;
+  - `--win-shadow-active`, `--win-shadow-inactive`;
+  - `--win-radius` (8 px; 0 when maximised);
+  - `--taskbar-bg` (`--bg-elev` at 86 % + 16 px blur);
+  - `--taskbar-h` (44 px);
+  - `--titlebar-h` (36 px).
+- Windows are solid `--bg-app` with a 1 px `--line` border. There is no glass on windows, because blur over the editor's WebGL costs GPU. Only the taskbar and flyouts use blur.
+- The polish rules still apply *inside* windows: no frame inside a window, one divider between regions, dense lists.
+- Bespoke tools keep their designs inside their windows. Their title bars use the shared desktop style, so the desktop reads as one system.
+
+---
+
+## 18. Tests and QA
+
+**Unit tests (vitest)**
+- `desktop/store.test.ts`:
+  - open, focus, minimise, restore, maximise, snap, full screen and lease;
+  - close with flush failure, and pop-out;
+  - `order` → z mapping;
+  - focus fallbacks;
+  - cycle order;
+  - showDesktop round trip.
+- `desktop/placement.test.ts`: cascade, clamping, small-desktop maximise, refit on resize, rescale on a changed area, magnet maths, snap-zone rects.
+- `desktop/sleep.test.ts`: the policy table (heavy weights, keep-awake, the focused one never sleeps), and flush before unmount.
+- `desktop/persist.test.ts`: round trip, malformed input → defaults, migration from `toolbox.ui`.
+- `lib/shortcuts.test.ts`: scoped `useShortcut` and `useWindowKey`.
+- `lib/media.test.ts`: window-aware `useMediaQuery`.
+- `lib/commands.test.ts`: scoped registry and palette order.
+- `desktop/keys.test.ts`: no collisions.
+- `architecture.test.ts`: the keydown rule.
+- `scripts/check-css-viewport.mjs`.
+- **Shell tests rewritten:** the Sidebar tests become Start/taskbar tests (groups, nesting, pins, Mod+digit, the focus dot, Foundry badge). `studio.test.tsx`, `phase14.test.tsx`, `pipelinesShell.test.tsx`, `toolHeader.test.tsx`, `embedShells.test.tsx` and `focusShell.test.tsx` are updated to the window equivalents.
+- **Flipbook camera:** a test that minimising, sleeping, closing or covering with full screen stops every track (fake `MediaDevices`).
+
+**QA in the sandbox** (`.dev/p28-qa/`, CDP scenarios with the visual QA harness), at 1920 × 1080, 1180 × 720 and 960 × 600, light and dark:
+- open 6 tools;
+- drag, snap and magnet;
+- maximise, full screen (Paint+, Picks Rounds lease);
+- the switcher;
+- minimise to sleep (shorten the timer with `TOOLBOX_DESKTOP_SLEEP_MIN=1`, sandbox only);
+- restart → layout restored and asleep;
+- drag a Latest result into Upscale's window;
+- an OS drop onto a background window;
+- drop files on a pipeline shortcut → run;
+- taskbar progress during a Downloader job;
+- Activity and Notifications;
+- Start search;
+- every tool opened maximised at 960 × 600 (the survey scripts, now opening windows);
+- each tool at its minimum size.
+
+Screenshots go in `.dev/p28-qa/shots/`.
+
+---
+
+## 19. Acceptance criteria
+
+1. There is no sidebar and no single-view router. Every tool, the Library and Settings open in desktop windows, and several can be open at once.
+2. Windows move, resize (8 handles), snap (edges, layouts, keys), magnet, maximise, go full screen, minimise and close, with the animations of §4.6 and none under reduced motion.
+3. The taskbar shows pinned and running apps with focus, minimised, asleep and popped-out states, job progress fill, waiting badges and failure dots. Click semantics follow §6.1. Hover previews and jump lists work.
+4. Start finds every tool, command, setting, pipeline and recent file, and lists all tools grouped as the sidebar did.
+5. The status area shows Focus, receiving, clipboard recording, jobs and workspace. Activity (Mod+J) has jobs and this session's notifications.
+6. The desktop has shortcuts (tools and pipelines, drop to open/run), the five widgets with live data, a wallpaper, and a context menu.
+7. Keys reach only the focused window. Every §10 shortcut works. `keys.test.ts`, the keydown architecture rule and the CSS viewport check pass.
+8. Tools lay out by their window's size (`useMediaQuery`, `@container`, `cq*`); overlays cover their window; popovers sit where they should in a moved window.
+9. Sleep works per §4.7: the layout is restored at start with only the focused window awake, and waking restores each project tool's document.
+10. Flipbook's camera and microphone stop on minimise, sleep, close and full-screen cover (§0.4).
+11. Drag and drop between windows, onto taskbar buttons and onto shortcuts works for in-app drags and OS drops.
+12. The budgets of §15 are met.
+13. Every tool works maximised at 960 × 600 and at its minimum window size, light and dark. Each still passes the five "stands on its own" checks inside its window.
+14. `go build ./... && go vet ./... && go test ./...`, `gofmt -l .` and `npm run check` are clean. The production build runs.
+15. CLAUDE.md is updated (§0 amendments and a "Desktop (Phase 28)" section), and DECISIONS records the build choices.
+
+---
+
+## 20. Work packages
 
 | WP | Owner | Depends on | Files |
 |---|---|---|---|
-| **W0** foundation | architect | none | `document.go` types (§3.1) + `normalize` stub; `rounds.go`/`report.go` signatures with stub bodies; service method stubs; bindings; `lib/api.ts`; `tools/picks/rounds.ts` and `wall/layout.ts` exported signatures (stubs throwing "not built"); `Mode` `"rounds"`; the `core/testdata/picks-rounds.json` schema with 3 cases; `docs/specs/phase-26.md` archive; CLAUDE.md "Picks Rounds" section |
-| **W1** Go | builder | W0 | `modules/picks/rounds.go`, `report.go`, `service.go` (the new methods only), `options.go`/`export.go` (Report), `group.go` (Regroup clears Visited2), `modules/picks/fixture/gen/`, the vectors writer, tests |
-| **W2** wall engine | builder | W0 | `tools/picks/rounds.ts`, `tools/picks/wall/layout.ts`, their tests (vectors) |
-| **W3** UI | builder | W0 (W2 for real behaviour; codes against the frozen signatures) | `tools/picks/wall/Wall.tsx` + css, `tools/picks/rounds/**`, `store.ts` (rounds slice and keys), `StageSwitch.tsx`, `Bar.tsx`, `Start.tsx`, `actions.ts`, their tests |
-| **QA** | architect | all | sandbox QA §9, fixes, DECISIONS, summary |
+| **W0** foundation | architect | none | The §11.3 spike. `desktop/types.ts`, `store.ts` (actions with real logic for open/focus/min/max/close/order; sleep, snap and persistence stubbed), `layers.ts`, `apps.ts` (size table, family mapping from `Descriptor.Base`), `window/context.ts` (`useAppWindow`, `isWindowFocused`, the OS-window provider). `lib/shortcuts.ts` (scoping, `useWindowKey`), `lib/media.ts` (window-aware), `lib/viewport.ts`, `lib/commands.ts` (scopes), `state/ui.ts` compatibility layer + `Handoff.project` type, `lib/popout.ts` alias. A bare `desktop/DesktopShell.tsx` mounting windows as plain absolute boxes with a title bar slot (enough for W1–W4 to run tools), replacing `Shell` in `App.tsx`. `DesktopService.SetMainTitle` + bindings. `keys.test.ts`, the architecture rule (with the current offenders allow-listed, for W4 to empty), `check-css-viewport.mjs` (same). CLAUDE.md, DECISIONS. |
+| **W1** window frame | builder | W0 | `desktop/window/**` (frame, title bar, app menu, drag/resize/snap/magnet, snap layouts, sleeping card, motion, `--win-inset`, ErrorBoundary, per-window providers), `desktop/motion.ts`, `desktop/placement.ts`, `desktop/sleep.ts`, `desktop/switcher/**`, `desktop/persist.ts`; the store's stubbed actions; their tests. |
+| **W2** taskbar, Start, Activity | builder | W0 | `desktop/taskbar/**` (buttons, progress, badges, preview, jump list, overflow, auto-hide, status area: moves `FocusPill`, `WorkspaceChip`, the receiving and clipboard indicators), `desktop/start/**` (absorbs `shell/Sidebar.tsx`, `nav.ts` grouping and `CommandPalette.tsx`), `desktop/activity/**` (absorbs `JobTray`, adds Notifications: `components/Toaster` gains a session history), `shell/ShortcutsOverlay.tsx`, `shell/useShellShortcuts.ts`; the rewritten shell tests for these. |
+| **W3** desktop surface | builder | W0 | `desktop/surface/**` (wallpaper, shortcuts grid, selection, context menu), `desktop/widgets/**` (the five widgets, also rendered by Today), `views/SettingsDesktop.tsx` + its entry in `SettingsView.tsx`, `shell/DropOverlay.tsx` + `dropRouting.ts` (window/taskbar/shortcut routing); tests. |
+| **W4a** tool sweep: media & editor | builder | W0 | `editor/**`, `viz/**` (only the `useAppWindow().visible` pause), `blocks/**`, `workspace/**`, `tools/{video-studio,edit-studio,video-editor,visualizer,lyricvideo,photo-composer,post-builder,grade,selective-color,glam,trimmer,eraser,transcribe,subtitles}/**`: keys (§11.2), viewport (§11.3), `useWindowDocument`/`useKeepAwake`, `Handoff.project`, pausing draw loops. |
+| **W4b** tool sweep: everything else | builder | W0 | `components/**` (Modal, ConfirmDialog, MenuButton, ToolHeader, ClickIn, MediaPlayer), `parts/**`, `tools/{paint,flipbook,picks,foundry,pipelines,focus,vault,lan-share,_kit,…every remaining tool}/**`, `views/library/**`: the same sweep, plus studio → full screen (§11.5), the Flipbook camera stops (§0.4) and their tests, and Places using `Handoff.project`. |
+| **QA** | architect | all | Integration, `main.go` title height, removing `shell/Shell.tsx` and the dead shell pieces, the survey scripts at 960 × 600, the perf trace (§15), QA (§18), DECISIONS, summary. |
 
-W1, W2 and W3 run in parallel after W0. W3's tests use small fixture docs and mock the service.
-
----
-
-## 12. Questions for you (proposed answers in bold; edit if you disagree)
-
-- **Q1. Round 2 default:** a liked photo starts as **going on, and you cut**. The alternative is starting out and clicking the ones that go on. Cutting is fewer clicks when most of your Round 1 likes are good.
-- **Q2. Round 2 shows only the set's likes:** **yes**, with a read-only "show the rest" for context. You said "the remaining photos from each set".
-- **Q3. The older modes** (narrow, This or this?, elimination): **keep them for now**, reachable from the bar. If Rounds replaces them in practice, a later clean-up can retire them.
-- **Q4. Dislike in Rounds 1 and 3** only marks "seen, no" (it dims the photo and feeds the report). Not voting at all has the same effect on the funnel. **Keep it**, because it's what lets you sweep with both halves.
-- **Q5. Finish replaces earlier picks** (made in other modes) **after a confirmation that says how many**. The alternative is adding to them.
+W1, W2, W3, W4a and W4b run in parallel after W0. They don't share files. W2 and W3 both render inside `DesktopShell` through slots that W0 defines (`<Taskbar/>`, `<Surface/>`, `<Widgets/>`), so neither edits the shell. The architecture and CSS allow-lists are emptied by W4a and W4b, each for its own files.
 
 ---
 
-## 13. Amendment (2026-12-12, after you saw it): mass operations
+## 21. Questions for you (proposed answers in bold; edit if you disagree)
 
-Your words: "show me as many at once as possible, as large as possible … We look at the whole list or as much of it as we can, and we mass operate. Let. Me. Mass. Operate."
+- **Q1. Where the taskbar goes:** **bottom, on both OSes** (Windows is your main machine). macOS keeps a 32 px strip at the top for the traffic lights, which maximised windows use as their title bar.
+- **Q2. The sidebar:** **removed, with no "classic" mode.** A classic mode would double the shell to maintain. A maximised window plus Start gives the old one-tool feel when you want it.
+- **Q3. One window per tool:** **yes, for now.** Several documents of one tool side by side (two Paint+ canvases, two Picks sessions) needs per-instance stores, so it is proposed as the next phase.
+- **Q4. Restore windows at start:** **yes, asleep except the one you were in.** This keeps start-up light.
+- **Q5. Sleep threshold:** **minimised 20 minutes, or more than 6 awake** (heavy apps count 2). You can change the minutes in Settings.
+- **Q6. Widgets:** **Working on it, Needs you, Latest results, Pick up again, Next up.** Other candidates are AI engine status (memory, Stop), Library disk usage and clipboard recent items. Strike or add.
+- **Q7. No clock, no system-style chrome:** **agreed?** Everything on the taskbar and desktop either shows work in progress or gets you to something.
 
-Every round's wall gets **mass operations**, on top of the one-click halves. Each one is **one undo step**.
+---
 
-- **Drag to paint.** Press on a photo's half and keep the button down. Every photo the pointer crosses gets the same mark: like/dislike, or keep/cut in Round 2. Going back over a photo during the same drag doesn't toggle it. Release to stop. Dragging near the top or bottom edge auto-scrolls. Starting on a photo that's already marked with that half paints "clear" instead.
-- **Shift+click a range.** Every photo between the last photo you marked and the one you shift-click, in wall order, gets the mark of the half you shift-clicked.
-- **The whole screen.** **Shift+A** likes (keeps), **Shift+D** dislikes (cuts) and **Shift+S** clears every photo at least half on screen. The strip's "…" menu has the same three, labelled "Like everything on screen" and so on. In Round 2, "Keep all" and "Cut all" act on the whole set.
-- **Caps hold:** a mass like that would pass the cap likes photos in wall order up to the cap. The cap toast then says how many didn't fit ("Liked 37; 12 more would pass 400").
-- **Denser by default, denser allowed:** the default is `clamp(round(viewportH / 180), 3, 10)` rows per screen (4 at 720 px, 6 at 1080, 8 at 1440), and −/+ go up to **12** rows.
-- **The wall is where Picks opens.** Every session opens in Rounds at its round, finished ones on the Report, unless you were in another mode when you last left that session. The one-photo loupe is never the first thing you see.
-- **Data:** `FunnelEvent` gains `B int \`json:"b,omitempty"\``, a batch number (0 = a single vote). Undo pops the last event and every event before it with the same non-zero `B`, and redo restores the whole batch. The replay ignores `B`, so the vectors don't change.
+## 22. Next phase (proposed)
 
-## 14. Amendment (2026-12-12): Round 1 keeps up to two thirds
-
-Your words: "raise the picks in round one to be 2/3 of the set". Round 1's like cap (Cap1) defaults to **two thirds of the session's photos, rounded up** (867 of 1,300) instead of 400. `FunnelVersion` is 2. A version 1 funnel still at the old default of 400 is raised to two thirds when it loads; a cap you set yourself is kept. You can still change the cap in the strip's Limits.
-
-## 15. Amendment (2026-12-13): two set rounds, "good enough" then "flaws"
-
-Your words: "split phase 2 sets into picking which move on, and then another set round eliminating. I find that the order of analysis matters. Good enough, then find flaws and be critical."
-
-Rounds become four, then the Report:
-
-```
-Round 1  Sweep        all N photos                                   left = like, right = dislike   likes ≤ Cap1 (two thirds)
-Round 2  Good enough  one set at a time, the set's Round 1 likes      left = good enough, right = not   only "good enough" goes on
-Round 3  Flaws        one set at a time, the set's good-enough photos  everything starts in; right = cut, left = keep
-Round 4  Final        every survivor on one wall                       likes ≤ Target (Cap4)
-Report   (screen 5)
-```
-
-- **Round 2 picks, it doesn't cut.** A photo goes on only when you mark it good enough (left half, A, drag, Shift+click, Shift+A = the whole set). Unmarked photos don't go on. A right-half "not" is an explicit no (dimmed). Tile words: **good** (left) and **not** (right).
-- **Round 3 is the critical pass** (the old Round 2): the set's good-enough photos fill the screen with Fit, everything starts in, you **cut** the flawed ones (right half, D, drag, Shift+D = the whole set). Tile words: **keep** and **cut**.
-- **Navigation** in rounds 2 and 3 is the old Round 2's: Enter / Shift+Enter, "Next set →", the set list (each round skips sets with nothing to show: Round 2 sets without Round 1 likes, Round 3 sets without good-enough photos). "Show the rest of this set (n)" peeks at the set's photos not on screen, read-only.
-- **The set you're on is saved** (`Funnel.Set2`, `Funnel.Set3`, the set key; absent = the first set with something to show), so quitting Toolbox comes back to the same set.
-- **Leaving Round 2** (Next round →) asks when anything in a set with likes is unanswered: "41 photos in 6 sets have no answer yet. They don't go on. Go to Flaws?" Leaving Round 3 asks as the old Round 2 did: "3 sets you haven't looked at go on with all their photos (24). Go to the final?"
-- **Strip:** `1 Sweep · 2 Good enough · 3 Flaws · 4 Final · Report`. Counters: Round 2 `Set 7 of 31 · 12 here · 9 good enough · 210 good enough in all`; Round 3 `Set 7 of 24 · 9 here · 2 cut · 143 going to the final`; Round 4 as the old Round 3.
-
-### 15.1 Data (FunnelVersion 3)
-
-```go
-type Funnel struct {
-	Version  int           `json:"version"`  // 3
-	Started  int64         `json:"started"`
-	Cap1     int           `json:"cap1"`
-	Cap4     int           `json:"cap4"`     // the final's like cap (= Doc.Target); was cap3
-	Round    int           `json:"round"`    // 1..4; 5 = Report
-	Reached  int           `json:"reached"`  // 1..5
-	Seen1    int           `json:"seen1"`
-	Visited2 []int         `json:"visited2"` // set keys opened in Round 2; cleared by Regroup
-	Visited3 []int         `json:"visited3"` // set keys opened in Round 3; cleared by Regroup
-	Set2     *int          `json:"set2,omitempty"` // the set on screen in Round 2 (key); nil = the first with likes
-	Set3     *int          `json:"set3,omitempty"` // the same for Round 3
-	Events   []FunnelEvent `json:"events"`   // R is 1..4
-	Finished int64         `json:"finished"`
-}
-type FunnelState struct {
-	V1, V2, V3, V4 []int
-	Liked1   []bool // v1 = 1
-	Good2    []bool // liked1 ∧ v2 = 1            (goes to Round 3)
-	Survives []bool // good2 ∧ v3 ≠ −1            (goes to the final)
-	Picked   []bool // survives ∧ v4 = 1          (after the over-cap trim)
-	Count1, Count2, Count3, Count4 int // liked1, good2, survives, picked
-}
-```
-
-**Replay:** Round 1 as before. Round 2 events apply only to items liked1 at that moment; Round 3 only to items good2 at that moment; Round 4 as the old Round 3 (survivors only, likes capped at Cap4, the same over-cap trim keeping the earliest by their latest like event). In TS: `RoundNo = 1|2|3|4`, `Screen = 1..5`, `FunnelState` gets `v4`, `good2`, `picked` (replacing `picked3`), `count4`; `FUNNEL_VERSION = 3`; `cap4`. The shared vectors (`core/testdata/picks-rounds.json`) are regenerated.
-
-**Migration (Go `normalize`, version < 3; your session is the reason it exists):**
-- Old Round 2 events (cuts and keeps) become Round 3 events; old Round 3 events become Round 4. Your Round 1 votes don't change.
-- `Round`/`Reached`: 4 → 5, 3 → 4; 2 stays 2 (Good enough). `Visited2` stays; `Visited3` starts empty. `cap3` is dropped (Cap4 comes from Target).
-- A funnel that had **passed** the old Round 2 (`Reached ≥ 3`) gets one synthetic batch of Round 2 "good enough" votes, inserted before the first non-Round-1 event, for every photo liked in Round 1 at that point (plus one right after each later Round 1 like), so everything that went on still goes on.
-- A funnel **in** the old Round 2 keeps its position: sets before the one on screen were already judged under the old rule (everything not cut went on), so they get the same synthetic "good enough" batch. Only the person can say which set is on screen (it wasn't saved before version 3), so for your session it's done once, by hand, after a backup (DECISIONS 2026-12-13).
-
-### 15.2 Report
-
-- Per set: `liked`, `good` (good enough), `survived` (went to the final), `picked`. Score: `picks × 9 + final × 3 + good enough × 2 + liked`; ranking stays picks first, then score, then like rate.
-- Headline: "You picked 20 from 1,284 in 4 rounds: 767 liked in round 1, 210 good enough, 143 went on to the final."
-- A new finding after the shoot arc: "Flaws cut 67 of your 210 good-enough photos (32 %); hardest on Setup 7 (9 of 12)." (only with ≥ 1 cut; the hardest set needs ≥ 3 good-enough photos). At most 7 findings.
-- Pace reads round 1 and round 4 ("the final"). Markdown and CSV gain the good-enough column (`good_enough`).
-
-## 16. Amendment (2026-12-13): your picks' names and folders you might want
-
-Your words: "make the report include the 20 names in a copy-paste box and a parent folder with the 20 photos in a child [folder], but also different photo collections in folders that I might want anyway based on how i engaged with the pick activity."
-
-- **Names box:** the Report shows the final picks' names (camera names, e.g. `DSC09967.ARW`, else the file name), one per line, in the order you picked them, in a read-only box with **Copy names**. `FunnelReport.Picks` (Go). Before Finish it shows the final's current likes. The Markdown report ends with the same list in a `text` block.
-- **Make folders** (Report action; export job with `ExportOptions{Report, Collections}`): one parent folder `<library>/Picks/<session>/` with the report (`.md`, `.csv`), `About these folders.txt` (what each folder is, with counts, then the names) and child folders of **copies** (originals untouched; files named by camera name). Empty folders are left out. Tiers 1–5 don't overlap; 6–8 cut across them:
-  1. `1 Picks`: the final picks.
-  2. `2 Close calls`: in the final, liked at some point, then let go.
-  3. `3 Finalists`: made the final, not picked.
-  4. `4 Cut for flaws`: good enough, then cut in Flaws.
-  5. `5 Liked in the sweep`: liked in round 1, not marked good enough.
-  6. `6 Second thoughts`: photos liked in round 1 whose mark you changed or took back at least once, in any round.
-  7. `7 Best of each set`: per set with any like, the photo in the highest tier (earliest first).
-  8. `8 Favourite set - <name>`: everything you liked in the report's first set.
-- `FunnelReport.Collections` (`folder`, `about`, `count`) lets the Report show what "Make folders" will write before it runs. `ExportResult.Collections` lists the folders written (`name`, `folder`, `count`); the Report shows the parent with the kit's `ResultRow` (Reveal, Open, Save a copy) and each child folder with its count.
-- The folders need Rounds (a funnel), not picks: they work before Finish.
-
-## 17. Amendment (2026-12-13): super likes and turning photos
-
-- **Super like** is the far-left strip of every photo on a Rounds wall (22 % of its width; the like half keeps the next 28 %, the dislike half the right 50 %), or **Q** on the hovered/focused photo. It is a like with a blue star (event `s: 1`, only on `v: 1`). In Flaws it is a keep with a star. Again on a super liked photo leaves a plain like; the like half on it does the same. Drag and Shift+click from the strip super like many at once (one batch, one Ctrl+Z).
-- **The star** shows top left on the wall (the heart moves beside it) in the round it was given and every round after; the peek shows it too. A later dislike, clear or plain like in the same round takes it off; caps count it as a like. `FunnelState.Super[r-1]` (Go) / `stars[r-1]` (TS), shared vectors.
-- **Make folders** adds "9 Super likes": every photo liked in round 1 with a star from any round.
-- **Turning** a photo: hover the middle of its top edge for ↺ ↻ (or **R** / **Shift+R** on the hovered photo). `Item.Rot` (0/90/180/270, clockwise, `omitempty`) turns it on the wall, in the peek and in the report's thumbnails; the wall lays it out on its side without scrolling. The file is never changed and copies stay as shot.
+- **Multiple windows per tool:** per-instance stores for the project tools, so two documents can sit side by side and be snapped together.
+- **Desktop parts:** a tool's preview or panel as its own desktop window (the same store, no bridge), alongside OS pop-outs for second screens.
+- **Saved layouts:** named arrangements ("Edit session": Video Editor left two thirds, Library right third) that a pipeline or Focus profile can open.
