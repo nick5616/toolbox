@@ -561,7 +561,7 @@ A tool may have **its own design language** when its spec says so. **Paint+ and 
 
 ## The Desktop (Phase 28)
 
-The main window is a **desktop** (`frontend/src/desktop/`): every tool, the Library and Settings open as **windows**; a taskbar, Start and widgets replace the sidebar and the one-view router. `shell/Shell.tsx` is gone from the main window (`App.tsx` mounts `DesktopShell`); OS pop-outs (`ToolWindowShell`, `PartWindowShell`) are unchanged.
+The main window is a **desktop** (`frontend/src/desktop/`): every tool, the Library and Settings open as **windows**; a taskbar, Start and widgets replace the sidebar and the one-view router. The old `shell/Shell.tsx` and sidebar are deleted (`App.tsx` mounts `DesktopShell`); OS pop-outs (`ToolWindowShell`, `PartWindowShell`) are unchanged.
 - **Window manager:** `desktop/store.ts` (`useDesktop`; types frozen in `desktop/types.ts`). Select narrowly (`useWindow(id)`, `useOrder()`, `useFocused()`); never subscribe to the whole store. A drag writes styles directly and commits on release. Frames use `left/top`, never `transform` (fixed-position popovers inside tools keep their viewport maths).
 - **One window per shared-store family** (`familyRoot`: Video Editor + Edit Studio); variants with their own store get their own window.
 - **`useUI` is the compatibility layer:** `navigate(view)` and `handOff(h)` open or focus the window (`setNavigator`); `useUI.view` is the focused window's app, or `"desktop"`.

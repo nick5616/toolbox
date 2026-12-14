@@ -1,5 +1,5 @@
 /**
- * The main window's shell (Phase 28): the desktop. It replaces `shell/Shell`.
+ * The main window's shell (Phase 28): the desktop.
  * Layout (a grid): an optional desktop-wide banner, the desktop area (surface,
  * widgets, windows) and the taskbar. The windows layer spans the area and the
  * taskbar so a full-screen window can cover both.
