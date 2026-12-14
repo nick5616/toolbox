@@ -1,7 +1,7 @@
 import { useEffect, type RefObject } from "react";
 import { create } from "zustand";
-import { windowFocusChecker } from "@/desktop/window/context";
 import { hasPaths, readPaths } from "@/lib/fileDrag";
+import { useWindowKey } from "@/lib/shortcuts";
 
 // Dragging post sources onto slides, a composition or a timeline (SPEC.md
 // §B13.4–B13.5). Pointer events, not HTML5 drag-and-drop: Wails' file-drop
@@ -110,12 +110,7 @@ export function cancelSourceDrag(): void {
  * shows a small ghost and calls the drop target under the pointer on release.
  * Escape cancels. A click that follows a drag is swallowed.
  */
-export function startSourceDrag(
-  paths: string[],
-  e: { clientX: number; clientY: number; pointerId: number },
-  /** The desktop window the drag started in: Escape cancels only while it is focused (Phase 28 §11.2). */
-  windowId?: string | null,
-): void {
+export function startSourceDrag(paths: string[], e: { clientX: number; clientY: number; pointerId: number }): void {
   if (paths.length === 0) return;
   cancelSourceDrag();
   const s: Session = {
@@ -158,24 +153,32 @@ export function startSourceDrag(
   const onCancel = (ev: PointerEvent) => {
     if (ev.pointerId === s.pointerId) end(s);
   };
-  const focused = windowFocusChecker(windowId);
-  const onKey = (ev: KeyboardEvent) => {
-    if (!focused()) return;
-    if (ev.key === "Escape") {
-      ev.preventDefault();
-      end(s);
-    }
-  };
+  // Escape is handled by `useSourceDragEscape`, mounted in the window that starts drags.
   window.addEventListener("pointermove", onMove);
   window.addEventListener("pointerup", onUp);
   window.addEventListener("pointercancel", onCancel);
-  window.addEventListener("keydown", onKey, true);
   s.cleanup = () => {
     window.removeEventListener("pointermove", onMove);
     window.removeEventListener("pointerup", onUp);
     window.removeEventListener("pointercancel", onCancel);
-    window.removeEventListener("keydown", onKey, true);
   };
+}
+
+/**
+ * Escape cancels a source drag in progress, only while the window that
+ * started it is focused (Phase 28 §11.2). Call it in every component that
+ * calls `startSourceDrag`.
+ */
+export function useSourceDragEscape(): void {
+  useWindowKey(
+    "keydown",
+    (ev) => {
+      if (ev.key !== "Escape" || !session) return;
+      ev.preventDefault();
+      cancelSourceDrag();
+    },
+    { capture: true },
+  );
 }
 
 /**

@@ -6,6 +6,7 @@
  */
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Button, ClickInHost, ErrorBoundary, IconButton, MenuButton, SegmentedControl, ToolHeader, toast, type MenuItem } from "@/components";
+import { useAppWindow } from "@/desktop/window/context";
 import { useWindowDocument } from "@/desktop/window/hooks";
 import { EditStudioService, SettingsService } from "@/lib/api";
 import { toAppError } from "@/lib/errors";
@@ -140,7 +141,8 @@ function Editor({ moduleId, profile }: { moduleId: string; profile: EditorProfil
   const [canvas, setCanvas] = useState<HTMLCanvasElement | null>(null);
   const [stats, setStats] = useState<EditCanvasStats | null>(null);
   const dialog = useEditStudio((s) => s.dialog);
-  const [split, setSplit] = useState(loadSplit);
+  const winH = useAppWindow()?.size.h;
+  const [split, setSplit] = useState(() => loadSplit(winH));
   const splitDrag = useRef<{ top: number; height: number } | null>(null);
   const projectId = useEditStudio((s) => s.projectId);
   const other = OTHER_TOOL[moduleId];
@@ -360,14 +362,16 @@ const SPLIT_KEY = "edit-studio.split";
 const clampSplit = (f: number) => Math.max(0.28, Math.min(0.72, f));
 
 /** The preview's share of the editor height (remembered per machine; smaller screens start lower). */
-function loadSplit(): number {
+function loadSplit(windowH?: number): number {
   try {
     const v = Number(localStorage.getItem(SPLIT_KEY));
     if (v > 0) return clampSplit(v);
   } catch {
     // storage unavailable: use the default
   }
-  return typeof window !== "undefined" && window.innerHeight < 850 ? 0.42 : 0.52;
+  // Inside a desktop window the content box is about 90 px shorter than the screen it replaces.
+  const h = windowH && windowH > 0 ? windowH + 90 : typeof window !== "undefined" ? window.innerHeight : 1000;
+  return h < 850 ? 0.42 : 0.52;
 }
 
 function saveSplit(f: number): void {

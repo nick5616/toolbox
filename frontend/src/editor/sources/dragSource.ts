@@ -4,15 +4,15 @@
  * a record of whether Shift was held, so the drop can choose "source length"
  * instead of "fill to the next marker".
  */
-import { startSourceDrag, useSourceDropTarget, type SourceDropInfo } from "@/blocks/sources/sourceDrag";
+import { startSourceDrag, useSourceDragEscape, useSourceDropTarget, type SourceDropInfo } from "@/blocks/sources/sourceDrag";
 
-export { useSourceDropTarget };
+export { useSourceDragEscape, useSourceDropTarget };
 export type { SourceDropInfo };
 
 let shift = false;
 
 /** Starts a drag of source paths from a pointerdown. */
-export function startSourcesDrag(paths: string[], e: { clientX: number; clientY: number; pointerId: number; shiftKey: boolean }, windowId?: string | null): void {
+export function startSourcesDrag(paths: string[], e: { clientX: number; clientY: number; pointerId: number; shiftKey: boolean }): void {
   shift = e.shiftKey;
   const track = (ev: PointerEvent) => {
     shift = ev.shiftKey;
@@ -29,7 +29,7 @@ export function startSourcesDrag(paths: string[], e: { clientX: number; clientY:
     setTimeout(stop, 0);
   }, { capture: true, once: true });
   window.addEventListener("pointercancel", stop, { capture: true, once: true });
-  startSourceDrag(paths, e, windowId);
+  startSourceDrag(paths, e);
 }
 
 /** True when Shift was held at the last pointer event of a source drag. */

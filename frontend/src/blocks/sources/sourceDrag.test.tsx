@@ -1,7 +1,8 @@
 import { act, cleanup, render } from "@testing-library/react";
 import { useRef } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { cancelSourceDrag, startSourceDrag, useSourceDrag, useSourceDropTarget, type SourceDropInfo } from "./sourceDrag";
+import { AppWindowContext, MutableWindowHandle, setDesktopMounted, setKeyTarget } from "@/desktop/window/context";
+import { cancelSourceDrag, startSourceDrag, useSourceDrag, useSourceDragEscape, useSourceDropTarget, type SourceDropInfo } from "./sourceDrag";
 
 function pointer(type: string, x: number, y: number, id = 1): void {
   const ev = new MouseEvent(type, { clientX: x, clientY: y, bubbles: true }) as MouseEvent & { pointerId: number };
@@ -14,6 +15,7 @@ function pointer(type: string, x: number, y: number, id = 1): void {
 function Target({ onDrop }: { onDrop: (i: SourceDropInfo) => void }) {
   const ref = useRef<HTMLDivElement>(null);
   useSourceDropTarget(ref, onDrop);
+  useSourceDragEscape();
   return (
     <div ref={ref} data-testid="target">
       <span data-testid="inner" />
@@ -94,6 +96,34 @@ describe("sourceDrag", () => {
     pointer("pointerup", 20, 20);
     expect(drop).not.toHaveBeenCalled();
     expect(useSourceDrag.getState().paths).toEqual([]);
+  });
+
+  it("Escape in another, focused window leaves the drag alone (Phase 28 §11.2)", () => {
+    const h = new MutableWindowHandle({ id: "w1", app: "post-builder", focused: false, visible: true, resizing: false, mode: "normal", minimized: false, size: { w: 900, h: 540 }, root: null });
+    setDesktopMounted(true);
+    try {
+      render(
+        <AppWindowContext.Provider value={h}>
+          <Target onDrop={vi.fn()} />
+        </AppWindowContext.Provider>,
+      );
+      startSourceDrag(["/a.jpg"], { clientX: 0, clientY: 0, pointerId: 1 });
+      hit = document.querySelector("[data-testid=target]");
+      pointer("pointermove", 20, 20);
+      setKeyTarget("w2");
+      act(() => {
+        window.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+      });
+      expect(document.querySelector("[data-source-ghost]")).not.toBeNull();
+      setKeyTarget("w1");
+      act(() => {
+        window.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+      });
+      expect(document.querySelector("[data-source-ghost]")).toBeNull();
+    } finally {
+      setDesktopMounted(false);
+      setKeyTarget(null);
+    }
   });
 
   it("releasing outside every target drops nowhere", () => {

@@ -1,10 +1,9 @@
 import { useEffect, useId, useRef, useState, type KeyboardEvent, type PointerEvent as RPointerEvent } from "react";
 import { cx, Icon } from "@/components";
 import type { PostSourceFile } from "@/lib/api";
-import { useWindowHandle } from "@/desktop/window/context";
 import { clickSelection, usedNumbers } from "./selection";
 import { cachedSourceThumb, formatDuration, loadClipDuration, loadSourceThumb } from "./sourceThumbs";
-import { startSourceDrag } from "./sourceDrag";
+import { startSourceDrag, useSourceDragEscape } from "./sourceDrag";
 import styles from "./SourceGrid.module.css";
 
 // The grid of a post's source pool (SPEC.md §B13.4), shared by Post Builder,
@@ -130,7 +129,7 @@ export function SourceGrid({
   emptyLabel,
 }: SourceGridProps) {
   const base = useId();
-  const winId = useWindowHandle()?.id ?? null;
+  useSourceDragEscape();
   const list = useRef<HTMLDivElement>(null);
   const anchor = useRef("");
   const [activeIdx, setActiveIdx] = useState(0);
@@ -208,7 +207,7 @@ export function SourceGrid({
       anchor.current = path;
       onSelectionChange(new Set([path]));
     }
-    startSourceDrag(paths, e, winId);
+    startSourceDrag(paths, e);
   };
 
   return (
