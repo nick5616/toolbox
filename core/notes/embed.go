@@ -160,3 +160,13 @@ func (n *Notebook) SendEntry(files []string, title, body string, now time.Time) 
 	}
 	return strings.TrimRight(b.String(), "\n")
 }
+
+// AbsPath is where a note lives on disk (for Show in folder, Open and Save a
+// copy). The note needn't exist yet.
+func (n *Notebook) AbsPath(rel string) (string, error) {
+	p, err := CleanPath(rel)
+	if err != nil {
+		return "", err
+	}
+	return n.abs(p)
+}
