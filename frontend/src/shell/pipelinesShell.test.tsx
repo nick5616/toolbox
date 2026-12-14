@@ -31,11 +31,13 @@ import { usePipelines } from "@/state/pipelines";
 import { useUI } from "@/state/ui";
 import { acc, check, entry, pipeline, step, stepCheck } from "@/tools/pipelines/testFixtures";
 import { cell, file, item, run } from "@/tools/pipelines/RunGridFixtures";
+import { usePrefs } from "@/desktop/prefs";
+import { Taskbar } from "@/desktop/taskbar/Taskbar";
+import { descriptor, job, resetDesktop, setJobs, setModules } from "@/desktop/testing";
 import { sendToItems } from "@/views/LibraryView";
 import { DropOverlay } from "./DropOverlay";
 import { JobRow } from "./JobRow";
 import { PipelineBanner } from "./PipelineBanner";
-import { Sidebar } from "./Sidebar";
 import { routeFilesDropped } from "./dropRouting";
 import { useBuiltinCommands } from "./useBuiltinCommands";
 import { usePipelineNotices } from "./usePipelineNotices";
@@ -261,21 +263,29 @@ describe("JobRow pipeline chip", () => {
   });
 });
 
-describe("Sidebar pipelines item", () => {
-  it("shows the needs-you count and the running dot", () => {
+describe("Taskbar pipelines button", () => {
+  const btn = () => document.querySelector<HTMLElement>('[data-taskbar-app="pipelines"]')!;
+  beforeEach(() => {
+    (document as { elementFromPoint?: unknown }).elementFromPoint = () => null;
+    setModules([descriptor("pipelines", "Pipelines", { icon: "workflow" })]);
+    resetDesktop(["pipelines"]);
+    usePrefs.setState({ pins: ["pipelines"] });
+  });
+
+  it("shows the needs-you count and the running state", () => {
     usePipelines.getState().setRuns([waitingRun()]);
-    render(<Sidebar />);
-    const btn = screen.getByRole("button", { name: /Pipelines/ });
-    expect(within(btn).getByLabelText("1 waiting for you").textContent).toBe("1");
-    expect(within(btn).getByTestId("running-indicator")).toBeTruthy();
+    setJobs([job("j1", "pipelines", JobStatus.JobRunning, 0.3)]);
+    render(<Taskbar />);
+    expect(within(btn()).getByText("1")).toBeTruthy();
+    expect(btn().getAttribute("aria-label")).toMatch(/1 waiting for you/);
+    expect(btn().getAttribute("aria-label")).toMatch(/1 job running/);
   });
 
   it("is quiet with no active runs", () => {
     usePipelines.getState().setRuns([run("d", { status: RunStatus.RunDone })]);
-    render(<Sidebar />);
-    const btn = screen.getByRole("button", { name: /Pipelines/ });
-    expect(within(btn).queryByTestId("running-indicator")).toBeNull();
-    expect(btn.textContent).toBe("Pipelines");
+    render(<Taskbar />);
+    expect(btn().textContent).toBe("");
+    expect(btn().getAttribute("aria-label")).not.toMatch(/waiting for you|running/);
   });
 });
 

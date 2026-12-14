@@ -1,4 +1,4 @@
-import { act, render, screen, waitFor } from "@testing-library/react";
+import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { createStore } from "zustand/vanilla";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -9,6 +9,9 @@ import { replicaBridge, resetBridgeStatusesForTest, type BridgeTransport } from 
 import { useModules } from "@/state/modules";
 import { useUI } from "@/state/ui";
 import { useWindows } from "@/state/windows";
+import { DesktopShell } from "@/desktop/DesktopShell";
+import { useDesktop } from "@/desktop/store";
+import { resetDesktop } from "@/desktop/testing";
 import { parseWindow, setCurrentWindowForTest } from "@/lib/windows";
 
 const h = vi.hoisted(() => ({
@@ -55,7 +58,6 @@ vi.mock("@/views/LibraryView", () => ({ LibraryView: () => <div>library stub</di
 
 import { PartWindowShell } from "./PartWindowShell";
 import { PoppedOutPlaceholder } from "./PoppedOutPlaceholder";
-import { Shell } from "./Shell";
 import { ToolWindowShell, resetInitialHandoffForTest } from "./ToolWindowShell";
 
 function mod(id: string, name: string, base = ""): Descriptor {
@@ -75,6 +77,9 @@ beforeEach(() => {
   useUI.setState({ view: "stems", handoff: null, drop: null });
   resetBridgeStatusesForTest();
   setCurrentWindowForTest(null);
+  (document as { elementFromPoint?: unknown }).elementFromPoint = () => null;
+  resetDesktop();
+  useUI.setState({ view: "stems" });
 });
 
 describe("ToolWindowShell", () => {
@@ -109,10 +114,13 @@ describe("ToolWindowShell", () => {
 });
 
 describe("main window pop out", () => {
-  it("shows a Pop out button on tool views that opens the tool's window", async () => {
+  const winOf = (id: string) => document.querySelector<HTMLElement>(`[data-window="${id}"]`)!;
+
+  it("a desktop window's Pop out flushes and opens the tool's window", async () => {
     const user = userEvent.setup();
-    render(<Shell />);
-    await user.click(screen.getByRole("button", { name: "Pop out" }));
+    render(<DesktopShell />);
+    act(() => void useDesktop.getState().open("stems"));
+    await user.click(within(winOf("stems")).getByRole("button", { name: "Pop out" }));
     await waitFor(() => expect(h.popOut).toHaveBeenCalled());
     const req = (h.popOut.mock.calls[0] as unknown as [{ key: string; query: string; title: string }])[0];
     expect(req.key).toBe("tool:stems");
@@ -120,24 +128,27 @@ describe("main window pop out", () => {
     expect(req.title).toBe("Stem Splitter — Toolbox");
   });
 
-  it("has no Pop out on the library", () => {
-    useUI.setState({ view: "library" });
-    render(<Shell />);
-    expect(screen.queryByRole("button", { name: "Pop out" })).toBeNull();
+  it("has no Pop out on the library window", () => {
+    render(<DesktopShell />);
+    act(() => void useDesktop.getState().open("library"));
+    expect(within(winOf("library")).queryByRole("button", { name: "Pop out" })).toBeNull();
   });
 
-  it("swaps the tool for a placeholder while its window is open, and Bring back closes it", async () => {
-    useWindows.setState({ open: ["tool:stems"] });
+  it("the desktop window closes on pop-out and the taskbar shows the app in its own window", async () => {
     const user = userEvent.setup();
-    render(<Shell />);
-    expect(screen.getByText("Stem Splitter is open in its own window")).toBeTruthy();
-    expect(screen.queryByText(/stems view/)).toBeNull();
-    await user.click(screen.getByRole("button", { name: "Show window" }));
+    render(<DesktopShell />);
+    act(() => void useDesktop.getState().open("stems"));
+    await user.click(within(winOf("stems")).getByRole("button", { name: "Pop out" }));
+    await waitFor(() => expect(useDesktop.getState().windows.stems).toBeUndefined());
+    expect(document.querySelector('[data-window="stems"]')).toBeNull();
+    act(() => useWindows.getState().setOpen(["tool:stems"]));
+    const button = document.querySelector<HTMLElement>('[data-taskbar-app="stems"]')!;
+    expect(button.dataset.state).toBe("popped");
+    expect(button.getAttribute("aria-label")).toMatch(/in its own window/);
+    await user.click(button);
     expect(h.focusWindow).toHaveBeenCalledWith("tool:stems");
-    await user.click(screen.getByRole("button", { name: "Bring back" }));
-    expect(h.closeWindow).toHaveBeenCalledWith("tool:stems");
     act(() => useWindows.getState().setOpen([]));
-    expect(await screen.findByText("stems view none")).toBeTruthy();
+    expect(document.querySelector('[data-taskbar-app="stems"]')).toBeNull();
   });
 
   it("placeholder names the family member that is out", () => {
