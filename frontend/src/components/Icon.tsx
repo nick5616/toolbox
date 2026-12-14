@@ -224,6 +224,12 @@ import {
   Bell,
   CalendarDays,
   Keyboard,
+  Orbit,
+  MessageCircleQuestion,
+  Wrench,
+  FolderKanban,
+  Locate,
+  Inbox,
 } from "lucide-react";
 
 /** Static map: only these icons end up in the bundle. */
@@ -459,6 +465,13 @@ const icons = {
   "list-ordered": ListOrdered,
   trophy: Trophy,
   equal: Equal,
+  // Phase 28 Part B (Atlas, Recall)
+  orbit: Orbit,
+  "message-circle-question": MessageCircleQuestion,
+  wrench: Wrench,
+  "folder-kanban": FolderKanban,
+  locate: Locate,
+  inbox: Inbox,
 } satisfies Record<string, LucideIcon>;
 
 export type IconName = keyof typeof icons;

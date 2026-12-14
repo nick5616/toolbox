@@ -14,7 +14,7 @@ export type EdgeKindName = (typeof EDGE_KINDS)[number];
 
 /** The wire shape (the generated bindings' Graph, widened to plain strings). */
 export interface WireGraph {
-  nodes: { kind: string; ref: string; label: string; at: number; running: boolean; deg: number }[] | null;
+  nodes: { kind: string; ref: string; label: string; path?: string; at: number; running: boolean; deg: number }[] | null;
   edges: { a: number; b: number; kind: string }[] | null;
   total: number;
   truncated: boolean;
@@ -36,6 +36,8 @@ export interface AtlasModel {
   deg: Uint32Array;
   labels: string[];
   refs: string[];
+  /** Per node: the absolute path of a note or file ("" for the others). */
+  paths: string[];
   /** The Go-side NodeID ("file:C:\x.png"), the key every service call takes. */
   ids: string[];
   /** Edges as pairs: edges[2i], edges[2i+1]. */
@@ -76,6 +78,7 @@ export function buildModel(g: WireGraph, now: number): AtlasModel {
   const deg = new Uint32Array(n);
   const labels: string[] = new Array<string>(n);
   const refs: string[] = new Array<string>(n);
+  const paths: string[] = new Array<string>(n);
   const ids: string[] = new Array<string>(n);
   for (let i = 0; i < n; i++) {
     const nd = nodes[i]!;
@@ -86,6 +89,7 @@ export function buildModel(g: WireGraph, now: number): AtlasModel {
     recency[i] = recencyOf(nd.at, now);
     labels[i] = nd.label;
     refs[i] = nd.ref;
+    paths[i] = nd.path ?? "";
     ids[i] = `${nd.kind}:${nd.ref}`;
   }
   let m = 0;
@@ -113,7 +117,7 @@ export function buildModel(g: WireGraph, now: number): AtlasModel {
     adj[fill[a]!++] = b;
     adj[fill[b]!++] = a;
   }
-  return { n, kind, running, recency, at, deg, labels, refs, ids, edges, edgeKind, edgeCount: m, adjStart, adj, center: g.center ?? -1, total: g.total, truncated: g.truncated };
+  return { n, kind, running, recency, at, deg, labels, refs, paths, ids, edges, edgeKind, edgeCount: m, adjStart, adj, center: g.center ?? -1, total: g.total, truncated: g.truncated };
 }
 
 /** The neighbours of node i. */

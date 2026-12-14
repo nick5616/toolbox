@@ -155,6 +155,16 @@ func TestAllBuildsEveryKindOfNodeAndEdge(t *testing.T) {
 			t.Errorf("ghost node %+v", n)
 		}
 	}
+	// Notes and files carry the path to open them by.
+	if n := g.Nodes[find(g, "note:Ideas/Synth idea.md")]; n.Path != filepath.Join(f.lib, "Notes", "Ideas", "Synth idea.md") {
+		t.Errorf("note path = %q", n.Path)
+	}
+	if n := g.Nodes[find(g, "file:"+f.a)]; n.Path != f.a {
+		t.Errorf("file path = %q", n.Path)
+	}
+	if n := g.Nodes[find(g, "tool:stems")]; n.Path != "" {
+		t.Errorf("tool path = %q", n.Path)
+	}
 	// Degrees count edges within the graph.
 	if n := g.Nodes[find(g, "note:Ideas/Synth idea.md")]; n.Deg != 4 {
 		t.Errorf("deg = %d, want 4", n.Deg)

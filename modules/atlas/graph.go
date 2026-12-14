@@ -58,6 +58,8 @@ type Node struct {
 	// ID, a tag.
 	Ref   string `json:"ref"`
 	Label string `json:"label"`
+	// Path is the absolute path of a note or a file ("" for the others).
+	Path string `json:"path"`
 	// At is when it last changed or was made (Unix ms; 0 = unknown). The
 	// renderer maps recency to brightness.
 	At int64 `json:"at"`
@@ -170,7 +172,14 @@ func (m *model) add(kind NodeKind, ref, label string, at int64) int {
 		return i
 	}
 	i := len(m.nodes)
-	m.nodes = append(m.nodes, Node{Kind: kind, Ref: ref, Label: label, At: at})
+	n := Node{Kind: kind, Ref: ref, Label: label, At: at}
+	switch kind {
+	case NodeFile:
+		n.Path = ref
+	case NodeNote:
+		n.Path = filepath.Join(m.notesDir, filepath.FromSlash(ref))
+	}
+	m.nodes = append(m.nodes, n)
 	m.idx[k] = i
 	if kind == NodeFile {
 		m.byName[strings.ToLower(filepath.Base(ref))] = i
@@ -613,7 +622,7 @@ func (b *Builder) Around(ctx context.Context, id string, hops int) (Graph, error
 			return Graph{Nodes: []Node{}, Edges: []Edge{}, Center: -1}, core.Errorf(core.CodeNotFound, "That isn't in the Atlas yet")
 		}
 		// A file nothing connects to: it is still the centre of its own view.
-		g := Graph{Nodes: []Node{{Kind: NodeFile, Ref: ref, Label: filepath.Base(ref)}}, Edges: []Edge{}, Total: 1, Center: 0}
+		g := Graph{Nodes: []Node{{Kind: NodeFile, Ref: ref, Label: filepath.Base(ref), Path: ref}}, Edges: []Edge{}, Total: 1, Center: 0}
 		return g, nil
 	}
 	adj := m.adjacency()

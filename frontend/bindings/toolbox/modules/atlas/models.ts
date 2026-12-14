@@ -103,6 +103,11 @@ export interface Node {
     "label": string;
 
     /**
+     * Path is the absolute path of a note or a file ("" for the others).
+     */
+    "path": string;
+
+    /**
      * At is when it last changed or was made (Unix ms; 0 = unknown). The
      * renderer maps recency to brightness.
      */

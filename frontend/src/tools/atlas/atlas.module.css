@@ -1,0 +1,302 @@
+/* Atlas: a constellation edge to edge, a floating bar on top, a floating card on the right. */
+.root {
+  position: relative;
+  height: 100%;
+  min-height: 0;
+  overflow: hidden;
+  background: var(--bg-inset);
+  container: atlas / inline-size;
+}
+
+.canvasWrap {
+  position: absolute;
+  inset: 0;
+}
+
+.canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  outline: none;
+  cursor: grab;
+  touch-action: none;
+}
+
+.canvas:active {
+  cursor: grabbing;
+}
+
+.canvas:focus-visible {
+  box-shadow: inset 0 0 0 2px var(--light-signal);
+}
+
+.labels {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.label {
+  position: absolute;
+  left: 0;
+  top: 0;
+  max-width: 220px;
+  padding: 0 var(--space-1);
+  border-radius: var(--r-sm);
+  background: color-mix(in srgb, var(--bg-inset) 72%, transparent);
+  color: var(--fg-muted);
+  font-size: var(--text-xs);
+  line-height: 15px;
+  white-space: nowrap;
+  will-change: transform;
+}
+
+.label_selected,
+.label_hover {
+  color: var(--fg);
+  background: color-mix(in srgb, var(--bg-raised) 88%, transparent);
+}
+
+.label_selected,
+.label_path,
+.label_match {
+  color: var(--light-signal);
+}
+
+.label_hub {
+  color: var(--fg-subtle);
+}
+
+/* The floating bar: one line, never wraps. */
+.bar {
+  position: absolute;
+  top: var(--space-3);
+  left: var(--space-3);
+  right: var(--space-3);
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+  pointer-events: none;
+}
+
+.bar > * {
+  pointer-events: auto;
+}
+
+.barGroup {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  padding: var(--space-1);
+  border-radius: var(--r-lg);
+  background: color-mix(in srgb, var(--bg-raised) 90%, transparent);
+  box-shadow: var(--chrome-bevel), 0 0 0 1px var(--line);
+  flex: none;
+}
+
+.search {
+  flex: 1 1 160px;
+  min-width: 110px;
+  max-width: 320px;
+}
+
+.week {
+  font-size: var(--text-sm);
+  color: var(--fg-muted);
+  min-width: 92px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+.spacer {
+  flex: 1;
+}
+
+.status {
+  position: absolute;
+  left: var(--space-3);
+  bottom: var(--space-3);
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-1) var(--space-3);
+  border-radius: var(--r-lg);
+  background: color-mix(in srgb, var(--bg-raised) 90%, transparent);
+  box-shadow: var(--chrome-bevel), 0 0 0 1px var(--line);
+  color: var(--fg-muted);
+  font-size: var(--text-xs);
+  pointer-events: none;
+}
+
+.legend {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.legendItem {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+.dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--dot, var(--fg-subtle));
+}
+
+.arranging {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  color: var(--light-ember);
+}
+
+.inspector {
+  position: absolute;
+  top: calc(var(--space-3) + 44px);
+  right: var(--space-3);
+  bottom: var(--space-3);
+  width: 288px;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding: var(--space-3);
+  overflow-y: auto;
+  border-radius: var(--r-lg);
+  background: color-mix(in srgb, var(--bg-raised) 94%, transparent);
+  box-shadow: var(--chrome-bevel), 0 0 0 1px var(--line), var(--glow-signal);
+  font-size: var(--text-sm);
+}
+
+.idle {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  color: var(--fg-muted);
+}
+
+.idle p {
+  margin: 0;
+}
+
+.dim {
+  color: var(--fg-subtle);
+  font-size: var(--text-xs);
+}
+
+.insHead {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.insTitle {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.insName {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--fg);
+  font-size: var(--text-md);
+  font-weight: 600;
+}
+
+.insActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.insFile {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+.links {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.linkRow {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  width: 100%;
+  min-height: 28px;
+  padding: 0 var(--space-2);
+  border: 0;
+  border-radius: var(--r-sm);
+  background: none;
+  color: var(--fg-muted);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.linkRow span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.linkRow:hover,
+.linkRow:focus-visible {
+  background: var(--bg-hover);
+  color: var(--fg);
+}
+
+.relatedList {
+  display: flex;
+  flex-direction: column;
+}
+
+.relatedBar {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin-top: var(--space-2);
+}
+
+.empty {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  pointer-events: none;
+}
+
+.empty > * {
+  pointer-events: auto;
+}
+
+@container atlas (max-width: 700px) {
+  .inspector {
+    width: min(288px, calc(100% - var(--space-6)));
+    top: auto;
+    max-height: 55%;
+  }
+
+  .legend {
+    display: none;
+  }
+}
+
+@container atlas (max-width: 560px) {
+  .barGroup .collapsible {
+    display: none;
+  }
+}
