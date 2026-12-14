@@ -29,6 +29,8 @@ import { Surface } from "./surface/Surface";
 import { Taskbar } from "./taskbar/Taskbar";
 import { setDesktopMounted, setKeyTarget } from "./window/context";
 import { AppWindow } from "./window/AppWindow";
+import { MacStrip } from "./window/MacStrip";
+import { Switcher } from "./switcher/Switcher";
 import { Widgets } from "./widgets/Widgets";
 import { useDesktopEffects } from "./useDesktopEffects";
 import styles from "./DesktopShell.module.css";
@@ -39,6 +41,7 @@ function WindowsLayer() {
   const order = useOrder();
   return (
     <div className={styles.windows}>
+      <MacStrip />
       {order.map((id, i) => (
         <AppWindow key={id} id={id} index={i} />
       ))}
@@ -156,6 +159,7 @@ export function DesktopShell() {
           />
         </Suspense>
       ) : null}
+      <Switcher />
       <CommandPalette />
       <ShortcutsOverlay />
       <BatchResultsDialog />

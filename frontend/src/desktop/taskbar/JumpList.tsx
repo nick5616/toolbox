@@ -129,7 +129,7 @@ export function JumpList({ item, x, y, onClose }: { item: TaskbarItem; x: number
         </button>
       )}
       {running && (
-        <button type="button" role="menuitem" className={styles.jumpItem} onClick={run(() => useDesktop.getState().close(item.id))}>
+        <button type="button" role="menuitem" className={styles.jumpItem} onClick={run(() => useDesktop.getState().requestClose(item.id))}>
           <Icon name="x" size={14} />
           <span className={styles.jumpName}>Close</span>
         </button>

@@ -813,7 +813,7 @@ func run() error {
 			Theme: application.Dark,
 		},
 		Mac: application.MacWindow{
-			InvisibleTitleBarHeight: 44,
+			InvisibleTitleBarHeight: 32,
 			TitleBar:                application.MacTitleBarHiddenInset,
 		},
 		BackgroundColour: application.NewRGB(11, 12, 14),

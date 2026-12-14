@@ -26,6 +26,7 @@ import { createPortal } from "react-dom";
 import { ClickInHost, ConfirmDialog, HeaderSlotProvider, cx } from "@/components";
 import { HeaderPresenceContext } from "@/components/ToolHeader";
 import { WINDOW_CONTENT_ATTR } from "@/lib/viewport";
+import { WINDOW_DROP_PREFIX } from "@/shell/dropRouting";
 import { useModules } from "@/state/modules";
 import { useToolPoppedOut } from "@/state/windows";
 import { ConstituentDrawer } from "@/shell/ConstituentDrawer";
@@ -211,7 +212,7 @@ function AppWindowImpl({ id, index }: { id: WindowId; index: number }) {
     >
       <div className={styles.inner}>
         {full ? <h2 id={titleId} className={styles.srTitle}>{meta?.name ?? w.app}</h2> : <TitleBar id={id} titleId={titleId} setSlot={setSlot} gestures={gestures} trafficLights={isMac && w.mode === "maximized"} />}
-        <div ref={setContent} className={styles.content} tabIndex={-1} {...{ [WINDOW_CONTENT_ATTR]: id }} data-file-drop-target>
+        <div ref={setContent} id={`${WINDOW_DROP_PREFIX}${id}`} className={styles.content} tabIndex={-1} {...{ [WINDOW_CONTENT_ATTR]: id }} data-file-drop-target>
           <AppWindowContext.Provider value={handle}>
             <HeaderPresenceContext.Provider value={reportHeader}>
               <HeaderSlotProvider value={full ? null : slot}>

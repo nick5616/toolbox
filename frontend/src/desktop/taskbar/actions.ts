@@ -41,7 +41,11 @@ export function activateItem(item: TaskbarItem): void {
   }
   // Pipelines with steps waiting for you opens on what's waiting.
   if (item.app === "pipelines" && waitingCells(usePipelines.getState().runs).length > 0) usePipelines.getState().setTab("needs");
-  // TODO(W1): pass the button's rect as `from` once OpenOptions has it, so the window grows out of the button.
-  if (action === "open") d.open(item.app);
+  // The window grows out of its button (§4.6).
+  if (action === "open") {
+    const btn = typeof document === "undefined" ? null : document.querySelector(`[data-taskbar-app="${CSS.escape(item.id)}"]`);
+    const r = btn?.getBoundingClientRect();
+    d.open(item.app, r ? { from: { x: r.x, y: r.y, w: r.width, h: r.height } } : {});
+  }
   else d.focus(item.id);
 }

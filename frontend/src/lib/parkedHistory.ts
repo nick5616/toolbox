@@ -46,7 +46,12 @@ interface Parked {
   at: number;
   past: unknown[];
   future: unknown[];
+  /** Parked for a desktop window going to sleep (Phase 28 §4.7): adopted up to SLEEP_PARK_MAX_AGE_MS later. */
+  sleep?: true;
 }
+
+/** A sleeping window may wake hours later; its park is kept this long. */
+export const SLEEP_PARK_MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000;
 
 interface Entry {
   adapter: HistoryAdapter;
@@ -94,7 +99,7 @@ export function capSteps(steps: HistorySteps, maxBytes = PARK_MAX_BYTES): Histor
 }
 
 /** Writes the history of adapter `id` into module state (an empty record when there is nothing to keep; nothing in a replica). */
-export async function park(id: string, now: number = Date.now()): Promise<void> {
+export async function park(id: string, now: number = Date.now(), sleep = false): Promise<void> {
   const kind = currentWindow().kind;
   if (kind !== "main" && kind !== "tool") return;
   const e = adapters.get(id);
@@ -106,7 +111,7 @@ export async function park(id: string, now: number = Date.now()): Promise<void> 
   if (steps.past.length > 0 || steps.future.length > 0) {
     const capped = capSteps(steps);
     if (capped) {
-      const rec: Parked = { v: 1, moduleId: id, docId, at: now, ...capped };
+      const rec: Parked = { v: 1, moduleId: id, docId, at: now, ...capped, ...(sleep ? { sleep: true as const } : {}) };
       json = JSON.stringify(rec);
     }
   }
@@ -117,6 +122,13 @@ export async function park(id: string, now: number = Date.now()): Promise<void> 
 export async function parkForPopOut(moduleId: string): Promise<void> {
   for (const [id, e] of adapters) {
     if (e.moduleIds.includes(moduleId)) await park(id);
+  }
+}
+
+/** Parks every history of `moduleId` before its desktop window sleeps; adopted when it wakes, however late (≤ 7 days). */
+export async function parkForSleep(moduleId: string): Promise<void> {
+  for (const [id, e] of adapters) {
+    if (e.moduleIds.includes(moduleId)) await park(id, Date.now(), true);
   }
 }
 
@@ -157,7 +169,7 @@ export async function adoptParkedHistory(id: string, docId: string, now: number 
     }
     if (rec) taken.set(id, { rec, takenAt: now });
   }
-  if (!rec || rec.docId !== docId || now - rec.at > PARK_MAX_AGE_MS) {
+  if (!rec || rec.docId !== docId || now - rec.at > (rec.sleep ? SLEEP_PARK_MAX_AGE_MS : PARK_MAX_AGE_MS)) {
     taken.delete(id); // a different or stale park is dropped for good
     return false;
   }
