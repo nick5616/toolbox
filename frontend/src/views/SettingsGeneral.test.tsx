@@ -81,7 +81,7 @@ describe("Settings → General / Clipboard / ExifTool", () => {
     });
     render(<SettingsView />);
     expect(screen.getByText("In use by another app")).toBeTruthy();
-    expect(screen.getAllByText("Disabled")).toHaveLength(4);
+    expect(screen.getAllByText("Disabled")).toHaveLength(6);
     useDesktop.setState({ hotkeys: [{ action: "clipboard", accelerator: "CmdOrCtrl+Alt+V", registered: true, error: "" }] });
     expect(await screen.findByText("Active")).toBeTruthy();
   });

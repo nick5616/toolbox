@@ -13,12 +13,14 @@ const HOTKEY_ROWS: Array<{ action: string; label: string }> = [
   { action: "clipboard", label: "Open clipboard history" },
   { action: "quickOpen", label: "Quick open (command palette)" },
   { action: "focusStart", label: "Start focus with the last profile" },
+  { action: "capture", label: "Capture to Inbox" },
 ];
 
 const HOTKEY_TIPS: Record<string, string> = {
   clipboard: "Opens the clipboard history popup from anywhere",
   quickOpen: "Opens the search palette from anywhere",
   focusStart: "Starts a focus session with the last profile and length you used, at your default strength (no shortcut by default)",
+  capture: "Opens a small box to jot a thought, a link or a file into Inbox from anywhere. It never types into other apps",
 };
 
 function StatusBadge({ accelerator, status }: { accelerator: string; status: HotkeyStatus | undefined }) {

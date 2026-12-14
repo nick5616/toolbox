@@ -767,3 +767,16 @@ export type {
 export * as LaterService from "@bindings/modules/later/service";
 export type { AddResult as LaterAddResult, NewItem as LaterNewItem, StepOptions as LaterStepOptions } from "@bindings/modules/later/models";
 export type { LaterItem } from "@bindings/core/store/models";
+// ── Phase 28 Part B: Inbox ──
+export * as InboxService from "@bindings/modules/inbox/service";
+export { CaptureKind as InboxCaptureKind, DestKind as InboxDestKind, LinkAction as InboxLinkAction } from "@bindings/modules/inbox/models";
+export type {
+  CaptureRequest as InboxCaptureRequest,
+  CaptureResult as InboxCaptureResult,
+  Changed as InboxChanged,
+  Destination as InboxDestination,
+  Item as InboxItem,
+  Options as InboxOptions,
+  RouteResult as InboxRouteResult,
+} from "@bindings/modules/inbox/models";
+export { InboxKind } from "@bindings/core/store/models";

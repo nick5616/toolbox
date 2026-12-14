@@ -13,6 +13,10 @@ import (
 const (
 	popupW = 440
 	popupH = 560
+
+	// The capture popup (Inbox, Phase 28 Part B) is a smaller sibling.
+	capturePopupW = 420
+	capturePopupH = 200
 )
 
 func timeoutCtx() (context.Context, context.CancelFunc) {
@@ -38,20 +42,38 @@ func popupPosition(wx, wy, ww, wh, w, h int) (x, y int) {
 	return x, y
 }
 
+// popup is one hidden always-on-top window: the clipboard history (zero
+// name/view/size) or the Inbox capture box.
 type popup struct {
-	s   *Shell
-	win *application.WebviewWindow
-	mu  sync.Mutex
+	s     *Shell
+	win   *application.WebviewWindow
+	mu    sync.Mutex
+	name  string
+	title string
+	view  string
+	w, h  int
+}
+
+func (p *popup) dims() (name, title, view string, w, h int) {
+	name, title, view, w, h = p.name, p.title, p.view, p.w, p.h
+	if name == "" {
+		name, title, view = "popup", "Clipboard history", "clipboard"
+	}
+	if w == 0 {
+		w, h = popupW, popupH
+	}
+	return
 }
 
 func (p *popup) create() {
+	name, title, view, w, h := p.dims()
 	dark := p.s.o.DarkMode != nil && p.s.o.DarkMode()
 	p.win = p.s.o.App.Window.NewWithOptions(application.WebviewWindowOptions{
-		Name:             "popup",
-		Title:            "Clipboard history",
-		Width:            popupW,
-		Height:           popupH,
-		URL:              "/?window=popup&view=clipboard",
+		Name:             name,
+		Title:            title,
+		Width:            w,
+		Height:           h,
+		URL:              "/?window=popup&view=" + view,
 		Frameless:        true,
 		AlwaysOnTop:      true,
 		Hidden:           true,
@@ -86,18 +108,21 @@ func (p *popup) toggle() error {
 		p.win.Hide()
 		return nil
 	}
+	_, _, view, w, h := p.dims()
 	// --- auto-paste (WP-D2)
-	p.s.rememberForPaste() // before we take focus
+	if p.name == "" {
+		p.s.rememberForPaste() // before we take focus (clipboard popup only)
+	}
 	// --- end auto-paste ---
 	p.applyTheme()
 	if scr := p.s.o.App.Screen.GetPrimary(); scr != nil {
 		wa := scr.WorkArea
-		x, y := popupPosition(wa.X, wa.Y, wa.Width, wa.Height, popupW, popupH)
+		x, y := popupPosition(wa.X, wa.Y, wa.Width, wa.Height, w, h)
 		p.win.SetPosition(x, y)
 	}
 	p.win.Show()
 	p.win.Focus()
-	p.s.o.Emitter.Emit(core.EventWindowShow, core.ShowView{View: "clipboard"})
+	p.s.o.Emitter.Emit(core.EventWindowShow, core.ShowView{View: view})
 	return nil
 }
 

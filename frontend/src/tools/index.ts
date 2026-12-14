@@ -62,6 +62,7 @@ const loaders: Record<string, ToolLoader> = {
   workbench: () => import("./workbench/WorkbenchView"),
   later: () => import("./later/LaterView"),
   boards: () => import("./boards/BoardsView"),
+  inbox: () => import("./inbox/InboxView"),
 };
 
 /** Module id → its lazy view component (React.lazy over the loader above). */
@@ -94,4 +95,5 @@ export const shellOverlays: LazyExoticComponent<ComponentType>[] = [lazy(() => i
 
 export const popupViews: Record<string, LazyExoticComponent<ComponentType>> = {
   clipboard: lazy(() => import("./clipboard/ClipboardPopup")),
+  capture: lazy(() => import("./inbox/CapturePopup")),
 };

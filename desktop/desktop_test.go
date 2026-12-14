@@ -55,7 +55,7 @@ func TestHotkeyApply(t *testing.T) {
 	})
 
 	st := m.Apply(map[string]string{core.HotkeyClipboard: "Ctrl+Alt+V", core.HotkeyQuickOpen: ""})
-	if len(st) != 3 || !st[0].Registered || st[1].Registered || st[1].Error != "" {
+	if len(st) != 4 || !st[0].Registered || st[1].Registered || st[1].Error != "" {
 		t.Fatalf("status = %+v", st)
 	}
 	if st[0].Action != core.HotkeyClipboard || st[1].Action != core.HotkeyQuickOpen {
