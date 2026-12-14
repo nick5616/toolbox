@@ -718,3 +718,338 @@ W1, W2, W3, W4a and W4b run in parallel after W0. They don't share files. W2 and
 - **Multiple windows per tool:** per-instance stores for the project tools, so two documents can sit side by side and be snapped together.
 - **Desktop parts:** a tool's preview or panel as its own desktop window (the same store, no bridge), alongside OS pop-outs for second screens.
 - **Saved layouts:** named arrangements ("Edit session": Video Editor left two thirds, Library right third) that a pipeline or Focus profile can open.
+
+---
+---
+
+# Part B — Second brain, gunmetal and light
+
+Status: **Draft for your review** (2026-12-13). Part A (§0–§22, the Desktop) is approved and being built. Part B builds on it. Nothing in Part B starts until you approve it.
+
+**What you asked for:** "expand on this by making toolbox partly a second brain OS for my technical and creative hobbies. create relevant tools that integrate well into the ecosystem of workflows and all that. also augment the design language to glow and be animated like that. light needs to be a big part of it, including a redesign to pipelines given this. and make the UI look like gunmetal shiny, with glowing and animated light."
+
+**The answer in one paragraph:** Toolbox gets a **memory**. You capture anything from anywhere with one hotkey: a thought, a link, a file, a clipboard item, a voice memo. It lands in an **Inbox**, and from there it becomes a note, part of a project, something to try later, or a tile on a board.
+- **Notebook** keeps your notes as plain Markdown files in your Library, with `[[links]]`, backlinks and daily notes. It can embed anything your tools have made.
+- **Workbench** tracks hobby projects: next actions, a build log, attached files, time spent, progress photos and numbers over time.
+- **Boards** are mood and reference boards.
+- **Later** is the queue of things to read, watch and try.
+- **Recall** answers questions from everything you've written, transcribed or scanned, using the local model, and cites its sources.
+- **Atlas** draws all of it as a constellation of how your notes, projects, files and tools connect.
+
+Every one of these is a pipeline step and a Send to target, so they join the workflows you already have.
+
+The look becomes **Forge**: machined gunmetal surfaces with a sheen that follows the pointer, lit by light that always means something. Ember means working, signal blue means flow and focus, green means done, red means trouble, violet means the local model is thinking, and an ice-white pulse means "this needs you".
+
+**Pipelines** become a circuit of lit conduits. When a run goes, you watch your files travel as light from step to step.
+
+---
+
+## B0. Rule amendments (need your OK)
+
+**B0.1 Light replaces "calm visuals".** Phase 21's calm visuals rule becomes **meaningful light**:
+- Motion and glow are allowed and encouraged in the shell, the chrome and the Pipelines graph.
+- Every animated light carries a meaning from the vocabulary (§B1.3); nothing glows for decoration alone inside a tool's work area (canvases, photo walls, timelines).
+- Reduced motion keeps the light and stops the movement.
+- A **Light** setting (Off / Calm / Lively, default Lively) scales it.
+
+**B0.2 Notebook edits its own files.** "Never modify input files in place" still holds. The exception is Notebook, which edits the Markdown notes it owns, inside `<library>/Notes/` only. Edits are atomic writes, and the previous version is kept in `<support>/notes-history/` (30 days). Notebook never edits any other file.
+
+**B0.3 Voice memos (needs your yes, Q3).** The microphone rule ("Flipbook only") gains one more place: **recording a voice memo in Inbox**, in the main window only, never from the capture popup. Every Flipbook safeguard applies:
+- the red "Mic on" badge;
+- recording only while you hold or toggle Record;
+- an automatic stop when the window is minimised, asleep, hidden or after 5 minutes;
+- nothing kept unless you press Save;
+- the memo is a file in `<library>/Inbox/`, transcribed locally.
+
+**B0.4 A new global hotkey and popup.** **Capture** (`CmdOrCtrl+Alt+N`, rebindable) opens a small capture popup, the same kind of window as the clipboard popup. Like the clipboard popup, it never sends keystrokes anywhere.
+
+**B0.5 The local model only.** Recall, Inbox suggestions and Atlas's "related" use the Local Chat engine (`core.TextGenerator`) and the Smart search index. Nothing leaves the machine. Faces stay private (Glam's rule); the model never identifies people.
+
+---
+
+## B1. Forge: the design language
+
+### B1.1 Material: gunmetal
+
+- **Surfaces** step through a blue-grey metal ramp (hue ≈ 215°, low chroma). Every `--bg-*` token is rebased on it, so every tool goes gunmetal at once:
+
+| Token | Dark (Forge) | Light (Steel) |
+|---|---|---|
+| `--metal-0` (deepest, desktop) | `#0c0e11` | `#c9ced6` |
+| `--metal-1` (window body, `--bg-app`) | `#14171c` | `#e4e7ec` |
+| `--metal-2` (panels, `--bg-panel`) | `#1a1e24` | `#eef0f3` |
+| `--metal-3` (raised, `--bg-raised`) | `#232831` | `#f8f9fb` |
+| `--metal-4` (hover/active) | `#2d333d` | `#dde1e7` |
+
+- **Shine:**
+  - Raised chrome (title bars, the taskbar, Start, widgets, cards, buttons) gets a **bevel**: a 1 px inner top highlight and a 1 px inner bottom shade.
+  - It also gets a faint **brushed** texture: a static CSS gradient at 3 % opacity, no images.
+  - Last comes a **sheen**, a soft specular highlight that follows the pointer. The desktop root holds `--light-x/--light-y`, written once per animation frame at most; panels draw a `radial-gradient` at that point. It is off under Light = Off or Calm, and with reduced motion.
+- **Light theme ("Steel")** is brushed aluminium. Glows become saturated rims plus tinted shadows, because glow on a light ground looks muddy.
+
+### B1.2 Light: the palette and what it means
+
+| Light | Token | Means |
+|---|---|---|
+| **Ember** (the current accent, refined) `#ff8c42` | `--light-ember` | working, progress, your primary action |
+| **Signal** `#4fd1ff` | `--light-signal` | flow, links, focus, selection |
+| **Phosphor** `#5cf2a0` | `--light-ok` | done, saved, arrived |
+| **Alarm** `#ff4d5e` | `--light-alarm` | failed, needs fixing |
+| **Aurora** `#b48cff` | `--light-ai` | the local model is working |
+| **Ice** `#e8f4ff` | `--light-you` | waiting for you |
+
+- Each light has a glow token, `--glow-<name>`: a 1 px rim, a 10 px inner bloom and a 28 px outer haze, with strengths scaled by `--light-level` (0 / 0.6 / 1).
+- **Value types** (`--type-*`, Phase 16) map onto the lights, so a pipeline wire glows in its type's colour. Files stay orange (ember).
+
+### B1.3 The light vocabulary (the only animations)
+
+| Name | Looks like | Means | Used by |
+|---|---|---|---|
+| **Pulse** | slow breathing glow, 2.4 s | waiting for you | taskbar badges, Needs-you nodes, Inbox count |
+| **Run** | a bright head travelling along a track, 1.6 s; determinate progress is a lit bar with a hot leading edge | working | job progress, taskbar progress fill, step LEDs |
+| **Flow** | comet dashes travelling along a path | something moving from A to B | pipeline wires, drag-and-drop trails, Send to |
+| **Flare** | a one-shot bloom, 600 ms | finished / arrived | job done, file received, capture saved |
+| **Rim** | a slow conic light around the border, 14 s | the focused window | the focused window only |
+| **Sheen** | specular highlight under the pointer | it's metal | raised chrome |
+
+**Performance rules:**
+- Animate `opacity`, `transform` and registered `@property` angles/offsets only, never layout or filters.
+- At most 12 animated lights outside the focused window.
+- Everything pauses when the window isn't visible (`useAppWindow().visible`) or `document.hidden`.
+- Reduced motion turns every animation into its static end state.
+
+### B1.4 Where it applies
+
+- **Desktop chrome:**
+  - title bars: gunmetal, Rim on the focused window, the ember dot for unsaved;
+  - taskbar: running apps have a lit underline, progress is a Run fill;
+  - Start;
+  - widgets: lit panels;
+  - flyouts and toasts: Flare in.
+- **Components:**
+  - Button: primary glows ember on hover/press;
+  - focus ring: a signal glow;
+  - Switch: lit when on;
+  - Meter / progress: a light bar;
+  - Badge: lit;
+  - Spinner: becomes a Run ring;
+  - JobRow.
+- **Pipelines** (§B3), **Atlas** (§B2.6).
+- **Bespoke tools** (Paint+, Flipbook, Glam, Foundry) keep their own design inside their windows. Their frames are Forge.
+
+---
+
+## B2. The second brain: new tools
+
+All of these follow every app rule. Each one:
+- stands on its own;
+- is a pipeline step with a step editor;
+- works with Send to / Use;
+- appears in Start under a new **Mind** category;
+- works in a window at 900 × 540 (Inbox and Recall: 480 × 360).
+
+### B2.1 Inbox (`inbox`): capture first, sort later
+
+- **Capture popup** (`CmdOrCtrl+Alt+N`, B0.4): a one-line box that grows.
+  - **Text:** Enter saves a thought.
+  - **A link:** pick **Save link** / **Archive page** (Web Archiver) / **Download** (Downloader).
+  - **Files:** dropped or pasted files are copied into `<library>/Inbox/`.
+  - **Clipboard:** the current item.
+  - **"For" chip:** optional, to send it straight to a project.
+- **Inbox window:** a dense list, newest first: what it is, when, where it came from. Mass triage, per the "Mass-operate" rule:
+  - select many, then **To note** (new note or append to today's), **To project**, **Later**, **To board** or **Discard**;
+  - keys 1–5;
+  - the local model suggests a destination (violet chip), which you accept with Tab. Suggestions are optional.
+- **Voice memo** (B0.3): Record → a `.m4a` file in `Inbox/` → transcribed by the Transcribe engine → the text is the item.
+- **Storage:** `inbox_items` (migration 0015): id, kind (`text|link|file|clip|voice`), text, path, url, source, created, done.
+- **Step:** "Add to Inbox" (files or text in).
+- **Widget:** Inbox count (Pulse when > 0).
+
+### B2.2 Notebook (`notes`): plain Markdown, linked
+
+- **Files:** notes are `.md` files in `<library>/Notes/` (folders allowed). They are yours, readable by any editor, and synced by anything you like.
+- **Editor:** CodeMirror 6 (Q2), lazily loaded. Live preview for headings, lists, checkboxes, images and embeds.
+- **Links and tags:**
+  - `[[note]]` and `[[note#heading]]` links, with autocomplete;
+  - `#tags`;
+  - `![[any library file]]` embeds a thumbnail or player, with the file contract (Reveal/Open/Save a copy).
+- **Backlinks panel:** linked and unlinked mentions.
+- **Daily note:** `Notes/Daily/YYYY-MM-DD.md`, Mod+Shift+D.
+- **Templates:** Build log entry, Session recap, Patch / settings sheet, Recipe, Idea, Bug.
+- **Index:** `notes` + `note_links` + `note_tags` tables (migration 0015). Go parses links and tags on save and on an external change, with a folder watcher while Notebook or Atlas is open. Smart search already indexes `.md` text (`core/doctext`).
+- **Send to → Notebook** from any result row appends a link to today's note, plus the text for text results (transcripts, OCR, chat answers, tables).
+- **Steps:** "Append to note" (template with `{vars}`) and "Make a note from template".
+- History: B0.2.
+
+### B2.3 Workbench (`workbench`): hobby projects
+
+- **A project** ("Synth build", "Short film", "Garden bench") has:
+  - status (Idea · Active · Paused · Done);
+  - a goal line;
+  - a **Next actions** checklist;
+  - a **Log**: dated entries, each a section of the project's note `Notes/Projects/<name>.md`, so they're in Notebook too;
+  - **Files**: Library items by reference;
+  - **Sessions**: time, from a timer or a Focus session started for the project, which ties into Focus Lock;
+  - **Metrics**: numbers over time that you define (BPM reached, hours, prints, words), drawn as lit sparklines;
+  - **Progress wall**: pictures over time, with one-click "Make a timelapse" (GIF & Contact Sheet / Video Editor).
+- **Storage:** projectdocs kind `workbench` (migration 0016).
+- **Wall view:** all projects as lit cards; active ones glow ember, stalled ones (no log for 14 days) dim.
+- **Step:** "Log to project" (files and a note line).
+- **Widget:** Next actions (top 5 across active projects).
+
+### B2.4 Boards (`boards`): mood and reference
+
+- **An infinite canvas** of tiles:
+  - pictures, video stills, colour swatches (the palette is extracted when you drop a picture), text cards, links (with an archived preview), audio clips, note embeds;
+  - groups and arrows.
+- **Export:** as a picture (rendered in the webview, like Photo Composer), or **Open in Photo Composer**.
+- **Storage:** projectdocs kind `board`; tiles reference Library paths.
+- **Step:** "Add to board".
+
+### B2.5 Later (`later`): read, watch, try
+
+- **A queue** of links, videos, PDFs and tutorials, each with:
+  - a state (To do · Doing · Done);
+  - your note;
+  - the position you reached, from MediaPlayer;
+  - "Snooze until…", which reuses `ErrWaitingUntil`-style times.
+- **Adding:** from Inbox, Send to, or a link; links get archived (Web Archiver) or downloaded (Downloader) when you ask.
+- **Storage:** `later_items` (migration 0015).
+- **Step:** "Add to Later".
+- **Widget:** Continue (the item in progress).
+
+### B2.6 Atlas (`atlas`): how everything connects
+
+- **A constellation:** nodes are notes, Workbench projects, Library files, tools, pipelines and tags. Edges are note links, embeds, project files, **lineage** (`output_inputs`: which file came from which), "made by tool" and pipeline runs.
+- **Light:**
+  - brightness = recency;
+  - the selected node lights its neighbourhood (Signal);
+  - running work glows ember;
+  - a path between two nodes traces as Flow.
+- **Views:** All · Around this (a node and 2 hops; opened from any file's "Show in Atlas") · Timeline (a horizontal river of the week).
+- **Rendering:** WebGL2 points + lines with additive blending; layout by force simulation in a worker (deterministic seed); ≤ 20 000 nodes at 60 fps; paused when not visible.
+- **Step:** "Find related" (a file or note in → related files and notes out, by links, lineage and Smart search similarity).
+
+### B2.7 Recall (`recall`, a variant of Local Chat): ask your own stuff
+
+- **What it searches:** your notes, transcripts, OCR text, captions, PDF and document text and Inbox items. It uses Smart search's FTS5 chunks (BM25) and, for pictures, its vectors, then has the local model answer **with citations**. Each citation is a chip that opens the source at the passage.
+- **Scope chips:** All · Notes · a project · a folder · this week.
+- **Output:** answers can be saved to a note (Send to → Notebook).
+- While it thinks, the answer area glows Aurora.
+- **Step:** "Ask your notes" (text out, `{answer}` variable).
+- **Never:** it never browses the web, and it never sees the Vault, clipboard history or the support dir (Smart search's exclusions).
+
+### B2.8 Widgets and the desktop
+
+- **New widgets:** Inbox, Next actions, Continue (Later) and **Resurface**: one older note, board or idea each day, chosen with spaced repetition and dismissible.
+- **Desktop shortcuts** can be notes and boards too.
+- **Start's Mind category** lists the seven tools.
+
+### B2.9 Pipelines that come with it (templates, schedule off)
+
+| Template | What it does |
+|---|---|
+| **Inbox zero** | daily: Inbox items older than 7 days → "To note" |
+| **Voice memo to note** | Inbox voice memos → transcribe → append to today's note |
+| **Archive what I read** | Later items marked done → Web Archiver → link in the project note |
+| **Weekly review** | Sunday: Recall "what did I work on this week?" → a note in `Notes/Reviews/` |
+| **Progress timelapse** | a Workbench project's progress pictures → GIF → logged to the project |
+
+---
+
+## B3. Pipelines in light (redesign)
+
+**The idea:** a pipeline is a circuit, and a run is light flowing through it.
+
+### B3.1 The editor
+
+- **Steps are machined modules:** gunmetal blocks with an engraved label, the tool's icon, a short summary, and an **LED strip** along the top edge showing state.
+- **Wires are light guides** coloured by value type (B1.2). Dragging a wire draws a Flow trail. Compatible ports light up; incompatible ones go dark.
+- **Triggers are light sources** at the left edge: watch folders, schedules, clipboard, "When Inbox gets…". Each is lit when armed and flares when it fires.
+- **Parameters** (Phase 16) are small dials and toggles on the module face. A bound parameter shows a thin wire into the dial.
+- **Shape:** the layout stays the existing graph model (no data change). The new look is a new renderer for the same `GraphEditor` data.
+
+### B3.2 Runs: watching light flow
+
+- **The graph is the run view.** Each file is a particle that travels along the wires as Flow. Counts ride on the wires ("12 →"), and a wire's brightness is its throughput.
+- **Step LEDs:**
+
+| LED | State |
+|---|---|
+| dim | idle |
+| faint ember | queued |
+| Run | running |
+| Pulse (ice) | waiting for you |
+| phosphor | done |
+| alarm + flare | failed |
+
+- **Needs you:** waiting steps beacon (Pulse). The Needs-you panel (Phase 8) lists them, and clicking one flies the camera to the module.
+- **Scrubbing:** a run's history replays as light (scrub the timeline below the graph).
+- **Lists:** the runs list and the cells table stay, for detail and accessibility (a screen reader reads the table; the graph is `aria-hidden` with a summary).
+- **Rendering:**
+  - SVG for modules and wires;
+  - particles with CSS `offset-path` motion, ≤ 200 visible (beyond that a wire shows a denser stream and a count);
+  - all driven by the existing run events, with no polling;
+  - paused when not visible.
+
+### B3.3 The template gallery
+
+The gallery becomes a cabinet of lit circuit previews. Hovering a template runs a short Flow through its wires.
+
+---
+
+## B4. Architecture
+
+- **Go:**
+  - `modules/inbox`, `modules/notes` (+ `core/notes`: link/tag parser, index, watcher, history), `modules/workbench`, `modules/boards`, `modules/later`, `modules/atlas` (graph assembly from the DB: notes, projects, outputs, `output_inputs`, pipelines);
+  - `modules/recall` (retrieval over `core/mediaindex` chunks + `core.TextGenerator`);
+  - migrations 0015 (`inbox_items`, `notes`, `note_links`, `note_tags`, `later_items`) and 0016 (project kinds `workbench`, `board`);
+  - the capture hotkey and popup view (`desktop`, `HotkeyCapture`);
+  - each module is `core.Chainable`.
+- **Frontend:**
+  - `src/forge/` (light vocabulary primitives: `<Glow>`, `<RunBar>`, `<Flow path>`, `<Flare>`, the `useSheen` pointer light and `useLightLevel`; tokens in `styles/forge.css`);
+  - the tools under `tools/<id>/`;
+  - Atlas's renderer in `src/atlas/` (no React in the engine);
+  - the Pipelines renderer in `tools/pipelines/circuit/`.
+- **New dependency:** CodeMirror 6 (Q2) only.
+
+---
+
+## B5. Performance budgets
+
+| What | Budget |
+|---|---|
+| Idle desktop, Lively, 4 windows | ≤ 3 % CPU on the dev box; no animation in hidden or covered windows |
+| Sheen | ≤ 1 style write per frame for the whole desktop |
+| Pipelines run, 200 particles | p95 frame ≤ 16.7 ms |
+| Atlas, 20 000 nodes | 60 fps pan/zoom; layout settles < 3 s in a worker |
+| Notebook, 5 000 notes | open < 150 ms; backlinks < 50 ms; save < 30 ms |
+| Recall | first tokens < 3 s with the default model on the dev box |
+
+---
+
+## B6. Work packages (after Part A is merged)
+
+| WP | Depends on | Files |
+|---|---|---|
+| **B-W0** foundation (architect) | Part A | `styles/forge.css` tokens and the `--bg-*` rebase, `src/forge/` primitives' signatures, migrations 0015/0016, Go types for every module, bindings, Mind category, CLAUDE.md |
+| **B-W1** Forge chrome | B-W0 | `src/forge/**`, desktop chrome restyle (window, taskbar, Start, widgets, flyouts), `components/**` restyle |
+| **B-W2** Pipelines in light | B-W0 | `tools/pipelines/circuit/**`, `GraphEditor` renderer swap, run view, gallery |
+| **B-W3** Inbox + capture | B-W0 | `modules/inbox`, desktop capture hotkey/popup, `tools/inbox/**`, voice memo (if Q3) |
+| **B-W4** Notebook | B-W0 | `core/notes`, `modules/notes`, `tools/notes/**` (CodeMirror) |
+| **B-W5** Workbench + Later | B-W0 | `modules/workbench`, `modules/later`, `tools/workbench/**`, `tools/later/**` |
+| **B-W6** Boards | B-W0 | `modules/boards`, `tools/boards/**` |
+| **B-W7** Atlas + Recall | B-W0, B-W4 | `modules/atlas`, `modules/recall`, `src/atlas/**`, `tools/atlas/**`, `tools/recall/**` |
+| **QA** | all | widgets, templates, light budgets, sandbox QA, DECISIONS |
+
+---
+
+## B7. Questions for you (proposed answers in bold)
+
+- **Q1. Notes as plain `.md` files** in `Library/Notes/` (yours, portable, readable anywhere): **yes.**
+- **Q2. CodeMirror 6** for the note editor (MIT, ~150 KB, loaded only by Notebook) instead of a hand-made editor: **yes.**
+- **Q3. Voice memos** in Inbox (the microphone outside Flipbook, with all its safeguards, main window only): **yes.**
+- **Q4. The seven tools** (Inbox, Notebook, Workbench, Boards, Later, Atlas, Recall): **all seven.** Strike any you don't want, or add one. For example, a practice log for music/drawing could be a Workbench template rather than a tool.
+- **Q5. The light level** default: **Lively.** Calm keeps static glows and only Run/Pulse/Flare; Off is flat gunmetal.
+- **Q6. The light theme becomes "Steel"** (brushed aluminium, rim lights): **yes.** Dark stays the default.
+- **Q7. Ember stays the main accent** and Signal blue takes focus and links: **yes.**
