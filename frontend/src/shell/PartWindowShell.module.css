@@ -37,6 +37,8 @@
   min-height: 0;
   overflow: hidden;
   background: var(--bg-panel);
+  /* Phase 28: tools' @container app / cq units resolve against the OS window too. */
+  container: app / size;
 }
 
 .notice {

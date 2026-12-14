@@ -59,4 +59,6 @@
   overflow-x: hidden;
   overflow-y: auto;
   background: var(--bg-panel);
+  /* Phase 28: tools' @container app / cq units resolve against the OS window too. */
+  container: app / size;
 }
