@@ -2,6 +2,8 @@
 import { useEffect, useRef } from "react";
 import { createPortal } from "react-dom";
 import { Button, SegmentedControl, Slider, Stepper, Switch } from "@/components";
+import { useWindowKey } from "@/lib/shortcuts";
+import { viewportRect } from "@/lib/viewport";
 import { laneSettings } from "@/viz/edit/defaults";
 import type { MarkerLane } from "@/viz/edit/types";
 import { useEditStudio, useProject } from "@/editor/store";
@@ -35,16 +37,12 @@ export function LaneSettingsPopover({ lane, count, anchor, stems, onClose }: Lan
       if (e.target instanceof Element && e.target.closest("[data-pop-anchor]")) return;
       if (ref.current && e.target instanceof Node && !ref.current.contains(e.target)) onClose();
     };
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onClose();
-    };
     document.addEventListener("pointerdown", onDown, true);
-    document.addEventListener("keydown", onKey);
-    return () => {
-      document.removeEventListener("pointerdown", onDown, true);
-      document.removeEventListener("keydown", onKey);
-    };
+    return () => document.removeEventListener("pointerdown", onDown, true);
   }, [onClose]);
+  useWindowKey("keydown", (e) => {
+    if (e.key === "Escape") onClose();
+  });
 
   if (!project) return null;
   const s = laneSettings(project.markers, lane);
@@ -56,8 +54,10 @@ export function LaneSettingsPopover({ lane, count, anchor, stems, onClose }: Lan
     const p = useEditStudio.getState().history?.present;
     if (p) useEditStudio.getState().edit(fn(p, lane));
   };
-  const left = Math.max(8, Math.min(window.innerWidth - 268, anchor.left));
-  const top = Math.min(window.innerHeight - 340, anchor.bottom + 4);
+  // Stay inside the window the lane is in (the anchor is a rect, so find the element under it).
+  const view = viewportRect(document.elementFromPoint?.(anchor.left + 1, anchor.top + 1));
+  const left = Math.max(view.left + 8, Math.min(view.right - 268, anchor.left));
+  const top = Math.min(view.bottom - 340, anchor.bottom + 4);
   const finer = stems && (lane === "kick" || lane === "snare" || lane === "hats") && s.minStrength < 0.1;
   const customLane = lane === "custom";
 

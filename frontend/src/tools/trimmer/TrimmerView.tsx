@@ -4,7 +4,7 @@ import { Banner, Button, ClickIn, ClickInHost, DropZone, Field, IconButton, Mete
 import { CropOverlay, MediaPlayer, Timeline, formatMs, parseTimecodeMs, useMediaSource, type MediaPlayerHandle, type Range } from "@/components/media";
 import { JobsService, MediaService, TrimAspect, TrimJoin, TrimMode, TrimmerService, type Job } from "@/lib/api";
 import { toAppError } from "@/lib/errors";
-import { useShortcut, isEditableTarget } from "@/lib/shortcuts";
+import { useShortcut, isEditableTarget, useWindowKey } from "@/lib/shortcuts";
 import { announceWhenDone, isActive, useJob } from "@/state/jobs";
 import { useFileInputs, useModuleOptions } from "@/tools/_kit";
 import { ResultRow } from "@/tools/_kit/ResultRow";
@@ -265,9 +265,9 @@ export default function TrimmerView({ moduleId }: ToolViewProps) {
   }, [hasFile]);
 
   useShortcut("Mod+Enter", () => void doExport(), { when: canExport && embedFocus.active, allowInInputs: true });
-  useEffect(() => {
-    if (!hasFile || !embedFocus.active) return;
-    const onKey = (e: KeyboardEvent) => {
+  useWindowKey(
+    "keydown",
+    (e) => {
       if (e.ctrlKey || e.metaKey || e.altKey || isEditableTarget(e.target)) return;
       const k = e.key.toLowerCase();
       if (k === "i") live.current.doSetStart();
@@ -275,10 +275,9 @@ export default function TrimmerView({ moduleId }: ToolViewProps) {
       else if (e.key === "+" || e.key === "=") live.current.doAdd();
       else return;
       e.preventDefault();
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [hasFile, embedFocus.active]);
+    },
+    { when: hasFile && embedFocus.active },
+  );
 
   // ---- settings ----
 

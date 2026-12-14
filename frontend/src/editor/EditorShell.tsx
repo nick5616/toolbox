@@ -8,7 +8,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Button, ClickInHost, ErrorBoundary, IconButton, MenuButton, SegmentedControl, ToolHeader, toast, type MenuItem } from "@/components";
 import { EditStudioService, SettingsService } from "@/lib/api";
 import { toAppError } from "@/lib/errors";
-import { isEditableTarget } from "@/lib/shortcuts";
+import { isEditableTarget, useWindowKey } from "@/lib/shortcuts";
 import { useBeforePopOut } from "@/lib/popout";
 import { WorkspacePreviewFrame } from "@/workspace";
 import { useUI } from "@/state/ui";
@@ -162,18 +162,17 @@ function Editor({ moduleId, profile }: { moduleId: string; profile: EditorProfil
   }, [projectId]);
 
   // Esc leaves Video focus, unless something else (a dialog, a menu, a text field) is using it.
-  useEffect(() => {
-    if (!switchable || focus !== "video") return;
-    const onKey = (e: KeyboardEvent) => {
+  // Capture: runs before a menu or popover closes itself on the same key.
+  useWindowKey(
+    "keydown",
+    (e) => {
       if (e.key !== "Escape" || e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey || e.shiftKey) return;
       if (isEditableTarget(e.target) || useEditStudio.getState().dialog) return;
       if (document.querySelector('[role="menu"],[role="dialog"],[role="alertdialog"],[role="listbox"]')) return;
       leaveVideoFocus();
-    };
-    // Capture: runs before a menu or popover closes itself on the same key.
-    window.addEventListener("keydown", onKey, true);
-    return () => window.removeEventListener("keydown", onKey, true);
-  }, [switchable, focus]);
+    },
+    { capture: true, when: switchable && focus === "video" },
+  );
 
   if (!project) return null;
   const setup = profile.song === "analyzed" && (!project.song || analysisState !== "ready" || setupOpen);

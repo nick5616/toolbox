@@ -8,6 +8,7 @@ import { Button, ConfirmDialog, DropZone, IconButton, TextField, cx } from "@/co
 import { useJobs } from "@/state/jobs";
 import type { NormalProject } from "@/viz/edit/defaults";
 import { useEditStudio, useMarkers, useProject } from "@/editor/store";
+import { useWindowHandle } from "@/desktop/window/context";
 import { useEditorProfile } from "../profileContext";
 import { commit, insertAtPlayhead } from "../timeline/actions";
 import { addSourcePaths, pickAndAddSources, pickFolderAndAddSources, pickLibraryAndAddSources, prepare, relinkSource, watchPrepareJobs } from "./actions";
@@ -38,6 +39,7 @@ function Sources({ project }: { project: NormalProject }) {
   live.current = { project, markers };
 
   // Files dragged in from another tool (a result row, the Library) join the sources.
+  const winId = useWindowHandle()?.id ?? null;
   const panelRef = useRef<HTMLDivElement>(null);
   const onFilesDropped = useCallback((info: { paths: string[] }) => void addSourcePaths(info.paths), []);
   useSourceDropTarget(panelRef, onFilesDropped);
@@ -71,8 +73,8 @@ function Sources({ project }: { project: NormalProject }) {
       return;
     }
     if (!sel.paths.includes(path)) sel.set([path]);
-    startSourcesDrag(sel.paths.includes(path) ? sel.paths : [path], e);
-  }, []);
+    startSourcesDrag(sel.paths.includes(path) ? sel.paths : [path], e, winId);
+  }, [winId]);
   const onClick = useCallback((e: ReactMouseEvent<HTMLDivElement>, path: string) => {
     if (e.shiftKey || e.ctrlKey || e.metaKey) return;
     const sel = useSourceSelection.getState();

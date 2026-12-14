@@ -1,5 +1,6 @@
 import { useEffect, type RefObject } from "react";
 import { create } from "zustand";
+import { windowFocusChecker } from "@/desktop/window/context";
 import { hasPaths, readPaths } from "@/lib/fileDrag";
 
 // Dragging post sources onto slides, a composition or a timeline (SPEC.md
@@ -109,7 +110,12 @@ export function cancelSourceDrag(): void {
  * shows a small ghost and calls the drop target under the pointer on release.
  * Escape cancels. A click that follows a drag is swallowed.
  */
-export function startSourceDrag(paths: string[], e: { clientX: number; clientY: number; pointerId: number }): void {
+export function startSourceDrag(
+  paths: string[],
+  e: { clientX: number; clientY: number; pointerId: number },
+  /** The desktop window the drag started in: Escape cancels only while it is focused (Phase 28 §11.2). */
+  windowId?: string | null,
+): void {
   if (paths.length === 0) return;
   cancelSourceDrag();
   const s: Session = {
@@ -152,7 +158,9 @@ export function startSourceDrag(paths: string[], e: { clientX: number; clientY: 
   const onCancel = (ev: PointerEvent) => {
     if (ev.pointerId === s.pointerId) end(s);
   };
+  const focused = windowFocusChecker(windowId);
   const onKey = (ev: KeyboardEvent) => {
+    if (!focused()) return;
     if (ev.key === "Escape") {
       ev.preventDefault();
       end(s);

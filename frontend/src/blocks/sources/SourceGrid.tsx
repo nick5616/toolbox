@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef, useState, type KeyboardEvent, type PointerEvent as RPointerEvent } from "react";
 import { cx, Icon } from "@/components";
 import type { PostSourceFile } from "@/lib/api";
+import { useWindowHandle } from "@/desktop/window/context";
 import { clickSelection, usedNumbers } from "./selection";
 import { cachedSourceThumb, formatDuration, loadClipDuration, loadSourceThumb } from "./sourceThumbs";
 import { startSourceDrag } from "./sourceDrag";
@@ -129,6 +130,7 @@ export function SourceGrid({
   emptyLabel,
 }: SourceGridProps) {
   const base = useId();
+  const winId = useWindowHandle()?.id ?? null;
   const list = useRef<HTMLDivElement>(null);
   const anchor = useRef("");
   const [activeIdx, setActiveIdx] = useState(0);
@@ -206,7 +208,7 @@ export function SourceGrid({
       anchor.current = path;
       onSelectionChange(new Set([path]));
     }
-    startSourceDrag(paths, e);
+    startSourceDrag(paths, e, winId);
   };
 
   return (

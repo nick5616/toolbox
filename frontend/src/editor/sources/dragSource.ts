@@ -12,7 +12,7 @@ export type { SourceDropInfo };
 let shift = false;
 
 /** Starts a drag of source paths from a pointerdown. */
-export function startSourcesDrag(paths: string[], e: { clientX: number; clientY: number; pointerId: number; shiftKey: boolean }): void {
+export function startSourcesDrag(paths: string[], e: { clientX: number; clientY: number; pointerId: number; shiftKey: boolean }, windowId?: string | null): void {
   shift = e.shiftKey;
   const track = (ev: PointerEvent) => {
     shift = ev.shiftKey;
@@ -29,7 +29,7 @@ export function startSourcesDrag(paths: string[], e: { clientX: number; clientY:
     setTimeout(stop, 0);
   }, { capture: true, once: true });
   window.addEventListener("pointercancel", stop, { capture: true, once: true });
-  startSourceDrag(paths, e);
+  startSourceDrag(paths, e, windowId);
 }
 
 /** True when Shift was held at the last pointer event of a source drag. */

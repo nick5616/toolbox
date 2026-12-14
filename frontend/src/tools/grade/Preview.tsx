@@ -8,7 +8,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, 
 import { Badge, Button, EmptyState, IconButton, Slider, Spinner } from "@/components";
 import { formatTimecode } from "@/lib/format";
 import { useElementSize } from "@/lib/useElementSize";
-import { useShortcut } from "@/lib/shortcuts";
+import { useShortcut, useWindowKey } from "@/lib/shortcuts";
 import { EditCanvas } from "@/viz/edit/EditCanvas";
 import { fitSize, sourceSize, useGradeInputs } from "./previewInputs";
 import { useGrade } from "./store";
@@ -28,15 +28,15 @@ function SpotLayer() {
   const busy = useGrade((s) => s.spotsBusy);
   const tool = useGrade((s) => s.spotTool);
   // Esc stops selecting and leaves the Selective drawer open (it runs before the drawer's own Esc).
-  useEffect(() => {
-    const onKey = (e: globalThis.KeyboardEvent) => {
+  useWindowKey(
+    "keydown",
+    (e) => {
       if (e.key !== "Escape" || e.defaultPrevented) return;
       e.preventDefault();
       useGrade.getState().setSelecting(false);
-    };
-    document.addEventListener("keydown", onKey, true);
-    return () => document.removeEventListener("keydown", onKey, true);
-  }, []);
+    },
+    { capture: true },
+  );
   const click = (e: ReactPointerEvent<HTMLDivElement>) => {
     if (e.button !== 0) return;
     const r = e.currentTarget.getBoundingClientRect();

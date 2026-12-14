@@ -3,6 +3,7 @@
  * It never scrolls: what doesn't fit goes into a "More collections" popover.
  */
 import { useEffect, useRef, useState } from "react";
+import { useWindowKey } from "@/lib/shortcuts";
 import { Icon } from "@/components";
 import { useElementSize } from "@/lib/useElementSize";
 import { rollMix } from "../actions";
@@ -40,16 +41,16 @@ export function Rail() {
     const onDown = (e: Event) => {
       if (!popRef.current?.contains(e.target as Node)) setOpen(false);
     };
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") setOpen(false);
-    };
     document.addEventListener("pointerdown", onDown, true);
-    document.addEventListener("keydown", onKey);
-    return () => {
-      document.removeEventListener("pointerdown", onDown, true);
-      document.removeEventListener("keydown", onKey);
-    };
+    return () => document.removeEventListener("pointerdown", onDown, true);
   }, [open]);
+  useWindowKey(
+    "keydown",
+    (e) => {
+      if (e.key === "Escape") setOpen(false);
+    },
+    { when: open },
+  );
 
   const pick = (item: RailItem) => {
     setOpen(false);

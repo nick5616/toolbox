@@ -3,8 +3,8 @@
  * `show` and `set` to the VisualDesigner. 100 steps. Edits that arrive in a
  * quick burst (a slider drag) merge into one step.
  */
-import { useCallback, useEffect, useRef, useState } from "react";
-import { isEditableTarget } from "@/lib/shortcuts";
+import { useCallback, useRef, useState } from "react";
+import { isEditableTarget, useWindowKey } from "@/lib/shortcuts";
 import type { Show } from "@/viz/types";
 
 export const HISTORY_LIMIT = 100;
@@ -97,9 +97,9 @@ export function useShowHistory(initial: Show, opts: ShowHistoryOptions = {}): Sh
 export function useUndoKeys(history: Pick<ShowHistory, "undo" | "redo">, enabled = true): void {
   const ref = useRef(history);
   ref.current = history;
-  useEffect(() => {
-    if (!enabled) return;
-    const onKey = (e: KeyboardEvent) => {
+  useWindowKey(
+    "keydown",
+    (e) => {
       if (!(e.ctrlKey || e.metaKey) || e.altKey) return;
       if (isEditableTarget(e.target)) return;
       const k = e.key.toLowerCase();
@@ -110,8 +110,7 @@ export function useUndoKeys(history: Pick<ShowHistory, "undo" | "redo">, enabled
         e.preventDefault();
         ref.current.redo();
       }
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [enabled]);
+    },
+    { when: enabled },
+  );
 }

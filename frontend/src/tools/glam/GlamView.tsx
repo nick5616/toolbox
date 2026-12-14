@@ -9,7 +9,8 @@ import { useCommands } from "@/lib/commands";
 import { useEmbed, useToolHandoff } from "@/lib/embed";
 import { openLibrary } from "@/lib/openLibrary";
 import { useBeforePopOut } from "@/lib/popout";
-import { useShortcut, isEditableTarget } from "@/lib/shortcuts";
+import { useAppWindow } from "@/desktop/window/context";
+import { useShortcut, isEditableTarget, useWindowKey } from "@/lib/shortcuts";
 import type { ToolViewProps } from "@/lib/toolActions";
 import { isActive, useJobs } from "@/state/jobs";
 import { DepsGate } from "../_kit/DepsGate";
@@ -52,10 +53,11 @@ function useRemembered(): void {
 /** The keys of SPEC §7.4. Keys typed into fields, sliders, menus or dialogs belong to those. */
 function useGlamKeys(): void {
   const { open } = useClickIn();
-  useEffect(() => {
-    const own = (t: EventTarget | null) =>
-      t instanceof Element && !!t.closest("input[type=range], [role=slider], [role=dialog], [role=menu], [role=switch], select, [data-glam-own-keys]");
-    const onKey = (e: KeyboardEvent) => {
+  const own = (t: EventTarget | null) =>
+    t instanceof Element && !!t.closest("input[type=range], [role=slider], [role=dialog], [role=menu], [role=switch], select, [data-glam-own-keys]");
+  useWindowKey(
+    "keydown",
+    (e) => {
       if (e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey) return;
       if (isEditableTarget(e.target) || own(e.target)) return;
       if (!useGlam.getState().selected) return;
@@ -85,20 +87,21 @@ function useGlamKeys(): void {
         case "T":
           return void (e.preventDefault(), open(TWEAK_ID));
       }
-    };
-    const onUp = (e: KeyboardEvent) => {
-      if (e.key === "\\") useGlam.getState().setCompare(false);
-    };
+    },
+  );
+  useWindowKey("keyup", (e) => {
+    if (e.key === "\\") useGlam.getState().setCompare(false);
+  });
+  // A window that loses focus never sees the keyup, so "compare" must let go on its own.
+  const winFocused = useAppWindow()?.focused !== false;
+  useEffect(() => {
+    if (!winFocused) useGlam.getState().setCompare(false);
+  }, [winFocused]);
+  useEffect(() => {
     const onBlur = () => useGlam.getState().setCompare(false);
-    window.addEventListener("keydown", onKey);
-    window.addEventListener("keyup", onUp);
     window.addEventListener("blur", onBlur);
-    return () => {
-      window.removeEventListener("keydown", onKey);
-      window.removeEventListener("keyup", onUp);
-      window.removeEventListener("blur", onBlur);
-    };
-  }, [open]);
+    return () => window.removeEventListener("blur", onBlur);
+  }, []);
 }
 
 function Body({ moduleId }: { moduleId: string }) {
