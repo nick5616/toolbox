@@ -1,5 +1,6 @@
 import { useMemo } from "react";
 import { useModules, isReady, type ModuleView } from "@/state/modules";
+import { usePrefs } from "@/desktop/prefs";
 import { useUI } from "@/state/ui";
 import { CATEGORY_LABELS, CATEGORY_ORDER } from "@/tools/pipelines/editorModel";
 
@@ -109,7 +110,8 @@ export function buildNavGroups(modules: ModuleView[], pinnedIds: readonly string
 
 export function useNavGroups(): NavGroups {
   const modules = useVisibleModules();
-  const pinned = useUI((s) => s.pinned);
+  // Pins are the taskbar's (Phase 28): Start's Pinned grid, and the first digits of the old ordering.
+  const pinned = usePrefs((s) => s.pins);
   const recentTools = useUI((s) => s.recentTools);
   return useMemo(() => buildNavGroups(modules, pinned, recentTools), [modules, pinned, recentTools]);
 }

@@ -29,12 +29,34 @@ interface ToastState {
 
 export const useToastStore = create<ToastState>(() => ({ toasts: [] }));
 
+/** One toast kept for the Activity flyout's Notifications (Phase 28 §9). */
+export interface ToastRecord extends ToastOptions {
+  id: string;
+  /** Unix ms. */
+  at: number;
+}
+
+/** How many toasts of this session Activity keeps. */
+export const TOAST_HISTORY_MAX = 30;
+
+interface ToastHistoryState {
+  /** Newest first. */
+  history: ToastRecord[];
+  clear: () => void;
+}
+
+export const useToastHistory = create<ToastHistoryState>((set) => ({
+  history: [],
+  clear: () => set({ history: [] }),
+}));
+
 let counter = 0;
 
 /** Shows a toast and returns its id. */
 export function toast(options: ToastOptions): string {
   const id = `toast-${++counter}`;
   useToastStore.setState((s) => ({ toasts: [...s.toasts, { ...options, id, leaving: false }] }));
+  useToastHistory.setState((s) => ({ history: [{ ...options, id, at: Date.now() }, ...s.history].slice(0, TOAST_HISTORY_MAX) }));
   const live = useToastStore.getState().toasts.filter((t) => !t.leaving);
   for (const old of live.slice(0, Math.max(0, live.length - MAX_VISIBLE_TOASTS))) dismissToast(old.id);
   return id;

@@ -79,7 +79,7 @@ function ToastItem({ data }: { data: ToastItemData }) {
   );
 }
 
-/** Mount once near the app root. Position: bottom-right, above `--toaster-bottom` (default 52px). */
+/** Mount once near the app root. Position: bottom-right, above `--toaster-bottom` (the taskbar sets it; default taskbar height + 16 px). */
 export function Toaster() {
   const toasts = useToastStore((s) => s.toasts);
   return (

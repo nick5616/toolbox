@@ -221,6 +221,9 @@ import {
   Rocket,
   SquareTerminal,
   ScrollText,
+  Bell,
+  CalendarDays,
+  Keyboard,
 } from "lucide-react";
 
 /** Static map: only these icons end up in the bundle. */
@@ -411,6 +414,10 @@ const icons = {
   "arrow-down": ArrowDown,
   loader: Loader,
   ellipsis: Ellipsis,
+  // Phase 28 (taskbar)
+  bell: Bell,
+  "calendar-days": CalendarDays,
+  keyboard: Keyboard,
   // Phase 8 Part B (creator tools)
   "gallery-horizontal-end": GalleryHorizontalEnd,
   images: Images,

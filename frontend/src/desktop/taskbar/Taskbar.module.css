@@ -1,67 +1,138 @@
-.bar {
+/*
+ * The taskbar (Phase 28 §6). Colours come from tokens only; the running lights
+ * (underlines, the jobs fill) are the classes `.app::after` and `.app` so a
+ * later restyle can turn them into glowing, animated light without touching
+ * the components. Motion honours prefers-reduced-motion and the Reduce motion
+ * setting (`data-reduce-motion`).
+ */
+.root {
   position: relative;
-  z-index: 1000;
+  height: var(--taskbar-h);
+  transition: height var(--dur-panel) var(--ease-panel);
+}
+
+.hidden {
+  height: 2px;
+}
+
+/* A 2 px strip that brings the bar back when hidden. */
+.edge {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 2px;
+  z-index: 1;
+}
+
+.bar {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: var(--taskbar-h);
   display: flex;
   align-items: center;
   gap: var(--space-1);
-  height: var(--taskbar-h);
   padding-left: var(--space-2);
-  background: var(--taskbar-bg);
-  backdrop-filter: blur(16px);
   border-top: 1px solid var(--line-strong);
+  isolation: isolate;
+  transition: transform var(--dur-panel) var(--ease-panel);
 }
 
+/* The bar's glass is its own layer: backdrop-filter on the bar itself would trap the fixed popups inside it. */
+.bar::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: var(--taskbar-bg);
+  backdrop-filter: blur(16px);
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  .bar::before {
+    backdrop-filter: none;
+    background: var(--bg-sidebar);
+  }
+}
+
+.hidden .bar {
+  transform: translateY(100%);
+}
+
+.root[data-reduce-motion="true"],
+.root[data-reduce-motion="true"] .bar {
+  transition: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .root,
+  .bar {
+    transition: none;
+  }
+}
+
+/* --- Start --- */
+.start {
+  flex: none;
+  width: 40px;
+  height: 36px;
+  display: grid;
+  place-items: center;
+  border: 0;
+  border-radius: var(--r-md);
+  background: transparent;
+  color: var(--accent);
+}
+
+.start:hover,
+.pressed {
+  background: var(--bg-hover);
+}
+
+/* --- app buttons --- */
 .apps {
   flex: 1 1 auto;
   min-width: 0;
   display: flex;
   align-items: center;
   gap: 2px;
-  overflow: hidden;
+}
+
+.slot {
+  position: relative;
+  flex: 0 0 auto;
+  display: flex;
 }
 
 .app {
   position: relative;
-  flex: 0 1 auto;
-  min-width: 40px;
-  max-width: 180px;
+  flex: none;
+  width: 44px;
   height: 36px;
   display: flex;
   align-items: center;
+  justify-content: center;
   gap: var(--space-2);
-  padding: 0 var(--space-3);
+  padding: 0;
   border: 0;
   border-radius: var(--r-md);
-  background: transparent;
+  background-color: transparent;
   color: var(--fg);
   font: inherit;
   font-size: var(--text-sm);
+  overflow: visible;
+}
+
+.labelled {
+  width: 140px;
+  justify-content: flex-start;
+  padding: 0 var(--space-3);
 }
 
 .app:hover {
-  background: var(--bg-hover);
-}
-
-.app::after {
-  content: "";
-  position: absolute;
-  left: 50%;
-  bottom: 2px;
-  width: 6px;
-  height: 3px;
-  margin-left: -3px;
-  border-radius: 2px;
-  background: var(--fg-muted);
-}
-
-.focused {
-  background: var(--bg-active);
-}
-
-.focused::after {
-  width: 18px;
-  margin-left: -9px;
-  background: var(--accent);
+  background-color: var(--bg-hover);
 }
 
 .app > svg {
@@ -70,19 +141,450 @@
 }
 
 .label {
+  min-width: 0;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 
-.showDesktop {
+/* The running light: an underline whose length and look say what the window is doing. */
+.app::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  bottom: 2px;
+  width: 0;
+  height: 3px;
+  margin-left: 0;
+  border-radius: 2px;
+  background: var(--fg-muted);
+  transition:
+    width var(--dur-fast) var(--ease-out),
+    margin-left var(--dur-fast) var(--ease-out);
+}
+
+.running::after,
+.minimized::after,
+.asleep::after,
+.popped::after {
+  width: 6px;
+  margin-left: -3px;
+}
+
+.minimized::after {
+  opacity: 0.5;
+}
+
+.asleep::after {
+  width: 10px;
+  margin-left: -5px;
+  height: 0;
+  border-bottom: 2px dotted var(--fg-muted);
+  background: none;
+  border-radius: 0;
+}
+
+.focused {
+  background-color: var(--bg-active);
+}
+
+.focused::after {
+  width: 18px;
+  margin-left: -9px;
+  background: var(--accent);
+}
+
+/* Jobs fill: the app's aggregate progress, left to right (--fill is set per button). */
+.app[data-jobs] {
+  background-image: linear-gradient(to right, color-mix(in srgb, var(--accent) 18%, transparent) var(--fill, 0%), transparent var(--fill, 0%));
+}
+
+/* An indeterminate job: a slow stripe, static with reduced motion. */
+.indeterminate {
+  background-image: repeating-linear-gradient(115deg, color-mix(in srgb, var(--accent) 18%, transparent) 0 10px, transparent 10px 20px);
+  background-size: 28px 100%;
+  animation: stripe 2.4s linear infinite;
+}
+
+@keyframes stripe {
+  to {
+    background-position: 28px 0;
+  }
+}
+
+.root[data-reduce-motion="true"] .indeterminate {
+  animation: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .indeterminate {
+    animation: none;
+  }
+}
+
+.badge {
+  position: absolute;
+  top: 1px;
+  right: 3px;
+  min-width: 16px;
+  height: 16px;
+  padding: 0 4px;
+  display: grid;
+  place-items: center;
+  border-radius: 8px;
+  background: var(--accent);
+  color: var(--accent-fg);
+  font-size: 10px;
+  font-weight: 600;
+  line-height: 1;
+}
+
+.failedDot,
+.liveDot,
+.recordDot {
+  position: absolute;
+  top: 4px;
+  right: 5px;
   width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--danger);
+  box-shadow: 0 0 0 2px var(--bg-sidebar);
+}
+
+.liveDot {
+  top: auto;
+  bottom: 6px;
+  right: 6px;
+  background: var(--ok);
+}
+
+.receiving {
+  background: var(--accent);
+}
+
+.poppedMark {
+  position: absolute;
+  top: 3px;
+  right: 3px;
+  color: var(--fg-muted);
+}
+
+.labelled .poppedMark {
+  right: 6px;
+}
+
+.more > svg {
+  color: var(--fg-muted);
+}
+
+/* --- overflow menu, jump list, preview --- */
+.overflowMenu,
+.jump,
+.preview {
+  position: fixed;
+  z-index: 950;
+  background: var(--bg-raised);
+  border: 1px solid var(--pop-border);
+  border-radius: var(--r-lg);
+  box-shadow: var(--shadow-pop);
+}
+
+.overflowMenu {
+  right: var(--space-2);
+  bottom: calc(var(--taskbar-h) + var(--space-2));
+  min-width: 200px;
+  padding: var(--space-1);
+  display: flex;
+  flex-direction: column;
+}
+
+.overflowItem,
+.jumpItem {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 32px;
+  padding: 0 var(--space-3);
+  border: 0;
+  border-radius: var(--r-md);
+  background: none;
+  color: var(--fg);
+  font: inherit;
+  font-size: var(--text-sm);
+  text-align: left;
+  cursor: pointer;
+}
+
+.overflowItem:hover,
+.overflowItem:focus-visible,
+.jumpItem:hover,
+.jumpItem:focus-visible {
+  background: var(--bg-hover);
+}
+
+.jumpItem[aria-disabled="true"] {
+  color: var(--fg-subtle);
+  cursor: default;
+}
+
+.jump {
+  width: 248px;
+  padding: var(--space-1);
+  display: flex;
+  flex-direction: column;
+}
+
+.jumpHead {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-3);
+  font-weight: 600;
+  font-size: var(--text-sm);
+}
+
+.jumpLabel {
+  padding: var(--space-2) var(--space-3) 2px;
+  font-size: var(--text-xs);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--fg-subtle);
+}
+
+.jumpName {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.jumpSep {
+  width: 100%;
+  margin: var(--space-1) 0;
+  border: 0;
+  border-top: 1px solid var(--line);
+}
+
+.preview {
+  z-index: 940;
+  padding: var(--space-3);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.previewHead {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.previewTitle {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-weight: 600;
+  font-size: var(--text-sm);
+}
+
+.previewStatus,
+.previewMore {
+  font-size: var(--text-xs);
+  color: var(--fg-subtle);
+}
+
+.previewDoc {
+  font-size: var(--text-sm);
+  color: var(--fg-muted);
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.previewJob {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-size: var(--text-xs);
+}
+
+.previewJobTitle {
+  flex: 1 1 40%;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.previewMeter {
+  flex: 1 1 40%;
+}
+
+.previewResult {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding-top: var(--space-2);
+  border-top: 1px solid var(--line);
+  font-size: var(--text-xs);
+}
+
+.previewResultName {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.textButton {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--accent);
+  font: inherit;
+  cursor: pointer;
+}
+
+.textButton:hover {
+  text-decoration: underline;
+}
+
+/* --- status area --- */
+.statusArea {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
   height: 100%;
+}
+
+.status {
+  position: relative;
+  flex: none;
+  min-width: 32px;
+  height: 32px;
+  padding: 0 var(--space-2);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-1);
+  border: 0;
+  border-radius: var(--r-md);
+  background: transparent;
+  color: var(--fg-muted);
+  font: inherit;
+  font-size: var(--text-xs);
+}
+
+.status:hover {
+  background: var(--bg-hover);
+  color: var(--fg);
+}
+
+.receivingPulse > svg {
+  color: var(--accent);
+  animation: pulse 1.8s ease-in-out infinite;
+}
+
+@keyframes pulse {
+  50% {
+    opacity: 0.4;
+  }
+}
+
+.root[data-reduce-motion="true"] .receivingPulse > svg {
+  animation: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .receivingPulse > svg {
+    animation: none;
+  }
+}
+
+.recordDot {
+  top: 5px;
+  right: 3px;
+  width: 6px;
+  height: 6px;
+}
+
+.jobs {
+  min-width: 36px;
+}
+
+.ring {
+  flex: none;
+}
+
+.ringTrack {
+  fill: none;
+  stroke: var(--line-strong);
+  stroke-width: 2.5;
+}
+
+.ringValue {
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 2.5;
+  stroke-linecap: round;
+  transition: stroke-dashoffset var(--dur-fast) linear;
+}
+
+.ringSpin {
+  animation: spin 1.6s linear infinite;
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.root[data-reduce-motion="true"] .ringSpin {
+  animation: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ringSpin {
+    animation: none;
+  }
+}
+
+.count {
+  font-variant-numeric: tabular-nums;
+  color: var(--fg);
+}
+
+.todayBody {
+  overflow: auto;
+  padding: var(--space-3);
+}
+
+.sliver {
+  flex: none;
+  width: 6px;
+  height: 100%;
+  margin-left: var(--space-1);
+  padding: 0;
   border: 0;
   border-left: 1px solid var(--line-strong);
   background: transparent;
 }
 
-.showDesktop:hover {
+.sliver:hover {
   background: var(--bg-hover);
+}
+
+/* Keyboard focus is always visible. */
+.start:focus-visible,
+.app:focus-visible,
+.status:focus-visible,
+.sliver:focus-visible {
+  outline: 2px solid var(--focus-ring, var(--accent));
+  outline-offset: -2px;
 }
