@@ -59,7 +59,14 @@ export async function finishStroke(engine: PaintEngine): Promise<StrokeResult> {
   return e.endStrokeAsync ? e.endStrokeAsync() : engine.endStroke();
 }
 
-export function attachCanvasInput(canvas: HTMLCanvasElement, engine: PaintEngine, ctl: InputController): () => void {
+/**
+ * What `attachCanvasInput` returns: the cleanup, plus the keyboard entry. Keys do not
+ * bind here: the editor feeds them from `useWindowKey`, so only the focused desktop
+ * window sees them (Phase 28 §11.2); "blur" lets go of Space / R / Alt.
+ */
+export type InputHandle = (() => void) & { key?(type: "keydown" | "keyup" | "blur", e?: KeyboardEvent): void };
+
+export function attachCanvasInput(canvas: HTMLCanvasElement, engine: PaintEngine, ctl: InputController): InputHandle {
   canvas.style.touchAction = "none";
   let space = false;
   let rotKey = false;
@@ -411,20 +418,22 @@ export function attachCanvasInput(canvas: HTMLCanvasElement, engine: PaintEngine
   canvas.addEventListener("pointerleave", leave);
   canvas.addEventListener("wheel", wheel, { passive: false });
   canvas.addEventListener("contextmenu", (e) => e.preventDefault());
-  window.addEventListener("keydown", keyDown);
-  window.addEventListener("keyup", keyUp);
   window.addEventListener("blur", blur);
-  return () => {
+  const cleanup = () => {
     canvas.removeEventListener("pointerdown", down);
     canvas.removeEventListener("pointermove", move);
     canvas.removeEventListener("pointerup", up);
     canvas.removeEventListener("pointercancel", cancel);
     canvas.removeEventListener("pointerleave", leave);
     canvas.removeEventListener("wheel", wheel);
-    window.removeEventListener("keydown", keyDown);
-    window.removeEventListener("keyup", keyUp);
     window.removeEventListener("blur", blur);
   };
+  return Object.assign(cleanup, {
+    key(type: "keydown" | "keyup" | "blur", e?: KeyboardEvent) {
+      if (type === "blur") blur();
+      else if (e) (type === "keydown" ? keyDown : keyUp)(e);
+    },
+  });
 }
 
 function rectOf(a: Point, b: Point, square: boolean): Rect {

@@ -2,7 +2,7 @@ import { lazy, Suspense, useCallback, useRef, useState } from "react";
 import { useIsEmbedded, useToolHandoff } from "@/lib/embed";
 import { useMediaQuery } from "@/lib/media";
 import { useShortcut } from "@/lib/shortcuts";
-import { useUI } from "@/state/ui";
+import { useFullscreen } from "@/desktop/window/hooks";
 import type { ToolViewProps } from "../index";
 import Gallery from "./Gallery";
 import { useOpenImages } from "./useOpenImages";
@@ -22,18 +22,18 @@ const Editor = lazy(loadEditor);
 
 /**
  * Paint+ (Phase 19): the start-screen gallery and the editor, in Paint+'s own
- * design language (SPEC §0, §1.5, §1.6). Studio mode (F) takes the whole
- * window: the shell hides its sidebar and top bar while `useUI.studio` is on.
+ * design language (SPEC §0, §1.5, §1.6). Studio mode (F) makes the tool's
+ * window full screen (Phase 28 §11.5).
  */
 export default function PaintView(_props: ToolViewProps) {
   const [open, setOpen] = useState<{ id: string; name: string } | null>(null);
   const [imports, setImports] = useState<string[]>([]);
   const embedded = useIsEmbedded();
-  const studioFlag = useUI((s) => s.studio);
-  const studio = studioFlag && !embedded;
+  const [full, setFull] = useFullscreen();
+  const studio = full && !embedded;
   const toggleStudio = useCallback(() => {
-    if (!embedded) useUI.getState().setStudio(!useUI.getState().studio);
-  }, [embedded]);
+    if (!embedded) setFull(!full);
+  }, [embedded, full, setFull]);
   const openImages = useOpenImages();
   const compact = useMediaQuery("(max-width: 1099px)") || useMediaQuery("(max-height: 659px)");
   const openRef = useRef(open);
@@ -41,6 +41,11 @@ export default function PaintView(_props: ToolViewProps) {
 
   // Dropped, pasted or sent pictures: new canvases from the gallery, new layers in an open painting.
   useToolHandoff("paint", (h) => {
+    // A saved painting (Handoff.project): open it like a gallery pick.
+    if (h.project?.id) {
+      setOpen({ id: h.project.id, name: "" });
+      return;
+    }
     if (h.inputs.length === 0) return;
     if (openRef.current) setImports(h.inputs);
     else

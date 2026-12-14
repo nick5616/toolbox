@@ -5,6 +5,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { pickFromLibrary } from "@/blocks/library-picker";
 import { ToolHeader } from "@/components/ToolHeader";
+import { useAppWindow } from "@/desktop/window/context";
+import { useWindowDocument } from "@/desktop/window/hooks";
 import { toast } from "@/components/toast";
 import { FilesService, PaintService } from "@/lib/api";
 import { toAppError } from "@/lib/errors";
@@ -12,7 +14,7 @@ import { useCommands } from "@/lib/commands";
 import { useMediaQuery } from "@/lib/media";
 import { openLibrary } from "@/lib/openLibrary";
 import { useBeforePopOut } from "@/lib/popout";
-import { matches, useShortcut } from "@/lib/shortcuts";
+import { matches, useShortcut, useWindowKey } from "@/lib/shortcuts";
 import { PaintGLError, type PaintEngine, type PaintDoc, type TileSource, type ToolState } from "@/paint/engine/types";
 import type { BrushPreset } from "@/paint/brushes/schema";
 import type { PaintEngineExt } from "@/paint/engine/engine";
@@ -21,7 +23,7 @@ import { shapeInputPoints, type Shape } from "@/paint/guides/quickshape";
 import type { PerceptionToolInfo } from "@/paint/lab/types";
 import { actionCombos, buildActions } from "./actions";
 import { AdjustPanel, type AdjustRun } from "./adjustUI";
-import type { InputController, OverlayShape } from "./canvasInput";
+import type { InputController, InputHandle, OverlayShape } from "./canvasInput";
 import { HeaderContent, LabStrip, LeftEdge, TopLeftIsland, TopRightIsland, TransformBar, type ChromeActions } from "./chrome";
 import { EditorContext, useEngineEvents, type EditorDialog } from "./context";
 import { EditorDialogs } from "./dialogs";
@@ -158,6 +160,14 @@ export default function Editor({ projectId, initialName, studio, onToggleStudio,
   const [name, setName] = useState(initialName);
   const nameRef = useRef(name);
   nameRef.current = name;
+  // Phase 28: the window shows the painting's name; its GL draws only while visible; a resize in progress defers reallocation.
+  const win = useAppWindow();
+  const saveState = usePaintUI((s) => s.saveState);
+  useWindowDocument(name || null, saveState === "dirty" || saveState === "saving");
+  const visibleRef = useRef(true);
+  const resizingRef = useRef(false);
+  visibleRef.current = win ? win.visible : true;
+  resizingRef.current = win ? win.resizing : false;
   const [saver] = useState(() => new Saver({ engine, projectId, getName: () => nameRef.current, getGuides: () => ((engine as Ext).setGuides ? engine.doc.guides : guidesJSON()), onState: (s, e) => usePaintUI.getState().setSave(s, e) }));
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const areaRef = useRef<HTMLDivElement>(null);
@@ -234,6 +244,8 @@ export default function Editor({ projectId, initialName, studio, onToggleStudio,
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  const inputRef = useRef<InputHandle | null>(null);
+  const kickRef = useRef<(() => void) | null>(null);
   // The real engine draws only when asked: one render per animation frame after anything that changes what is on screen.
   useEffect(() => {
     let raf = 0;
@@ -241,15 +253,23 @@ export default function Editor({ projectId, initialName, studio, onToggleStudio,
       if (raf) return;
       raf = requestAnimationFrame(() => {
         raf = 0;
+        // Out of sight (minimised, asleep, covered): skip the draw; it catches up when the window is visible again.
+        if (!visibleRef.current) return;
         engine.render();
       });
     };
+    kickRef.current = kick;
     const offs = (["change", "view", "layers", "selection", "history"] as const).map((ev) => engine.on(ev, kick));
     return () => {
       offs.forEach((off) => off());
       cancelAnimationFrame(raf);
+      kickRef.current = null;
     };
   }, [engine]);
+  const winVisible = win ? win.visible : true;
+  useEffect(() => {
+    if (winVisible) kickRef.current?.();
+  }, [winVisible]);
 
   // Keep the canvas sharp when its box changes.
   useEffect(() => {
@@ -258,12 +278,21 @@ export default function Editor({ projectId, initialName, studio, onToggleStudio,
     const fit = () => (engine as Ext).setViewport?.(el.clientWidth, el.clientHeight);
     fit();
     const ro = new ResizeObserver(() => {
+      // Dragging a window edge fires this every frame: reallocate once, when the drag ends.
+      if (resizingRef.current) return;
       fit();
       engine.render();
     });
     ro.observe(el);
     return () => ro.disconnect();
   }, [engine]);
+  const resizing = win ? win.resizing : false;
+  useEffect(() => {
+    const el = areaRef.current;
+    if (resizing || !el) return;
+    (engine as Ext).setViewport?.(el.clientWidth, el.clientHeight);
+    kickRef.current?.();
+  }, [resizing, engine]);
 
   // The real engine loads a brush's tip and grain images when the brush is picked.
   useEffect(() => {
@@ -436,8 +465,20 @@ export default function Editor({ projectId, initialName, studio, onToggleStudio,
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!ready || !canvas) return;
-    return runtime.attachInput(canvas, engine, ctl);
+    const handle = runtime.attachInput(canvas, engine, ctl);
+    inputRef.current = handle;
+    return () => {
+      inputRef.current = null;
+      handle();
+    };
   }, [ready, engine, ctl]);
+  // Space (pan), R (rotate) and Alt are held keys: only the focused window feeds them, and losing the focus lets go.
+  useWindowKey("keydown", (e) => inputRef.current?.key?.("keydown", e));
+  useWindowKey("keyup", (e) => inputRef.current?.key?.("keyup", e));
+  const winFocused = win ? win.focused : true;
+  useEffect(() => {
+    if (!winFocused) inputRef.current?.key?.("blur");
+  }, [winFocused]);
 
   // Subject stamp: the first stroke cuts the active layer's subject out; later strokes scatter it as a brush tip.
   function stampTool(s: ReturnType<typeof usePaintUI.getState>, seed: number): ToolState | null {
