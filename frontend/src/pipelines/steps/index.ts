@@ -32,6 +32,7 @@ import "./later";
 import "./boards";
 import "./inbox";
 import "./notes";
+import "./atlasRecall";
 import { registerSteps as registerTts, registerStepFallback, type StepUI } from "./registry";
 import { ttsSteps } from "./tts";
 import { outsideStepUI } from "./outside";

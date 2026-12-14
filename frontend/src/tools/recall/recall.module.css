@@ -1,0 +1,275 @@
+.root {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+}
+
+.scopeRow {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+  flex: 1;
+}
+
+.gate {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: 0 var(--space-4);
+}
+
+.gate:empty {
+  display: none;
+}
+
+.scroll {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: var(--space-4);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.emptyWrap {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-6);
+  max-width: 640px;
+  margin: 0 auto;
+  width: 100%;
+}
+
+.suggest {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  justify-content: center;
+}
+
+.suggestion {
+  padding: var(--space-1) var(--space-3);
+  border: 0;
+  border-radius: var(--r-lg);
+  background: var(--bg-raised);
+  box-shadow: var(--chrome-bevel), 0 0 0 1px var(--line);
+  color: var(--fg-muted);
+  font: inherit;
+  font-size: var(--text-sm);
+  cursor: pointer;
+}
+
+.suggestion:hover,
+.suggestion:focus-visible {
+  color: var(--fg);
+  box-shadow: var(--chrome-bevel), 0 0 0 1px var(--line-strong), var(--glow-ai);
+}
+
+.turn {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  max-width: 760px;
+  width: 100%;
+  margin: 0 auto;
+}
+
+.question {
+  margin: 0;
+  align-self: flex-end;
+  max-width: 85%;
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--r-lg);
+  background: var(--bg-raised);
+  box-shadow: var(--chrome-bevel);
+  color: var(--fg);
+  font-size: var(--text-md);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.answer {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--r-lg);
+  background: var(--bg-panel);
+  box-shadow: 0 0 0 1px var(--line);
+}
+
+/* The local model is working: the answer glows Aurora. */
+.thinking {
+  box-shadow: 0 0 0 1px var(--light-ai), var(--glow-ai);
+}
+
+.failed {
+  box-shadow: 0 0 0 1px var(--light-alarm);
+}
+
+.runBar {
+  --run-color: var(--light-ai);
+  height: 2px;
+  border-radius: 1px;
+  background: color-mix(in srgb, var(--light-ai) 22%, transparent);
+}
+
+.thinkRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  color: var(--fg-muted);
+  font-size: var(--text-sm);
+}
+
+.text {
+  margin: 0;
+  color: var(--fg);
+  font-size: var(--text-md);
+  line-height: 1.55;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.cites {
+  display: inline-flex;
+  gap: 2px;
+  margin: 0 2px;
+  vertical-align: baseline;
+}
+
+.chip {
+  min-width: 18px;
+  height: 18px;
+  padding: 0 4px;
+  border: 0;
+  border-radius: 9px;
+  background: color-mix(in srgb, var(--light-signal) 18%, transparent);
+  color: var(--light-signal);
+  font: inherit;
+  font-size: 11px;
+  line-height: 18px;
+  cursor: pointer;
+}
+
+.chip:hover,
+.chip:focus-visible,
+.chipOn {
+  background: color-mix(in srgb, var(--light-signal) 34%, transparent);
+  box-shadow: var(--glow-signal);
+}
+
+.sources {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+}
+
+.sourceChip {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  max-width: 240px;
+  padding: 2px var(--space-2);
+  border: 0;
+  border-radius: var(--r-md);
+  background: var(--bg-raised);
+  color: var(--fg-muted);
+  font: inherit;
+  font-size: var(--text-xs);
+  cursor: pointer;
+}
+
+.sourceChip span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.cited {
+  color: var(--light-signal);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--light-signal) 40%, transparent);
+}
+
+.read {
+  opacity: 0.8;
+}
+
+.answerBar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.source {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--r-md);
+  background: var(--bg-inset);
+  box-shadow: inset 0 0 0 1px var(--line);
+}
+
+.sourceHead {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  color: var(--fg-muted);
+  font-size: var(--text-sm);
+}
+
+.sourceTitle {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--fg);
+}
+
+.passage {
+  margin: 0;
+  padding-left: var(--space-3);
+  border-left: 2px solid var(--light-signal);
+  color: var(--fg-muted);
+  font-size: var(--text-sm);
+  line-height: 1.5;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  max-height: 220px;
+  overflow-y: auto;
+}
+
+.sourceActions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.dim {
+  margin: 0;
+  color: var(--fg-subtle);
+  font-size: var(--text-xs);
+}
+
+.composer {
+  display: flex;
+  align-items: flex-end;
+  gap: var(--space-2);
+  padding: var(--space-3) var(--space-4);
+  border-top: 1px solid var(--line);
+  max-width: 792px;
+  width: 100%;
+  margin: 0 auto;
+  box-sizing: border-box;
+}
+
+.composer > :first-child {
+  flex: 1;
+}

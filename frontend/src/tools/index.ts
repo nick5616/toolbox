@@ -64,6 +64,8 @@ const loaders: Record<string, ToolLoader> = {
   boards: () => import("./boards/BoardsView"),
   inbox: () => import("./inbox/InboxView"),
   notes: () => import("./notes/NotesView"),
+  atlas: () => import("./atlas/AtlasView"),
+  recall: () => import("./recall/RecallView"),
 };
 
 /** Module id → its lazy view component (React.lazy over the loader above). */

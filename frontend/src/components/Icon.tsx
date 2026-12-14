@@ -247,6 +247,11 @@ import {
   Lightbulb,
   Bug,
   Link2,
+  Orbit,
+  MessageCircleQuestion,
+  Wrench,
+  FolderKanban,
+  Locate,
 } from "lucide-react";
 
 /** Static map: only these icons end up in the bundle. */
@@ -506,6 +511,12 @@ const icons = {
   lightbulb: Lightbulb,
   bug: Bug,
   "link-2": Link2,
+  // Phase 28 Part B (Atlas, Recall)
+  orbit: Orbit,
+  "message-circle-question": MessageCircleQuestion,
+  wrench: Wrench,
+  "folder-kanban": FolderKanban,
+  locate: Locate,
 } satisfies Record<string, LucideIcon>;
 
 export type IconName = keyof typeof icons;
