@@ -157,10 +157,10 @@ describe("shortcuts", () => {
   it("dragging rearranges onto the grid and saves", () => {
     render(<Surface />);
     fireEvent.pointerDown(item("Stems"), { button: 0, clientX: 50, clientY: 50 });
-    fireEvent.pointerMove(document, { clientX: 50 + 88 * 2 + 5, clientY: 50 + 84 * 3 - 5 });
-    fireEvent.pointerUp(document, { clientX: 50 + 88 * 2 + 5, clientY: 50 + 84 * 3 - 5 });
+    fireEvent.pointerMove(document, { clientX: 50 + 88 * 2 + 5, clientY: 50 + 84 * 2 - 5 });
+    fireEvent.pointerUp(document, { clientX: 50 + 88 * 2 + 5, clientY: 50 + 84 * 2 - 5 });
     const moved = usePrefs.getState().shortcuts.find((s) => s.id === "stems");
-    expect(moved).toMatchObject({ col: 2, row: 3 });
+    expect(moved).toMatchObject({ col: 2, row: 2 });
     // The others keep their cells.
     expect(usePrefs.getState().shortcuts.find((s) => s.id === "trim")).toMatchObject({ col: 0, row: 1 });
   });
@@ -219,7 +219,7 @@ describe("menus and labels", () => {
     const { container } = render(<Surface />);
     fireEvent.contextMenu(container.firstElementChild!, { clientX: 500, clientY: 500 });
     const menu = screen.getByRole("menu", { name: "Desktop" });
-    expect(within(menu).getAllByRole("menuitem").map((m) => m.textContent)).toEqual(["New shortcut…", "Arrange by name", "Hide widgets", "Change wallpaper…", "Desktop settings"]);
+    expect(within(menu).getAllByRole("menuitem").map((m) => m.textContent)).toEqual(["New shortcut…", "Arrange by name", "Hide widgets", "Expand all groups", "Collapse all groups", "Change wallpaper…", "Desktop settings"]);
     fireEvent.click(within(menu).getByRole("menuitem", { name: "New shortcut…" }));
     expect(useUI.getState().paletteOpen).toBe(true);
   });

@@ -8,7 +8,26 @@ import { usePrefs, type DesktopShortcut } from "../prefs";
 import { useDesktop } from "../store";
 import { usePipelines } from "@/state/pipelines";
 import { useModules } from "@/state/modules";
-import { arrangeByName, cellAt, freeCellNear, gridSize, placeShortcuts, type Cell, type GridSize } from "./grid";
+import { WIDGET_COLUMN_MIN_AREA, WIDGET_COLUMN_WIDTH, anyWidgetOn } from "../widgets/model";
+import { CELL_W, GRID_PAD, arrangeByName, cellAt, freeCellNear, placeShortcuts, type Cell, type GridSize } from "./grid";
+
+/** Space between the desktop's edge and the groups (and between groups' columns). */
+export const SURFACE_PAD = 12;
+
+/** Width the widget column takes from the desktop (0 when it isn't showing). */
+export function widgetReserve(areaW: number, widgetsOn: boolean): number {
+  return areaW >= WIDGET_COLUMN_MIN_AREA && widgetsOn ? WIDGET_COLUMN_WIDTH + 16 : 0;
+}
+
+/**
+ * The Shortcuts group's grid: as many cells across as the group is wide, and
+ * always enough rows for every shortcut plus a free cell (at least three).
+ */
+export function shortcutGridSize(areaW: number, reserve: number, count: number): GridSize {
+  const inner = areaW - reserve - SURFACE_PAD * 2 - 2;
+  const cols = Math.max(1, Math.floor((inner - GRID_PAD * 2) / CELL_W));
+  return { cols, rows: Math.max(3, Math.ceil((count + 1) / cols)) };
+}
 
 export type ShortcutKind = DesktopShortcut["kind"];
 
@@ -59,7 +78,9 @@ function currentViews(): ShortcutView[] {
 
 function currentSize(): GridSize {
   const a = useDesktop.getState().area;
-  return gridSize(a.w > 0 ? a : { w: 1280, h: 720 });
+  const prefs = usePrefs.getState();
+  const w = a.w > 0 ? a.w : 1280;
+  return shortcutGridSize(w, widgetReserve(w, anyWidgetOn(prefs.widgets)), prefs.shortcuts.length);
 }
 
 /** Writes new cells for the shortcuts in `positions`; everything else is kept as it was. */

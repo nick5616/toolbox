@@ -1,7 +1,12 @@
 /**
- * The desktop surface (Phase 28 §8.1): the wallpaper and the shortcut grid.
+ * The desktop surface (Phase 28 §8.1, §23): the wallpaper, the Shortcuts group
+ * and one group of tool tiles per category (`ToolGroup`).
  *
- * - Shortcuts (tools and pipelines) sit on 88 × 84 cells flowing down columns.
+ * §23: the groups flow in columns beside the widget column and the surface
+ * scrolls when they don't fit. Collapsed groups are remembered in the prefs.
+ *
+ * - Shortcuts (tools and pipelines) sit on 88 × 84 cells flowing down columns
+ *   inside their group.
  *   Double-click or Enter opens; files dropped on one open the tool with them
  *   or run the pipeline; a drag rearranges (snapping to cells, saved); the
  *   right-click menu opens, runs, renames and removes (only the shortcut).
@@ -13,6 +18,8 @@
  */
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type DragEvent as ReactDragEvent, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent } from "react";
 import { Icon, cx } from "@/components";
+import { openLibrary } from "@/lib/openLibrary";
+import { useNavGroups } from "@/shell/nav";
 import { hasTool, readTool } from "@/lib/fileDrag";
 import { openTool } from "@/lib/openTool";
 import { useModules } from "@/state/modules";
@@ -21,14 +28,14 @@ import { useUI } from "@/state/ui";
 import { DESKTOP_DROP_ID, openPipelineRunSheet } from "@/shell/dropRouting";
 import { usePrefs } from "../prefs";
 import { useDesktop } from "../store";
-import { anyWidgetOn, setAllWidgets, WIDGET_COLUMN_MIN_AREA, WIDGET_COLUMN_WIDTH } from "../widgets/model";
+import { anyWidgetOn, setAllWidgets } from "../widgets/model";
+import { GroupPanel, ToolGroup } from "./ToolGroup";
 import { DesktopMenu, type DesktopMenuItem } from "./DesktopMenu";
 import {
   CELL_H,
   CELL_W,
   cellRect,
   columnOrder,
-  gridSize,
   hitsInRect,
   moveShortcuts,
   neighbour,
@@ -37,7 +44,7 @@ import {
   type Direction,
   type Rect,
 } from "./grid";
-import { addShortcut, arrangeShortcutsByName, removeShortcuts, renameShortcut, resolveShortcuts, savePositions, type ShortcutView } from "./shortcutModel";
+import { addShortcut, arrangeShortcutsByName, removeShortcuts, renameShortcut, resolveShortcuts, savePositions, shortcutGridSize, SURFACE_PAD, widgetReserve, type ShortcutView } from "./shortcutModel";
 import { chooseWallpaper, useWallpaperUrl } from "./wallpaper";
 import styles from "./Surface.module.css";
 
@@ -56,7 +63,10 @@ export function openShortcut(v: Pick<ShortcutView, "kind" | "id">): void {
   useUI.getState().navigate("pipelines");
 }
 
-type MenuState = { x: number; y: number; target: string | null } | null;
+/** `target` is a shortcut key; `tool` a tile's tool id (a tile menu). */
+type MenuState = { x: number; y: number; target: string | null; tool?: string } | null;
+
+const SHORTCUTS_GROUP = "shortcuts";
 
 export function Surface() {
   const wallpaper = usePrefs((s) => s.wallpaper);
@@ -66,8 +76,12 @@ export function Surface() {
   const modules = useModules((s) => s.byId);
   const entries = usePipelines((s) => s.entries);
   const picture = useWallpaperUrl(wallpaper);
+  const nav = useNavGroups();
+  const collapsedGroups = usePrefs((s) => s.collapsedGroups);
+  const pins = usePrefs((s) => s.pins);
 
   const rootRef = useRef<HTMLDivElement>(null);
+  const gridRef = useRef<HTMLDivElement>(null);
   const [selected, setSelected] = useState<ReadonlySet<string>>(new Set());
   const [cursor, setCursor] = useState<string | null>(null);
   const [menu, setMenu] = useState<MenuState>(null);
@@ -76,8 +90,9 @@ export function Surface() {
   const [drag, setDrag] = useState<{ dx: number; dy: number; keys: ReadonlySet<string> } | null>(null);
   const anchor = useRef<string | null>(null);
 
-  const reserve = area.w >= WIDGET_COLUMN_MIN_AREA && widgetsOn ? WIDGET_COLUMN_WIDTH + 16 : 0;
-  const size = useMemo(() => gridSize(area.w > 0 ? area : { w: 1280, h: 720 }, reserve), [area, reserve]);
+  const areaW = area.w > 0 ? area.w : 1280;
+  const reserve = widgetReserve(areaW, widgetsOn);
+  const size = useMemo(() => shortcutGridSize(areaW, reserve, shortcuts.length), [areaW, reserve, shortcuts.length]);
   const views = useMemo(() => resolveShortcuts(shortcuts, modules, new Map(entries.map((e) => [e.pipeline.id, e.pipeline.name]))), [shortcuts, modules, entries]);
   const layout = useMemo(() => placeShortcuts(views.map((v) => ({ key: v.key, col: v.shortcut.col, row: v.shortcut.row })), size), [views, size]);
   const byKey = useMemo(() => new Map(views.map((v) => [v.key, v])), [views]);
@@ -163,7 +178,8 @@ export function Surface() {
   const onRootPointerDown = (e: ReactPointerEvent<HTMLDivElement>) => {
     useDesktop.getState().focusDesktop();
     setMenu(null);
-    if (e.button !== 0 || (e.target as Element).closest("[data-shortcut]")) return;
+    const t = e.target as Element;
+    if (e.button !== 0 || t.closest("[data-shortcut], button") || (t.closest("[data-group]") && !t.closest("[data-shortcut-grid]"))) return;
     const root = rootRef.current;
     if (!root) return;
     const box = root.getBoundingClientRect();
@@ -178,7 +194,10 @@ export function Surface() {
       moved = true;
       const r = { x: Math.min(ox, x), y: Math.min(oy, y), w: Math.abs(x - ox), h: Math.abs(y - oy) };
       setBand(r);
-      setSelected(new Set([...base, ...hitsInRect(live.current.layout, r)]));
+      // Cells are measured from the Shortcuts grid, which scrolls with the groups.
+      const g = gridRef.current?.getBoundingClientRect();
+      const local = g ? { ...r, x: r.x + box.left - g.left, y: r.y + box.top - g.top } : r;
+      setSelected(new Set([...base, ...hitsInRect(live.current.layout, local)]));
     };
     const up = () => {
       document.removeEventListener("pointermove", move);
@@ -198,13 +217,38 @@ export function Surface() {
   // ---- menus ----
   const onContextMenu = (e: React.MouseEvent) => {
     e.preventDefault();
+    const tile = (e.target as Element).closest<HTMLElement>("[data-tool-tile]");
+    if (tile) {
+      setMenu({ x: e.clientX, y: e.clientY, target: null, tool: tile.dataset.toolTile ?? "" });
+      return;
+    }
     const hit = (e.target as Element).closest<HTMLElement>("[data-shortcut]");
     const key = hit?.dataset.shortcut ?? null;
     if (key && !live.current.selected.has(key)) selectOnly(key);
     setMenu({ x: e.clientX, y: e.clientY, target: key });
   };
 
+  const allGroupIds = [SHORTCUTS_GROUP, ...nav.groups.map((g) => g.id)];
+
+  const tileItems = (id: string): DesktopMenuItem[] => {
+    const pinned = pins.includes(id);
+    const has = usePrefs.getState().shortcuts.some((s) => s.kind === "tool" && s.id === id);
+    return [
+      { id: "open", label: "Open", icon: "external-link", onSelect: () => void openTool(id) },
+      {
+        id: "pin",
+        label: pinned ? "Unpin from taskbar" : "Pin to taskbar",
+        icon: pinned ? "pin-off" : "pin",
+        separator: true,
+        onSelect: () => usePrefs.getState().togglePin(id),
+      },
+      { id: "shortcut", label: "Add to Shortcuts", icon: "plus", disabled: has, tip: has ? "Already in Shortcuts" : "Put a shortcut to this tool in the Shortcuts group", onSelect: () => addShortcut("tool", id) },
+      { id: "library", label: "Show its results in the Library", icon: "history", separator: true, onSelect: () => openLibrary({ moduleId: id }) },
+    ];
+  };
+
   const menuItems = (): DesktopMenuItem[] => {
+    if (menu?.tool) return tileItems(menu.tool);
     const key = menu?.target;
     const v = key ? byKey.get(key) : undefined;
     if (v) {
@@ -242,6 +286,8 @@ export function Surface() {
         separator: true,
         onSelect: () => setAllWidgets(!anyWidgetOn(widgets)),
       },
+      { id: "expand", label: "Expand all groups", icon: "chevron-down", separator: true, disabled: collapsedGroups.length === 0, onSelect: () => usePrefs.setState({ collapsedGroups: [] }) },
+      { id: "collapse", label: "Collapse all groups", icon: "chevron-right", disabled: allGroupIds.every((g) => collapsedGroups.includes(g)), onSelect: () => usePrefs.setState({ collapsedGroups: allGroupIds }) },
       { id: "wallpaper", label: "Change wallpaper…", icon: "image", onSelect: () => void chooseWallpaper() },
       { id: "settings", label: "Desktop settings", icon: "settings", onSelect: () => useUI.getState().navigate("settings") },
     ];
@@ -299,7 +345,7 @@ export function Surface() {
     e.preventDefault();
     const id = readTool(e);
     if (!id) return;
-    const box = rootRef.current?.getBoundingClientRect();
+    const box = gridRef.current?.getBoundingClientRect();
     if (addShortcut("tool", id, { x: e.clientX - (box?.left ?? 0), y: e.clientY - (box?.top ?? 0) })) {
       const key = `tool:${id}`;
       setSelected(new Set([key]));
@@ -323,6 +369,10 @@ export function Surface() {
     >
       {picture.url ? <img className={styles.picture} src={picture.url} alt="" draggable={false} /> : null}
       {picture.url ? <div className={styles.dim} /> : null}
+      <div className={styles.scroller} style={{ padding: SURFACE_PAD, paddingRight: SURFACE_PAD + reserve }} data-desktop-scroller>
+        <div className={styles.columns}>
+          <GroupPanel id={SHORTCUTS_GROUP} label="Shortcuts" count={views.length} collapsed={collapsedGroups.includes(SHORTCUTS_GROUP)} onToggle={() => usePrefs.getState().toggleGroup(SHORTCUTS_GROUP)} wide>
+            <div ref={gridRef} data-shortcut-grid className={styles.gridArea} style={{ height: size.rows * CELL_H + 16 }}>
       <div role="listbox" aria-label="Desktop shortcuts" aria-multiselectable="true" className={styles.list} onKeyDown={onKeyDown}>
         {views.map((v) => {
           const cell = layout.get(v.key);
@@ -381,8 +431,22 @@ export function Surface() {
           );
         })}
       </div>
+              {views.length === 0 ? <p className={styles.hint}>Drag a tool or a pipeline here to keep it close.</p> : null}
+            </div>
+          </GroupPanel>
+          {nav.groups.map((g) => (
+            <ToolGroup
+              key={g.id}
+              group={g}
+              collapsed={collapsedGroups.includes(g.id)}
+              onToggle={() => usePrefs.getState().toggleGroup(g.id)}
+              onMenu={(x, y, tool) => setMenu({ x, y, target: null, tool })}
+            />
+          ))}
+        </div>
+      </div>
       {band ? <div className={styles.band} style={{ left: band.x, top: band.y, width: band.w, height: band.h }} aria-hidden="true" /> : null}
-      {menu ? <DesktopMenu x={menu.x} y={menu.y} label={menu.target ? "Shortcut" : "Desktop"} items={menuItems()} onClose={() => setMenu(null)} /> : null}
+      {menu ? <DesktopMenu x={menu.x} y={menu.y} label={menu.tool ? "Tool" : menu.target ? "Shortcut" : "Desktop"} items={menuItems()} onClose={() => setMenu(null)} /> : null}
     </div>
   );
 }
