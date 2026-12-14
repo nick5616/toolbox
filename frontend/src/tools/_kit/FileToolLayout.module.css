@@ -161,7 +161,7 @@
   flex-direction: column;
 }
 
-@media (max-height: 759px) {
+@container app (max-height: 759px) {
   .root {
     gap: var(--space-3);
   }

@@ -1,6 +1,6 @@
 .root {
   position: relative;
-  height: clamp(280px, 52vh, 560px);
+  height: clamp(280px, 52cqh, 560px);
   background: var(--bg-inset);
   border-radius: var(--r-md);
   overflow: hidden;

@@ -17,6 +17,7 @@ import {
 import { createPortal } from "react-dom";
 import { toast } from "./toast";
 import { toAppError } from "@/lib/errors";
+import { useWindowKey } from "@/lib/shortcuts";
 import { focusWindow, partWindowKey, popOutPart } from "@/lib/windows";
 import { getPart } from "@/parts/registry";
 import { useWindowOpen } from "@/state/windows";
@@ -206,16 +207,23 @@ export function ClickIn({
   // Esc closes the innermost open click-in; a click in the host outside a drawer closes it.
   const hostEl = host?.el ?? null;
   const depth = host?.depth ?? 0;
-  useEffect(() => {
-    if (!isOpen) return;
-    const token = Symbol(myId);
-    openStack.push(token);
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape" && !e.defaultPrevented && openStack[openStack.length - 1] === token) {
+  const tokenRef = useRef<symbol | null>(null);
+  useWindowKey(
+    "keydown",
+    (e) => {
+      const token = tokenRef.current;
+      if (token && e.key === "Escape" && !e.defaultPrevented && openStack[openStack.length - 1] === token) {
         e.preventDefault();
         close();
       }
-    };
+    },
+    { when: isOpen },
+  );
+  useEffect(() => {
+    if (!isOpen) return;
+    const token = Symbol(myId);
+    tokenRef.current = token;
+    openStack.push(token);
     const onDown = (e: Event) => {
       const t = e.target as Node | null;
       if (!t) return;
@@ -225,13 +233,12 @@ export function ClickIn({
       if (t instanceof Element && t.closest("[data-click-in-keep]")) return;
       close();
     };
-    document.addEventListener("keydown", onKey);
     const target = hostEl ?? document;
     if (!inline) target.addEventListener("pointerdown", onDown, true);
     return () => {
       const i = openStack.indexOf(token);
       if (i >= 0) openStack.splice(i, 1);
-      document.removeEventListener("keydown", onKey);
+      if (tokenRef.current === token) tokenRef.current = null;
       if (!inline) target.removeEventListener("pointerdown", onDown, true);
     };
   }, [isOpen, close, hostEl, myId, inline, depth]);

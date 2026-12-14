@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type KeyboardEvent } from "react";
+import { viewportRect } from "@/lib/viewport";
 import { Button } from "./Button";
 import { Icon } from "./Icon";
 import { IconButton } from "./IconButton";
@@ -49,10 +50,16 @@ const MENU_MIN_BELOW = 240;
  * Where a menu opens for a trigger: below it when there's room (or more room than above), else above it, and
  * never taller than the window allows (the menu scrolls instead of running off the screen).
  */
-export function placeMenu(r: { top: number; bottom: number; right: number }, vw: number, vh: number): MenuPlacement {
+export function placeMenu(
+  r: { top: number; bottom: number; right: number },
+  vw: number,
+  vh: number,
+  /** The box the menu must stay inside (a desktop window's content); the viewport by default. */
+  bounds: { top: number; bottom: number } = { top: 0, bottom: vh },
+): MenuPlacement {
   const right = Math.max(MENU_MARGIN, vw - r.right);
-  const below = vh - r.bottom - MENU_GAP - MENU_MARGIN;
-  const above = r.top - MENU_GAP - MENU_MARGIN;
+  const below = bounds.bottom - r.bottom - MENU_GAP - MENU_MARGIN;
+  const above = r.top - bounds.top - MENU_GAP - MENU_MARGIN;
   if (below >= MENU_MIN_BELOW || below >= above) return { top: r.bottom + MENU_GAP, right, maxHeight: Math.max(80, below) };
   return { bottom: vh - r.top + MENU_GAP, right, maxHeight: Math.max(80, above) };
 }
@@ -81,7 +88,7 @@ export function MenuButton({ label, icon, items, emptyLabel = "Nothing available
   const toggle = () => {
     if (open) return close(false);
     const r = triggerRef.current?.getBoundingClientRect();
-    if (r) setPos(placeMenu(r, window.innerWidth, window.innerHeight));
+    if (r) setPos(placeMenu(r, window.innerWidth, window.innerHeight, viewportRect(triggerRef.current)));
     const my = ++seq.current;
     setOpen(true);
     setLoading(true);

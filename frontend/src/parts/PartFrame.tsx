@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import { Button, Icon, IconButton, cx, toast } from "@/components";
+import { useAppWindow } from "@/desktop/window/context";
 import { toAppError } from "@/lib/errors";
 import { closeWindow, focusWindow, partWindowKey, popOutPart } from "@/lib/windows";
 import { useUI } from "@/state/ui";
@@ -30,7 +31,9 @@ export function PartFrame({ part, instance, params, chrome = "overlay", children
   const spec = getPart(part);
   const key = partWindowKey(part, instance);
   const out = useWindowOpen(key);
-  const view = useUI((s) => s.view);
+  const win = useAppWindow();
+  const uiView = useUI((s) => s.view);
+  const view = win?.app ?? uiView;
   const title = spec?.title ?? part;
 
   const fail = (e: unknown) => toast({ tone: "danger", title: toAppError(e).message });

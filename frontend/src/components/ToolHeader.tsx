@@ -7,6 +7,7 @@
  */
 import { createContext, useContext, useEffect, type ReactNode } from "react";
 import { createPortal } from "react-dom";
+import { useAppWindow } from "@/desktop/window/context";
 import { useIsEmbedded } from "@/lib/embed";
 import { openLibrary } from "@/lib/openLibrary";
 import { currentWindow } from "@/lib/windows";
@@ -36,13 +37,17 @@ export interface ToolHeaderProps {
 
 /**
  * The standard "Show in Library" control every tool header ends with (Phase 19):
- * the Library filtered to this tool's results with the newest selected. Only in
- * the main window (a tool window has no Library), never inside another tool.
+ * the Library filtered to this tool's results with the newest selected. In a
+ * desktop window or the main window (an OS tool window has no Library), never inside another tool.
  */
 function ShowInLibrary({ embedded }: { embedded: boolean }) {
-  const view = useUI((s) => s.view);
+  const win = useAppWindow();
+  const uiView = useUI((s) => s.view);
+  // A desktop window names its own app; elsewhere (the classic main window) it is the focused view.
+  const inDesktopWindow = !!win?.id;
+  const view = win?.id ? win.app : uiView;
   const known = useModules((s) => !!s.byId[view]);
-  if (embedded || !known || currentWindow().kind !== "main") return null;
+  if (embedded || !known || (!inDesktopWindow && currentWindow().kind !== "main")) return null;
   return <IconButton size="sm" icon="history" label="Show in Library" data-tip="Show this tool's results in the Library" onClick={() => openLibrary({ moduleId: view })} />;
 }
 

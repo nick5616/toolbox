@@ -10,6 +10,7 @@ import {
 } from "react";
 import { MediaService, type MediaSource } from "@/lib/api";
 import { formatDuration } from "@/lib/format";
+import { useWindowKey } from "@/lib/shortcuts";
 import { cx } from "../cx";
 import { IconButton } from "../IconButton";
 import { Select } from "../Select";
@@ -219,9 +220,9 @@ export const MediaPlayer = forwardRef<MediaPlayerHandle, MediaPlayerProps>(funct
   };
 
   // Key bindings.
-  useEffect(() => {
-    if (!keyboard) return;
-    const onKey = (e: KeyboardEvent) => {
+  useWindowKey(
+    "keydown",
+    (e) => {
       if (e.defaultPrevented || isTypingTarget(e.target)) return;
       const action = playerKeyAction(e);
       if (!action) return;
@@ -246,10 +247,9 @@ export const MediaPlayer = forwardRef<MediaPlayerHandle, MediaPlayerProps>(funct
           seek(live.current.durationMs);
           break;
       }
-    };
-    document.addEventListener("keydown", onKey);
-    return () => document.removeEventListener("keydown", onKey);
-  }, [keyboard, toggle, seek, step, readMs]);
+    },
+    { when: keyboard },
+  );
 
   // Audio extras: cover art and waveform.
   const [cover, setCover] = useState<string | null>(null);
