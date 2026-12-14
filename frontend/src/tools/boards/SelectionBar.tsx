@@ -3,6 +3,7 @@ import { Button, IconButton, MenuButton, TextField } from "@/components";
 import { LibraryService, type BoardArrow } from "@/lib/api";
 import { displayPath } from "@/lib/displayPath";
 import { FileActions } from "../_kit";
+import { copyColour } from "./Tiles";
 import { FILLS, MODULE_ID, tileLabel, type AlignMode, type Tile } from "./model";
 import styles from "./boards.module.css";
 
@@ -103,6 +104,13 @@ export function SelectionBar(p: SelectionBarProps) {
         <Button size="sm" variant="ghost" icon="file-text" collapsible data-tip="Open this note in Notebook" onClick={() => p.onOpenNote(single.path)}>
           Open note
         </Button>
+      ) : null}
+      {single?.kind === "swatch" ? (
+        <span className={styles.fills} role="group" aria-label="Copy a colour">
+          {single.colors.map((c, i) => (
+            <button key={`${c}${i}`} type="button" className={styles.fill} style={{ background: c }} aria-label={`Copy ${c}`} data-tip={`${c}: copy it`} onClick={() => copyColour(c)} />
+          ))}
+        </span>
       ) : null}
       {single && (single.kind === "text" || single.kind === "group") ? (
         <span className={styles.fills} role="group" aria-label="Tint">

@@ -80,7 +80,7 @@ describe("BoardsView", () => {
     render(<BoardsView moduleId="boards" />);
     await user.click(await screen.findByRole("button", { name: "Open Mood" }));
     expect(await screen.findByText("Warm light")).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Copy #ff8c42" })).toBeTruthy();
+    expect(screen.getByText("#FF8C42")).toBeTruthy();
     expect(screen.queryByText("An empty board")).toBeNull();
   });
 

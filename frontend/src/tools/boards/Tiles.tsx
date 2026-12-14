@@ -91,19 +91,21 @@ function VideoTile({ t, onPatch, editing }: { t: Tile; onPatch: (p: Partial<Tile
   );
 }
 
+/** Copies a colour's hex (the selection bar offers it for a selected swatch). */
+export function copyColour(c: string): void {
+  void navigator.clipboard
+    ?.writeText(c)
+    .then(() => toast({ title: `Copied ${c}`, tone: "success" }))
+    .catch(() => undefined);
+}
+
 function SwatchTile({ t }: { t: Tile }) {
-  const copy = (c: string) => {
-    void navigator.clipboard
-      ?.writeText(c)
-      .then(() => toast({ title: `Copied ${c}`, tone: "success" }))
-      .catch(() => undefined);
-  };
   return (
     <div className={styles.swatch}>
       {t.colors.map((c, i) => (
-        <button key={`${c}${i}`} type="button" className={styles.strip} style={{ background: c }} data-nodrag="" data-tip={`${c}: click to copy`} aria-label={`Copy ${c}`} onClick={() => copy(c)}>
+        <span key={`${c}${i}`} className={styles.strip} style={{ background: c }} data-tip={c}>
           <span className={styles.stripHex}>{c.toUpperCase()}</span>
-        </button>
+        </span>
       ))}
     </div>
   );
