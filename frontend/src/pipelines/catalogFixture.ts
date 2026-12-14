@@ -21,6 +21,12 @@ interface Tool {
   base?: string;
   /** Module-level step id when it differs from the module id (never in the Go app today). */
   stepId?: string;
+  /** The hidden module whose jobs run the step (job-less tools). */
+  stepModule?: string;
+  /** The step's own name when it isn't the tool's. */
+  stepName?: string;
+  /** Whether "I'll do this myself" is offered (default: the common list below). */
+  manual?: boolean;
 }
 
 const TOOLS: Tool[] = [
@@ -68,9 +74,20 @@ const TOOLS: Tool[] = [
   { id: "dev-utils", name: "Dev Utilities", category: Category.CategoryUtility, order: 63, accepts: acc([]) },
   { id: "clipboard", name: "Clipboard History", category: Category.CategoryUtility, order: 64, jobLess: true, accepts: acc([]) },
   { id: "llm-chat", name: "Local Chat", category: Category.CategoryAI, order: 65, jobLess: true, accepts: acc([]) },
+  // The second brain (Phase 28 Part B).
+  { id: "inbox", name: "Inbox", category: Category.CategoryMind, order: 10, accepts: acc([], { urls: true, any: true }), manual: true },
+  { id: "notes", name: "Notebook", category: Category.CategoryMind, order: 20, jobLess: true, accepts: acc([], { any: true }), stepModule: "notes-job", stepName: "Append to note" },
+  { id: "boards", name: "Boards", category: Category.CategoryMind, order: 215, accepts: acc([".jpg", ".png", ".mp4", ".md"], { urls: true }), manual: true },
+  { id: "atlas", name: "Atlas", category: Category.CategoryMind, order: 310, accepts: acc([], { any: true }), manual: true },
+  { id: "recall", name: "Recall", category: Category.CategoryMind, order: 320, accepts: acc([]), base: "llm-chat", manual: true },
+  { id: "workbench", name: "Workbench", category: Category.CategoryMind, order: 410, jobLess: true, accepts: acc([], { any: true }), stepModule: "workbench-log", stepName: "Log to project" },
+  { id: "later", name: "Later", category: Category.CategoryMind, order: 430, jobLess: true, accepts: acc([], { urls: true, any: true }), stepModule: "later-add", stepName: "Add to Later" },
   { id: "pipelines", name: "Pipelines", category: Category.CategoryUtility, order: 0, accepts: acc([]) },
   // Hidden system modules whose jobs run the steps of job-less tools.
   { id: "clipboard-copy", name: "Clipboard copy", category: Category.CategoryUtility, order: 99, hidden: true, jobLess: false },
+  { id: "notes-job", name: "Notes", category: Category.CategoryMind, order: 99, hidden: true },
+  { id: "workbench-log", name: "Workbench log", category: Category.CategoryMind, order: 99, hidden: true },
+  { id: "later-add", name: "Later add", category: Category.CategoryMind, order: 99, hidden: true },
   { id: "system-chat-model", name: "Chat model", category: Category.CategoryAI, order: 99, hidden: true },
 ];
 
@@ -128,6 +145,14 @@ export const STEP_DEFAULTS: Record<string, string> = {
   "unwatermark": "{\"watermark\":\"learn\",\"method\":\"auto\",\"strength\":1,\"cleanEdges\":true,\"needsLook\":0.6}",
   "picks": "{\"mode\":\"ask\",\"target\":20,\"name\":\"{pipeline} {date}\",\"sheet\":true,\"copies\":false}",
   "organize": "{\"groupBy\":\"date\",\"pattern\":\"{yyyy}/{mm}/{type}\",\"duplicates\":\"exact\",\"similarity\":90,\"dupAction\":\"folder\",\"destination\":\"\",\"runName\":\"\"}",
+  "inbox": "{\"text\":\"\",\"project\":\"\"}",
+  "notes": "{\"note\":\"today\",\"text\":\"\",\"linkFiles\":true}",
+  "notes-make": "{\"template\":\"blank\",\"title\":\"{name}\",\"folder\":\"\",\"body\":\"\",\"linkFiles\":true}",
+  "boards": "{\"boardId\":\"\",\"boardName\":\"\",\"palette\":false}",
+  "atlas": "{\"limit\":10,\"similar\":true}",
+  "recall": "{\"question\":\"What did I work on this week?\",\"scope\":{\"kind\":\"week\",\"ref\":\"\"},\"limit\":8}",
+  "workbench": "{\"project\":\"\",\"note\":\"\",\"attach\":\"files\"}",
+  "later": "{\"url\":\"\",\"title\":\"\",\"note\":\"\",\"snoozeHours\":0}",
   "pdf": "{\"action\":\"merge\",\"every\":1,\"level\":\"balanced\",\"pageSize\":\"a4\",\"margin\":\"small\",\"imageFormat\":\"png\",\"dpi\":150}",
   "photo-composer": "{\"templateId\":\"\",\"templateName\":\"\",\"format\":\"\",\"scale\":1,\"name\":\"\"}",
   "pipelines": "{\"pipelineId\":\"\"}",
@@ -191,11 +216,13 @@ export const GO_STEP_TYPES: StepType[] = [
   ...TOOLS.filter((t) => !t.hidden && t.id !== "pipelines" && t.id !== "llm-chat")
     .sort((a, b) => a.order - b.order)
     .map((t) =>
-      step(t.stepId ?? t.id, t.name, {
-        moduleId: t.id === "clipboard" ? "clipboard-copy" : t.id,
+      step(t.stepId ?? t.id, t.stepName ?? t.name, {
+        moduleId: t.id === "clipboard" ? "clipboard-copy" : (t.stepModule ?? t.id),
         category: t.category,
-        manual: !["clipboard", "dev-utils", "post-builder", "photo-composer", "video-studio", "edit-studio", "documents", "archiver", "focus"].includes(t.id),
+        manual: t.manual ?? !["clipboard", "dev-utils", "post-builder", "photo-composer", "video-studio", "edit-studio", "documents", "archiver", "focus"].includes(t.id),
         accepts: t.accepts ?? acc([]),
       }),
     ),
+  // A hidden module offered as a step anyway (Descriptor.HiddenStep).
+  step("notes-make", "Make a note from template", { moduleId: "notes-job", category: Category.CategoryMind, manual: false }),
 ];
