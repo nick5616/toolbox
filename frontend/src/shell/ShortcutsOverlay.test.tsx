@@ -20,11 +20,11 @@ describe("ShortcutsOverlay", () => {
     expect(within(section).getByText("Show the desktop, or bring the windows back")).toBeTruthy();
   });
 
-  it("describes Mod+digit as taskbar apps and lists Activity", () => {
+  it("describes Mod+digit as taskbar apps (Mod+J comes from the shell's own command)", () => {
     render(<ShortcutsOverlay />);
     const everywhere = screen.getByRole("region", { name: "Everywhere" });
     expect(within(everywhere).getByText(/taskbar apps 1 to 9/)).toBeTruthy();
-    expect(GLOBAL_SHORTCUTS.map((g) => g.combo)).toContain("Mod+J");
+    expect(GLOBAL_SHORTCUTS.map((g) => g.combo)).not.toContain("Mod+J");
     expect(within(everywhere).queryByText(/sidebar/i)).toBeNull();
   });
 });

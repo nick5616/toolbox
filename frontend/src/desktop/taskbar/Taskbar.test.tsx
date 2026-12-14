@@ -27,7 +27,6 @@ import { useDesktop } from "../store";
 import { descriptor, job, resetDesktop, setJobs, setModules } from "../testing";
 import { Taskbar } from "./Taskbar";
 
-const MODS = ["library", "settings"];
 const apps = () => Array.from(document.querySelectorAll<HTMLElement>("[data-taskbar-app]"));
 const btn = (id: string) => document.querySelector<HTMLElement>(`[data-taskbar-app="${id}"]`)!;
 

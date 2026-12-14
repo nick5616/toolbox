@@ -18,7 +18,6 @@ export const GLOBAL_SHORTCUTS: Row[] = [
   { id: "palette", label: "Start: search tools, actions and files", combo: "Mod+K" },
   { id: "add", label: "Add files in the focused window", combo: "Mod+O" },
   { id: "digits", label: "Open, focus or minimise taskbar apps 1 to 9 (the digits show in their tooltips)", combo: "Mod+1" },
-  { id: "activity", label: "Activity: jobs and notifications", combo: "Mod+J" },
   { id: "library", label: "Library", combo: "Mod+L" },
   { id: "settings", label: "Settings", combo: "Mod+," },
   { id: "keys", label: "This list", combo: "?" },
