@@ -32,6 +32,8 @@ const SIZES: Record<AppId, AppSize> = {
   "bpm-key": SMALL,
   compress: SMALL,
   exif: SMALL,
+  inbox: SMALL,
+  recall: SMALL,
   settings: { w: 980, h: 720, minW: 720, minH: 480 },
   library: { w: 1280, h: 820, minW: 900, minH: 540 },
 };
@@ -52,6 +54,8 @@ export const HEAVY_APPS: ReadonlySet<AppId> = new Set([
   "visualizer",
   "photo-composer",
   "lyric-video",
+  "atlas",
+  "boards",
 ]);
 
 /** The window an app opens in: its shared-store family's root, else itself. */
