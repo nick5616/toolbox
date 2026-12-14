@@ -151,6 +151,8 @@ describe("in-app drops", () => {
     });
 
     it("an OS drag over a window tells the native drop which window it landed on", () => {
+      useDesktop.getState().open("stems");
+      useDesktop.getState().open("trim");
       useUI.setState({ view: "trim" });
       const { getByTestId } = render(frame("stems"));
       fireEvent.dragOver(getByTestId("in-stems"), { dataTransfer: dt(null) });
