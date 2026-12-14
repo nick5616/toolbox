@@ -720,6 +720,26 @@ W1, W2, W3, W4a and W4b run in parallel after W0. They don't share files. W2 and
 - **Saved layouts:** named arrangements ("Edit session": Video Editor left two thirds, Library right third) that a pipeline or Focus profile can open.
 
 ---
+
+## 23. Amendment (2026-12-13, after you used it): every tool on the desktop, in groups; one click is enough
+
+**What you said:** "put all the tools out onto the desktop but in groupings. minimize, and the other two actions require two clicks, one for focus. also drag is a little difficult. like buggy. sometimes they dont move. also the focus thing applies there too. it shouldnt."
+
+- **One click is enough (fixed).** Focusing a window reordered the window elements in the page, which detached the window under the pointer mid-click. So the first click on a background window's minimise, maximise or close was lost, and a drag started on a background window often didn't move. Windows now keep a stable page order and stack by z-index only. A click on any control of any window acts at once, and a drag moves the window on the first try.
+- **Every tool on the desktop, in groups.** The surface shows every ready tool, grouped by category (the old sidebar's groups, `CATEGORY_ORDER`, variants right after their base):
+  - Each group is a labelled panel of tool icons with a count and a collapse chevron. Collapsed groups are remembered (`DesktopPrefs.collapsedGroups`).
+  - The groups flow in columns beside the widget column, and the surface scrolls when they don't fit.
+  - **Your shortcuts stay first**, as the **Shortcuts** group (pipelines and tools you added; everything from §8.1 still works there: drop to run, rename, remove).
+  - **A tool icon:** a single click opens the tool (it's a launcher, not a file). Dropping files on it opens the tool with them. Dragging it to the taskbar pins it, and dragging it to Shortcuts adds it there. Its right-click menu has Open, Pin to taskbar, Add to Shortcuts and Show its results in the Library.
+  - **Keyboard:** Tab moves through the groups, arrows move within a group, and Enter opens.
+  - Coming-soon tools aren't shown; Start still lists them.
+
+## Part B status (2026-12-13)
+
+- **"do the new look too":** **§B1 (Forge: the gunmetal-and-light language) and §B3 (Pipelines in light) are approved**, with the look questions as proposed: the light level defaults to Lively (Q5), the light theme becomes Steel (Q6), and Ember stays the main accent with Signal for focus and links (Q7).
+- **§B2 (the second-brain tools) still waits** for your answers to Q1–Q4.
+
+---
 ---
 
 # Part B — Second brain, gunmetal and light
