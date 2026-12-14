@@ -10,11 +10,40 @@
 import { create } from "zustand";
 import { toast } from "@/components/toast";
 import { toAppError } from "@/lib/errors";
+import { isMac } from "@/lib/platform";
 import { popOutToolFlushed, runBeforeLeave } from "@/lib/popout";
 import { appMeta, isApp, windowIdOf } from "./apps";
-import { clampFrame, placeNew, type Area } from "./placement";
-import type { AppId, DesktopState, Frame, SnapZone, WindowDoc, WindowId, WindowMode, WindowState } from "./types";
+import { noteOpenFrom, noteRestored, playClose } from "./motion";
+import { areaTooSmall, clampFrame, frameLimits, MAC_STRIP, nextSnap, placeNew, type Area } from "./placement";
+import type { AppId, DesktopState, Frame, OpenFrom, SnapZone, WindowDoc, WindowId, WindowMode, WindowState } from "./types";
 import { setKeyTarget } from "./window/context";
+import { focusRegion, forgetFocus } from "./window/focus";
+import { parkForSleep } from "./window/sleepPark";
+
+/** Apps that reopen full screen when their last session was (SPEC §11.5). */
+export const FULLSCREEN_APPS: ReadonlySet<AppId> = new Set(["paint", "foundry"]);
+
+/** The macOS drag strip's height (0 elsewhere): windows can't go above it. */
+export const macTop = (): number => (isMac ? MAC_STRIP : 0);
+
+/** One window of a restored session (`persist.ts`). */
+export interface HydrateWindow {
+  id: WindowId;
+  app: AppId;
+  frame: Frame;
+  mode: WindowMode;
+  snap: SnapZone | null;
+  minimized: boolean;
+  awake: boolean;
+}
+
+export interface HydrateInput {
+  /** Back → front. */
+  windows: HydrateWindow[];
+  focused: WindowId | null;
+  lastFrames: Record<AppId, Frame>;
+  lastModes: Record<AppId, WindowMode>;
+}
 
 export interface OpenOptions {
   /** Focus the window (default true). */
@@ -25,6 +54,8 @@ export interface OpenOptions {
   asleep?: boolean;
   /** A frame to use instead of the placement (session restore). */
   frame?: Frame;
+  /** The launcher's rect (viewport coordinates), for the open animation. */
+  from?: OpenFrom;
 }
 
 export interface DesktopStore extends DesktopState {
@@ -36,6 +67,10 @@ export interface DesktopStore extends DesktopState {
   interacting: WindowId | null;
   /** The last normal frame used per app (kept after close; persisted by W1). */
   lastFrames: Record<AppId, Frame>;
+  /** The mode each app was last in when it closed (Paint+ and Foundry reopen full screen). */
+  lastModes: Record<AppId, WindowMode>;
+  /** A close waiting for the user's confirmation (a keep-awake holds the window, §14). */
+  closeRequest: WindowId | null;
 
   setArea: (area: Area, screen: Area) => void;
   /** Opens (or restores and focuses) the window of `app`. Returns its id, or null for an unknown app. */
@@ -67,6 +102,19 @@ export interface DesktopStore extends DesktopState {
   showDesktop: () => void;
   /** Window ids, most recently focused first (the switcher's order). */
   mru: () => WindowId[];
+  /** Focuses the next (`1`) or previous (`-1`) window in `mru()` order. */
+  cycle: (dir: 1 | -1) => void;
+  /** Close, asking first when the tool holds the window awake (the reason is named). */
+  requestClose: (id: WindowId) => void;
+  cancelCloseRequest: () => void;
+  /** Restores the window that was minimised last (Mod+Shift+M). */
+  restoreLastMinimized: () => void;
+  /** Mod+Alt+Left/Right: the half, then the thirds, then back to normal (SPEC §10). */
+  snapStep: (id: WindowId, side: "left" | "right") => void;
+  /** Full screen on or off (Mod+Shift+F); it goes back to the mode it came from. */
+  toggleFullscreen: (id: WindowId) => void;
+  /** Replaces every window with a restored session (`persist.ts`). */
+  hydrate: (input: HydrateInput) => void;
   /** Moves the window into its own OS window (flush, pop out, remove). */
   popOut: (id: WindowId) => Promise<void>;
 }
@@ -83,7 +131,10 @@ function topVisible(windows: Record<WindowId, WindowState>, order: WindowId[], e
   return null;
 }
 
-const toFront = (order: WindowId[], id: WindowId): WindowId[] => [...order.filter((x) => x !== id), id];
+/** The mode to remember for an app: a leased full screen is the mode it will go back to. */
+const lastModeOf = (w: WindowState): WindowMode => (w.mode === "fullscreen" && w.leased ? w.leaseReturn : w.mode);
+
+const toFront =(order: WindowId[], id: WindowId): WindowId[] => [...order.filter((x) => x !== id), id];
 
 export const useDesktop = create<DesktopStore>((set, get) => {
   const patch = (id: WindowId, p: Partial<WindowState>) =>
@@ -103,13 +154,21 @@ export const useDesktop = create<DesktopStore>((set, get) => {
     screen: { w: 1280, h: 804 },
     interacting: null,
     lastFrames: {},
+    lastModes: {},
+    closeRequest: null,
 
     setArea: (area, screen) => {
       const s = get();
       if (s.area.w === area.w && s.area.h === area.h && s.screen.w === screen.w && s.screen.h === screen.h) return;
       // Normal windows are re-clamped; maximised/snapped/full screen follow the area by construction.
+      // An area smaller than an app's minimum maximises its window (§14); its normal frame is kept.
+      const top = macTop();
       const windows: Record<WindowId, WindowState> = {};
-      for (const [k, w] of Object.entries(s.windows)) windows[k] = { ...w, frame: clampFrame(w.frame, area) };
+      for (const [k, w] of Object.entries(s.windows)) {
+        const frame = clampFrame(w.frame, area, frameLimits(w.app, top));
+        const squeeze = w.mode === "normal" && !w.snap && areaTooSmall(w.app, area, top);
+        windows[k] = { ...w, frame, mode: squeeze ? "maximized" : w.mode };
+      }
       set({ area, screen, windows });
     },
 
@@ -119,6 +178,7 @@ export const useDesktop = create<DesktopStore>((set, get) => {
       const s = get();
       const focus = o.focus ?? true;
       const existing = s.windows[id];
+      if (!existing) noteOpenFrom(id, o.from);
       if (existing) {
         const seq = focus ? s.seq + 1 : s.seq;
         set({
@@ -133,13 +193,14 @@ export const useDesktop = create<DesktopStore>((set, get) => {
         });
         return id;
       }
-      const placed = placeNew(app, s.area, s.order.length, o.frame ?? s.lastFrames[app]);
+      const placed = placeNew(app, s.area, s.order.length, o.frame ?? s.lastFrames[app], macTop());
+      const reopenFull = FULLSCREEN_APPS.has(app) && s.lastModes[app] === "fullscreen";
       const seq = s.seq + 1;
       const w: WindowState = {
         id,
         app,
         frame: placed.frame,
-        mode: o.mode ?? placed.mode,
+        mode: o.mode ?? (reopenFull ? "fullscreen" : areaTooSmall(app, s.area, macTop()) ? "maximized" : placed.mode),
         snap: null,
         minimized: false,
         awake: !o.asleep,
@@ -224,7 +285,7 @@ export const useDesktop = create<DesktopStore>((set, get) => {
       const s = get();
       const w = s.windows[id];
       if (!w) return;
-      const f = clampFrame(frame, s.area);
+      const f = clampFrame(frame, s.area, frameLimits(w.app, macTop()));
       set({
         windows: { ...s.windows, [id]: { ...w, frame: f, snap: null, mode: "normal", leased: false } },
         lastFrames: { ...s.lastFrames, [w.app]: f },
@@ -273,20 +334,38 @@ export const useDesktop = create<DesktopStore>((set, get) => {
           return false;
         }
       }
+      if (w.awake && !w.minimized) await playClose(id);
       const s = get();
       const cur = s.windows[id];
       if (!cur) return true;
       const windows = { ...s.windows };
       delete windows[id];
       const order = s.order.filter((x) => x !== id);
+      const focused = s.focused === id ? topVisible(windows, order) : s.focused;
       set({
         windows,
         order,
-        focused: s.focused === id ? topVisible(windows, order) : s.focused,
+        focused,
+        closeRequest: s.closeRequest === id ? null : s.closeRequest,
         lastFrames: { ...s.lastFrames, [cur.app]: cur.frame },
+        lastModes: { ...s.lastModes, [cur.app]: lastModeOf(cur) },
         showingDesktop: s.showingDesktop ? { restore: s.showingDesktop.restore.filter((x) => x !== id) } : null,
       });
+      forgetFocus(id);
+      // Focus is never lost: the next window takes it (its frame restores DOM focus), else the taskbar.
+      if (focused === null && typeof queueMicrotask === "function") queueMicrotask(() => focusRegion("taskbar"));
       return true;
+    },
+
+    requestClose: (id) => {
+      const w = get().windows[id];
+      if (!w) return;
+      if (Object.keys(w.keepAwake).length > 0) set({ closeRequest: id });
+      else void get().close(id);
+    },
+
+    cancelCloseRequest: () => {
+      if (get().closeRequest !== null) set({ closeRequest: null });
     },
 
     sleep: async (id) => {
@@ -298,6 +377,7 @@ export const useDesktop = create<DesktopStore>((set, get) => {
       } catch {
         return false;
       }
+      await parkForSleep(w.app);
       const cur = get().windows[id];
       if (!cur || Object.keys(cur.keepAwake).length > 0) return false;
       const s = get();
@@ -338,6 +418,84 @@ export const useDesktop = create<DesktopStore>((set, get) => {
       return [...s.order].sort((a, b) => (s.windows[b]?.focusSeq ?? 0) - (s.windows[a]?.focusSeq ?? 0));
     },
 
+    cycle: (dir) => {
+      const s = get();
+      const ids = s.mru();
+      if (ids.length === 0) return;
+      const cur = s.focused ? ids.indexOf(s.focused) : -1;
+      const next = ids[cur < 0 ? (dir === 1 ? 0 : ids.length - 1) : (cur + dir + ids.length) % ids.length];
+      if (next) get().focus(next);
+    },
+
+    restoreLastMinimized: () => {
+      const s = get();
+      let best: WindowState | null = null;
+      for (const w of Object.values(s.windows)) if (w.minimized && (!best || w.minimizedAt > best.minimizedAt)) best = w;
+      if (best) get().focus(best.id);
+    },
+
+    snapStep: (id, side) => {
+      const w = get().windows[id];
+      if (!w || w.mode === "fullscreen") return;
+      get().snap(id, nextSnap(w.mode === "normal" ? w.snap : null, side));
+    },
+
+    toggleFullscreen: (id) => {
+      const w = get().windows[id];
+      if (!w) return;
+      if (w.mode === "fullscreen") {
+        const back = w.leaseReturn === "fullscreen" ? "normal" : w.leaseReturn;
+        patch(id, { mode: back, leased: false });
+        return;
+      }
+      patch(id, { mode: "fullscreen", leased: false, leaseReturn: w.mode, minimized: false });
+    },
+
+    hydrate: (input) => {
+      const s = get();
+      const t = now();
+      const windows: Record<WindowId, WindowState> = {};
+      const order: WindowId[] = [];
+      input.windows.forEach((h, i) => {
+        if (windows[h.id]) return;
+        order.push(h.id);
+        windows[h.id] = {
+          id: h.id,
+          app: h.app,
+          frame: h.frame,
+          mode: h.mode,
+          snap: h.snap,
+          minimized: h.minimized,
+          awake: h.awake,
+          leased: false,
+          leaseReturn: "normal",
+          focusSeq: i + 1,
+          doc: null,
+          openedAt: t,
+          minimizedAt: h.minimized ? t : 0,
+          asleepAt: h.awake ? 0 : t,
+          keepAwake: {},
+        };
+      });
+      noteRestored(order);
+      const focused = input.focused && windows[input.focused] ? input.focused : null;
+      let seq = order.length;
+      if (focused) {
+        const f = windows[focused];
+        if (f) windows[focused] = { ...f, focusSeq: ++seq };
+      }
+      set({
+        windows,
+        order,
+        focused,
+        seq,
+        showingDesktop: null,
+        closeRequest: null,
+        lastFrames: { ...s.lastFrames, ...input.lastFrames },
+        lastModes: { ...s.lastModes, ...input.lastModes },
+      });
+    },
+
     popOut: async (id) => {
       const w = get().windows[id];
       if (!w) return;
@@ -347,7 +505,13 @@ export const useDesktop = create<DesktopStore>((set, get) => {
       const windows = { ...s.windows };
       delete windows[id];
       const order = s.order.filter((x) => x !== id);
-      set({ windows, order, focused: s.focused === id ? topVisible(windows, order) : s.focused, lastFrames: { ...s.lastFrames, [w.app]: w.frame } });
+      set({
+        windows,
+        order,
+        focused: s.focused === id ? topVisible(windows, order) : s.focused,
+        lastFrames: { ...s.lastFrames, [w.app]: w.frame },
+        lastModes: { ...s.lastModes, [w.app]: lastModeOf(w) },
+      });
     },
   };
 });
