@@ -1268,3 +1268,9 @@ Nine packages (F1 engine, F2 runner, F3 repos/git/claims/hook, F4 PTY, F5 Obelis
 - **Fast Refresh:** `Taskbar.tsx` and `ShortcutsOverlay.tsx` export non-components, so Vite reloads them fully; harmless.
 - **QA** (sandboxed dev build, your own Toolbox untouched): 1600 × 900 and 960 × 600 dark. Windows open, cascade, snap to edges (left/right halves), the switcher (Ctrl+`) cycles most-recent first, sleep shows the card and wakes on focus, session restore brings windows back asleep except the focused one, 960 × 600 opens tools maximised with the taskbar auto-hidden. A window drag with 4 awake windows (Library, Downloader, Pipelines, Video Editor) ran at p50 6.9 ms / p95 7.0 ms per frame.
 - **Full suite:** 6,970 tests pass; the only failure is the pre-existing Color Grader `.cube` test.
+
+## Desktop: one-click controls, groups, Forge (2026-12-13)
+
+- **The two-click bug** was the windows layer re-ordering its DOM children on focus (`order.map`): the window under the pointer was detached and re-inserted mid-click, so the click (or the pointer capture of a drag) was lost. Windows now render in a stable order (when they opened) and stack by z-index from `order`. Verified in the sandbox: one click minimises a background window; a drag started on a background window moves it.
+- **Part B:** "do the new look too" approves §B1 (Forge) and §B3 (Pipelines in light) with Q5–Q7 as proposed; §B2 (the second-brain tools) still waits for Q1–Q4.
+- **Forge tokens:** surfaces rebased to a blue-grey metal ramp (dark) and brushed steel (light). `--fg-subtle`/`--fg-muted` were raised (dark) and lowered (light) to keep every text pair ≥ 4.5:1 on the new hover/active surfaces. The vocabulary is global CSS (CSS Modules would rename keyframes). The sheen uses a fixed-attachment gradient, so every chrome surface reads one pointer position written at most once per frame.

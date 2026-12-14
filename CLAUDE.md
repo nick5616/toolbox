@@ -575,6 +575,14 @@ The main window is a **desktop** (`frontend/src/desktop/`): every tool, the Libr
 - **Studio mode is full screen:** `setMode(id, "fullscreen")`; `leaseStudio(id)` leases it.
 - **Window shortcuts** (`desktop/shortcuts.ts`) are never bound by tools.
 
+## Forge: gunmetal and light (Phase 28 Part B §B1)
+
+- **Surfaces are gunmetal** (dark) / **Steel** (light): the `--bg-*` tokens are the metal ramp; chrome (title bars, taskbar, Start, widgets, flyouts) is `forge-chrome` (+ `forge-sheen` for the pointer's specular light).
+- **Light always means something** (`styles/forge.css`, global on purpose): ember `--light-ember` working/primary, signal `--light-signal` flow/focus/links, `--light-ok` done, `--light-alarm` failed, `--light-ai` the local model, ice `--light-you` waiting for you. Glows: `--glow-<name>`, `--text-glow-*`.
+- **The only animations** are the vocabulary classes: `forge-pulse` (needs you), `forge-run` (working), `forge-flow` (moving A→B), `forge-flare` (done/arrived; `flare(el)` in `forge/light.ts`), `forge-rim` (the focused window only), `forge-sheen`. Nothing glows for decoration inside a tool's work area.
+- **Light level** `:root[data-light="lively|calm|off"]` (Settings → Desktop, `usePrefs().light`), reduced motion and hidden pages/windows are handled by those classes: use them rather than your own keyframes. Scale glow strength with `--light-level`.
+- Never animate layout or `filter`; no backdrop-filter on windows.
+
 ## Polish rules (every screen)
 
 Full list in docs/specs/phase-12.md §13.1. In short:
