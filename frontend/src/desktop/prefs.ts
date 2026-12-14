@@ -92,7 +92,7 @@ export function migrateFromUI(raw: unknown): DesktopPrefs {
   const recent = strings(ui.recentTools);
   p.pins = [...new Set([...DEFAULT_PINS, ...pinned])];
   const tools = [...new Set([...pinned, ...recent.slice(0, 4)])];
-  p.shortcuts = tools.map((id, i) => ({ kind: "tool", id, label: "", col: 0, row: i }));
+  p.shortcuts = tools.map((id, i) => ({ kind: "tool", id, label: "", col: i, row: 0 }));
   return p;
 }
 
