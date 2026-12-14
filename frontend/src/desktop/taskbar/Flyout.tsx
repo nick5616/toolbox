@@ -58,7 +58,7 @@ export function Flyout({ label, onClose, side = "right", width = 440, className,
   return (
     <div
       ref={ref}
-      className={cx(styles.flyout, side === "left" ? styles.left : styles.right, className)}
+      className={cx(styles.flyout, "forge-chrome", side === "left" ? styles.left : styles.right, className)}
       role="dialog"
       aria-modal="false"
       aria-label={label}

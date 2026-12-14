@@ -18,6 +18,12 @@
   box-shadow: var(--win-shadow-active);
 }
 
+/* The focused window carries the Rim light (class forge-rim); the module's
+   `position: absolute` must win over the global class's `relative`. */
+.frame.active {
+  position: absolute;
+}
+
 .flush {
   border-radius: 0;
   box-shadow: none;
@@ -38,6 +44,14 @@
   background: var(--bg-app);
   border: 1px solid var(--line-strong);
   border-radius: inherit;
+  /* Machined edge: a bright top bevel on the frame. */
+  box-shadow: var(--chrome-bevel);
+}
+
+/* Steel: an unfocused window is a plate with a tinted shadow; the focused one is
+   edge-lit by its rim and a faint signal haze (scaled by the light level). */
+.active .inner {
+  border-color: color-mix(in srgb, var(--light-signal) calc(18% * var(--light-level)), var(--line-strong));
 }
 
 .flush .inner,
@@ -82,6 +96,7 @@
   overflow-x: hidden;
   overflow-y: auto;
   background: var(--bg-panel);
+  box-shadow: var(--inset-bevel);
 }
 
 .full .view {
@@ -162,10 +177,10 @@
 .snapPreview {
   position: absolute;
   box-sizing: border-box;
-  border: 1px solid var(--accent);
+  border: 1px solid var(--light-signal);
   border-radius: var(--win-radius);
-  background: var(--accent);
-  background: color-mix(in srgb, var(--accent) 18%, transparent);
+  background: color-mix(in srgb, var(--light-signal) 14%, transparent);
+  box-shadow: var(--glow-signal);
   pointer-events: none;
 }
 

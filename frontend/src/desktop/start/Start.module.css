@@ -15,10 +15,11 @@
   display: flex;
   flex-direction: column;
   overflow: hidden;
-  background: var(--bg-raised);
+  background-color: var(--metal-bottom);
+  background-image: var(--chrome-grain), var(--chrome-bg);
   border: 1px solid var(--pop-border);
   border-radius: var(--r-lg);
-  box-shadow: var(--shadow-pop);
+  box-shadow: var(--chrome-bevel), var(--shadow-pop);
   animation: start-in var(--dur-panel) var(--ease-panel);
 }
 
@@ -48,6 +49,12 @@
   padding: 0 var(--space-4);
   border-bottom: 1px solid var(--line);
   color: var(--fg-muted);
+  box-shadow: var(--inset-bevel);
+}
+
+.inputRow:focus-within {
+  color: var(--light-signal);
+  box-shadow: var(--inset-bevel), inset 0 -1px 0 var(--light-signal);
 }
 
 .input {
@@ -88,7 +95,8 @@
   padding: var(--space-2) var(--space-2) var(--space-1);
   font-size: var(--text-xs);
   text-transform: uppercase;
-  letter-spacing: 0.06em;
+  letter-spacing: 0.1em;
+  text-shadow: 0 1px 0 rgba(0, 0, 0, 0.4);
   color: var(--fg-subtle);
 }
 
@@ -99,7 +107,7 @@
   font: inherit;
   font-size: var(--text-xs);
   text-transform: uppercase;
-  letter-spacing: 0.06em;
+  letter-spacing: 0.1em;
   text-align: left;
   cursor: pointer;
 }
@@ -133,6 +141,7 @@
 
 .selected {
   background: var(--bg-hover);
+  box-shadow: inset 2px 0 0 var(--light-ember), var(--inset-bevel);
 }
 
 .tile {
@@ -146,6 +155,11 @@
 
 .tile > svg {
   color: var(--accent);
+  filter: drop-shadow(var(--text-glow-ember));
+}
+
+.tile.selected {
+  box-shadow: var(--glow-ember);
 }
 
 .variant {
@@ -268,12 +282,13 @@
 }
 
 .danger {
-  background: var(--danger);
+  background: var(--light-alarm);
+  box-shadow: 0 0 calc(8px * var(--light-level)) var(--light-alarm);
 }
 
 .input:focus-visible,
 .footBtn:focus-visible,
 .groupToggle:focus-visible {
-  outline: 2px solid var(--focus-ring, var(--accent));
-  outline-offset: -2px;
+  outline: none;
+  box-shadow: var(--focus-ring);
 }

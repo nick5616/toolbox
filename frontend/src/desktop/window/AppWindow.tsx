@@ -20,6 +20,7 @@ import {
   useLayoutEffect,
   useRef,
   useState,
+  useSyncExternalStore,
   type CSSProperties,
 } from "react";
 import { createPortal } from "react-dom";
@@ -91,6 +92,7 @@ function AppWindowImpl({ id, index }: { id: WindowId; index: number }) {
   }, [slot, docName]);
   const reportHeader = useCallback((present: boolean) => setHeaders((n) => Math.max(0, n + (present ? 1 : -1))), []);
   const handle = useFrameHandle(id, root);
+  const visible = useSyncExternalStore(handle.subscribe, () => handle.getInfo().visible, () => true);
   const frameRef = useRef<HTMLElement | null>(null);
   const rootRef = useRef<HTMLElement | null>(null);
   const liveRef = useRef<Frame | null>(null);
@@ -217,11 +219,12 @@ function AppWindowImpl({ id, index }: { id: WindowId; index: number }) {
       role="dialog"
       aria-modal="false"
       aria-labelledby={titleId}
-      className={cx(styles.frame, focused && styles.active, flush && styles.flush, full && styles.full)}
+      className={cx(styles.frame, focused && styles.active, focused && !full && !flush && "forge-rim", flush && styles.flush, full && styles.full)}
       style={style}
       data-window={id}
       data-app={w.app}
       data-active={focused ? "true" : undefined}
+      data-window-hidden={visible ? undefined : ""}
       data-mode={w.mode}
       data-asleep={w.awake ? undefined : "true"}
       onPointerDownCapture={onPointerDownCapture}

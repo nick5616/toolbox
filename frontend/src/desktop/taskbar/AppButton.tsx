@@ -153,9 +153,17 @@ export const AppButton = memo(function AppButton({ item, position, labels, badge
         {...roving}
       >
         <Icon name={meta?.icon ?? "app-window"} size={18} />
+        {jobs.active > 0 && (
+          <span
+            className={cx(styles.runTrack, "forge-run")}
+            style={jobs.fill >= 0 ? ({ width: `${Math.max(8, Math.round(jobs.fill * 100))}%` } as React.CSSProperties) : undefined}
+            data-testid="run-light"
+            aria-hidden="true"
+          />
+        )}
         {labels && item.running && <span className={styles.label}>{name}</span>}
         {badge > 0 && (
-          <span className={styles.badge} data-testid={`badge-${item.id}`} data-tip={badgeTip ?? "Waiting for you"}>
+          <span className={cx(styles.badge, "forge-pulse")} data-testid={`badge-${item.id}`} data-tip={badgeTip ?? "Waiting for you"}>
             {badge > 99 ? "99+" : badge}
           </span>
         )}

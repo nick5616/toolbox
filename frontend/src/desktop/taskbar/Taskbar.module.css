@@ -36,26 +36,14 @@
   gap: var(--space-1);
   padding-left: var(--space-2);
   border-top: 1px solid var(--line-strong);
+  background-color: var(--metal-bottom);
+  background-image: var(--chrome-grain), var(--chrome-bg);
+  box-shadow: var(--chrome-bevel), 0 -6px 18px rgba(0, 0, 0, 0.25);
   isolation: isolate;
   transition: transform var(--dur-panel) var(--ease-panel);
 }
 
-/* The bar's glass is its own layer: backdrop-filter on the bar itself would trap the fixed popups inside it. */
-.bar::before {
-  content: "";
-  position: absolute;
-  inset: 0;
-  z-index: -1;
-  background: var(--taskbar-bg);
-  backdrop-filter: blur(16px);
-}
-
-@media (prefers-reduced-transparency: reduce) {
-  .bar::before {
-    backdrop-filter: none;
-    background: var(--bg-sidebar);
-  }
-}
+/* Forge: the bar is machined metal (no glass, so fixed popups are never trapped in it). */
 
 .hidden .bar {
   transform: translateY(100%);
@@ -86,9 +74,14 @@
   color: var(--accent);
 }
 
+.start > svg {
+  filter: drop-shadow(var(--text-glow-ember));
+}
+
 .start:hover,
 .pressed {
   background: var(--bg-hover);
+  box-shadow: var(--inset-bevel);
 }
 
 /* --- app buttons --- */
@@ -152,7 +145,7 @@
   content: "";
   position: absolute;
   left: 50%;
-  bottom: 2px;
+  bottom: 3px;
   width: 0;
   height: 3px;
   margin-left: 0;
@@ -186,40 +179,37 @@
 
 .focused {
   background-color: var(--bg-active);
+  box-shadow: var(--inset-bevel);
 }
 
+/* The focused window's underline is lit ember; running ones stay a muted metal strip. */
 .focused::after {
   width: 18px;
   margin-left: -9px;
-  background: var(--accent);
+  background: var(--light-ember);
+  box-shadow: 0 0 calc(8px * var(--light-level)) var(--light-ember), 0 0 calc(18px * var(--light-level)) color-mix(in srgb, var(--light-ember) 45%, transparent);
 }
 
-/* Jobs fill: the app's aggregate progress, left to right (--fill is set per button). */
+/* Jobs fill: the app's aggregate progress is a tint (--fill is set per button)
+   plus a Run light along the button's bottom edge (the `runTrack` span, forge-run). */
 .app[data-jobs] {
-  background-image: linear-gradient(to right, color-mix(in srgb, var(--accent) 18%, transparent) var(--fill, 0%), transparent var(--fill, 0%));
+  background-image: linear-gradient(to right, color-mix(in srgb, var(--light-ember) calc(16% * var(--light-level) + 4%), transparent) var(--fill, 0%), transparent var(--fill, 0%));
 }
 
-/* An indeterminate job: a slow stripe, static with reduced motion. */
 .indeterminate {
-  background-image: repeating-linear-gradient(115deg, color-mix(in srgb, var(--accent) 18%, transparent) 0 10px, transparent 10px 20px);
-  background-size: 28px 100%;
-  animation: stripe 2.4s linear infinite;
+  background-image: linear-gradient(color-mix(in srgb, var(--light-ember) calc(10% * var(--light-level) + 2%), transparent), transparent);
 }
 
-@keyframes stripe {
-  to {
-    background-position: 28px 0;
-  }
-}
-
-.root[data-reduce-motion="true"] .indeterminate {
-  animation: none;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .indeterminate {
-    animation: none;
-  }
+.app .runTrack {
+  position: absolute;
+  left: 4px;
+  right: 4px;
+  bottom: 0;
+  height: 2px;
+  border-radius: 1px;
+  background: color-mix(in srgb, var(--light-ember) 55%, transparent);
+  box-shadow: 0 0 calc(6px * var(--light-level)) color-mix(in srgb, var(--light-ember) 60%, transparent);
+  pointer-events: none;
 }
 
 .badge {
@@ -232,7 +222,7 @@
   display: grid;
   place-items: center;
   border-radius: 8px;
-  background: var(--accent);
+  background: var(--light-you);
   color: var(--accent-fg);
   font-size: 10px;
   font-weight: 600;
@@ -248,19 +238,21 @@
   width: 8px;
   height: 8px;
   border-radius: 50%;
-  background: var(--danger);
-  box-shadow: 0 0 0 2px var(--bg-sidebar);
+  background: var(--light-alarm);
+  box-shadow: 0 0 0 2px var(--metal-bottom), 0 0 calc(8px * var(--light-level)) var(--light-alarm);
 }
 
 .liveDot {
   top: auto;
   bottom: 6px;
   right: 6px;
-  background: var(--ok);
+  background: var(--light-ok);
+  box-shadow: 0 0 0 2px var(--metal-bottom), 0 0 calc(8px * var(--light-level)) var(--light-ok);
 }
 
 .receiving {
-  background: var(--accent);
+  background: var(--light-signal);
+  box-shadow: 0 0 0 2px var(--metal-bottom), 0 0 calc(8px * var(--light-level)) var(--light-signal);
 }
 
 .poppedMark {
@@ -284,10 +276,11 @@
 .preview {
   position: fixed;
   z-index: 950;
-  background: var(--bg-raised);
+  background-color: var(--metal-bottom);
+  background-image: var(--chrome-grain), var(--chrome-bg);
   border: 1px solid var(--pop-border);
   border-radius: var(--r-lg);
-  box-shadow: var(--shadow-pop);
+  box-shadow: var(--chrome-bevel), var(--shadow-pop);
 }
 
 .overflowMenu {
@@ -348,8 +341,9 @@
   padding: var(--space-2) var(--space-3) 2px;
   font-size: var(--text-xs);
   text-transform: uppercase;
-  letter-spacing: 0.06em;
+  letter-spacing: 0.1em;
   color: var(--fg-subtle);
+  text-shadow: 0 1px 0 rgba(0, 0, 0, 0.4);
 }
 
 .jumpName {
@@ -486,24 +480,8 @@
 }
 
 .receivingPulse > svg {
-  color: var(--accent);
-  animation: pulse 1.8s ease-in-out infinite;
-}
-
-@keyframes pulse {
-  50% {
-    opacity: 0.4;
-  }
-}
-
-.root[data-reduce-motion="true"] .receivingPulse > svg {
-  animation: none;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .receivingPulse > svg {
-    animation: none;
-  }
+  color: var(--light-signal);
+  filter: drop-shadow(var(--text-glow-signal));
 }
 
 .recordDot {
@@ -529,7 +507,8 @@
 
 .ringValue {
   fill: none;
-  stroke: var(--accent);
+  stroke: var(--light-ember);
+  filter: drop-shadow(0 0 calc(3px * var(--light-level)) var(--light-ember));
   stroke-width: 2.5;
   stroke-linecap: round;
   transition: stroke-dashoffset var(--dur-fast) linear;
@@ -585,6 +564,6 @@
 .app:focus-visible,
 .status:focus-visible,
 .sliver:focus-visible {
-  outline: 2px solid var(--focus-ring, var(--accent));
-  outline-offset: -2px;
+  outline: none;
+  box-shadow: var(--focus-ring);
 }

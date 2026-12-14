@@ -17,10 +17,11 @@
   max-height: 100%;
   overflow-y: auto;
   padding: var(--space-3);
-  background: var(--bg-raised);
+  background-color: var(--metal-bottom);
+  background-image: var(--chrome-grain), var(--chrome-bg);
   border: 1px solid var(--pop-border);
   border-radius: var(--r-lg, var(--r-md));
-  box-shadow: var(--shadow-pop);
+  box-shadow: var(--chrome-bevel), var(--shadow-pop);
 }
 
 .card {
@@ -41,12 +42,14 @@
 
 .selected {
   background: var(--bg-hover);
-  border-color: var(--accent);
+  border-color: var(--light-ember);
+  box-shadow: var(--glow-ember);
 }
 
 .icon {
   margin-bottom: var(--space-1);
   color: var(--accent);
+  filter: drop-shadow(var(--text-glow-ember));
 }
 
 .title {

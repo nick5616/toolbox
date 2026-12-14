@@ -15,7 +15,8 @@
   padding: 0 var(--space-3);
   font-size: var(--text-xs);
   text-transform: uppercase;
-  letter-spacing: 0.06em;
+  letter-spacing: 0.12em;
+  text-shadow: 0 1px 0 rgba(0, 0, 0, 0.4);
   color: var(--fg-subtle);
 }
 
@@ -52,7 +53,8 @@
 }
 
 .success .noteIcon {
-  color: var(--ok);
+  color: var(--light-ok);
+  filter: drop-shadow(0 0 calc(6px * var(--light-level)) var(--light-ok));
 }
 
 .warn .noteIcon {
@@ -60,7 +62,12 @@
 }
 
 .danger .noteIcon {
-  color: var(--danger);
+  color: var(--light-alarm);
+  filter: drop-shadow(0 0 calc(6px * var(--light-level)) var(--light-alarm));
+}
+
+.danger {
+  box-shadow: inset 2px 0 0 var(--light-alarm);
 }
 
 .noteBody {

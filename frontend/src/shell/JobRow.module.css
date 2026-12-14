@@ -35,6 +35,12 @@
 
 .row:hover {
   background: var(--bg-hover);
+  box-shadow: inset 2px 0 0 var(--light-ember);
+}
+
+/* A failed row carries a lit alarm edge. */
+.wrap[data-status="failed"] .row {
+  box-shadow: inset 2px 0 0 var(--light-alarm);
 }
 
 .icon {
@@ -94,7 +100,8 @@
 }
 
 .errorMsg {
-  color: var(--danger);
+  color: var(--light-alarm);
+  text-shadow: 0 0 calc(8px * var(--light-level)) color-mix(in srgb, var(--light-alarm) 40%, transparent);
 }
 
 .errorHint {

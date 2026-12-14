@@ -19,8 +19,9 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  border: 1px dashed var(--line-strong);
+  border: 1px dashed var(--light-signal);
   border-radius: var(--r-lg);
+  box-shadow: var(--glow-signal);
   color: var(--fg-muted);
   font-size: var(--text-lg);
 }
@@ -32,7 +33,7 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  background: rgba(0, 0, 0, 0.4);
+  background: rgba(4, 6, 10, 0.55);
 }
 
 .panel {

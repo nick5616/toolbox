@@ -23,6 +23,7 @@
   border: 1px solid var(--line-strong);
   border-radius: 999px;
   background: var(--bg-inset);
+  box-shadow: var(--inset-bevel);
   transition:
     background-color var(--dur-fast) var(--ease-out),
     border-color var(--dur-fast) var(--ease-out);
@@ -36,6 +37,7 @@
   height: 10px;
   border-radius: 50%;
   background: var(--fg-subtle);
+  box-shadow: 0 1px 1px rgba(0, 0, 0, 0.4);
   transition:
     transform var(--dur-fast) var(--ease-out),
     background-color var(--dur-fast) var(--ease-out);
@@ -43,10 +45,12 @@
 
 .on {
   background: var(--accent-soft);
-  border-color: var(--accent);
+  border-color: var(--light-ember);
+  box-shadow: var(--inset-bevel), 0 0 calc(8px * var(--light-level)) color-mix(in srgb, var(--light-ember) 45%, transparent);
 }
 
 .on .thumb {
   transform: translateX(12px);
-  background: var(--accent);
+  background: var(--light-ember);
+  box-shadow: 0 0 calc(6px * var(--light-level)) var(--light-ember);
 }

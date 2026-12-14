@@ -22,6 +22,7 @@
 .accent {
   background: var(--accent-soft);
   color: var(--accent);
+  box-shadow: 0 0 calc(8px * var(--light-level)) color-mix(in srgb, var(--light-ember) 30%, transparent);
 }
 .ok {
   background: var(--ok-soft);
@@ -34,4 +35,5 @@
 .danger {
   background: var(--danger-soft);
   color: var(--danger);
+  box-shadow: 0 0 calc(8px * var(--light-level)) color-mix(in srgb, var(--light-alarm) 35%, transparent);
 }
