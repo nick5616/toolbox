@@ -99,6 +99,13 @@ var varTypes = map[string]core.ValueType{
 	"list":             core.ValueText,   // picks
 	"frames":           core.ValueNumber, // flipbook
 	"seconds":          core.ValueNumber, // flipbook
+	"note_path":        core.ValueText,   // notes
+	"note_name":        core.ValueText,   // notes
+	"board":            core.ValueText,   // boards
+	"added":            core.ValueNumber, // boards, inbox
+	"related":          core.ValueText,   // atlas
+	"answer":           core.ValueText,   // recall
+	"sources":          core.ValueText,   // recall
 }
 
 // TestEveryStepVariableHasAType lists the variables every registered tool
@@ -163,6 +170,7 @@ func TestEveryStepVariableHasAType(t *testing.T) {
 		func() error { return videoeditor.Register(reg, videoeditor.New(videoeditor.Config{})) },
 		func() error { return posts.Register(reg, posts.New(posts.Config{})) },
 		func() error { return editstudio.Register(reg, editstudio.New(editstudio.Config{})) },
+		func() error { registerMindForTest(t, reg); return nil },
 	} {
 		if err := register(); err != nil {
 			t.Fatal(err)

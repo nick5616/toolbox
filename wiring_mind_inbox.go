@@ -11,7 +11,6 @@ import (
 	"github.com/wailsapp/wails/v3/pkg/application"
 
 	"toolbox/core"
-	"toolbox/core/packs"
 	"toolbox/modules/archiver"
 	"toolbox/modules/downloader"
 	"toolbox/modules/inbox"
@@ -20,9 +19,6 @@ import (
 
 func init() {
 	application.RegisterEvent[inbox.Changed](inbox.EventChanged)
-	// Inbox needs no download: it is built in, like Organizer. (Added here so
-	// the tools built in parallel don't all edit one line of the catalogue.)
-	packs.BuiltIn = append(packs.BuiltIn, inbox.ModuleID)
 	registerMindWiring("inbox", wireInbox)
 }
 

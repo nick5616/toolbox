@@ -62,7 +62,7 @@ func PlatformKey(goos, goarch string) string {
 }
 
 // BuiltIn are module IDs that need no download (shown, never packed).
-var BuiltIn = []string{"clipboard", "pdf", "vault", "dev-utils", "organize", "lan-share", "focus", "sheet-split", "unwatermark", "picks", "foundry"}
+var BuiltIn = []string{"clipboard", "pdf", "vault", "dev-utils", "organize", "lan-share", "focus", "sheet-split", "unwatermark", "picks", "foundry", "inbox", "notes", "workbench", "later", "boards", "atlas"}
 
 const mb = 1_000_000
 
@@ -341,7 +341,7 @@ func Catalog() []PackSpec {
 			ID: "chat", Name: "Local Chat", Icon: "message-square",
 			Description: "A private assistant that runs on your GPU · needs about 4 GB of free memory",
 			Components:  []string{"chat-engine", "chat-default"},
-			Unlocks:     []Unlock{{Module: "llm-chat", Needs: []string{"chat-engine", "chat-default"}}},
+			Unlocks:     []Unlock{{Module: "llm-chat", Needs: []string{"chat-engine", "chat-default"}}, {Module: "recall", Needs: []string{"chat-engine", "chat-default"}}},
 		},
 		{
 			ID: "search", Name: "Smart search", Icon: "scan-eye",

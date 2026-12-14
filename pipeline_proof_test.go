@@ -129,6 +129,7 @@ func TestEveryToolIsAPipelineStep(t *testing.T) {
 		func() error { return grade.Register(reg, grade.New(grade.Config{})) },
 		func() error { return glam.Register(reg, glam.New(glam.Config{})) },
 		func() error { _, err := mediaindex.Register(reg, mediaindex.Deps{}); return err },
+		func() error { registerMindForTest(t, reg); return nil },
 	} {
 		if err := register(); err != nil {
 			t.Fatal(err)

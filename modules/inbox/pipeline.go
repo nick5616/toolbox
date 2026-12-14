@@ -47,7 +47,7 @@ func (m *Module) DescribeStep(options json.RawMessage) (core.StepInfo, error) {
 	return core.StepInfo{
 		Accepts:   core.Accepts{Any: true, URLs: true},
 		Produces:  []core.StepProduct{{Role: "file", Label: "Inbox copy", Many: true}},
-		Vars:      []core.StepVar{{Name: "added", Label: "Items added", Type: core.ValueText}},
+		Vars:      []core.StepVar{{Name: "added", Label: "Items added", Type: core.ValueNumber}},
 		NoFiles:   true,
 		Secrets:   []core.StepSecret{},
 		Templates: []string{"/text", "/project"},
