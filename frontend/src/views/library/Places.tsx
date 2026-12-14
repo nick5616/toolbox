@@ -5,6 +5,7 @@ import { formatRelativeTime } from "@/lib/format";
 import { openTool } from "@/lib/openTool";
 import { useLibrary } from "@/state/library";
 import { useModules } from "@/state/modules";
+import { useUI } from "@/state/ui";
 import { ItemThumb } from "./previews/ItemThumb";
 import { fromPath } from "./items";
 import { displayPath } from "@/lib/displayPath";
@@ -12,11 +13,9 @@ import styles from "./Library.module.css";
 
 export const ERASER_ID = "object-eraser";
 
-/** Opens a project's tool. There is no shared "open project X" hand-off yet, so the tool opens and says which one to pick. */
+/** Opens a project in its tool's window: the hand-off carries the project id and the tool loads it. */
 export function openProject(p: LibraryProject): void {
-  const name = useModules.getState().byId[p.moduleId]?.name ?? p.moduleId;
-  void openTool(p.moduleId);
-  toast({ title: `Opened ${name}`, description: `Pick "${p.name}" from its projects.` });
+  useUI.getState().handOff({ moduleId: p.moduleId, inputs: [], project: { id: p.id } });
 }
 
 export function openMask(m: LibrarySavedMask): void {

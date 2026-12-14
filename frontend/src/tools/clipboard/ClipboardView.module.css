@@ -23,7 +23,7 @@
 }
 
 .header .settingsRow {
-  width: clamp(170px, 30vw, 300px);
+  width: clamp(170px, 30cqw, 300px);
   flex-shrink: 1;
   min-height: 28px;
   border-color: transparent;

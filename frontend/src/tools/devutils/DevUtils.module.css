@@ -289,7 +289,7 @@
   min-height: 96px;
 }
 
-@media (max-width: 760px) {
+@container app (max-width: 760px) {
   .cols {
     grid-template-columns: 1fr;
   }

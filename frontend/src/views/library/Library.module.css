@@ -27,7 +27,7 @@
 
 .filters {
   flex: 0 1 auto;
-  width: clamp(140px, 20vw, 220px);
+  width: clamp(140px, 20cqw, 220px);
 }
 
 .drawerBody {
@@ -596,7 +596,7 @@
 }
 
 .bigBox {
-  height: clamp(160px, 32vh, 320px);
+  height: clamp(160px, 32cqh, 320px);
   flex: 0 0 auto;
   border-radius: var(--r-md);
   overflow: hidden;

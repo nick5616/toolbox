@@ -157,7 +157,7 @@
 /* Large preview dialog */
 .backdrop {
   position: fixed;
-  inset: 0;
+  inset: var(--win-inset, 0);
   z-index: 100;
   display: flex;
   align-items: center;
@@ -166,8 +166,8 @@
 }
 
 .dialog {
-  width: min(1100px, calc(100vw - 32px));
-  max-height: calc(100vh - 32px);
+  width: min(1100px, calc(100cqw - 32px));
+  max-height: calc(100cqh - 32px);
   overflow: auto;
   display: flex;
   flex-direction: column;

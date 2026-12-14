@@ -9,7 +9,6 @@ vi.mock("@/lib/events", async () => (await import("./testSvc")).eventsMock());
 vi.mock("@/lib/wholeImage", () => ({ wholeImageUrl: () => Promise.resolve("blob:x"), releaseImageUrl: () => undefined }));
 
 import { LibrarySort, ModuleStatus, OutputKind, ProjectKind, type Descriptor } from "@/lib/api";
-import { useToastStore } from "@/components/toast";
 import { DEFAULT_FILTERS, useLibrary } from "@/state/library";
 import { useModules } from "@/state/modules";
 import { useSearch } from "@/state/search";
@@ -93,7 +92,7 @@ describe("Library search", () => {
       await searching("sun", page([hit(null, { source: "project", projectId: "p1", path: "/support/projects/p1/thumb.jpg", kind: OutputKind.KindImage })]));
       await screen.findByRole("option", { name: "Sunset" });
       fireEvent.click(await screen.findByRole("button", { name: "Open project" }));
-      expect(useToastStore.getState().toasts.some((t) => t.title.startsWith("Opened"))).toBe(true);
+      expect(useUI.getState().handoff).toMatchObject({ moduleId: "paint", project: { id: "p1" } });
     });
 
     it("sends the Library's filters with the query, and fixes the sort to Best match", async () => {

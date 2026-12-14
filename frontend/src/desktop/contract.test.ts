@@ -18,8 +18,6 @@ const ALLOWED = [/^lib\//, /^desktop\//, /^shell\//, /^components\/TooltipLayer\
 const PENDING = new Set<string>([
   "blocks/sources/sourceDrag.ts",
   "blocks/visuals/designer/useShowHistory.ts",
-  "components/ClickIn.tsx",
-  "components/media/MediaPlayer.tsx",
   "editor/EditorShell.tsx",
   "editor/overlays/EyedropperLayer.tsx",
   "editor/timeline/ContextMenu.tsx",

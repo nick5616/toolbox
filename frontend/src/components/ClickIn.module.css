@@ -133,7 +133,7 @@
 
 .fixed {
   position: fixed;
-  width: min(var(--click-in-w, 360px), 90vw);
+  width: min(var(--click-in-w, 360px), 90cqw);
 }
 
 .header {
