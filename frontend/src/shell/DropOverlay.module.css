@@ -1,7 +1,7 @@
 .hint {
   position: fixed;
   inset: 0;
-  z-index: 70;
+  z-index: 1210; /* above the desktop's windows and taskbar (Phase 28) */
   pointer-events: none;
   opacity: 0;
   background: color-mix(in srgb, var(--bg-app) 70%, transparent);
@@ -28,7 +28,7 @@
 .backdrop {
   position: fixed;
   inset: 0;
-  z-index: 75;
+  z-index: 1220;
   display: flex;
   align-items: center;
   justify-content: center;

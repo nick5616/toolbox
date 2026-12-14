@@ -21,6 +21,7 @@ import { useModules } from "@/state/modules";
 import { useSettings } from "@/state/settings";
 import { SettingsChat } from "./SettingsChat";
 import { SettingsClipboard } from "./SettingsClipboard";
+import { SettingsDesktop } from "./SettingsDesktop";
 import { SettingsGeneral } from "./SettingsGeneral";
 import { SettingsOutsideTools } from "./SettingsOutsideTools";
 import { ManagedDepActions, SettingsPacks, isManagedDep } from "./SettingsPacks";
@@ -443,6 +444,8 @@ export function SettingsView() {
             onChange={(t) => void patch({ theme: t })}
           />
         </Section>
+
+        <SettingsDesktop />
 
         </div>
         <div className={styles.col}>
