@@ -3,7 +3,7 @@
   right: var(--space-4);
   bottom: var(--space-4);
   z-index: 60;
-  width: min(520px, calc(100vw - 32px));
+  width: min(520px, calc(100cqw - 32px));
   box-shadow: var(--shadow-pop);
   border-radius: var(--r-md);
 }

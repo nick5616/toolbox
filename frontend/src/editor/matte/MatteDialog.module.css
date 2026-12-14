@@ -1,6 +1,6 @@
 .backdrop {
   position: fixed;
-  inset: 0;
+  inset: var(--win-inset, 0);
   z-index: 100;
   display: flex;
   align-items: center;
@@ -9,8 +9,8 @@
 }
 
 .panel {
-  width: min(720px, calc(100vw - 32px));
-  max-height: calc(100vh - 32px);
+  width: min(720px, calc(100cqw - 32px));
+  max-height: calc(100cqh - 32px);
   overflow: auto;
   padding: var(--space-5);
   display: flex;
@@ -44,7 +44,7 @@
   position: relative;
   align-self: center;
   max-width: 100%;
-  max-height: 52vh;
+  max-height: 52cqh;
   min-height: 160px;
   background: var(--bg-inset);
   border: 1px solid var(--line);
@@ -58,7 +58,7 @@
 .mask {
   display: block;
   max-width: 100%;
-  max-height: 52vh;
+  max-height: 52cqh;
 }
 
 .mask {
