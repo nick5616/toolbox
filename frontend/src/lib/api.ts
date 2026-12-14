@@ -336,6 +336,17 @@ export type { StepOptions as RedactStepOptions } from "@bindings/modules/redact/
 export type { StepOptions as PdfStepOptions } from "@bindings/modules/pdf/models";
 export type { StepOptions as VaultStepOptions } from "@bindings/modules/vault/models";
 
+// --- Phase 28 Part B: Boards ---
+export * as BoardsService from "@bindings/modules/boards/service";
+export type {
+  Arrow as BoardArrow,
+  Board,
+  NotePreview as BoardNotePreview,
+  Options as BoardsOptions,
+  Tile as BoardTile,
+  View as BoardView,
+} from "@bindings/modules/boards/models";
+
 // --- Phase 8 Part B: creator tools ---
 export * as ComposerService from "@bindings/modules/composer/service";
 export * as VideoEditorService from "@bindings/modules/videoeditor/service";

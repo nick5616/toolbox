@@ -1,6 +1,18 @@
 import {
   Bookmark,
   Hammer,
+  AlignStartVertical,
+  AlignCenterVertical,
+  AlignEndVertical,
+  AlignStartHorizontal,
+  AlignCenterHorizontal,
+  AlignEndHorizontal,
+  AlignHorizontalDistributeCenter,
+  AlignVerticalDistributeCenter,
+  StickyNote,
+  BringToFront,
+  SendToBack,
+  ArrowRight,
   Crosshair,
   MousePointerClick,
   CircleDot,
@@ -464,6 +476,18 @@ const icons = {
   // Phase 28 Part B (Workbench, Later)
   hammer: Hammer,
   bookmark: Bookmark,
+  "align-start-vertical": AlignStartVertical,
+  "align-center-vertical": AlignCenterVertical,
+  "align-end-vertical": AlignEndVertical,
+  "align-start-horizontal": AlignStartHorizontal,
+  "align-center-horizontal": AlignCenterHorizontal,
+  "align-end-horizontal": AlignEndHorizontal,
+  "align-horizontal-distribute-center": AlignHorizontalDistributeCenter,
+  "align-vertical-distribute-center": AlignVerticalDistributeCenter,
+  "sticky-note": StickyNote,
+  "bring-to-front": BringToFront,
+  "send-to-back": SendToBack,
+  "arrow-right": ArrowRight,
 } satisfies Record<string, LucideIcon>;
 
 export type IconName = keyof typeof icons;

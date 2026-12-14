@@ -61,6 +61,7 @@ const loaders: Record<string, ToolLoader> = {
   foundry: () => import("./foundry/FoundryView"),
   workbench: () => import("./workbench/WorkbenchView"),
   later: () => import("./later/LaterView"),
+  boards: () => import("./boards/BoardsView"),
 };
 
 /** Module id → its lazy view component (React.lazy over the loader above). */
