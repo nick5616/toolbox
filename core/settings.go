@@ -64,11 +64,14 @@ func DefaultHotkeys() map[string]string {
 		HotkeyClipboard:  "CmdOrCtrl+Alt+V",
 		HotkeyQuickOpen:  "CmdOrCtrl+Alt+Space",
 		HotkeyFocusStart: "", // no default binding (Phase 18)
+		HotkeyCapture:    "CmdOrCtrl+Alt+N",
 	}
 }
 
 // HotkeyActions lists the known hotkey actions in UI order.
-func HotkeyActions() []string { return []string{HotkeyClipboard, HotkeyQuickOpen, HotkeyFocusStart} }
+func HotkeyActions() []string {
+	return []string{HotkeyClipboard, HotkeyQuickOpen, HotkeyFocusStart, HotkeyCapture}
+}
 
 // DefaultClipboardSettings: recording is opt-in.
 func DefaultClipboardSettings() ClipboardSettings {

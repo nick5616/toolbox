@@ -80,10 +80,11 @@ type Options struct {
 
 // Shell owns the tray, hotkeys, popup window and close-to-tray behaviour.
 type Shell struct {
-	o     Options
-	hk    *hotkeyManager
-	popup *popup
-	tray  *tray
+	o       Options
+	hk      *hotkeyManager
+	popup   *popup
+	capture *popup // the Inbox capture box (Phase 28 Part B)
+	tray    *tray
 	// windows are the pop-out windows (Phase 10).
 	windows *windowManager
 	login   loginItem
@@ -129,6 +130,7 @@ func New(o Options) *Shell {
 	s.pasteAsync = func(f func()) { go f() }
 	// --- end auto-paste ---
 	s.popup = &popup{s: s}
+	s.capture = &popup{s: s, name: "capture", title: "Capture to Inbox", view: "capture", w: capturePopupW, h: capturePopupH}
 	s.tray = newTray(s)
 	s.windows = newWindowManager(s)
 	return s
@@ -165,6 +167,7 @@ func (s *Shell) Start() error {
 	})
 
 	s.popup.create()
+	s.capture.create()
 
 	// Hotkeys. Callbacks may arrive on any thread; the window calls used
 	// below marshal to the UI thread themselves (InvokeSync inside Wails).
@@ -172,6 +175,7 @@ func (s *Shell) Start() error {
 		core.HotkeyClipboard:  func() { _ = s.TogglePopup() },
 		core.HotkeyQuickOpen:  func() { _ = s.ShowMain("palette") },
 		core.HotkeyFocusStart: func() { s.startLastFocus() },
+		core.HotkeyCapture:    func() { _ = s.ToggleCapture() },
 	})
 	s.hk.Apply(o.Settings.Current().Hotkeys)
 	o.Settings.OnChange(func(old, new core.Settings) {
@@ -249,3 +253,10 @@ func (s *Shell) HotkeyStatus() []core.HotkeyStatus {
 
 // Quit stops everything and quits the app (tray "Quit Toolbox", Cmd+Q).
 func (s *Shell) Quit() { s.o.App.Quit() }
+
+// ToggleCapture shows the Inbox capture popup (or hides it if visible). Like
+// the clipboard popup it never sends keystrokes to other apps.
+func (s *Shell) ToggleCapture() error { return s.capture.toggle() }
+
+// HideCapture hides the capture popup.
+func (s *Shell) HideCapture() error { return s.capture.hide() }

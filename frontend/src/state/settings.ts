@@ -6,6 +6,7 @@ export const DEFAULT_HOTKEYS: Record<string, string> = {
   clipboard: "CmdOrCtrl+Alt+V",
   quickOpen: "CmdOrCtrl+Alt+Space",
   focusStart: "",
+  capture: "CmdOrCtrl+Alt+N",
 };
 
 /** Default settings (mirrors Go; used before load and as a test fixture base). */

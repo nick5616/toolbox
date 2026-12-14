@@ -383,6 +383,7 @@ const (
 	HotkeyClipboard  = "clipboard"  // toggle the clipboard popup
 	HotkeyQuickOpen  = "quickOpen"  // show the main window with the command palette
 	HotkeyFocusStart = "focusStart" // start a focus session with the last profile (Phase 18; no default binding)
+	HotkeyCapture    = "capture"    // open the capture popup (Phase 28 Part B, Inbox)
 )
 
 // HotkeyStatus reports whether a global hotkey is registered.
