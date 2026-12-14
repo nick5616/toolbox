@@ -177,9 +177,9 @@ func (m *Module) Run(ctx context.Context, job *core.JobContext) error {
 // tilesFor makes a tile for each input (and, with palette, a swatch for each picture).
 func (m *Module) tilesFor(ctx context.Context, inputs []string, palette bool) (tiles []Tile, skipped int, err error) {
 	type made struct {
-		tile  Tile
-		ok    bool
-		swat  *Tile
+		tile Tile
+		ok   bool
+		swat *Tile
 	}
 	results, err := par.Map(ctx, len(inputs), par.CPUHalf(), func(ctx context.Context, i int) (made, error) {
 		in := inputs[i]

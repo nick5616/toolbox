@@ -86,4 +86,3 @@ func Place(existing []Tile, fresh []Tile) {
 func LinkTile(rawURL string) Tile {
 	return Tile{ID: core.NewID(), Kind: KindLink, URL: strings.TrimSpace(rawURL), W: 280, H: 120, Colors: []string{}}
 }
-
