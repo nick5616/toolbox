@@ -7,6 +7,7 @@ import { useUI } from "@/state/ui";
 import { currentWindow } from "@/lib/windows";
 import { ModulesService } from "@/lib/api";
 import { hasPaths, readPaths } from "@/lib/fileDrag";
+import { useDesktop } from "@/desktop/store";
 // --- pipelines ---
 import { PipelinesService } from "@/lib/api";
 import { toAppError } from "@/lib/errors";
@@ -19,6 +20,10 @@ import { usePostDrop } from "@/tools/post-builder/store";
 // --- end post folders ---
 
 export const TOOL_DROP_PREFIX = "tool-drop:";
+/** The empty desktop (`desktop-drop`, and `desktop-drop:<part>` for the widget column): a drop here opens the chooser (Phase 28 §11.7). */
+export const DESKTOP_DROP_ID = "desktop-drop";
+/** A desktop window's content: a drop goes to that window's app (`data-window`). */
+export const WINDOW_DROP_PREFIX = "window-drop:";
 
 // --- pipelines ---
 export const PIPELINE_DROP_PREFIX = "pipeline-drop:";
@@ -89,19 +94,17 @@ function handToTool(moduleId: string, paths: string[]): boolean {
  * (the view makes a post from the first folder); plain files are handed over
  * flagged as a drop, so the view adds them as source files, not slides.
  */
-function routePostBuilderDrop(d: FilesDropped, paths: string[]): void {
+function routePostBuilderDrop(d: FilesDropped, paths: string[], page: string, target: string): void {
   const ui = useUI.getState();
   const fallback = () => {
-    const target = d.targetId ?? "";
     if (target.startsWith(TOOL_DROP_PREFIX) && handToTool(target.slice(TOOL_DROP_PREFIX.length), paths)) return;
-    if (handToTool(ui.view, paths)) return;
+    if (handToTool(page, paths)) return;
     ui.setDrop(d);
   };
   const plain = () => {
     usePostDrop.getState().mark();
-    const target = d.targetId ?? "";
     const handed =
-      (target.startsWith(TOOL_DROP_PREFIX) && handToTool(target.slice(TOOL_DROP_PREFIX.length), paths)) || handToTool(ui.view, paths);
+      (target.startsWith(TOOL_DROP_PREFIX) && handToTool(target.slice(TOOL_DROP_PREFIX.length), paths)) || handToTool(page, paths);
     if (handed) return;
     usePostDrop.getState().unmark();
     ui.setDrop(d);
@@ -135,7 +138,8 @@ export function ownsDrop(d: Pick<FilesDropped, "window">, myKey: string = curren
 export function routeFilesDropped(d: FilesDropped): void {
   if (!ownsDrop(d)) return;
   const ui = useUI.getState();
-  const target = d.targetId ?? "";
+  // Native drops carry no pointer position; the element the last dragover saw says what was under it.
+  const target = d.targetId || recentDragTarget() || "";
   if (target && routeCustomDrop(target, d.paths ?? [])) return;
   // --- pipelines ---
   if (target.startsWith(PIPELINE_DROP_PREFIX)) {
@@ -151,18 +155,57 @@ export function routeFilesDropped(d: FilesDropped): void {
   }
   // --- end pipelines ---
   const paths = d.paths ?? [];
+  // The empty desktop never hands files to whichever tool is focused: the chooser (Phase 28 §11.7).
+  if (target === DESKTOP_DROP_ID || target.startsWith(`${DESKTOP_DROP_ID}:`)) {
+    ui.setDrop(d);
+    return;
+  }
+  // "The page" is the app under the pointer: a window's, else the focused one.
+  let page = ui.view;
+  if (target.startsWith(WINDOW_DROP_PREFIX)) page = useDesktop.getState().windows[target.slice(WINDOW_DROP_PREFIX.length)]?.app ?? page;
   // --- post folders ---
-  if (paths.length > 0 && (target === TOOL_DROP_PREFIX + "post-builder" || ui.view === "post-builder")) {
-    routePostBuilderDrop(d, paths);
+  if (paths.length > 0 && (target === TOOL_DROP_PREFIX + "post-builder" || page === "post-builder")) {
+    routePostBuilderDrop(d, paths, page, target);
     return;
   }
   // --- end post folders ---
   // A drop on a tool's own drop zone, or anywhere on the page of the tool
   // being shown, goes to that tool when it takes at least one of the files.
   if (target.startsWith(TOOL_DROP_PREFIX) && handToTool(target.slice(TOOL_DROP_PREFIX.length), paths)) return;
-  if (handToTool(ui.view, paths)) return;
+  if (handToTool(page, paths)) return;
   ui.setDrop(d);
 }
+
+// --- what is under a drag (Phase 28 §11.7) ---
+/**
+ * The drop target id for an element: the nearest `[data-file-drop-target]`'s id, else the taskbar button's
+ * app (`[data-taskbar-app]`), else the desktop window it is in (`[data-window]`), else "".
+ */
+export function targetIdOf(el: EventTarget | null): string {
+  const t = dropTargetOf(el);
+  if (t?.id) return t.id;
+  if (!(el instanceof Element)) return "";
+  const tb = el.closest<HTMLElement>("[data-taskbar-app]")?.dataset.taskbarApp;
+  if (tb) return TOOL_DROP_PREFIX + tb;
+  const w = el.closest<HTMLElement>("[data-window]")?.dataset.window;
+  if (w) return WINDOW_DROP_PREFIX + w;
+  return "";
+}
+
+const RECENT_MS = 1500;
+let lastOver: { id: string; at: number } | null = null;
+
+/** The target the last drag-over saw, while it is fresh ("" when none). */
+export function recentDragTarget(now: number = Date.now()): string {
+  return lastOver && now - lastOver.at <= RECENT_MS ? lastOver.id : "";
+}
+
+export function forgetDragTarget(): void {
+  lastOver = null;
+}
+
+/** How long a drag must rest on a background window before it comes to the front. */
+export const HOVER_FRONT_MS = 600;
 
 // --- in-app drags (Phase 14 §1.B) ---
 const ACTIVE_CLASS = "file-drop-target-active";
@@ -210,9 +253,33 @@ export function installInAppDrops(doc: Document = document): () => void {
     el?.classList.add(ACTIVE_CLASS);
     active = el;
   };
+  // Hovering a background window's content during an in-app drag for 600 ms brings it to the front.
+  let hoverWin = "";
+  let hoverTimer: ReturnType<typeof setTimeout> | undefined;
+  const stopHover = () => {
+    clearTimeout(hoverTimer);
+    hoverTimer = undefined;
+    hoverWin = "";
+  };
+  const hoverFront = (el: EventTarget | null) => {
+    const win = el instanceof Element ? (el.closest<HTMLElement>("[data-window]")?.dataset.window ?? "") : "";
+    if (win === hoverWin) return;
+    stopHover();
+    hoverWin = win;
+    if (!win) return;
+    hoverTimer = setTimeout(() => {
+      const d = useDesktop.getState();
+      if (d.windows[win] && d.focused !== win) d.focus(win);
+    }, HOVER_FRONT_MS);
+  };
   const clear = () => {
     setActive(null);
+    stopHover();
     doc.documentElement.removeAttribute(IN_APP_DRAG_ATTR);
+  };
+  // Any drag (OS file drags too) tells routing what is under the pointer: native drops carry no position.
+  const track = (e: DragEvent) => {
+    lastOver = { id: targetIdOf(e.target), at: Date.now() };
   };
   const over = (e: DragEvent) => {
     if (!hasPaths(e)) return;
@@ -220,6 +287,7 @@ export function installInAppDrops(doc: Document = document): () => void {
     if (e.dataTransfer) e.dataTransfer.dropEffect = "copy";
     const t = dropTargetOf(e.target);
     setActive(t);
+    hoverFront(e.target);
     doc.documentElement.setAttribute(IN_APP_DRAG_ATTR, t ? "target" : "free");
   };
   const leave = (e: DragEvent) => {
@@ -228,11 +296,12 @@ export function installInAppDrops(doc: Document = document): () => void {
   const drop = (e: DragEvent) => {
     if (!hasPaths(e)) return;
     e.preventDefault();
-    const t = dropTargetOf(e.target);
+    const id = targetIdOf(e.target);
     clear();
+    forgetDragTarget();
     const paths = readPaths(e);
     if (!paths || paths.length === 0) return;
-    routeInAppDrop(t?.id ?? "", paths);
+    routeInAppDrop(id, paths);
   };
   const key = (e: KeyboardEvent) => {
     if (e.key === "Escape") clearAll();
@@ -246,6 +315,7 @@ export function installInAppDrops(doc: Document = document): () => void {
   const clearAll = () => {
     for (const el of Array.from(marked)) el.classList.remove(ACTIVE_CLASS);
     active = null;
+    stopHover();
     doc.documentElement.removeAttribute(IN_APP_DRAG_ATTR);
   };
   const stale = () => {
@@ -256,6 +326,8 @@ export function installInAppDrops(doc: Document = document): () => void {
     // this event is spurious and the native side reports leaves itself).
     if (!e.relatedTarget && isWebView2() && e.dataTransfer?.types.includes("Files")) clearAll();
   };
+  doc.addEventListener("dragenter", track);
+  doc.addEventListener("dragover", track);
   doc.addEventListener("dragenter", over);
   doc.addEventListener("dragover", over);
   doc.addEventListener("dragleave", leave);
@@ -266,6 +338,8 @@ export function installInAppDrops(doc: Document = document): () => void {
   doc.addEventListener("pointermove", stale);
   doc.addEventListener("pointerdown", stale);
   return () => {
+    doc.removeEventListener("dragenter", track);
+    doc.removeEventListener("dragover", track);
     doc.removeEventListener("dragenter", over);
     doc.removeEventListener("dragover", over);
     doc.removeEventListener("dragleave", leave);

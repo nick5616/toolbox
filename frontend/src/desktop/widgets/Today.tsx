@@ -1,8 +1,35 @@
 /**
  * The widgets as one stack (Phase 28 §8.2): the desktop's column renders it
- * wide, the taskbar's Today flyout renders it `compact`. W0 stub; W3 builds it.
- * W2 renders `<WidgetStack compact />` inside the Today flyout.
+ * wide, the taskbar's Today flyout renders it `compact`. The widgets and their
+ * order come from `usePrefs().widgets`.
  */
-export function WidgetStack(_props: { compact?: boolean }) {
-  return null;
+import { cx } from "@/components";
+import { usePrefs, type WidgetId } from "../prefs";
+import { ContinueWidget } from "./ContinueWidget";
+import { JobsWidget } from "./JobsWidget";
+import { NeedsWidget } from "./NeedsWidget";
+import { NextWidget } from "./NextWidget";
+import { ResultsWidget } from "./ResultsWidget";
+import styles from "./Widgets.module.css";
+
+const WIDGETS: Record<WidgetId, () => React.JSX.Element> = {
+  jobs: JobsWidget,
+  needs: NeedsWidget,
+  results: ResultsWidget,
+  continue: ContinueWidget,
+  next: NextWidget,
+};
+
+export function WidgetStack({ compact = false }: { compact?: boolean }) {
+  const widgets = usePrefs((s) => s.widgets);
+  return (
+    <div className={cx(styles.stack, compact && styles.compact)} data-widget-stack aria-label="Widgets" role="group">
+      {widgets
+        .filter((w) => w.on)
+        .map((w) => {
+          const Widget = WIDGETS[w.id];
+          return <Widget key={w.id} />;
+        })}
+    </div>
+  );
 }
