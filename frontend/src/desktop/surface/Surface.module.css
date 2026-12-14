@@ -28,6 +28,34 @@
   background: color-mix(in srgb, var(--bg-app) 20%, transparent);
 }
 
+/* The groups scroll as one page; the widget column is reserved by padding-right. */
+.scroller {
+  position: absolute;
+  inset: 0;
+  box-sizing: border-box;
+  overflow-x: hidden;
+  overflow-y: auto;
+}
+
+.columns {
+  column-width: 300px;
+  column-gap: var(--space-3);
+}
+
+.gridArea {
+  position: relative;
+}
+
+.hint {
+  position: absolute;
+  inset: auto 0 var(--space-2) 0;
+  margin: 0;
+  color: var(--fg-muted);
+  font-size: var(--text-xs);
+  text-align: center;
+  pointer-events: none;
+}
+
 .list {
   position: absolute;
   inset: 0;
