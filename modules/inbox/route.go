@@ -47,8 +47,22 @@ func (m *Module) Route(ctx context.Context, ids []string, dest Destination) (Rou
 		}
 		routedTo = "project:" + project
 	case DestLater:
+		if m.d.Later == nil {
+			return res, core.Errorf(core.CodeInternal, "Later isn't available")
+		}
+		if err := m.d.Later(ctx, items); err != nil {
+			return res, err
+		}
 		routedTo = "later"
 	case DestBoard:
+		if m.d.Board == nil {
+			return res, core.Errorf(core.CodeInternal, "Boards isn't available")
+		}
+		name, err := m.d.Board(ctx, strings.TrimSpace(dest.Board), items)
+		if err != nil {
+			return res, err
+		}
+		res.Board = name
 		routedTo = "board"
 	default:
 		return res, core.ValidationError("Pick where these go", nil)
@@ -257,6 +271,9 @@ func (m *Module) writeNote(items []Item, newNote bool, now time.Time) (string, e
 	m.noteMu.Lock()
 	defer m.noteMu.Unlock()
 
+	if !newNote && m.d.AppendDaily != nil {
+		return m.d.AppendDaily(strings.TrimRight(blocks.String(), "\n"))
+	}
 	if !newNote {
 		day := now.Format("2006-01-02")
 		path := filepath.Join(notes, "Daily", day+".md")

@@ -6,6 +6,8 @@ package main
 import (
 	"github.com/wailsapp/wails/v3/pkg/application"
 
+	"toolbox/core"
+	"toolbox/core/notes"
 	"toolbox/modules/recall"
 )
 
@@ -17,6 +19,13 @@ func wireRecall(d *mindDeps) ([]application.Service, error) {
 		Data:    d.DB,
 		Library: d.Library,
 		Support: d.Paths.SupportDir,
+		AppendDaily: func(md string) (string, error) {
+			if mindNotebook == nil {
+				return "", core.Errorf(core.CodeInternal, "Notebook isn't ready")
+			}
+			doc, err := mindNotebook.Append(notes.TodayPath, md)
+			return doc.Path, err
+		},
 	}
 	// A nil *mediaindex.Index must not become a non-nil interface.
 	if d.Search != nil {

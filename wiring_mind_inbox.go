@@ -11,6 +11,7 @@ import (
 	"github.com/wailsapp/wails/v3/pkg/application"
 
 	"toolbox/core"
+	"toolbox/core/notes"
 	"toolbox/modules/archiver"
 	"toolbox/modules/downloader"
 	"toolbox/modules/inbox"
@@ -53,6 +54,17 @@ func wireInbox(d *mindDeps) ([]application.Service, error) {
 				return
 			}
 			d.Emitter.Emit(core.EventLibraryAdded, o)
+		},
+		AppendDaily: func(md string) (string, error) {
+			if mindNotebook == nil {
+				return "", core.Errorf(core.CodeInternal, "Notebook isn't ready")
+			}
+			doc, err := mindNotebook.Append(notes.TodayPath, md)
+			return doc.Path, err
+		},
+		Later: func(ctx context.Context, items []inbox.Item) error { return inboxToLater(ctx, items) },
+		Board: func(ctx context.Context, board string, items []inbox.Item) (string, error) {
+			return inboxToBoard(ctx, board, items, d.Library())
 		},
 		Archive: func(url string) error {
 			o := archiver.DefaultOptions()

@@ -530,3 +530,22 @@ func TestStepDefaultsAreWhatTheFrontendMirrors(t *testing.T) {
 		t.Fatalf("defaults = %s", b)
 	}
 }
+
+func TestSaveToDailyUsesTheNotebookHook(t *testing.T) {
+	v := newEnv(t)
+	var got string
+	v.e.cfg.AppendDaily = func(md string) (string, error) { got = md; return "Daily/2026-12-13.md", nil }
+	path, err := v.e.SaveToDaily(Answer{Question: "Q?", Text: "Yes."})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := filepath.Join(v.lib, "Notes", "Daily", "2026-12-13.md"); path != want {
+		t.Errorf("path = %s", path)
+	}
+	if !strings.HasPrefix(got, "## Recall · 14:05") || !strings.Contains(got, "Yes.") {
+		t.Errorf("markdown = %q", got)
+	}
+	if _, err := os.Stat(path); err == nil {
+		t.Error("Recall wrote the note around the hook")
+	}
+}
