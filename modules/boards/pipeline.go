@@ -33,7 +33,7 @@ func (m *Module) DescribeStep(options json.RawMessage) (core.StepInfo, error) {
 		// The files pass through (no Kind/Exts = the same as the input).
 		Produces:  []core.StepProduct{{Role: "", Label: "The same files", Many: true}},
 		Vars:      []core.StepVar{{Name: "board", Label: "Board name"}, {Name: "added", Label: "Tiles added", Type: core.ValueNumber}},
-		Templates: []string{}, Warnings: []string{}, Secrets: []core.StepSecret{},
+		Templates: []string{"/boardName"}, Warnings: []string{}, Secrets: []core.StepSecret{},
 		Summary: "Add to a board",
 	}
 	if err := o.validate(); err != nil {

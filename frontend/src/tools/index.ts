@@ -59,6 +59,7 @@ const loaders: Record<string, ToolLoader> = {
   flipbook: () => import("./flipbook/FlipbookView"),
   glam: () => import("./glam/GlamView"),
   foundry: () => import("./foundry/FoundryView"),
+  boards: () => import("./boards/BoardsView"),
 };
 
 /** Module id → its lazy view component (React.lazy over the loader above). */
