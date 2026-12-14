@@ -261,3 +261,34 @@ func (d *DB) AtlasRunning(ctx context.Context) (AtlasRunning, error) {
 	}
 	return res, prows.Err()
 }
+
+// RecallInboxItem is an Inbox item as Recall reads it (inbox_items).
+type RecallInboxItem struct {
+	ID        string
+	Kind      string
+	Text      string
+	Path      string
+	URL       string
+	Project   string
+	CreatedAt int64
+}
+
+// RecallInbox lists Inbox items that carry text or a link (newest first, at
+// most limit). Done and routed items count: they are still things you wrote.
+func (d *DB) RecallInbox(ctx context.Context, limit int) ([]RecallInboxItem, error) {
+	rows, err := d.ro.QueryContext(ctx, `SELECT id, kind, text, path, url, project, created_at FROM inbox_items
+		WHERE text <> '' OR url <> '' ORDER BY created_at DESC LIMIT ?`, max(limit, 0))
+	if err != nil {
+		return nil, fmt.Errorf("recall inbox: %w", err)
+	}
+	defer rows.Close()
+	out := []RecallInboxItem{}
+	for rows.Next() {
+		var it RecallInboxItem
+		if err := rows.Scan(&it.ID, &it.Kind, &it.Text, &it.Path, &it.URL, &it.Project, &it.CreatedAt); err != nil {
+			return nil, fmt.Errorf("scan recall inbox item: %w", err)
+		}
+		out = append(out, it)
+	}
+	return out, rows.Err()
+}
