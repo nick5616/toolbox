@@ -1,4 +1,6 @@
 import {
+  Bookmark,
+  Hammer,
   Crosshair,
   MousePointerClick,
   CircleDot,
@@ -459,6 +461,9 @@ const icons = {
   "list-ordered": ListOrdered,
   trophy: Trophy,
   equal: Equal,
+  // Phase 28 Part B (Workbench, Later)
+  hammer: Hammer,
+  bookmark: Bookmark,
 } satisfies Record<string, LucideIcon>;
 
 export type IconName = keyof typeof icons;
