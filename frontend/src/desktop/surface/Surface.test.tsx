@@ -1,4 +1,4 @@
-import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { cleanup, createEvent, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const start = vi.hoisted(() => vi.fn());
@@ -44,6 +44,13 @@ const sc = (id: string, col: number, row: number, kind: DesktopShortcut["kind"] 
 
 function dt(types: Record<string, string>) {
   return { types: Object.keys(types), getData: (k: string) => types[k] ?? "", dropEffect: "" };
+}
+/** jsdom has no DragEvent, so a drop carries no coordinates unless they are put on it. */
+function dropAt(el: Element, dataTransfer: unknown, x: number, y: number) {
+  const ev = createEvent.drop(el, { dataTransfer } as never);
+  Object.defineProperty(ev, "clientX", { value: x });
+  Object.defineProperty(ev, "clientY", { value: y });
+  fireEvent(el, ev);
 }
 const filesDt = (paths: string[]) => dt({ [PATHS_MIME]: JSON.stringify(paths) });
 
@@ -277,10 +284,10 @@ describe("drops", () => {
   it("a tool dragged from Start becomes a shortcut where it lands, once", () => {
     const { container } = render(<Surface />);
     const root = container.firstElementChild!;
-    fireEvent.drop(root, { dataTransfer: dt({ [TOOL_MIME]: "upscale" }), clientX: 8 + 88 * 4 + 10, clientY: 8 + 84 * 2 + 10 });
+    dropAt(root, dt({ [TOOL_MIME]: "upscale" }), 8 + 88 * 4 + 10, 8 + 84 * 2 + 10);
     expect(usePrefs.getState().shortcuts.find((s) => s.id === "upscale")).toMatchObject({ kind: "tool", col: 4, row: 2 });
     expect(names()).toContain("Upscale");
-    fireEvent.drop(root, { dataTransfer: dt({ [TOOL_MIME]: "upscale" }), clientX: 20, clientY: 400 });
+    dropAt(root, dt({ [TOOL_MIME]: "upscale" }), 20, 400);
     expect(usePrefs.getState().shortcuts.filter((s) => s.id === "upscale")).toHaveLength(1);
   });
 });
@@ -305,6 +312,5 @@ describe("a smaller desktop", () => {
     render(<Surface />);
     const seen = new Set(screen.getAllByRole("option").map((o) => `${(o as HTMLElement).style.left},${(o as HTMLElement).style.top}`));
     expect(seen.size).toBe(3);
-    act(() => undefined);
   });
 });

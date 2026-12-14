@@ -362,7 +362,7 @@ export function Surface() {
                   onDoubleClick={(e) => e.stopPropagation()}
                   onBlur={(e) => {
                     const t = e.currentTarget.value.trim();
-                    renameShortcut(v.key, t === v.name ? "" : t);
+                    renameShortcut(v.key, t === v.baseName ? "" : t);
                     setRenaming(null);
                   }}
                   onKeyDown={(e) => {

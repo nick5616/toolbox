@@ -45,6 +45,7 @@ export function cellRect(c: Cell): Rect {
 
 /** The cell under a point (coordinates relative to the desktop), clamped to the grid. */
 export function cellAt(x: number, y: number, size: GridSize): Cell {
+  if (!Number.isFinite(x) || !Number.isFinite(y)) return { col: 0, row: 0 };
   return {
     col: Math.min(size.cols - 1, Math.max(0, Math.floor((x - GRID_PAD) / CELL_W))),
     row: Math.min(size.rows - 1, Math.max(0, Math.floor((y - GRID_PAD) / CELL_H))),

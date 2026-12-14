@@ -20,6 +20,8 @@ export interface ShortcutView {
   id: string;
   /** The label shown: the user's, else the tool's or pipeline's name. */
   name: string;
+  /** The tool's or pipeline's own name (what an empty label shows). */
+  baseName: string;
   icon: string;
   shortcut: DesktopShortcut;
 }
@@ -39,11 +41,11 @@ export function resolveShortcuts(
     if (s.kind === "tool") {
       const meta = appMeta(s.id, modules as Parameters<typeof appMeta>[1]);
       if (!meta) continue;
-      out.push({ key: shortcutKey(s), kind: "tool", id: s.id, name: s.label || meta.name, icon: meta.icon, shortcut: s });
+      out.push({ key: shortcutKey(s), kind: "tool", id: s.id, name: s.label || meta.name, baseName: meta.name, icon: meta.icon, shortcut: s });
     } else {
       const name = pipelineNames.get(s.id);
       if (name === undefined) continue;
-      out.push({ key: shortcutKey(s), kind: "pipeline", id: s.id, name: s.label || name, icon: "workflow", shortcut: s });
+      out.push({ key: shortcutKey(s), kind: "pipeline", id: s.id, name: s.label || name, baseName: name, icon: "workflow", shortcut: s });
     }
   }
   return out;

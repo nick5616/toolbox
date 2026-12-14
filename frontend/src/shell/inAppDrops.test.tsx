@@ -1,12 +1,13 @@
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { cleanup, fireEvent, render } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { cleanup, fireEvent, render, waitFor } from "@testing-library/react";
 import { ModuleStatus, type Descriptor } from "@/lib/api";
 import { DropZone } from "@/components";
 import { PATHS_MIME } from "@/lib/fileDrag";
 import { useModules } from "@/state/modules";
 import { useUI } from "@/state/ui";
 import { usePipelines } from "@/state/pipelines";
-import { installInAppDrops } from "./dropRouting";
+import { useDesktop } from "@/desktop/store";
+import { forgetDragTarget, installInAppDrops, routeFilesDropped } from "./dropRouting";
 
 function mod(id: string): Descriptor {
   return { id, name: id, tagline: "", description: "", icon: "box", status: ModuleStatus.StatusReady, accepts: { extensions: [".mp3"], urls: false }, requires: null, recommends: null } as Descriptor;
@@ -88,6 +89,80 @@ describe("in-app drops", () => {
     root.classList.add("file-drop-target-active");
     fireEvent.pointerMove(document.body);
     expect(root.classList.contains("file-drop-target-active")).toBe(false);
+  });
+
+  describe("on the desktop (Phase 28 §11.7)", () => {
+    const frame = (id: string) => (
+      <section data-window={id}>
+        <div data-file-drop-target="" data-testid={`content-${id}`}>
+          <span data-testid={`in-${id}`} />
+        </div>
+      </section>
+    );
+
+    beforeEach(() => {
+      useModules.getState().setAll([mod("stems"), mod("trim")]);
+      useDesktop.setState({ windows: {}, order: [], focused: null, seq: 0 });
+      forgetDragTarget();
+    });
+
+    it("a drop on a background window's content goes to that window's app", () => {
+      useDesktop.getState().open("stems");
+      useDesktop.getState().open("trim");
+      const { getByTestId } = render(frame("stems"));
+      fireEvent.drop(getByTestId("in-stems"), { dataTransfer: dt(["/a.mp3"]) });
+      return waitFor(() => expect(useUI.getState().handoff).toEqual({ moduleId: "stems", inputs: ["/a.mp3"] }));
+    });
+
+    it("a drop on a taskbar button goes to its app", () => {
+      const { getByTestId } = render(
+        <button data-taskbar-app="stems">
+          <i data-testid="tb" />
+        </button>,
+      );
+      fireEvent.drop(getByTestId("tb"), { dataTransfer: dt(["/a.mp3"]) });
+      return waitFor(() => expect(useUI.getState().handoff).toEqual({ moduleId: "stems", inputs: ["/a.mp3"] }));
+    });
+
+    it("resting on a background window for 600 ms brings it to the front; leaving first does not", () => {
+      vi.useFakeTimers();
+      try {
+        useDesktop.getState().open("stems");
+        useDesktop.getState().open("trim");
+        expect(useDesktop.getState().focused).toBe("trim");
+        const { getByTestId } = render(
+          <>
+            {frame("stems")}
+            {frame("trim")}
+          </>,
+        );
+        fireEvent.dragOver(getByTestId("in-stems"), { dataTransfer: dt(["/a.mp3"]) });
+        vi.advanceTimersByTime(500);
+        fireEvent.dragOver(getByTestId("in-trim"), { dataTransfer: dt(["/a.mp3"]) });
+        vi.advanceTimersByTime(1000);
+        expect(useDesktop.getState().focused).toBe("trim");
+        fireEvent.dragOver(getByTestId("in-stems"), { dataTransfer: dt(["/a.mp3"]) });
+        fireEvent.dragOver(getByTestId("in-stems"), { dataTransfer: dt(["/a.mp3"]) });
+        vi.advanceTimersByTime(600);
+        expect(useDesktop.getState().focused).toBe("stems");
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    it("an OS drag over a window tells the native drop which window it landed on", () => {
+      useUI.setState({ view: "trim" });
+      const { getByTestId } = render(frame("stems"));
+      fireEvent.dragOver(getByTestId("in-stems"), { dataTransfer: dt(null) });
+      routeFilesDropped({ paths: ["/a.mp3"], targetId: "", window: "", result: { matches: null, unmatched: null } });
+      expect(useUI.getState().handoff).toEqual({ moduleId: "stems", inputs: ["/a.mp3"] });
+    });
+
+    it("a native drop with no recent drag over anything keeps the old rule (the tool on screen)", () => {
+      useUI.setState({ view: "stems" });
+      routeFilesDropped({ paths: ["/a.mp3"], targetId: "", window: "", result: { matches: null, unmatched: null } });
+      expect(useUI.getState().handoff).toEqual({ moduleId: "stems", inputs: ["/a.mp3"] });
+    });
   });
 
   it("clears it when an OS drag leaves a WebView2 window", () => {
