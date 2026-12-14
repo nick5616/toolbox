@@ -241,6 +241,12 @@ import {
   Inbox,
   NotebookPen,
   LayoutDashboard,
+  // Phase 28 Part B (Notebook)
+  FilePlus,
+  ChefHat,
+  Lightbulb,
+  Bug,
+  Link2,
 } from "lucide-react";
 
 /** Static map: only these icons end up in the bundle. */
@@ -494,6 +500,12 @@ const icons = {
   "bring-to-front": BringToFront,
   "send-to-back": SendToBack,
   "arrow-right": ArrowRight,
+  // Phase 28 Part B (Notebook)
+  "file-plus": FilePlus,
+  "chef-hat": ChefHat,
+  lightbulb: Lightbulb,
+  bug: Bug,
+  "link-2": Link2,
 } satisfies Record<string, LucideIcon>;
 
 export type IconName = keyof typeof icons;

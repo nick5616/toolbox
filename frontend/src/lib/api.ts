@@ -780,3 +780,19 @@ export type {
   RouteResult as InboxRouteResult,
 } from "@bindings/modules/inbox/models";
 export { InboxKind } from "@bindings/core/store/models";
+// --- Phase 28 Part B: Notebook ---
+export * as NotesService from "@bindings/modules/notes/service";
+export type {
+  Backlink as NoteBacklink,
+  Changed as NotesChanged,
+  Doc as NoteDoc,
+  Embed as NoteEmbed,
+  Listing as NoteListing,
+  RenameResult as NoteRenameResult,
+  Row as NoteRow,
+  SaveResult as NoteSaveResult,
+  TagCount as NoteTagCount,
+  Template as NoteTemplate,
+  Version as NoteVersion,
+} from "@bindings/core/notes/models";
+export type { AppendOptions as NotesAppendOptions, LinkTarget as NotesLinkTarget, MakeOptions as NotesMakeOptions } from "@bindings/modules/notes/models";

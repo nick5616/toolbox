@@ -1,0 +1,103 @@
+.root {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+  background: var(--bg-app);
+  container: toolbar-compact / inline-size;
+}
+
+.header {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.spacer {
+  flex: 1 1 0;
+}
+
+.crumbs {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  color: var(--fg-subtle);
+  font: 400 var(--text-md) / var(--text-md-lh) var(--font-ui);
+}
+
+.crumb,
+.crumbLast {
+  display: inline-flex;
+  align-items: center;
+  min-width: 0;
+}
+
+.crumbLast {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: var(--fg);
+  font-weight: 500;
+}
+
+.sep {
+  margin: 0 var(--space-1);
+  color: var(--fg-faint);
+}
+
+.fileActions {
+  display: inline-flex;
+  gap: 2px;
+}
+
+.body {
+  display: grid;
+  flex: 1 1 0;
+  min-height: 0;
+}
+
+.tree,
+.side {
+  min-height: 0;
+  min-width: 0;
+}
+
+.tree {
+  border-right: 1px solid var(--line);
+}
+
+.side {
+  border-left: 1px solid var(--line);
+}
+
+.main {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+
+.editor {
+  flex: 1 1 0;
+  min-height: 0;
+  position: relative;
+}
+
+.loading {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 100%;
+}
+
+.bannerActions {
+  display: inline-flex;
+  gap: var(--space-2);
+}
+
+.emptyActions {
+  display: flex;
+  gap: var(--space-2);
+}
