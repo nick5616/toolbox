@@ -3,7 +3,7 @@ import { toAppError } from "@/lib/errors";
 import { Button, Icon, IconButton, Kbd, Meter, toast, cx, type MeterStatus } from "@/components";
 import { JobStatus } from "@/lib/api";
 import { useShallow } from "zustand/react/shallow";
-import { countJobs, isActive, useJobs, useOrderedJobs } from "@/state/jobs";
+import { countJobs, isActive, useJobs, useOrderedJobs, type JobView } from "@/state/jobs";
 import { useUI } from "@/state/ui";
 import { FOUNDRY_MODULE_ID, useFoundryActivity } from "@/foundry/shell";
 import { JobRow } from "./JobRow";
@@ -17,22 +17,30 @@ function clampHeight(px: number): number {
   return Math.min(max, Math.max(MIN_HEIGHT, px));
 }
 
-export function JobTray() {
-  const open = useUI((s) => s.trayOpen);
-  const height = useUI((s) => s.trayHeight);
-  const setOpen = useUI((s) => s.setTrayOpen);
-  const setHeight = useUI((s) => s.setTrayHeight);
+export interface TrayStats {
+  /** The list: active jobs, then finished ones (quiet jobs leave once finished). */
+  jobs: JobView[];
+  /** Counts of what the list shows. */
+  counts: ReturnType<typeof countJobs>;
+  /** Average progress of the running jobs (-1 = indeterminate). */
+  aggregate: { value: number; status: MeterStatus };
+  /** Failures not yet seen with the list open. */
+  newFailures: number;
+  failedIds: string[];
+  /** "2 running · 1 queued" (what the strip and the taskbar's Jobs item say). */
+  summary: string;
+  /** Foreground jobs running or queued (what the Jobs item counts). */
+  foreground: number;
+}
+
+/** What the job strip, the Activity flyout and the taskbar's Jobs item share. */
+export function useTrayStats(): TrayStats {
   const ordered = useOrderedJobs();
   // Quiet jobs (Paint+'s per-stroke Lab calls) leave the list once finished.
   const jobs = useMemo(() => ordered.filter((j) => isActive(j) || !j.quiet), [ordered]);
   // The strip counts what the list shows.
   const counts = useMemo(() => countJobs(jobs), [jobs]);
   const byId = useJobs((s) => s.byId);
-  const [resizing, setResizing] = useState(false);
-  const rootRef = useRef<HTMLElement>(null);
-  // Foundry's agent runs aren't jobs (long, resumable): one line stands for them (SPEC Phase 26 §12).
-  const foundry = useFoundryActivity();
-  const foundryLine = foundryTrayLine(foundry.running, foundry.needsYou);
 
   const aggregate = useMemo(() => {
     const running = Object.values(byId).filter((j) => j.status === JobStatus.JobRunning);
@@ -47,9 +55,6 @@ export function JobTray() {
   const seenFailed = useUI((s) => s.seenFailed);
   const failedIds = useJobs(useShallow((s) => Object.values(s.byId).filter((j) => j.status === JobStatus.JobFailed && !j.quiet).map((j) => j.id)));
   const newFailures = failedIds.filter((id) => !seenFailed.includes(id)).length;
-  useEffect(() => {
-    if (open && failedIds.length > 0) useUI.getState().markFailedSeen(failedIds);
-  }, [open, failedIds]);
 
   // Background work (Smart search indexing new files, Paint+'s Lab) is counted apart, so a strip that
   // says "1 running" after a pipeline stopped isn't read as the pipeline still going.
@@ -60,7 +65,78 @@ export function JobTray() {
   if (fg.queued) parts.push(`${fg.queued} queued`);
   if (fg.running === 0 && fg.queued === 0) parts.push(counts.done > 0 ? `${counts.done} done` : "Idle");
   if (background > 0) parts.push(`${background} in the background`);
-  const summary = parts.join(" · ");
+  return { jobs, counts, aggregate, newFailures, failedIds, summary: parts.join(" · "), foreground: fg.running + fg.queued };
+}
+
+/** Marks every failure as seen while the list is open (the job list was the place to see them). */
+export function useMarkFailedSeen(open: boolean, failedIds: string[]): void {
+  useEffect(() => {
+    if (open && failedIds.length > 0) useUI.getState().markFailedSeen(failedIds);
+  }, [open, failedIds]);
+}
+
+function clearFinished(): void {
+  useJobs
+    .getState()
+    .clearFinished()
+    .catch((e: unknown) => toast({ tone: "danger", title: toAppError(e).message }));
+}
+
+/**
+ * The tray's content, unchanged (Phase 28 §9): a header with the job count and Clear finished,
+ * Foundry's line, and the job rows. The job strip and the Activity flyout both render it.
+ */
+export function JobListPanel({ stats, onClose }: { stats: TrayStats; onClose: () => void }) {
+  const { jobs, counts } = stats;
+  // Foundry's agent runs aren't jobs (long, resumable): one line stands for them (SPEC Phase 26 §12).
+  const foundry = useFoundryActivity();
+  const foundryLine = foundryTrayLine(foundry.running, foundry.needsYou);
+  const finished = counts.done + counts.failed + counts.cancelled;
+  return (
+    <>
+      <div className={styles.header}>
+        <span data-tip="Jobs in this list, including finished ones">
+          {counts.total} {counts.total === 1 ? "job" : "jobs"}
+        </span>
+        <span className={styles.spacer} />
+        <Button size="sm" variant="ghost" onClick={clearFinished} disabled={finished === 0} data-tip={finished === 0 ? "Nothing finished to clear yet" : "Remove finished, failed and cancelled jobs from this list (your files stay)"}>
+          Clear finished
+        </Button>
+        <IconButton size="sm" icon="chevron-down" label="Collapse" data-tip="Close the job list" onClick={onClose} />
+      </div>
+      <div className={styles.list}>
+        {foundryLine && (
+          <button
+            type="button"
+            className={styles.foundry}
+            onClick={() => useUI.getState().navigate(FOUNDRY_MODULE_ID)}
+            data-tip="Foundry's agents run apart from jobs; open Foundry to see them"
+          >
+            <Icon name="hexagon" size={14} />
+            <span>{foundryLine}</span>
+          </button>
+        )}
+        {jobs.length === 0 && !foundryLine ? (
+          <div className={styles.empty}>No jobs yet. Paste a link anywhere to start a download.</div>
+        ) : (
+          jobs.map((j) => <JobRow key={j.id} job={j} />)
+        )}
+      </div>
+    </>
+  );
+}
+
+/** The bottom job strip (tool windows keep it; the desktop's taskbar uses the Activity flyout instead). */
+export function JobTray() {
+  const open = useUI((s) => s.trayOpen);
+  const height = useUI((s) => s.trayHeight);
+  const setOpen = useUI((s) => s.setTrayOpen);
+  const setHeight = useUI((s) => s.setTrayHeight);
+  const stats = useTrayStats();
+  const { counts, aggregate, newFailures, failedIds, summary } = stats;
+  const [resizing, setResizing] = useState(false);
+  const rootRef = useRef<HTMLElement>(null);
+  useMarkFailedSeen(open, failedIds);
 
   const effective = clampHeight(height);
   const px = open ? effective : STRIP_HEIGHT;
@@ -87,13 +163,6 @@ export function JobTray() {
     },
     [effective, setHeight],
   );
-
-  const clear = () => {
-    useJobs
-      .getState()
-      .clearFinished()
-      .catch((e: unknown) => toast({ tone: "danger", title: toAppError(e).message }));
-  };
 
   return (
     <section
@@ -129,38 +198,7 @@ export function JobTray() {
           <Icon name={open ? "chevron-down" : "chevron-up"} size={14} />
         </span>
       </button>
-      {open && (
-        <>
-          <div className={styles.header}>
-            <span data-tip="Jobs in this list, including finished ones">
-              {counts.total} {counts.total === 1 ? "job" : "jobs"}
-            </span>
-            <span className={styles.spacer} />
-            <Button size="sm" variant="ghost" onClick={clear} disabled={counts.done + counts.failed + counts.cancelled === 0} data-tip={counts.done + counts.failed + counts.cancelled === 0 ? "Nothing finished to clear yet" : "Remove finished, failed and cancelled jobs from this list (your files stay)"}>
-              Clear finished
-            </Button>
-            <IconButton size="sm" icon="chevron-down" label="Collapse" data-tip="Close the job list" onClick={() => setOpen(false)} />
-          </div>
-          <div className={styles.list}>
-            {foundryLine && (
-              <button
-                type="button"
-                className={styles.foundry}
-                onClick={() => useUI.getState().navigate(FOUNDRY_MODULE_ID)}
-                data-tip="Foundry's agents run apart from jobs; open Foundry to see them"
-              >
-                <Icon name="hexagon" size={14} />
-                <span>{foundryLine}</span>
-              </button>
-            )}
-            {jobs.length === 0 && !foundryLine ? (
-              <div className={styles.empty}>No jobs yet. Paste a link anywhere to start a download.</div>
-            ) : (
-              jobs.map((j) => <JobRow key={j.id} job={j} />)
-            )}
-          </div>
-        </>
-      )}
+      {open && <JobListPanel stats={stats} onClose={() => setOpen(false)} />}
     </section>
   );
 }

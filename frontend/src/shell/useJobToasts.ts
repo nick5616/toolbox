@@ -7,10 +7,23 @@ import { useModules } from "@/state/modules";
 import { FOCUS_MODULE_ID } from "@/state/focus";
 import { openLibrary } from "@/lib/openLibrary";
 import { useUI } from "@/state/ui";
+import { windowIdOf } from "@/desktop/apps";
+import { isWindowVisible, useDesktop } from "@/desktop/store";
 import { useBatchResults } from "./batchResults";
 
 function isActiveStatus(s: string | undefined): boolean {
   return s === JobStatus.JobQueued || s === JobStatus.JobRunning;
+}
+
+/**
+ * Whether the tool's window is focused and visible (Phase 28 §7), so it shows its own results. Without any
+ * desktop window (a tool window, tests) it falls back to "the tool is the view".
+ */
+export function toolOnScreen(moduleId: string): boolean {
+  const d = useDesktop.getState();
+  if (Object.keys(d.windows).length === 0) return useUI.getState().view === moduleId;
+  const id = windowIdOf(moduleId);
+  return d.focused === id && isWindowVisible(d, id);
 }
 
 /** Jobs of one tool created within this window are one submission (a batch). */
@@ -32,12 +45,12 @@ function reveal(out: Output): void {
 /** The toast for a finished batch (`jobs` are the ones that succeeded). */
 export function notifyDone(moduleId: string, jobs: Job[]): void {
   const ui = useUI.getState();
-  // Looking at the tool's results already: no toast, unless the tool asked for
-  // one because it doesn't show this result itself.
+  // Its window is focused and visible: it shows its results already, so no toast, unless the tool asked
+  // for one because it doesn't show this result itself.
   // Started by a tool that shows the result itself (another module's job): no toast.
   if (jobs.length > 0 && jobs.map((j) => takeMuted(j.id)).every(Boolean)) return;
   const announced = jobs.map((j) => takeAnnounced(j.id)).some(Boolean);
-  if (!announced && (ui.view === moduleId || ui.trayOpen)) return;
+  if (!announced && (toolOnScreen(moduleId) || ui.trayOpen)) return;
   // Focus jobs start or end a session: the top-bar pill and focus toasts say so.
   if (moduleId === FOCUS_MODULE_ID) return;
   // Quiet jobs (Paint+'s Lab calls) report in their own tool.

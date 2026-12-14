@@ -17,7 +17,6 @@ import { BatchResultsDialog } from "@/shell/BatchResultsDialog";
 import { CommandPalette } from "@/shell/CommandPalette";
 import { DropOverlay } from "@/shell/DropOverlay";
 import { useFocusNotices } from "@/shell/focusShell";
-import { JobTray } from "@/shell/JobTray";
 import { ShortcutsOverlay } from "@/shell/ShortcutsOverlay";
 import { useBuiltinCommands } from "@/shell/useBuiltinCommands";
 import { useGlobalPaste } from "@/shell/useGlobalPaste";
@@ -143,7 +142,6 @@ export function DesktopShell() {
         <WindowsLayer />
       </div>
       <div className={styles.bottom}>
-        <JobTray />
         <Taskbar />
       </div>
       {view === "setup" ? (

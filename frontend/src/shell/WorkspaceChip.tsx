@@ -25,12 +25,15 @@ function ChipFace({ info, collapsed }: { info: WorkspaceInfo; collapsed: boolean
   );
 }
 
-/** The workspace chip at the top of the sidebar (Phase 21, SPEC A1). */
-export function WorkspaceChip({ collapsed }: { collapsed: boolean }) {
+/**
+ * The workspace chip (Phase 21, SPEC A1). In the taskbar's status area (Phase 28 §6.3) it is `inline`
+ * (a compact chip) and its menu opens `above` it.
+ */
+export function WorkspaceChip({ collapsed, inline = false, placement = "below" }: { collapsed: boolean; inline?: boolean; placement?: "below" | "above" }) {
   const current = useWorkspace((s) => s.current);
   const list = useWorkspace((s) => s.list);
   const request = useWorkspace((s) => s.switchRequest);
-  const [pos, setPos] = useState<{ left: number; top: number } | null>(null);
+  const [pos, setPos] = useState<{ left: number; top?: number; bottom?: number } | null>(null);
   const btn = useRef<HTMLButtonElement>(null);
   const menu = useRef<HTMLDivElement>(null);
   const open = pos !== null;
@@ -79,7 +82,8 @@ export function WorkspaceChip({ collapsed }: { collapsed: boolean }) {
   const toggle = () => {
     if (open) return setPos(null);
     const r = btn.current?.getBoundingClientRect();
-    setPos({ left: r ? r.left : 8, top: r ? r.bottom + 4 : 48 });
+    if (placement === "above") setPos({ left: r ? r.left : 8, bottom: r ? window.innerHeight - r.top + 4 : 52 });
+    else setPos({ left: r ? r.left : 8, top: r ? r.bottom + 4 : 48 });
   };
   const onMenuKey = (e: React.KeyboardEvent) => {
     if (e.key !== "ArrowDown" && e.key !== "ArrowUp") return;
@@ -92,7 +96,7 @@ export function WorkspaceChip({ collapsed }: { collapsed: boolean }) {
   const tipText = `Workspace: ${current.name}. Each workspace has its own library, history and settings`;
 
   return (
-    <div className={cx(styles.wrap, collapsed && styles.collapsed)}>
+    <div className={cx(styles.wrap, collapsed && styles.collapsed, inline && styles.inline)}>
       <button
         ref={btn}
         type="button"
@@ -108,7 +112,7 @@ export function WorkspaceChip({ collapsed }: { collapsed: boolean }) {
         <ChipFace info={current} collapsed={collapsed} />
       </button>
       {pos && (
-        <div ref={menu} className={styles.menu} role="menu" aria-label="Workspaces" style={{ left: pos.left, top: pos.top }} onKeyDown={onMenuKey}>
+        <div ref={menu} className={styles.menu} role="menu" aria-label="Workspaces" style={{ left: pos.left, top: pos.top, bottom: pos.bottom }} onKeyDown={onMenuKey}>
           {list.map((w) => {
             const disabled = w.missing;
             return (
