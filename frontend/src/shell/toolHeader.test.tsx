@@ -1,4 +1,4 @@
-import { render, screen, within } from "@testing-library/react";
+import { act, render, screen, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const h = vi.hoisted(() => ({
@@ -34,7 +34,9 @@ import { EmbedContext, type EmbedContextValue } from "@/lib/embed";
 import { parseWindow, setCurrentWindowForTest } from "@/lib/windows";
 import { useModules } from "@/state/modules";
 import { useUI } from "@/state/ui";
-import { Shell } from "./Shell";
+import { DesktopShell } from "@/desktop/DesktopShell";
+import { useDesktop } from "@/desktop/store";
+import { resetDesktop } from "@/desktop/testing";
 import { ToolWindowShell, resetInitialHandoffForTest } from "./ToolWindowShell";
 
 function mod(id: string, name: string, parts: string[] = []): Descriptor {
@@ -47,6 +49,8 @@ beforeEach(() => {
   useModules.getState().setAll([mod("stems", "Stem Splitter", ["other"]), mod("other", "Other Tool")]);
   useUI.setState({ view: "stems", handoff: null, drop: null });
   setCurrentWindowForTest(null);
+  (document as { elementFromPoint?: unknown }).elementFromPoint = () => null;
+  resetDesktop();
 });
 
 describe("ToolHeader", () => {
@@ -117,9 +121,11 @@ describe("ToolHeader", () => {
 });
 
 describe("shell header slots", () => {
-  it("the main window's top bar holds the tool header, and the chips condense", async () => {
-    render(<Shell />);
-    const slot = await screen.findByTestId("header-slot");
+  it("the desktop window's title bar holds the tool header, and the chips condense", async () => {
+    render(<DesktopShell />);
+    act(() => void useDesktop.getState().open("stems"));
+    const win = document.querySelector<HTMLElement>('[data-window="stems"]')!;
+    const slot = await within(win).findByTestId("header-slot");
     expect(within(slot).getByRole("button", { name: "Save it" })).toBeTruthy();
     // Not under the view: one header row.
     expect(within(screen.getByTestId("view")).queryByRole("button", { name: "Save it" })).toBeNull();
@@ -129,8 +135,8 @@ describe("shell header slots", () => {
   });
 
   it("a tool without a header keeps the full chips", () => {
-    useUI.setState({ view: "library" });
-    render(<Shell />);
+    render(<DesktopShell />);
+    act(() => void useDesktop.getState().open("library"));
     expect(screen.queryByTestId("composition-bar")).toBeNull();
   });
 
