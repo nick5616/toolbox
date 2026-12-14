@@ -7,6 +7,8 @@
  * 1080 px the rail folds into a Panels menu in the header.
  */
 import { useEffect, useMemo } from "react";
+import { useWindowDocument } from "@/desktop/window/hooks";
+import { useWindowKey } from "@/lib/shortcuts";
 import { Button, ClickInHost, IconButton, MenuButton, useClickIn } from "@/components";
 import { useCommands } from "@/lib/commands";
 import { useCompositionInputs } from "@/state/composition";
@@ -17,7 +19,7 @@ import { useBeforePopOut } from "@/lib/popout";
 import type { ToolViewProps } from "@/lib/toolActions";
 import { pickFromLibrary } from "@/blocks/library-picker";
 import { Spacer, StudioLayout, WorkspacePanel, WorkspacePreviewFrame, WorkspaceRail, panelDrawerId } from "@/workspace";
-import { ANALYSIS_POLL_MAX, ANALYSIS_POLL_MS, IMAGE_EXTS, closeToSessions, flushSave, pickPictures, regroup, reloadAnalysis, startAutosave } from "./actions";
+import { ANALYSIS_POLL_MAX, ANALYSIS_POLL_MS, IMAGE_EXTS, closeToSessions, flushSave, openSession, pickPictures, regroup, reloadAnalysis, startAutosave } from "./actions";
 import { Bottom } from "./Bar";
 import { MODULE_ID, counter, pickedIndexes } from "./logic";
 import { sortByOrder } from "./order";
@@ -36,16 +38,12 @@ export const RAIL_QUERY = "(max-width: 1079px)";
 
 /** Keys of the loupe, compare and narrow screens (the store holds the map). */
 function useKeys(): void {
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      const t = e.target as HTMLElement | null;
-      if (t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.tagName === "SELECT" || t.isContentEditable)) return;
-      if (e.altKey || e.metaKey) return;
-      if (usePicks.getState().handleKey(e.key, { ctrl: e.ctrlKey, shift: e.shiftKey })) e.preventDefault();
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, []);
+  useWindowKey("keydown", (e) => {
+    const t = e.target as HTMLElement | null;
+    if (t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.tagName === "SELECT" || t.isContentEditable)) return;
+    if (e.altKey || e.metaKey) return;
+    if (usePicks.getState().handleKey(e.key, { ctrl: e.ctrlKey, shift: e.shiftKey })) e.preventDefault();
+  });
 }
 
 /** Follows the grouping: while the document says it isn't analysed, ask for the groups every few seconds. */
@@ -155,9 +153,20 @@ export default function PicksView({ moduleId }: ToolViewProps) {
     return r.ranked.length > 0 ? `${r.ranked.length} ranked across setups` : `${inSetups} of ${r.order.length} ranked in their setups`;
   });
 
+  const dirty = usePicks((s) => s.dirty);
+  useWindowDocument(open ? name || "Picks" : null, !!dirty);
   useEffect(() => startAutosave(), []);
   useBeforePopOut(moduleId, flushSave);
   useToolHandoff(moduleId, (h) => {
+    // A saved session (Handoff.project): open it like a pick from the sessions list.
+    if (h.project?.id) {
+      const pid = h.project.id;
+      void (async () => {
+        if (usePicks.getState().id === pid) return;
+        await openSession(pid);
+      })();
+      return;
+    }
     void (async () => {
       if (usePicks.getState().doc) await closeToSessions();
       addDraftPictures(h.inputs);

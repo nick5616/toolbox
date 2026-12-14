@@ -91,7 +91,7 @@
   display: block;
   width: 100%;
   box-sizing: border-box;
-  min-height: 55vh;
+  min-height: 55cqh;
   resize: vertical;
   padding: 10px 12px;
   font-family: var(--font-mono);

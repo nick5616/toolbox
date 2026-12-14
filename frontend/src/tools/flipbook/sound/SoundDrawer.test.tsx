@@ -20,6 +20,7 @@ vi.mock("@/lib/api", async (orig) => {
 });
 
 import type { FlipSound } from "@/flipbook/types";
+import { fakeWindow } from "../windowKit";
 import { useDeviceLive } from "../shoot/liveStore";
 import { COL, SoundDrawer } from "./SoundDrawer";
 import { setFlipDoc, useLocalFlipDoc } from "./docAccess";
@@ -206,6 +207,18 @@ describe("Sound drawer", () => {
       unmount();
       expect(media.liveTracks).toBe(0);
       expect(useDeviceLive.getState().mic).toBe(false);
+    });
+
+    it("minimising or covering the window ends the take and turns the microphone off", async () => {
+      const { handle, wrapper } = fakeWindow();
+      render(<SoundDrawer projectId="p1" onClose={vi.fn()} />, { wrapper });
+      fireEvent.click(screen.getByRole("button", { name: "3-2-1" }));
+      fireEvent.click(screen.getByRole("button", { name: /Record/ }));
+      await screen.findByText("Mic on");
+      act(() => handle.update({ minimized: true, visible: false }));
+      await waitFor(() => expect(media.liveTracks).toBe(0));
+      expect(useDeviceLive.getState().mic).toBe(false);
+      expect(screen.queryByText("Mic on")).toBeNull();
     });
 
     it("Record is aria-disabled with the reason when the window can't record", () => {

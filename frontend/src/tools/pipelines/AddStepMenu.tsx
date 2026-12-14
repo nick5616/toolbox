@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import { Icon, TextField, Tooltip, cx } from "@/components";
 import type { PipelineCheck, StepType } from "@/lib/api";
+import { viewportRect } from "@/lib/viewport";
 import { compatibleAt } from "@/pipelines/compat";
 import { acceptsNoun, CATEGORY_LABELS, CATEGORY_ORDER, NO_FILES_TYPES } from "./editorModel";
 import styles from "./AddStepMenu.module.css";
@@ -85,9 +86,11 @@ export function AddStepMenu({ index, catalog, check, onPick, variant }: AddStepM
     }
     const r = triggerRef.current?.getBoundingClientRect();
     if (r) {
-      const left = Math.max(8, Math.min(r.left, window.innerWidth - 360));
+      // Stay inside the window the menu opens in (the whole page outside a desktop window).
+      const box = viewportRect(triggerRef.current);
+      const left = Math.max(box.left + 8, Math.min(r.left, box.right - 360));
       const below = r.bottom + 4;
-      const top = below + 420 > window.innerHeight ? Math.max(8, window.innerHeight - 424) : below;
+      const top = below + 420 > box.bottom ? Math.max(box.top + 8, box.bottom - 424) : below;
       setPos({ top, left });
     }
     setQuery("");

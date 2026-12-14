@@ -1,5 +1,8 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Banner, Button, ClickInHost, Spinner } from "@/components";
+import { useWindowHandle } from "@/desktop/window/context";
+import { useKeepAwake, useWindowDocument } from "@/desktop/window/hooks";
+import { VaultService } from "@/lib/api";
 import type { ToolViewProps } from "@/tools";
 import { CreateForm, LockedForm, RecoveryScreen } from "./Gate";
 import { UnlockedPanel } from "./UnlockedPanel";
@@ -15,6 +18,23 @@ export default function VaultView(_props: ToolViewProps) {
   const [notice, setNotice] = useState("");
   const stateNotice = state?.notice ?? "";
   const unlocked = state?.unlocked ?? false;
+  // An unlocked vault is a hold on its window: it never sleeps, and closing the window locks the vault (Phase 28 §11.4).
+  useWindowDocument(unlocked ? "Unlocked" : null);
+  useKeepAwake(unlocked ? "Closing locks the Vault" : null);
+  const inDesktopWindow = !!useWindowHandle()?.id;
+  const alive = useRef(false);
+  const unlockedRef = useRef(unlocked);
+  unlockedRef.current = unlocked;
+  useEffect(() => {
+    alive.current = true;
+    return () => {
+      alive.current = false;
+      // Deferred, so React's dev-only unmount/remount never locks a vault that is still on screen.
+      setTimeout(() => {
+        if (!alive.current && inDesktopWindow && unlockedRef.current) void VaultService.Lock().catch(() => undefined);
+      }, 0);
+    };
+  }, [inDesktopWindow]);
   useEffect(() => {
     if (stateNotice) setNotice(stateNotice);
   }, [stateNotice]);

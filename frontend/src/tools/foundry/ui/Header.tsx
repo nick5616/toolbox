@@ -122,7 +122,7 @@ export function Header({ studio, showStudio, onToggleStudio, onNeeds }: { studio
       )}
       {!tiny && <IconButton size="sm" icon="settings" label="Settings" pressed={screen === "settings"} data-tip="Repos folder, budgets, models and billing" onClick={() => go("settings")} />}
       {!tight && showStudio && (
-        <IconButton size="sm" icon="maximize" label={studio ? "Leave Studio mode" : "Studio mode"} pressed={studio} data-tip="Take the whole window, hiding the sidebar and top bar" onClick={onToggleStudio} />
+        <IconButton size="sm" icon="maximize" label={studio ? "Leave Studio mode" : "Studio mode"} pressed={studio} data-tip="Make this window full screen" onClick={onToggleStudio} />
       )}
       {!tight && (
         <Button size="sm" icon={status.paused ? "play" : "pause"} data-tip={status.paused ? "Let the factory start new runs again" : "Stop starting new runs (running ones finish their step)"} kbd={KEYS.pauseFactory} onClick={togglePause}>

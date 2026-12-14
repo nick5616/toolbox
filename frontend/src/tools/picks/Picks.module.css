@@ -159,7 +159,7 @@
   background: var(--bg-panel);
 }
 
-@media (min-width: 1440px) {
+@container app (min-width: 1440px) {
   .shoot {
     width: 308px;
   }

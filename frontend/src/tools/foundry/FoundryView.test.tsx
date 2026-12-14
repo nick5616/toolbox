@@ -56,7 +56,10 @@ import { useFoundryView } from "@/foundry/viewState";
 import { useToastStore } from "@/components/toast";
 import { useDeps } from "@/state/deps";
 import { useUI } from "@/state/ui";
-import FoundryView from "./FoundryView";
+import { AppWindowContext, MutableWindowHandle } from "@/desktop/window/context";
+import { useDesktop } from "@/desktop/store";
+import { useModules, type ModuleView } from "@/state/modules";
+import FoundryView, { resetStudioDefault } from "./FoundryView";
 import { billingView } from "./ui/Header";
 import { SEND_BACK_EVENT } from "./ui/keys";
 
@@ -106,7 +109,7 @@ beforeEach(() => {
   h.readText.mockReset();
   useFoundry.setState({ loaded: false, error: "", status: EMPTY_STATUS, settings: null, projects: {}, projectOrder: [], items: {}, lastRun: {}, screen: "forge", selected: "", tab: "spec", projectFilter: "", stageFilter: "", search: "" });
   useFoundryView.setState({ familyFilter: "", chamberOpen: false, inscribe: { open: false, preset: [], text: "" }, armId: "", projectId: "", todayOpen: false, earlierOpen: false, lastProject: "", deployAsk: "", anywayAsk: "", abandonId: "", shell: null });
-  useUI.setState({ studio: false });
+  resetStudioDefault();
   useDeps.setState({ list: [], byId: {} });
 });
 
@@ -181,11 +184,22 @@ describe("header", () => {
     expect(within(header).getByRole("button", { name: /Inscribe/ })).toBeTruthy();
   });
 
-  it("toggles Studio mode", async () => {
-    await open();
-    expect(useUI.getState().studio).toBe(true); // the settings default
-    await userEvent.click(screen.getByRole("button", { name: "Leave Studio mode" }));
-    expect(useUI.getState().studio).toBe(false);
+  it("Studio mode is the window's full screen: the settings default asks for it once, the toggle leaves it", async () => {
+    const m = { id: "foundry", name: "Foundry", icon: "box", hidden: false } as ModuleView;
+    useModules.setState({ list: [m], byId: { foundry: m } });
+    useDesktop.getState().setArea({ w: 1600, h: 900 }, { w: 1600, h: 944 });
+    const id = useDesktop.getState().open("foundry") as string;
+    const handle = new MutableWindowHandle({ id, app: "foundry", focused: true, visible: true, resizing: false, mode: "normal", minimized: false, size: { w: 900, h: 700 }, root: null });
+    seed();
+    render(
+      <AppWindowContext.Provider value={handle}>
+        <FoundryView />
+      </AppWindowContext.Provider>,
+    );
+    await waitFor(() => expect(useDesktop.getState().windows[id]?.mode).toBe("fullscreen")); // the settings default
+    await userEvent.click(await screen.findByRole("button", { name: "Leave Studio mode" }));
+    expect(useDesktop.getState().windows[id]?.mode).toBe("normal");
+    useDesktop.getState().close(id);
   });
 });
 

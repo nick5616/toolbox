@@ -7,6 +7,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type DragEvent, type KeyboardEvent, type MouseEvent } from "react";
 import { toast } from "@/components";
 import { pickFromLibrary } from "@/blocks/library-picker";
+import { useAppWindow } from "@/desktop/window/context";
+import { useKeepAwake } from "@/desktop/window/hooks";
 import type { KitSound, Player, Recorder } from "@/flipbook/api";
 import { CameraError, SOUND_LANES, type FlipSound } from "@/flipbook/types";
 import { FilesService, FlipbookService } from "@/lib/api";
@@ -364,6 +366,14 @@ export function SoundDrawer({ projectId, onClose }: SoundDrawerProps) {
       abortRecording();
     };
   }, [abortRecording]);
+
+  // A minimised, asleep or covered desktop window ends the take too (Phase 28 §0.4).
+  const win = useAppWindow();
+  const outOfSight = win ? !win.visible || win.minimized : false;
+  useEffect(() => {
+    if (outOfSight && recRef.current) void finishRef.current();
+  }, [outOfSight]);
+  useKeepAwake(rec.phase === "rec" ? "Recording" : null);
 
   if (!doc) return null;
 

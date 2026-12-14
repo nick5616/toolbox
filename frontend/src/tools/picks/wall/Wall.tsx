@@ -6,6 +6,8 @@
  * Votes never re-render every tile: tiles are memoised on (photo, mark, rect, tier) and their handlers are stable.
  */
 import { memo, type ReactElement, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useAppWindow } from "@/desktop/window/context";
+import { useWindowKey } from "@/lib/shortcuts";
 import { Icon } from "@/components";
 import { PicksService } from "@/lib/api";
 import { useThumbState } from "@/lib/thumbs";
@@ -106,10 +108,12 @@ interface TileProps {
   canRotate: boolean;
   /** 0 none, 1 a star from an earlier round, 2 super liked here; null: no super likes on this wall. */
   star: 0 | 1 | 2 | null;
+  /** False while the window is out of sight: no new thumbnail work (Phase 28 §4.8). */
+  load: boolean;
 }
 
-const Tile = memo(function Tile({ api, item, pos, path, name, left, top, width, height, mark, tier, mode, readOnly, focused, setStart, shakeAt, rot, canRotate, star }: TileProps) {
-  const t = useThumbState(path, tier);
+const Tile = memo(function Tile({ api, item, pos, path, name, left, top, width, height, mark, tier, mode, readOnly, focused, setStart, shakeAt, rot, canRotate, star, load }: TileProps) {
+  const t = useThumbState(path, tier, load);
   const last = useRef("");
   if (t.status === "ok") last.current = t.src;
   const missing = t.status === "error";
@@ -271,13 +275,14 @@ export function Wall({ items, doc, marks, starOf, mode, rows, widthScale = 1, ce
   }, [aspects, rowH, width, dpr]);
   const starts = useMemo(() => new Set(setStarts ?? []), [setStarts]);
 
-  // Warm the disk cache in wall order.
+  // Warm the disk cache in wall order (an empty order stops it while the window is out of sight).
+  const winVisible = useAppWindow()?.visible ?? true;
   useEffect(() => {
     if (!sessionId || readOnly) return;
     void Promise.resolve()
-      .then(() => PicksService.WarmThumbs(sessionId, tier, items))
+      .then(() => PicksService.WarmThumbs(sessionId, tier, winVisible ? items : []))
       .catch(() => undefined);
-  }, [sessionId, tier, items, readOnly]);
+  }, [sessionId, tier, items, readOnly, winVisible]);
 
   // Size changes keep the photo at the centre in place; the first layout scrolls to focusItem. A photo turned on
   // its side changes the layout too, but leaves the scroll where it is (the wall mustn't jump under the pointer).
@@ -710,6 +715,9 @@ export function Wall({ items, doc, marks, starOf, mode, rows, widthScale = 1, ce
     t?.focus({ preventScroll: true });
   }, [focusPos, el, from, to]);
 
+  const downRef = useRef<((e: KeyboardEvent) => void) | null>(null);
+  const upRef = useRef<((e: KeyboardEvent) => void) | null>(null);
+  const mouseUpRef = useRef<((e: MouseEvent) => void) | null>(null);
   const peekRef = useRef(peek);
   peekRef.current = peek;
   const keysState = useRef({ moveFocus, keysOff, height, rowH, el, focusPos, layoutLen: items.length });
@@ -721,7 +729,8 @@ export function Wall({ items, doc, marks, starOf, mode, rows, widthScale = 1, ce
   const stepRef = useRef(setFocusTo);
   stepRef.current = setFocusTo;
 
-  useEffect(() => {
+  // The wall's keys (capture phase): only the focused desktop window gets them (Phase 28 §11.2).
+  {
     const down = (e: KeyboardEvent) => {
       const k = keysState.current;
       if (e.key === "Escape" && dragRef.current?.painting) {
@@ -806,15 +815,22 @@ export function Wall({ items, doc, marks, starOf, mode, rows, widthScale = 1, ce
     const mouseUp = (e: MouseEvent) => {
       if (e.button === 1 && peekRef.current && !peekRef.current.sticky) setPeek(null);
     };
-    window.addEventListener("keydown", down, true);
-    window.addEventListener("keyup", up, true);
-    window.addEventListener("mouseup", mouseUp);
-    return () => {
-      window.removeEventListener("keydown", down, true);
-      window.removeEventListener("keyup", up, true);
-      window.removeEventListener("mouseup", mouseUp);
-    };
+    downRef.current = down;
+    upRef.current = up;
+    mouseUpRef.current = mouseUp;
+  }
+  useWindowKey("keydown", (e) => downRef.current?.(e), { capture: true });
+  useWindowKey("keyup", (e) => upRef.current?.(e), { capture: true });
+  useEffect(() => {
+    const mu = (e: MouseEvent) => mouseUpRef.current?.(e);
+    window.addEventListener("mouseup", mu);
+    return () => window.removeEventListener("mouseup", mu);
   }, []);
+  // Losing the window's focus lets go of the Space peek.
+  const winFocused = useAppWindow()?.focused ?? true;
+  useEffect(() => {
+    if (!winFocused && peekRef.current && !peekRef.current.sticky) setPeek(null);
+  }, [winFocused]);
 
   const tiles: ReactElement[] = [];
   for (let r = from; r < to; r++) {
@@ -846,6 +862,7 @@ export function Wall({ items, doc, marks, starOf, mode, rows, widthScale = 1, ce
           rot={rotOf(doc, item)}
           canRotate={!!onRotate && !readOnly}
           star={!starOf ? null : pendingStar && pending?.has(item) ? 2 : starOf(item)}
+          load={winVisible}
         />,
       );
     }

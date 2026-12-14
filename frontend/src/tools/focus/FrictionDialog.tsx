@@ -111,7 +111,7 @@ export function FrictionDialog({ friction, busy, onConfirm, onCancel, onHide, no
   };
 
   return (
-    <div className={styles.backdrop} onMouseDown={onHide}>
+    <div className={styles.backdrop} data-app-wide={friction.action === FocusWeaken.WeakenQuit || friction.action === FocusWeaken.WeakenEmergency ? "true" : undefined} onMouseDown={onHide}>
       <div ref={panelRef} className={styles.panel} role="dialog" aria-modal="true" aria-labelledby={titleId} tabIndex={-1} onMouseDown={(e) => e.stopPropagation()} onKeyDown={onKeyDown}>
         <h2 id={titleId} className={styles.title}>
           {frictionTitle(friction)}

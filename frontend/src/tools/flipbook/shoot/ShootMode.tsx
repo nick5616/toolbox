@@ -4,14 +4,18 @@
  * Enter or the big button saves a photo and hands its id up (`onCapture`; the
  * studio inserts the frame). The stream is only ever on while this component is
  * mounted and live, shows a red "Camera on" badge, and stops on exit, unmount,
- * a hidden window and after five minutes without a capture.
+ * a hidden or minimised window (also a desktop window that is minimised, asleep or
+ * covered by a full-screen window, Phase 28 §0.4) and after five minutes without a capture.
  */
 import { useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "@/components";
 import type { IntervalTimer } from "@/flipbook/api";
 import { MAX_FRAMES, CameraError, type Camera, type FlipView, type ShootPrefs } from "@/flipbook/types";
+import { useAppWindow } from "@/desktop/window/context";
+import { useKeepAwake } from "@/desktop/window/hooks";
 import { FlipbookService } from "@/lib/api";
 import { toAppError } from "@/lib/errors";
+import { useWindowKey } from "@/lib/shortcuts";
 import { engine } from "../sound/engine";
 import { parseView, useFlipDoc, withView } from "../sound/docAccess";
 import { Badge, Button, Popover, Slider, Tray, TraySeparator } from "../ui";
@@ -178,6 +182,14 @@ export function ShootMode({ projectId, onCapture, onExit }: ShootModeProps) {
     return () => stopCamera(null);
   }, [hasDoc, start, stopCamera]);
 
+  // A window that is minimised, asleep (unmounted), or covered by a full-screen window stops the camera.
+  const win = useAppWindow();
+  const outOfSight = win ? !win.visible || win.minimized : false;
+  useEffect(() => {
+    if (outOfSight && cameraRef.current) stopCamera("paused");
+  }, [outOfSight, stopCamera]);
+  useKeepAwake(status === "live" ? "Camera on" : null);
+
   // A hidden or minimised window stops the camera.
   useEffect(() => {
     const onVis = () => {
@@ -298,22 +310,18 @@ export function ShootMode({ projectId, onCapture, onExit }: ShootModeProps) {
   }, []);
 
   // Enter captures, Esc leaves (a popover takes Esc first).
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      const t = e.target as HTMLElement | null;
-      const tag = t?.tagName ?? "";
-      if (e.key === "Escape") {
-        exitRef.current();
-        return;
-      }
-      if (e.key === "Enter" && !["BUTTON", "SELECT", "INPUT", "TEXTAREA", "A"].includes(tag)) {
-        e.preventDefault();
-        void captureRef.current();
-      }
-    };
-    document.addEventListener("keydown", onKey);
-    return () => document.removeEventListener("keydown", onKey);
-  }, []);
+  useWindowKey("keydown", (e) => {
+    const t = e.target as HTMLElement | null;
+    const tag = t?.tagName ?? "";
+    if (e.key === "Escape") {
+      exitRef.current();
+      return;
+    }
+    if (e.key === "Enter" && !["BUTTON", "SELECT", "INPUT", "TEXTAREA", "A"].includes(tag)) {
+      e.preventDefault();
+      void captureRef.current();
+    }
+  });
 
   if (!doc) return null;
   const live = status === "live";

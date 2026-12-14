@@ -9,6 +9,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "@/components";
 import { ToolHeader } from "@/components";
 import { cx } from "@/components/cx";
+import { useFullscreen, useWindowDocument } from "@/desktop/window/hooks";
 import { toAppError } from "@/lib/errors";
 import { useMediaQuery } from "@/lib/media";
 import { useBeforePopOut } from "@/lib/popout";
@@ -124,8 +125,11 @@ export function Studio({ projectId, onBack, embedded }: StudioProps) {
   const shootOpen = useFlipbook((s) => s.shootOpen);
   const exportOpen = useFlipbook((s) => s.exportOpen);
   const missing = useFlipbook((s) => s.missingPhotos);
-  const studioFlag = useUI((s) => s.studio);
-  const studio = studioFlag && !embedded;
+  const [fullFlag, setFull] = useFullscreen();
+  const studio = fullFlag && !embedded;
+  const bookName = useFlipbook((s) => s.name);
+  const saveStatus = useFlipbook((s) => s.saveStatus);
+  useWindowDocument(bookName || null, saveStatus !== "saved");
   const [root, setRoot] = useState<HTMLDivElement | null>(null);
   const size = useElementSize(root);
   const compact = useMediaQuery("(max-width: 1099px)") || useMediaQuery("(max-height: 659px)");
@@ -135,8 +139,8 @@ export function Studio({ projectId, onBack, embedded }: StudioProps) {
   const [hintShown, setHintShown] = useState(false);
 
   const toggleStudio = useCallback(() => {
-    if (!embedded) useUI.getState().setStudio(!useUI.getState().studio);
-  }, [embedded]);
+    if (!embedded) setFull(!fullFlag);
+  }, [embedded, fullFlag, setFull]);
   const openExport = useCallback(() => {
     void flushNow()
       .catch(() => undefined)

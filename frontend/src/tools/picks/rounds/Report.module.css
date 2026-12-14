@@ -142,7 +142,7 @@
 
 .overlay {
   position: fixed;
-  inset: 0;
+  inset: var(--win-inset, 0);
   z-index: 30;
   display: flex;
   flex-direction: column;
@@ -188,7 +188,7 @@
   width: fit-content;
   max-width: 100%;
   /* 20 lines without scrolling, where the window allows */
-  max-height: min(calc(20 * var(--text-sm-lh) + 2 * var(--space-2)), 40vh);
+  max-height: min(calc(20 * var(--text-sm-lh) + 2 * var(--space-2)), 40cqh);
   color: var(--fg);
 }
 

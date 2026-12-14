@@ -28,7 +28,12 @@ vi.mock("@/lib/api", async (orig) => {
   };
 });
 
+import type { ReactNode } from "react";
 import { ClickInHost } from "@/components";
+import { AppWindowContext, MutableWindowHandle, setDesktopMounted, setKeyTarget } from "@/desktop/window/context";
+import { useDesktop } from "@/desktop/store";
+import { useModules, type ModuleView } from "@/state/modules";
+import { useUI } from "@/state/ui";
 import { flatDoc, makeDoc } from "./fixtures";
 import { NONE, PICKED } from "./logic";
 import { RankingPanel, SetsPanel, PicksListPanel } from "./panels";
@@ -204,5 +209,46 @@ describe("export panel", () => {
     expect(panel.textContent).toContain("2 of 140 ranked");
     expect(panel.textContent).toContain("top 100 exact");
     expect(screen.getByRole("button", { name: "#1 DSC00001.ARW" })).toBeTruthy();
+  });
+});
+
+describe("PicksView in a desktop window (Phase 28)", () => {
+  function inWindow() {
+    const m = { id: "picks", name: "Picks", icon: "images", hidden: false } as ModuleView;
+    useModules.setState({ list: [m], byId: { picks: m } });
+    useDesktop.getState().setArea({ w: 1600, h: 900 }, { w: 1600, h: 944 });
+    const id = useDesktop.getState().open("picks") as string;
+    const handle = new MutableWindowHandle({ id, app: "picks", focused: true, visible: true, resizing: false, mode: "normal", minimized: false, size: { w: 900, h: 540 }, root: null });
+    const wrapper = ({ children }: { children: ReactNode }) => (
+      <AppWindowContext.Provider value={handle}>
+        <ClickInHost>{children}</ClickInHost>
+      </AppWindowContext.Provider>
+    );
+    return { id, handle, wrapper };
+  }
+  afterEach(() => setDesktopMounted(false));
+
+  it("keys drive the session only while its window is the focused one", async () => {
+    const { id, wrapper } = inWindow();
+    const doc = makeDoc({ target: 2 });
+    render(<PicksView moduleId="picks" />, { wrapper });
+    act(() => usePicks.getState().openDoc("p1", doc));
+    setDesktopMounted(true);
+    setKeyTarget("somewhere-else");
+    fireEvent.keyDown(window, { key: "p" });
+    expect(usePicks.getState().cursor).toBe(0);
+    setKeyTarget(id);
+    fireEvent.keyDown(window, { key: "p" });
+    expect(usePicks.getState().cursor).toBe(1);
+  });
+
+  it("the window shows the session name and a Handoff.project opens that session", async () => {
+    const { id, wrapper } = inWindow();
+    const doc = makeDoc({ target: 20 });
+    api.Load.mockResolvedValue(doc);
+    render(<PicksView moduleId="picks" />, { wrapper });
+    act(() => useUI.getState().handOff({ moduleId: "picks", inputs: [], project: { id: "p9" } }));
+    await waitFor(() => expect(api.Load).toHaveBeenCalledWith("p9"));
+    await waitFor(() => expect(useDesktop.getState().windows[id]?.doc?.name).toBe("Test shoot"));
   });
 });

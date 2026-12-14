@@ -7,6 +7,7 @@
  */
 import { Button, EmptyState, Icon, MenuButton, SegmentedControl, Stepper, type MenuItem } from "@/components";
 import { useEffect, useMemo, useRef, useState, type PointerEvent } from "react";
+import { useWindowKey } from "@/lib/shortcuts";
 import { useElementSize } from "@/lib/useElementSize";
 import { loadThumb, useLazyThumb } from "@/lib/thumbs";
 import { baseName, pickedCount, type Item } from "./logic";
@@ -369,19 +370,15 @@ function RoundBoard({ q }: { q: Question }) {
   const count = order?.length ?? 0;
   const fit = useMemo(() => fitCards(size.width, size.height, count), [size.width, size.height, count]);
   // Home / End send the selected card to the first / last place.
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key !== "Home" && e.key !== "End") return;
-      const t = e.target as HTMLElement | null;
-      if (t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.isContentEditable)) return;
-      const st = usePicks.getState();
-      if (!st.roundOrder) return;
-      e.preventDefault();
-      st.moveRoundCard(st.roundSel, e.key === "Home" ? 0 : st.roundOrder.length);
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, []);
+  useWindowKey("keydown", (e) => {
+    if (e.key !== "Home" && e.key !== "End") return;
+    const t = e.target as HTMLElement | null;
+    if (t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.isContentEditable)) return;
+    const st = usePicks.getState();
+    if (!st.roundOrder) return;
+    e.preventDefault();
+    st.moveRoundCard(st.roundSel, e.key === "Home" ? 0 : st.roundOrder.length);
+  });
   if (!doc || !rd || !order) return null;
   const s = usePicks.getState();
   const merge = q.stage === "merge";

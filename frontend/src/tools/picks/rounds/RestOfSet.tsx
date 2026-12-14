@@ -1,5 +1,5 @@
 /** "Show the rest of this set": the photos not on screen, to remind you of context. Read-only. */
-import { useEffect } from "react";
+import { useWindowKey } from "@/lib/shortcuts";
 import { IconButton } from "@/components";
 import type { Doc } from "../logic";
 import { Wall } from "../wall/Wall";
@@ -8,16 +8,16 @@ import styles from "./RoundsScreen.module.css";
 const none = (): 0 => 0;
 
 export function RestOfSet({ items, doc, onClose }: { items: number[]; doc: Doc; onClose: () => void }) {
-  useEffect(() => {
-    const esc = (e: KeyboardEvent) => {
+  useWindowKey(
+    "keydown",
+    (e) => {
       if (e.key !== "Escape") return;
       e.preventDefault();
       e.stopImmediatePropagation();
       onClose();
-    };
-    window.addEventListener("keydown", esc, true);
-    return () => window.removeEventListener("keydown", esc, true);
-  }, [onClose]);
+    },
+    { capture: true },
+  );
   return (
     <div className={styles.overlay} role="dialog" aria-label="The rest of this set" data-testid="rest-of-set">
       <div className={styles.overlayBar}>

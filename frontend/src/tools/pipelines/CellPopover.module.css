@@ -1,7 +1,7 @@
 .pop {
   position: fixed;
   z-index: 60;
-  max-height: min(420px, calc(100vh - 80px));
+  max-height: min(420px, calc(100cqh - 80px));
   overflow-y: auto;
   padding: var(--space-3);
   display: flex;

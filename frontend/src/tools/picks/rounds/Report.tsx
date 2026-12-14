@@ -3,6 +3,7 @@
  * this only draws it.
  */
 import { memo, useEffect, useMemo, useState } from "react";
+import { useWindowKey } from "@/lib/shortcuts";
 import { Banner, Button, SegmentedControl, useClickIn } from "@/components";
 import { LibraryService, PicksService, type PicksExportResult, type PicksFunnelReport, type PicksSetReport } from "@/lib/api";
 import { toAppError } from "@/lib/errors";
@@ -153,17 +154,16 @@ export function Report() {
     return setsOf(doc, report.chunks).find((s) => s.key === open)?.items ?? [];
   }, [open, doc, report]);
 
-  useEffect(() => {
-    if (open === null) return;
-    const esc = (e: KeyboardEvent) => {
+  useWindowKey(
+    "keydown",
+    (e) => {
       if (e.key !== "Escape") return;
       e.preventDefault();
       e.stopImmediatePropagation();
       setOpen(null);
-    };
-    window.addEventListener("keydown", esc, true);
-    return () => window.removeEventListener("keydown", esc, true);
-  }, [open]);
+    },
+    { capture: true, when: open !== null },
+  );
 
   if (error && !report) {
     return (

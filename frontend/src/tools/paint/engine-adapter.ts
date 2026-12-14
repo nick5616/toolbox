@@ -30,7 +30,7 @@ import type { PaintEngine, StrokeResult } from "@/paint/engine/types";
 import type { LabParams, LabToolInfo, PerceptionToolInfo } from "@/paint/lab/types";
 import { PERCEPTION_TOOLS } from "@/paint/ai/tools";
 import { ALGORITHMIC_TOOLS } from "@/paint/lab";
-import { attachCanvasInput, type InputController } from "./canvasInput";
+import { attachCanvasInput, type InputController, type InputHandle } from "./canvasInput";
 import { FAKE_BRUSHES, FAKE_ORIGINS, FAKE_SET_NAMES } from "./testing/fakes";
 import { FakeEngine } from "./testing/fakeEngine";
 import { renderFakeStroke } from "./testing/fakeStroke";
@@ -112,7 +112,7 @@ export interface StrokePreviewOptions {
 
 export interface PaintRuntime {
   createEngine(): PaintEngine;
-  attachInput(canvas: HTMLCanvasElement, engine: PaintEngine, ctl: InputController): () => void;
+  attachInput(canvas: HTMLCanvasElement, engine: PaintEngine, ctl: InputController): InputHandle;
   brushLibrary(): BrushPreset[];
   brushSetNames(): Record<string, string>;
   /** Tip and grain image choices for the Brush Studio. */

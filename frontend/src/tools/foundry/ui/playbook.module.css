@@ -12,7 +12,7 @@
 
 /* Playbook files */
 .files { display: grid; grid-template-columns: minmax(150px, 220px) minmax(0, 1fr); gap: var(--space-4); align-items: start; }
-@media (max-width: 760px) { .files { grid-template-columns: minmax(0, 1fr); } }
+@container app (max-width: 760px) { .files { grid-template-columns: minmax(0, 1fr); } }
 .fileList { display: flex; flex-direction: column; gap: 2px; }
 .fileBtn { display: grid; grid-template-columns: 1fr auto; gap: 2px 6px; text-align: left; padding: 6px 10px; border: 0; border-radius: var(--fd-radius-sm); background: transparent; color: var(--fd-text); font: inherit; cursor: pointer; align-items: center; }
 .fileBtn:hover { background: var(--fd-inset); }

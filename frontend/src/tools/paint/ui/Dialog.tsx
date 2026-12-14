@@ -1,4 +1,5 @@
 import { useEffect, useRef, type ReactNode } from "react";
+import { useWindowKey } from "@/lib/shortcuts";
 import styles from "./ui.module.css";
 
 export interface DialogProps {
@@ -15,15 +16,17 @@ export function Dialog({ title, onClose, children, actions, width }: DialogProps
   useEffect(() => {
     const el = ref.current;
     el?.querySelector<HTMLElement>("input, select, button:not([data-dialog-close])")?.focus();
-    const onKey = (e: KeyboardEvent) => {
+  }, []);
+  useWindowKey(
+    "keydown",
+    (e) => {
       if (e.key === "Escape") {
         e.stopPropagation();
         onClose();
       }
-    };
-    document.addEventListener("keydown", onKey, true);
-    return () => document.removeEventListener("keydown", onKey, true);
-  }, [onClose]);
+    },
+    { capture: true },
+  );
   return (
     <div className={styles.scrim} data-popover-keep onPointerDown={(e) => e.target === e.currentTarget && onClose()}>
       <div ref={ref} className={styles.dialog} role="dialog" aria-modal="true" aria-label={title} style={width ? { width: `min(${width}px, 100%)` } : undefined}>

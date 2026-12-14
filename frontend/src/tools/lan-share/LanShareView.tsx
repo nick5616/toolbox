@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { FromLibraryButton, pickFromLibrary } from "@/blocks/library-picker";
+import { useAppWindow } from "@/desktop/window/context";
 import { Button, ClickIn, ClickInHost, Icon, IconButton, SegmentedControl, TextField, ToolHeader, toast } from "@/components";
 import { FilesService, LanReceiveMode, LanShareService, type LanDevice } from "@/lib/api";
 import { useCommands } from "@/lib/commands";
@@ -47,7 +48,10 @@ interface PinAsk {
 
 /** Keeps "While open" receiving on while this view is mounted and visible. */
 function useHold(): void {
+  // A minimised, asleep or covered desktop window stops asking for the listener (it lets go and comes back when visible).
+  const winVisible = useAppWindow()?.visible ?? true;
   useEffect(() => {
+    if (!winVisible) return;
     const key = currentWindow().key;
     const beat = () => {
       if (document.visibilityState === "visible") void LanShareService.Hold(key).catch(() => undefined);
@@ -60,7 +64,7 @@ function useHold(): void {
       document.removeEventListener("visibilitychange", beat);
       void LanShareService.Release(key).catch(() => undefined);
     };
-  }, []);
+  }, [winVisible]);
 }
 
 /** True once a listening computer has been unseen by everyone for FIREWALL_HINT_MS. */
