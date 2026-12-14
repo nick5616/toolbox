@@ -59,6 +59,7 @@ const loaders: Record<string, ToolLoader> = {
   flipbook: () => import("./flipbook/FlipbookView"),
   glam: () => import("./glam/GlamView"),
   foundry: () => import("./foundry/FoundryView"),
+  inbox: () => import("./inbox/InboxView"),
 };
 
 /** Module id → its lazy view component (React.lazy over the loader above). */
@@ -91,4 +92,5 @@ export const shellOverlays: LazyExoticComponent<ComponentType>[] = [lazy(() => i
 
 export const popupViews: Record<string, LazyExoticComponent<ComponentType>> = {
   clipboard: lazy(() => import("./clipboard/ClipboardPopup")),
+  capture: lazy(() => import("./inbox/CapturePopup")),
 };

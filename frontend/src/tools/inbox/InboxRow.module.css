@@ -1,0 +1,125 @@
+.row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  height: var(--row-h);
+  padding: 0 var(--space-4);
+  cursor: default;
+  user-select: none;
+  min-width: 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.row:hover {
+  background: var(--bg-hover);
+}
+
+/* Selection is flow/focus: signal. */
+.selected,
+.selected:hover {
+  background: color-mix(in srgb, var(--light-signal) 14%, transparent);
+  box-shadow: inset 2px 0 0 var(--light-signal);
+}
+
+.sorted {
+  opacity: 0.55;
+}
+
+.kind {
+  flex: none;
+  display: inline-flex;
+  width: 20px;
+  justify-content: center;
+  color: var(--fg-subtle);
+}
+
+.title {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--text-md);
+  color: var(--fg);
+}
+
+.pending {
+  color: var(--fg-subtle);
+  font-style: italic;
+}
+
+.url {
+  flex: 0 1 180px;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--text-xs);
+  color: var(--fg-subtle);
+}
+
+.project {
+  flex: none;
+  max-width: 120px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  padding: 0 var(--space-2);
+  border-radius: var(--r-sm);
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-size: var(--text-xs);
+  line-height: 18px;
+}
+
+.routed {
+  flex: none;
+  max-width: 160px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--text-xs);
+  color: var(--light-ok);
+}
+
+/* The local model is thinking about it: violet. */
+.suggest {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0 var(--space-2);
+  border-radius: var(--r-sm);
+  font-size: var(--text-xs);
+  line-height: 18px;
+  color: var(--light-ai);
+  background: color-mix(in srgb, var(--light-ai) 14%, transparent);
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--light-ai) 45%, transparent);
+}
+
+.source {
+  flex: none;
+  width: 70px;
+  font-size: var(--text-xs);
+  color: var(--fg-subtle);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.when {
+  flex: none;
+  width: 72px;
+  text-align: right;
+  font-size: var(--text-xs);
+  color: var(--fg-subtle);
+  font-family: var(--font-mono);
+  white-space: nowrap;
+}
+
+@container app (max-width: 560px) {
+  .source,
+  .url {
+    display: none;
+  }
+}

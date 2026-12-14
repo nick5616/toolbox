@@ -224,6 +224,9 @@ import {
   Bell,
   CalendarDays,
   Keyboard,
+  Inbox,
+  NotebookPen,
+  LayoutDashboard,
 } from "lucide-react";
 
 /** Static map: only these icons end up in the bundle. */
@@ -418,6 +421,9 @@ const icons = {
   bell: Bell,
   "calendar-days": CalendarDays,
   keyboard: Keyboard,
+  inbox: Inbox,
+  "notebook-pen": NotebookPen,
+  "layout-dashboard": LayoutDashboard,
   // Phase 8 Part B (creator tools)
   "gallery-horizontal-end": GalleryHorizontalEnd,
   images: Images,

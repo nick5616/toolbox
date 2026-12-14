@@ -15,7 +15,7 @@ const (
 	popupH = 560
 
 	// The capture popup (Inbox, Phase 28 Part B) is a smaller sibling.
-	capturePopupW = 480
+	capturePopupW = 420
 	capturePopupH = 200
 )
 
