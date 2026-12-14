@@ -19,6 +19,9 @@ import type * as foundry$0 from "../../../../../toolbox/core/foundry/models.js";
 import type * as lan$0 from "../../../../../toolbox/core/lan/models.js";
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
 // @ts-ignore: Unused imports
+import type * as notes$0 from "../../../../../toolbox/core/notes/models.js";
+// eslint-disable-next-line @typescript-eslint/ban-ts-comment
+// @ts-ignore: Unused imports
 import type * as viz$0 from "../../../../../toolbox/core/viz/models.js";
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
 // @ts-ignore: Unused imports
@@ -63,6 +66,7 @@ declare module "@wailsio/runtime" {
             "library:added": core$0.Output;
             "library:removed": core$0.OutputsRemoved;
             "modules:changed": core$0.ModulesChanged;
+            "notes:changed": notes$0.Changed;
             "packs:changed": core$0.PacksChanged;
             "pipelines:changed": core$0.PipelinesChanged;
             "pipelines:run": core$0.PipelineRun;
