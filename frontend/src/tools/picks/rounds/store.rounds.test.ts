@@ -100,6 +100,27 @@ describe("Rounds in the store", () => {
     expect(replayRounds(st().doc!).v1[4]).toBe(1);
   });
 
+  it("Q super likes the hovered photo (never toggles); R and Shift+R turn it", () => {
+    open();
+    st().startRounds();
+    st().setHover(3);
+    expect(st().handleKey("q")).toBe(true);
+    let s = replayRounds(st().doc!);
+    expect([s.v1[3], s.stars[0][3]]).toEqual([1, true]);
+    st().handleKey("q");
+    expect(replayRounds(st().doc!).stars[0][3]).toBe(true);
+    expect(st().doc!.funnel!.events).toHaveLength(1);
+    st().handleKey("z", { ctrl: true });
+    s = replayRounds(st().doc!);
+    expect([s.v1[3], s.stars[0][3]]).toEqual([0, false]);
+    st().handleKey("r");
+    expect(st().doc!.items[3]?.rot).toBe(90);
+    st().handleKey("r", { shift: true });
+    st().handleKey("r", { shift: true });
+    expect(st().doc!.items[3]?.rot).toBe(270);
+    expect(st().dirty).toBe(true);
+  });
+
   it("refuses a like over the cap with the toast and a flag", () => {
     open();
     st().startRounds();
@@ -425,6 +446,6 @@ describe("mass operations in the store", () => {
   });
 
   it("the part window can forward the mass actions", () => {
-    for (const a of ["roundsVoteMany", "roundsActVisible"]) expect(BRIDGED_ACTIONS).toContain(a);
+    for (const a of ["roundsVoteMany", "roundsActVisible", "roundsRotate"]) expect(BRIDGED_ACTIONS).toContain(a);
   });
 });

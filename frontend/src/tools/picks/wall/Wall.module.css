@@ -124,6 +124,52 @@
   color: var(--ok);
 }
 
+/* Super like: the far-left strip, a quarter of the like half's width less; the like half keeps the rest. */
+.tile[data-super] .halfLeft {
+  left: 22%;
+  width: 28%;
+  justify-content: center;
+}
+
+.halfSuper {
+  left: 0;
+  width: 22%;
+  justify-content: center;
+  padding: 0;
+  color: var(--label-blue);
+  z-index: 2;
+}
+
+.halfSuper:hover,
+.halfSuper:focus-visible {
+  opacity: 1;
+  background: color-mix(in srgb, var(--label-blue) 22%, transparent);
+}
+
+/* The blue star of a super like (this round or an earlier one), top left; the heart moves over beside it. */
+.star {
+  position: absolute;
+  top: 4px;
+  left: 6px;
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: var(--label-blue);
+  color: var(--bg-panel);
+  pointer-events: none;
+}
+
+.tile[data-star] .heart {
+  left: 32px;
+}
+
+.tile[data-star="2"][data-liked]::after {
+  border-color: var(--label-blue);
+}
+
 .halfRight {
   right: 0;
   justify-content: flex-end;
@@ -167,4 +213,52 @@
   .shake {
     animation: none;
   }
+}
+
+/* Turn buttons: hidden until the pointer is at the middle of the photo's top edge (a narrow strip, so the halves keep the rest). */
+.turn {
+  position: absolute;
+  top: 0;
+  left: 50%;
+  z-index: 2;
+  display: flex;
+  gap: 4px;
+  justify-content: center;
+  padding: 5px 8px 8px;
+  transform: translateX(-50%);
+  opacity: 0;
+  transition: opacity 80ms ease-out;
+}
+
+.turn:hover,
+.turn:focus-within {
+  opacity: 1;
+}
+
+.turn button {
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--bg-panel) 88%, transparent);
+  color: var(--fg);
+  cursor: pointer;
+}
+
+.turn button:hover {
+  background: var(--bg-panel);
+  color: var(--accent);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .turn {
+    transition: none;
+  }
+}
+
+.star svg {
+  fill: currentColor;
 }

@@ -38,6 +38,14 @@ export interface FunnelState {
   count2: number;
   count3: number;
   count4: number;
+  /** stars[r − 1][i]: item i's standing vote in round r is a super like (Go `FunnelState.Super`). */
+  stars: [boolean[], boolean[], boolean[], boolean[]];
+}
+
+/** Whether item i carries a super like from `round` or any round before it: the blue star on that round's wall. */
+export function starredBy(st: FunnelState, round: number, i: number): boolean {
+  for (let k = 0; k < round && k < 4; k++) if (st.stars[k]?.[i]) return true;
+  return false;
 }
 
 /** A set of the funnel (Go FunnelSet): a setup, "Not grouped" (key −1) or a plain chunk (key −1000 − n). */
@@ -60,6 +68,8 @@ interface Raw {
   v2: Int8Array;
   v3: Int8Array;
   v4: Int8Array;
+  /** Super likes per round (1 = the standing vote is a super like). */
+  s: [Uint8Array, Uint8Array, Uint8Array, Uint8Array];
   /** Index of each item's latest Round 4 like event (0 = none, as in Go). */
   last: Int32Array;
   liked: number;
@@ -69,11 +79,23 @@ interface Raw {
 const cache = new WeakMap<object, Raw>();
 
 function newRaw(n: number, cap1: number, cap4: number): Raw {
-  return { n, cap1, cap4, v1: new Int8Array(n), v2: new Int8Array(n), v3: new Int8Array(n), v4: new Int8Array(n), last: new Int32Array(n), liked: 0, picked: 0 };
+  return {
+    n,
+    cap1,
+    cap4,
+    v1: new Int8Array(n),
+    v2: new Int8Array(n),
+    v3: new Int8Array(n),
+    v4: new Int8Array(n),
+    s: [new Uint8Array(n), new Uint8Array(n), new Uint8Array(n), new Uint8Array(n)],
+    last: new Int32Array(n),
+    liked: 0,
+    picked: 0,
+  };
 }
 
 function cloneRaw(r: Raw): Raw {
-  return { ...r, v1: r.v1.slice(), v2: r.v2.slice(), v3: r.v3.slice(), v4: r.v4.slice(), last: r.last.slice() };
+  return { ...r, v1: r.v1.slice(), v2: r.v2.slice(), v3: r.v3.slice(), v4: r.v4.slice(), s: [r.s[0].slice(), r.s[1].slice(), r.s[2].slice(), r.s[3].slice()], last: r.last.slice() };
 }
 
 /** Whether item i is good enough (liked in Round 1 and marked in Round 2). */
@@ -96,16 +118,22 @@ function apply(r: Raw, e: PicksFunnelEvent, k: number): boolean {
   const { i, v } = e;
   if (!Number.isInteger(i) || i < 0 || i >= r.n || v < -1 || v > 1) return false;
   if (e.r === 4 && v === 1) r.last[i] = k;
+  const star = v === 1 && e.s === 1 ? 1 : 0;
   switch (e.r) {
     case 1: {
       if (v === 1) {
-        if (r.v1[i] === 1 || r.liked >= r.cap1) return false;
+        if (r.v1[i] === 1) {
+          r.s[0][i] = star; // a like on a like only changes the star
+          return true;
+        }
+        if (r.liked >= r.cap1) return false;
         r.liked++;
       } else if (r.v1[i] === 1) {
         r.liked--;
       }
       const before = pick(r, i);
       r.v1[i] = v;
+      r.s[0][i] = star;
       r.picked += pick(r, i) - before;
       return true;
     }
@@ -113,6 +141,7 @@ function apply(r: Raw, e: PicksFunnelEvent, k: number): boolean {
       if (r.v1[i] !== 1) return false;
       const before = pick(r, i);
       r.v2[i] = v;
+      r.s[1][i] = star;
       r.picked += pick(r, i) - before;
       return true;
     }
@@ -120,6 +149,7 @@ function apply(r: Raw, e: PicksFunnelEvent, k: number): boolean {
       if (!good(r, i)) return false;
       const before = pick(r, i);
       r.v3[i] = v;
+      r.s[2][i] = star;
       r.picked += pick(r, i) - before;
       return true;
     }
@@ -128,6 +158,7 @@ function apply(r: Raw, e: PicksFunnelEvent, k: number): boolean {
       if (v === 1 && r.v4[i] !== 1 && r.picked >= r.cap4) return false;
       const before = pick(r, i);
       r.v4[i] = v;
+      r.s[3][i] = star;
       r.picked += pick(r, i) - before;
       return true;
     }
@@ -163,6 +194,7 @@ export function replayRounds(doc: Doc): FunnelState {
     count2: 0,
     count3: 0,
     count4: 0,
+    stars: [new Array<boolean>(n).fill(false), new Array<boolean>(n).fill(false), new Array<boolean>(n).fill(false), new Array<boolean>(n).fill(false)],
   };
   if (!f) return st;
   const raw = rawOf(doc, f);
@@ -171,6 +203,7 @@ export function replayRounds(doc: Doc): FunnelState {
     st.v2[i] = raw.v2[i] as Vote;
     st.v3[i] = raw.v3[i] as Vote;
     st.v4[i] = raw.v4[i] as Vote;
+    for (let k = 0; k < 4; k++) st.stars[k as 0 | 1 | 2 | 3][i] = raw.s[k as 0 | 1 | 2 | 3][i] === 1;
   }
   // Going back can bring more than Cap4 earlier final likes back to life; the earliest (by their latest like
   // event) keep their place.
@@ -182,6 +215,7 @@ export function replayRounds(doc: Doc): FunnelState {
     for (const i of live) {
       if (over <= 0) break;
       st.v4[i] = 0;
+      st.stars[3][i] = false;
       over--;
     }
   }
@@ -230,16 +264,17 @@ function eligible(r: Raw, round: RoundNo, i: number): boolean {
  * The doc with one more vote (T = nowMs − started), or null when the replay would ignore it (over a cap, a photo not
  * eligible in that round, or no change). The UI shows the cap refusal when this returns null for a like.
  */
-export function vote(doc: Doc, round: RoundNo, item: number, v: Vote, nowMs: number): Doc | null {
+export function vote(doc: Doc, round: RoundNo, item: number, v: Vote, nowMs: number, star = false): Doc | null {
   const f = doc.funnel;
   if (!f) return null;
-  const e: PicksFunnelEvent = { r: round, i: item, v, t: Math.max(0, nowMs - f.started) };
+  const s = star && v === 1;
+  const e: PicksFunnelEvent = { r: round, i: item, v, t: Math.max(0, nowMs - f.started), ...(s ? { s: 1 } : {}) };
   const raw = rawOf(doc, f);
   const next = cloneRaw(raw);
   if (!apply(next, e, f.events.length)) return null;
   // No change: judged on what the person sees (after the over-cap trim, which is rare).
   const cur = raw.picked > f.cap4 ? (replayRounds(doc)[KEY[round]][item] as number) : (raw[KEY[round]][item] as number);
-  if (sameVote(round, cur, v)) return null;
+  if (sameVote(round, cur, v) && (raw.s[round - 1]?.[item] === 1) === s) return null;
   const events = [...f.events, e];
   cache.set(events, next);
   return { ...doc, funnel: { ...f, events, finished: 0 } };
@@ -265,7 +300,7 @@ export interface VoteManyResult {
  * Items the round doesn't take and votes that change nothing are skipped silently (in neither list); a like that
  * would pass the cap is `refused`. One clone of the cached replay, then one event per applied item.
  */
-export function voteMany(doc: Doc, round: RoundNo, items: readonly number[], v: Vote, nowMs: number, batch: number): VoteManyResult {
+export function voteMany(doc: Doc, round: RoundNo, items: readonly number[], v: Vote, nowMs: number, batch: number, star = false): VoteManyResult {
   const f = doc.funnel;
   if (!f || items.length === 0) return { doc, applied: [], refused: [] };
   const raw = rawOf(doc, f);
@@ -274,6 +309,8 @@ export function voteMany(doc: Doc, round: RoundNo, items: readonly number[], v: 
   // What the person sees can differ from the raw replay only after the rare over-cap trim.
   const shown = raw.picked > f.cap4 ? replayRounds(doc)[KEY[round]] : null;
   const t = Math.max(0, nowMs - f.started);
+  const s = star && v === 1;
+  const stars = next.s[round - 1] as Uint8Array;
   const events: PicksFunnelEvent[] = f.events.slice();
   const applied: number[] = [];
   const refused: number[] = [];
@@ -281,7 +318,7 @@ export function voteMany(doc: Doc, round: RoundNo, items: readonly number[], v: 
     if (!Number.isInteger(i) || i < 0 || i >= next.n) continue;
     if (!eligible(next, round, i)) continue;
     const cur = shown ? (shown[i] as number) : (arr[i] as number);
-    if (sameVote(round, cur, v)) continue;
+    if (sameVote(round, cur, v) && (stars[i] === 1) === s) continue;
     if (v === 1 && round === 1 && next.v1[i] !== 1 && next.liked >= next.cap1) {
       refused.push(i);
       continue;
@@ -290,7 +327,7 @@ export function voteMany(doc: Doc, round: RoundNo, items: readonly number[], v: 
       refused.push(i);
       continue;
     }
-    const e: PicksFunnelEvent = { r: round, i, v, t, b: batch };
+    const e: PicksFunnelEvent = { r: round, i, v, t, b: batch, ...(s ? { s: 1 } : {}) };
     if (!apply(next, e, events.length)) continue;
     events.push(e);
     applied.push(i);
@@ -447,5 +484,35 @@ export function fitLayout(aspects: readonly number[], width: number, viewportH: 
 /** The aspect (w / h) the wall uses for an item: its size, else 3:2. */
 export function aspectOf(doc: Doc, item: number): number {
   const it = doc.items[item];
-  return it && it.w > 0 && it.h > 0 ? it.w / it.h : 1.5;
+  const a = it && it.w > 0 && it.h > 0 ? it.w / it.h : 1.5;
+  return rotOf(doc, item) % 180 === 0 ? a : 1 / a; // turned a quarter: on its side
+}
+
+/** How far a photo is turned on screen, clockwise: 0, 90, 180 or 270 (Go's `NormRot`). */
+export function rotOf(doc: Doc, item: number): number {
+  return normRot(doc.items[item]?.rot ?? 0);
+}
+
+export function normRot(r: number): number {
+  if (!Number.isFinite(r)) return 0;
+  const n = ((Math.round(r) % 360) + 360) % 360;
+  return (Math.floor((n + 45) / 90) * 90) % 360;
+}
+
+/** Turns photos a quarter clockwise (1) or anticlockwise (−1); the file is never touched. */
+export function rotateItems(doc: Doc, items: readonly number[], dir: 1 | -1): Doc {
+  const set = new Set(items.filter((i) => doc.items[i] !== undefined));
+  if (set.size === 0) return doc;
+  return {
+    ...doc,
+    items: doc.items.map((it, i) => {
+      if (!set.has(i)) return it;
+      const rot = normRot((it.rot ?? 0) + dir * 90);
+      if (rot === 0) {
+        const { rot: _old, ...rest } = it;
+        return rest;
+      }
+      return { ...it, rot };
+    }),
+  };
 }

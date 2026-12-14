@@ -52,6 +52,9 @@ type FunnelEvent struct {
 	// B is a batch number: the events of one mass operation (drag, range,
 	// whole screen) share it and undo together; 0 = a single vote.
 	B int `json:"b,omitempty"`
+	// S = 1 makes a like (V = 1) a super like: a blue star on the photo in
+	// that round and every round after it. 0 otherwise.
+	S int `json:"s,omitempty"`
 }
 
 // FunnelState is what the votes come to (SPEC §15.1).
@@ -65,6 +68,20 @@ type FunnelState struct {
 	Count2         int    // good enough
 	Count3         int    // survivors (in the final)
 	Count4         int    // picked
+	// Super[r-1] is true for items whose standing vote in round r is a super
+	// like (an event with S = 1).
+	Super [4][]bool
+}
+
+// Starred reports whether item i carries a super like from round r or any
+// round before it (what the wall of round r shows).
+func (st FunnelState) Starred(i, r int) bool {
+	for k := 0; k < r && k < 4; k++ {
+		if i >= 0 && i < len(st.Super[k]) && st.Super[k][i] {
+			return true
+		}
+	}
+	return false
 }
 
 // ReplayFunnel derives the funnel's state from its events (SPEC §15.1).
@@ -73,6 +90,9 @@ func ReplayFunnel(d *Doc) FunnelState {
 	n := len(d.Items)
 	st := FunnelState{V1: make([]int, n), V2: make([]int, n), V3: make([]int, n), V4: make([]int, n),
 		Liked1: make([]bool, n), Good2: make([]bool, n), Survives: make([]bool, n), Picked: make([]bool, n)}
+	for k := range st.Super {
+		st.Super[k] = make([]bool, n)
+	}
 	f := d.Funnel
 	if f == nil {
 		return st
@@ -93,10 +113,15 @@ func ReplayFunnel(d *Doc) FunnelState {
 		if e.I < 0 || e.I >= n || e.V < -1 || e.V > 1 {
 			continue
 		}
+		star := e.V == 1 && e.S == 1
 		switch e.R {
 		case 1:
 			if e.V == 1 {
-				if st.V1[e.I] == 1 || liked >= f.Cap1 {
+				if st.V1[e.I] == 1 {
+					st.Super[0][e.I] = star // a like on a like only changes the star
+					continue
+				}
+				if liked >= f.Cap1 {
 					continue
 				}
 				liked++
@@ -104,16 +129,19 @@ func ReplayFunnel(d *Doc) FunnelState {
 				liked--
 			}
 			st.V1[e.I] = e.V
+			st.Super[0][e.I] = star
 		case 2:
 			if st.V1[e.I] != 1 {
 				continue
 			}
 			st.V2[e.I] = e.V
+			st.Super[1][e.I] = star
 		case 3:
 			if !good(e.I) {
 				continue
 			}
 			st.V3[e.I] = e.V
+			st.Super[2][e.I] = star
 		case 4:
 			if !survives(e.I) {
 				continue
@@ -122,6 +150,7 @@ func ReplayFunnel(d *Doc) FunnelState {
 				continue
 			}
 			st.V4[e.I] = e.V
+			st.Super[3][e.I] = star
 		}
 	}
 	// Going back can bring more than Cap4 earlier final likes back to life;
@@ -141,7 +170,7 @@ func ReplayFunnel(d *Doc) FunnelState {
 					worst = i
 				}
 			}
-			st.V4[worst] = 0
+			st.V4[worst], st.Super[3][worst] = 0, false
 			over--
 		}
 	}
@@ -193,6 +222,9 @@ func (f *Funnel) normalize(n int) {
 	ev := f.Events[:0:0]
 	for _, e := range f.Events {
 		if e.R >= 1 && e.R <= 4 && e.I >= 0 && e.I < n && e.V >= -1 && e.V <= 1 {
+			if e.V != 1 || e.S != 1 {
+				e.S = 0 // only a like can be super
+			}
 			ev = append(ev, e)
 		}
 	}

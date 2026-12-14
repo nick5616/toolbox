@@ -11,10 +11,11 @@ import { PicksService } from "@/lib/api";
 import { useThumbState } from "@/lib/thumbs";
 import { useElementSize } from "@/lib/useElementSize";
 import { baseName, type Doc } from "../logic";
-import { aspectOf, type Vote } from "../rounds";
+import { aspectOf, rotOf, type Vote } from "../rounds";
 import { markAfter, markWord, paintValue, voteFor, type WallMode } from "../rounds/marks";
 import { RoundsPeek } from "../rounds/RoundsPeek";
 import { anchorAfterResize, GAP, justify, rowHeightFor, rowOf, tierFor, totalHeight, visibleRange, type Row } from "./layout";
+import { rotStyle } from "./rotate";
 import styles from "./Wall.module.css";
 
 export interface WallProps {
@@ -30,12 +31,18 @@ export interface WallProps {
   widthScale?: number;
   /** Centre the wall vertically when it's shorter than the screen (Fit). */
   center?: boolean;
-  onVote: (item: number, v: Vote) => void;
+  /** `star`: a super like (the far-left strip, Q). */
+  onVote: (item: number, v: Vote, star?: boolean) => void;
   /**
    * A mass mark (a drag across photos, a Shift+click range): every item gets `v`, in wall order, as one batch.
    * `anchor` is the item the next Shift+click range starts from.
    */
-  onVoteMany?: (items: number[], v: Vote, anchor: number) => void;
+  onVoteMany?: (items: number[], v: Vote, anchor: number, star?: boolean) => void;
+  /**
+   * The blue star: 2 super liked in this round, 1 super liked in an earlier round, 0 none. With it the far-left
+   * strip of every photo super likes.
+   */
+  starOf?: (item: number) => 0 | 1 | 2;
   /** The item Shift+click ranges start from (-1 = none). */
   getAnchor?: () => number;
   /** The photos at least half on screen, in wall order, whenever they change. */
@@ -60,16 +67,21 @@ export interface WallProps {
   onFocusItem?: (item: number) => void;
   /** Ctrl+wheel: +1 bigger photos, −1 smaller. */
   onZoom?: (dir: 1 | -1) => void;
+  /** With it every photo shows two turn buttons when the pointer is at the middle of its top edge. */
+  onRotate?: (item: number, dir: 1 | -1) => void;
 }
 
 const MIN_ASPECT = 1;
 const MAX_ASPECT = 2;
 
+type Side = "left" | "right" | "super";
+
 interface TileApi {
-  vote: (item: number, side: "left" | "right", shift?: boolean) => void;
+  vote: (item: number, side: Side, shift?: boolean) => void;
   hover: (pos: number) => void;
   focus: (pos: number) => void;
   peek: (pos: number) => void;
+  rotate: (item: number, dir: 1 | -1) => void;
 }
 
 interface TileProps {
@@ -89,9 +101,14 @@ interface TileProps {
   focused: boolean;
   setStart: boolean;
   shakeAt: number;
+  /** Turned clockwise on screen (0, 90, 180, 270). */
+  rot: number;
+  canRotate: boolean;
+  /** 0 none, 1 a star from an earlier round, 2 super liked here; null: no super likes on this wall. */
+  star: 0 | 1 | 2 | null;
 }
 
-const Tile = memo(function Tile({ api, item, pos, path, name, left, top, width, height, mark, tier, mode, readOnly, focused, setStart, shakeAt }: TileProps) {
+const Tile = memo(function Tile({ api, item, pos, path, name, left, top, width, height, mark, tier, mode, readOnly, focused, setStart, shakeAt, rot, canRotate, star }: TileProps) {
   const t = useThumbState(path, tier);
   const last = useRef("");
   if (t.status === "ok") last.current = t.src;
@@ -127,6 +144,8 @@ const Tile = memo(function Tile({ api, item, pos, path, name, left, top, width, 
       data-missing={missing ? "" : undefined}
       data-setstart={setStart ? "" : undefined}
       data-focused={focused ? "" : undefined}
+      data-super={star !== null && !readOnly ? "" : undefined}
+      data-star={star ? star : undefined}
       data-tip={name}
       onPointerEnter={() => api.hover(pos)}
       onPointerLeave={() => api.hover(-1)}
@@ -138,8 +157,13 @@ const Tile = memo(function Tile({ api, item, pos, path, name, left, top, width, 
       }}
       onAuxClick={(e) => e.preventDefault()}
     >
-      {last.current && !missing ? <img src={last.current} alt="" draggable={false} /> : null}
+      {last.current && !missing ? <img src={last.current} alt="" draggable={false} style={rotStyle(rot, width, height)} /> : null}
       {missing && <span className={styles.missing}>File not found</span>}
+      {!!star && (
+        <span className={styles.star} aria-hidden="true" data-testid="super-star">
+          <Icon name="star" size={13} />
+        </span>
+      )}
       {on && mode !== "keep" && (
         <span className={styles.heart} aria-hidden="true">
           <Icon name="heart" size={14} />
@@ -152,6 +176,11 @@ const Tile = memo(function Tile({ api, item, pos, path, name, left, top, width, 
       )}
       {!readOnly && !missing && (
         <>
+          {star !== null && (
+            <button type="button" tabIndex={-1} className={`${styles.half} ${styles.halfSuper}`} aria-label={`Super like ${name}`} aria-pressed={star === 2} data-half="super" onClick={(e) => api.vote(item, "super", e.shiftKey)}>
+              <Icon name="star" size={24} />
+            </button>
+          )}
           <button type="button" tabIndex={-1} className={`${styles.half} ${styles.halfLeft}`} aria-label={`${label[0]} ${name}`} aria-pressed={on} data-half="left" onClick={(e) => api.vote(item, "left", e.shiftKey)}>
             <Icon name="heart" size={28} />
           </button>
@@ -159,6 +188,16 @@ const Tile = memo(function Tile({ api, item, pos, path, name, left, top, width, 
             <Icon name="x" size={28} />
           </button>
         </>
+      )}
+      {canRotate && !missing && (
+        <div className={styles.turn} data-turn="">
+          <button type="button" tabIndex={-1} aria-label={`Turn ${name} left`} data-tip="Turn left (Shift+R)" onClick={() => api.rotate(item, -1)}>
+            <Icon name="rotate-ccw" size={14} />
+          </button>
+          <button type="button" tabIndex={-1} aria-label={`Turn ${name} right`} data-tip="Turn right (R)" onClick={() => api.rotate(item, 1)}>
+            <Icon name="rotate-cw" size={14} />
+          </button>
+        </div>
       )}
     </div>
   );
@@ -183,8 +222,9 @@ interface Drag {
   x0: number;
   y0: number;
   pos0: number;
-  /** The mark every photo crossed gets. */
+  /** The mark every photo crossed gets, and whether it's a super like. */
   v: Vote;
+  star: boolean;
   painting: boolean;
   /** Painted positions, in the order they were crossed. */
   order: number[];
@@ -205,7 +245,7 @@ const EDGE_SPEED = 28;
 /** Sampling step along a sweep, so a fast move never skips a photo. */
 const SAMPLE_PX = 4;
 
-export function Wall({ items, doc, marks, mode, rows, widthScale = 1, center = false, onVote, onVoteMany, getAnchor, onVisible, onSeen, setStarts, focusItem, onTopItemChange, sessionId, readOnly = false, keysOff = false, refused = null, onHover, onFocusItem, onZoom }: WallProps) {
+export function Wall({ items, doc, marks, starOf, mode, rows, widthScale = 1, center = false, onVote, onVoteMany, getAnchor, onVisible, onSeen, setStarts, focusItem, onTopItemChange, sessionId, readOnly = false, keysOff = false, refused = null, onHover, onFocusItem, onZoom, onRotate }: WallProps) {
   const [el, setEl] = useState<HTMLDivElement | null>(null);
   const { width, height } = useElementSize(el);
   const [scrollTop, setScrollTop] = useState(0);
@@ -239,8 +279,10 @@ export function Wall({ items, doc, marks, mode, rows, widthScale = 1, center = f
       .catch(() => undefined);
   }, [sessionId, tier, items, readOnly]);
 
-  // Layout changes keep the photo at the centre in place; the first layout scrolls to focusItem.
+  // Size changes keep the photo at the centre in place; the first layout scrolls to focusItem. A photo turned on
+  // its side changes the layout too, but leaves the scroll where it is (the wall mustn't jump under the pointer).
   const prev = useRef<Row[] | null>(null);
+  const prevGeo = useRef("");
   const inited = useRef(false);
   useLayoutEffect(() => {
     if (!el || layout.length === 0 || height <= 0) return;
@@ -254,7 +296,7 @@ export function Wall({ items, doc, marks, mode, rows, widthScale = 1, center = f
           setScrollTop(r.top);
         }
       }
-    } else if (prev.current && prev.current !== layout && prev.current.length > 0) {
+    } else if (prev.current && prev.current !== layout && prev.current.length > 0 && prevGeo.current !== `${layoutW}x${rowH}`) {
       const top = anchorAfterResize(prev.current, layout, el.scrollTop, height);
       if (Math.abs(top - el.scrollTop) > 0.5) {
         el.scrollTop = top;
@@ -262,7 +304,8 @@ export function Wall({ items, doc, marks, mode, rows, widthScale = 1, center = f
       }
     }
     prev.current = layout;
-  }, [el, layout, height, focusItem, items]);
+    prevGeo.current = `${layoutW}x${rowH}`;
+  }, [el, layout, height, focusItem, items, layoutW, rowH]);
 
   // Scroll: one state update per frame.
   const raf = useRef(0);
@@ -340,6 +383,8 @@ export function Wall({ items, doc, marks, mode, rows, widthScale = 1, center = f
 
   const marksRef = useRef(marks);
   marksRef.current = marks;
+  const starRef = useRef(starOf);
+  starRef.current = starOf;
   const voteManyRef = useRef(onVoteMany);
   voteManyRef.current = onVoteMany;
   const anchorRef = useRef(getAnchor);
@@ -356,21 +401,30 @@ export function Wall({ items, doc, marks, mode, rows, widthScale = 1, center = f
   hoverCb.current = onHover;
   const focusCb = useRef(onFocusItem);
   focusCb.current = onFocusItem;
+  const rotateCb = useRef(onRotate);
+  rotateCb.current = onRotate;
 
   const api = useMemo<TileApi>(
     () => ({
       vote: (item, side, shift) => {
         const mark = marksRef.current(item);
+        const here = starRef.current?.(item) === 2;
         if (shift && voteManyRef.current && anchorRef.current) {
           // Shift+click: everything between the last photo marked and this one gets this half's mark.
           const list = itemsRef.current;
           const a = list.indexOf(anchorRef.current());
           const b = list.indexOf(item);
           if (a >= 0 && b >= 0 && a !== b) {
-            voteManyRef.current(list.slice(Math.min(a, b), Math.max(a, b) + 1), paintValue(modeRef.current, side, mark), item);
+            const range = list.slice(Math.min(a, b), Math.max(a, b) + 1);
+            if (side === "super") voteManyRef.current(range, 1, item, true);
+            else voteManyRef.current(range, paintValue(modeRef.current, side, mark), item);
             return;
           }
         }
+        // The far-left strip super likes; again takes the star off and leaves a plain like. On a super liked photo
+        // the like half also leaves a plain like (a second click clears it as usual).
+        if (side === "super") return voteRef.current(item, 1, !here);
+        if (side === "left" && here) return voteRef.current(item, 1, false);
         const v = voteFor(modeRef.current, side, mark);
         if (v !== null) voteRef.current(item, v);
       },
@@ -385,6 +439,7 @@ export function Wall({ items, doc, marks, mode, rows, widthScale = 1, center = f
       peek: (pos) => {
         setPeek({ pos, sticky: false });
       },
+      rotate: (item, dir) => rotateCb.current?.(item, dir),
     }),
     [],
   );
@@ -392,6 +447,7 @@ export function Wall({ items, doc, marks, mode, rows, widthScale = 1, center = f
   // ---- Drag to paint ----
   // The marks of a drag show at once (`pending`, by item) and go to the store as one batch on release.
   const [pending, setPending] = useState<ReadonlyMap<number, Vote> | null>(null);
+  const [pendingStar, setPendingStar] = useState(false);
   const dragRef = useRef<Drag | null>(null);
   const swallowClick = useRef(false);
   const geo = useRef({ layout, offsetX, offsetY, el, height });
@@ -449,13 +505,12 @@ export function Wall({ items, doc, marks, mode, rows, widthScale = 1, center = f
       const list = itemsRef.current;
       const sorted = [...d.order].sort((p, q) => p - q);
       const last = list[d.order[d.order.length - 1] as number] ?? -1;
-      voteManyRef.current?.(
-        sorted.flatMap((p) => (list[p] === undefined ? [] : [list[p] as number])),
-        d.v,
-        last,
-      );
+      const picked = sorted.flatMap((p) => (list[p] === undefined ? [] : [list[p] as number]));
+      if (d.star) voteManyRef.current?.(picked, d.v, last, true);
+      else voteManyRef.current?.(picked, d.v, last);
     }
     setPending(null);
+    setPendingStar(false);
   };
   const endDragRef = useRef(endDrag);
   endDragRef.current = endDrag;
@@ -527,7 +582,8 @@ export function Wall({ items, doc, marks, mode, rows, widthScale = 1, center = f
       x0: e.clientX,
       y0: e.clientY,
       pos0: pos,
-      v: paintValue(modeRef.current, half.dataset.half === "right" ? "right" : "left", marksRef.current(item)),
+      v: half.dataset.half === "super" ? 1 : paintValue(modeRef.current, half.dataset.half === "right" ? "right" : "left", marksRef.current(item)),
+      star: half.dataset.half === "super",
       painting: false,
       order: [],
       painted: new Set(),
@@ -559,6 +615,7 @@ export function Wall({ items, doc, marks, mode, rows, widthScale = 1, center = f
       }
       d.painted.add(d.pos0);
       d.order.push(d.pos0);
+      setPendingStar(d.star);
       d.raf = requestAnimationFrame(autoScroll);
     }
     sweep(d, x, y);
@@ -786,6 +843,9 @@ export function Wall({ items, doc, marks, mode, rows, widthScale = 1, center = f
           focused={t.index === focusPos}
           setStart={starts.has(t.index)}
           shakeAt={refused && refused.item === item ? refused.at : 0}
+          rot={rotOf(doc, item)}
+          canRotate={!!onRotate && !readOnly}
+          star={!starOf ? null : pendingStar && pending?.has(item) ? 2 : starOf(item)}
         />,
       );
     }
@@ -820,6 +880,8 @@ export function Wall({ items, doc, marks, mode, rows, widthScale = 1, center = f
           path={peekIt.path}
           name={nameOf(doc, peekItem)}
           aspect={aspectOf(doc, peekItem)}
+          rot={rotOf(doc, peekItem)}
+          star={(starOf?.(peekItem) ?? 0) > 0}
           mark={marks(peekItem)}
           mode={mode}
           readOnly={readOnly}

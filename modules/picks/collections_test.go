@@ -24,6 +24,7 @@ func collectionsDoc() *Doc {
 		e.add(2, i, 1, 20)
 	}
 	e.add(2, 8, -1, 21)
+	e.list = append(e.list, FunnelEvent{R: 2, I: 4, V: 1, S: 1, T: 22}) // super liked in Good enough
 	e.add(3, 5, -1, 30)
 	e.add(3, 6, -1, 31)
 	e.add(4, 3, 1, 40)
@@ -55,6 +56,7 @@ func TestCollections(t *testing.T) {
 		"6 Second thoughts":         2, // 2 (round 1), 1 (the final)
 		"7 Best of each set":        2, // see below
 		"8 Favourite set - Setup 1": 6,
+		"9 Super likes":             1, // 4
 	}
 	// Best of each set: Setup 1 (0–5) → 0 (picked); Setup 2 (6–9) → 6 (cut for flaws, the highest tier there);
 	// Setup 3 (10–11) has no likes.

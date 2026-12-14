@@ -327,6 +327,79 @@ describe("Wall", () => {
     });
   });
 
+  describe("super likes", () => {
+    it("the far-left strip super likes; again leaves a plain like; the like half on a star also leaves a plain like", () => {
+      const { onVote, rerender } = wall({ starOf: () => 0 });
+      fireEvent.click(screen.getByRole("button", { name: "Super like DSC00000" }));
+      expect(onVote).toHaveBeenLastCalledWith(0, 1, true);
+      const doc = flatDoc(30);
+      const marks = (i: number) => (i === 0 ? 1 : 0) as -1 | 0 | 1;
+      rerender(<Wall items={range(30)} doc={doc} marks={marks} starOf={(i) => (i === 0 ? 2 : 0)} mode="like" rows={3} onVote={onVote} />);
+      fireEvent.click(screen.getByRole("button", { name: "Super like DSC00000" }));
+      expect(onVote).toHaveBeenLastCalledWith(0, 1, false);
+      fireEvent.click(screen.getByRole("button", { name: "Like DSC00000" }));
+      expect(onVote).toHaveBeenLastCalledWith(0, 1, false);
+    });
+
+    it("shows the blue star for this round and earlier ones, and no strip without starOf", () => {
+      wall({ starOf: (i) => (i === 1 ? 2 : i === 2 ? 1 : 0) });
+      expect(document.querySelector("[data-pos='1'] [data-testid='super-star']")).toBeTruthy();
+      expect(document.querySelector("[data-pos='2'] [data-testid='super-star']")).toBeTruthy();
+      expect(document.querySelector("[data-pos='0'] [data-testid='super-star']")).toBeNull();
+      expect(screen.getByRole("button", { name: "Super like DSC00001" }).getAttribute("aria-pressed")).toBe("true");
+      expect(screen.getByRole("button", { name: "Super like DSC00002" }).getAttribute("aria-pressed")).toBe("false");
+    });
+
+    it("no super strip without starOf or on a read-only wall", () => {
+      const { unmount } = wall();
+      expect(screen.queryByRole("button", { name: "Super like DSC00000" })).toBeNull();
+      unmount();
+      wall({ starOf: () => 1, readOnly: true });
+      expect(screen.queryByRole("button", { name: "Super like DSC00000" })).toBeNull();
+      expect(document.querySelector("[data-pos='0'] [data-testid='super-star']")).toBeTruthy();
+    });
+
+    it("Shift+click on the strip super likes the range", () => {
+      const onVoteMany = vi.fn();
+      wall({ starOf: () => 0, onVoteMany, getAnchor: () => 1 });
+      fireEvent.click(screen.getByRole("button", { name: "Super like DSC00003" }), { shiftKey: true });
+      expect(onVoteMany).toHaveBeenCalledWith([1, 2, 3], 1, 3, true);
+    });
+  });
+
+  describe("turning", () => {
+    it("the turn buttons at the top middle call onRotate; none on read-only walls", () => {
+      const onRotate = vi.fn();
+      const { unmount } = wall({ onRotate });
+      fireEvent.click(screen.getByRole("button", { name: "Turn DSC00000 right" }));
+      expect(onRotate).toHaveBeenLastCalledWith(0, 1);
+      fireEvent.click(screen.getByRole("button", { name: "Turn DSC00000 left" }));
+      expect(onRotate).toHaveBeenLastCalledWith(0, -1);
+      unmount();
+      wall({ onRotate, readOnly: true });
+      expect(screen.queryByRole("button", { name: "Turn DSC00000 right" })).toBeNull();
+    });
+
+    it("a turned photo lays out on its side and its picture is turned inside the tile", async () => {
+      const doc = flatDoc(30);
+      const it0 = doc.items[0];
+      if (it0) it0.rot = 90;
+      render(<Wall items={range(30)} doc={doc} marks={() => 0} mode="like" rows={3} onVote={() => undefined} />);
+      const tile = document.querySelector<HTMLElement>("[data-pos='0']");
+      const w = parseFloat(tile?.style.width ?? "0");
+      const h = parseFloat(tile?.style.height ?? "0");
+      expect(w / h).toBeCloseTo(aspectOf(doc, 0), 1);
+      const img = await vi.waitFor(() => {
+        const e = tile?.querySelector("img");
+        if (!e) throw new Error("no img yet");
+        return e;
+      });
+      expect(img.style.transform).toBe("rotate(90deg)");
+      expect(parseFloat(img.style.width)).toBeCloseTo(h);
+      expect(parseFloat(img.style.height)).toBeCloseTo(w);
+    });
+  });
+
   it("marks where a set begins", () => {
     wall({ setStarts: [0, 10] });
     expect(document.querySelectorAll("[data-setstart]").length).toBeGreaterThan(0);

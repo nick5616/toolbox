@@ -405,6 +405,12 @@ export interface FunnelEvent {
      * whole screen) share it and undo together; 0 = a single vote.
      */
     "b"?: number;
+
+    /**
+     * S = 1 makes a like (V = 1) a super like: a blue star on the photo in
+     * that round and every round after it. 0 otherwise.
+     */
+    "s"?: number;
 }
 
 /**
@@ -530,6 +536,12 @@ export interface Item {
      */
     "w": number;
     "h": number;
+
+    /**
+     * Rot turns the picture on screen, clockwise in degrees: 0, 90, 180 or
+     * 270. Only Picks' own views use it; the file is never rotated.
+     */
+    "rot"?: number;
 }
 
 /**

@@ -18,6 +18,21 @@
   object-fit: fill;
 }
 
+.star {
+  position: absolute;
+  top: 8px;
+  left: 8px;
+  z-index: 2;
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: var(--label-blue);
+  color: var(--bg-panel);
+  pointer-events: none;
+}
+
 .photo[data-mark="-1"] img {
   opacity: 0.35;
 }
@@ -93,4 +108,8 @@
   background: var(--bg-panel);
   color: var(--fg);
   cursor: pointer;
+}
+
+.star svg {
+  fill: currentColor;
 }

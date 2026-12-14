@@ -190,6 +190,15 @@ type Item struct {
 	Faces    []Rect   `json:"faces"`    // normalised boxes, for zoom only
 	W        int      `json:"w"`        // pixel size (0 = unknown)
 	H        int      `json:"h"`
+	// Rot turns the picture on screen, clockwise in degrees: 0, 90, 180 or
+	// 270. Only Picks' own views use it; the file is never rotated.
+	Rot int `json:"rot,omitempty"`
+}
+
+// NormRot snaps a rotation to 0, 90, 180 or 270 (clockwise degrees).
+func NormRot(r int) int {
+	r = ((r % 360) + 360) % 360
+	return (r + 45) / 90 * 90 % 360
 }
 
 // Group is a setup or a burst: item indexes in shooting order.
@@ -268,6 +277,7 @@ func (d *Doc) Normalize() {
 		if d.Items[i].State == "" {
 			d.Items[i].State = StateNone
 		}
+		d.Items[i].Rot = NormRot(d.Items[i].Rot)
 	}
 	d.normalizeOrder()
 	d.normalizeLabels()

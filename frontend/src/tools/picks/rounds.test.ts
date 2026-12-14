@@ -9,9 +9,13 @@ import {
   defaultRows,
   fitLayout,
   fitRows,
+  normRot,
   redoVote,
   replayRounds,
+  rotateItems,
+  rotOf,
   roundItems,
+  starredBy,
   setsOf,
   defaultCap1,
   startFunnel,
@@ -41,6 +45,7 @@ interface Vec {
     count3: number;
     count4: number;
     sets: { key: number; name: string; items: number[] }[];
+    super: (number[] | null)[];
   };
 }
 
@@ -64,8 +69,86 @@ describe("shared vectors", () => {
       expect(idx(st.picked)).toEqual(v.want.picked);
       expect([st.count1, st.count2, st.count3, st.count4]).toEqual([v.want.count1, v.want.count2, v.want.count3, v.want.count4]);
       expect(setsOf(d, v.chunks)).toEqual(v.want.sets);
+      expect(st.stars.map(idx)).toEqual(v.want.super.map((x) => x ?? []));
     });
   }
+});
+
+describe("super likes", () => {
+  const liked = () => {
+    let d = startFunnel(flatDoc(6), 0);
+    d = voteMany(d, 1, [0, 1, 2], 1, 1, 1).doc;
+    return d;
+  };
+
+  it("a super like is a like with a star; again on a like only adds the star", () => {
+    let d = startFunnel(flatDoc(4), 0);
+    d = vote(d, 1, 0, 1, 1, true) as Doc;
+    let st = replayRounds(d);
+    expect([st.v1[0], st.count1, st.stars[0][0]]).toEqual([1, 1, true]);
+    expect(d.funnel?.events.at(-1)?.s).toBe(1);
+    expect(vote(d, 1, 0, 1, 2, true)).toBeNull(); // no change
+    d = vote(d, 1, 0, 1, 3) as Doc; // a plain like takes the star off
+    st = replayRounds(d);
+    expect([st.count1, st.stars[0][0]]).toEqual([1, false]);
+    d = vote(d, 1, 0, 1, 4, true) as Doc;
+    expect(replayRounds(d).stars[0][0]).toBe(true);
+    expect(d.funnel?.events.filter((e) => e.r === 1 && e.v === 1).length).toBe(3);
+  });
+
+  it("the star shows from its round on, and Ctrl+Z takes it back", () => {
+    let d = liked();
+    d = vote(d, 2, 1, 1, 5, true) as Doc;
+    const st = replayRounds(d);
+    expect([starredBy(st, 1, 1), starredBy(st, 2, 1), starredBy(st, 4, 1)]).toEqual([false, true, true]);
+    const u = undoVote(d);
+    expect(u && replayRounds(u.doc).stars[1][1]).toBe(false);
+  });
+
+  it("a dislike drops the star; a star never rides on a dislike", () => {
+    let d = startFunnel(flatDoc(4), 0);
+    d = vote(d, 1, 0, 1, 1, true) as Doc;
+    d = vote(d, 1, 0, -1, 2, true) as Doc;
+    expect(replayRounds(d).stars[0][0]).toBe(false);
+    expect(d.funnel?.events.at(-1)?.s).toBeUndefined();
+  });
+
+  it("a mass super like is one batch and skips the ones already starred", () => {
+    let d = liked();
+    d = vote(d, 1, 0, 1, 2, true) as Doc;
+    const r = voteMany(d, 1, [0, 1, 2, 3], 1, 3, 9, true);
+    expect(r.applied).toEqual([1, 2, 3]);
+    expect(idx(replayRounds(r.doc).stars[0])).toEqual([0, 1, 2, 3]);
+    expect(r.doc.funnel?.events.slice(-3).every((e) => e.b === 9 && e.s === 1)).toBe(true);
+  });
+
+  it("Flaws: a super keep stars a kept photo", () => {
+    let d = liked();
+    d = voteMany(d, 2, [0, 1], 1, 4, 2).doc;
+    const k = vote(d, 3, 0, 1, 5, true);
+    expect(k && replayRounds(k).stars[2][0]).toBe(true);
+    expect(vote(d, 3, 0, 1, 5)).toBeNull(); // a plain keep on a kept photo is still nothing
+  });
+});
+
+describe("turning photos", () => {
+  it("snaps like Go's NormRot", () => {
+    expect([0, 90, 180, 270, 360, -90, 450, 80, 44, 316, Number.NaN].map(normRot)).toEqual([0, 90, 180, 270, 0, 270, 90, 90, 0, 0, 0]);
+  });
+
+  it("turns right and left, a quarter at a time, and drops rot at 0", () => {
+    const d0 = flatDoc(3);
+    const w = d0.items[1]?.w ?? 0;
+    const h = d0.items[1]?.h ?? 0;
+    let d = rotateItems(d0, [1], 1);
+    expect(rotOf(d, 1)).toBe(90);
+    expect(aspectOf(d, 1)).toBeCloseTo(h / w);
+    expect(d.items[0]).toBe(d0.items[0]); // the others are untouched
+    d = rotateItems(d, [1], -1);
+    expect("rot" in (d.items[1] ?? {})).toBe(false);
+    expect(rotOf(rotateItems(d, [1], -1), 1)).toBe(270);
+    expect(rotateItems(d, [99], 1)).toBe(d);
+  });
 });
 
 function started(n = 10, target = 3): Doc {

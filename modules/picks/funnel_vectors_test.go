@@ -35,9 +35,14 @@ type funnelWant struct {
 	Count3   int         `json:"count3"`
 	Count4   int         `json:"count4"`
 	Sets     []FunnelSet `json:"sets"`
+	// Super[r-1]: items whose standing vote in round r is a super like.
+	Super [4][]int `json:"super"`
 }
 
 func ev(r, i, v int) FunnelEvent { return FunnelEvent{R: r, I: i, V: v} }
+
+// sup is a super like.
+func sup(r, i int) FunnelEvent { return FunnelEvent{R: r, I: i, V: 1, S: 1} }
 
 func funnelCases() []funnelVector {
 	likes := func(r int, ids ...int) []FunnelEvent {
@@ -87,6 +92,12 @@ func funnelCases() []funnelVector {
 		{Name: "round 1 cap of 1", Items: 4, Cap1: 1, Cap4: 1, Events: cat(likes(1, 2, 0), likes(2, 2, 0), likes(4, 2))},
 		{Name: "cap1 lowered below the likes keeps them", Items: 6, Cap1: 2, Cap4: 20, Events: likes(1, 0, 1, 2)},
 		{Name: "whole funnel", Items: 10, Cap1: 6, Cap4: 2, Events: cat(likes(1, 0, 2, 3, 5, 7, 8, 9), []FunnelEvent{ev(1, 1, -1)}, likes(2, 0, 2, 3, 5, 7), []FunnelEvent{ev(2, 8, -1), ev(3, 2, -1), ev(3, 5, -1)}, likes(4, 3, 7, 0))},
+		{Name: "super like in round 1 counts as a like", Items: 5, Cap1: 400, Cap4: 20, Events: []FunnelEvent{sup(1, 0), ev(1, 1, 1), sup(1, 2), ev(1, 2, -1)}},
+		{Name: "a like on a like changes only the star", Items: 4, Cap1: 2, Cap4: 20, Events: []FunnelEvent{ev(1, 0, 1), ev(1, 1, 1), sup(1, 0), sup(1, 1), ev(1, 1, 1), sup(1, 2)}},
+		{Name: "super likes in every round", Items: 6, Cap1: 400, Cap4: 20, Events: cat(likes(1, 0, 1, 2, 3), []FunnelEvent{sup(2, 0), sup(2, 1)}, likes(2, 2, 3), []FunnelEvent{sup(3, 2), sup(3, 4), ev(3, 1, -1), sup(4, 0), sup(4, 1)})},
+		{Name: "super like at the final cap is refused", Items: 6, Cap1: 400, Cap4: 1, Events: cat(likes(1, 0, 1), likes(2, 0, 1), []FunnelEvent{ev(4, 0, 1), sup(4, 1), sup(4, 0)})},
+		{Name: "the over-cap trim drops the star", Items: 6, Cap1: 400, Cap4: 1, Events: cat(likes(1, 0, 1), likes(2, 0, 1), []FunnelEvent{sup(4, 0), ev(3, 0, -1), sup(4, 1), ev(3, 0, 1)})},
+		{Name: "a star on a dislike is ignored", Items: 3, Cap1: 400, Cap4: 20, Events: []FunnelEvent{{R: 1, I: 0, V: -1, S: 1}, {R: 1, I: 1, V: 1, S: 2}}},
 		{Name: "sets from setups with ungrouped", Items: 10, Cap1: 400, Cap4: 20, Setups: setups},
 		{Name: "sets as chunks when asked", Items: 65, Cap1: 400, Cap4: 20, Setups: setups, Chunks: true},
 		{Name: "sets as chunks without setups", Items: 31, Cap1: 400, Cap4: 20},
@@ -106,7 +117,8 @@ func runFunnelVector(c funnelVector) funnelWant {
 		return out
 	}
 	return funnelWant{Liked1: idx(st.Liked1), Good2: idx(st.Good2), Survives: idx(st.Survives), Picked: idx(st.Picked),
-		Count1: st.Count1, Count2: st.Count2, Count3: st.Count3, Count4: st.Count4, Sets: FunnelSets(d, c.Chunks)}
+		Count1: st.Count1, Count2: st.Count2, Count3: st.Count3, Count4: st.Count4, Sets: FunnelSets(d, c.Chunks),
+		Super: [4][]int{idx(st.Super[0]), idx(st.Super[1]), idx(st.Super[2]), idx(st.Super[3])}}
 }
 
 func TestWriteRoundsVectors(t *testing.T) {
@@ -160,6 +172,15 @@ func TestFunnelReplaySpotChecks(t *testing.T) {
 	check("whole funnel", []int{3, 7}, 6)
 	if w := want["round 2 nothing marked goes nowhere"]; w.Count1 != 3 || w.Count2 != 0 || w.Count3 != 0 {
 		t.Fatalf("round 2 default: %+v", w)
+	}
+	if w := want["super likes in every round"]; !slices.Equal(w.Super[1], []int{0, 1}) || !slices.Equal(w.Super[2], []int{2}) || !slices.Equal(w.Super[3], []int{0}) || len(w.Super[0]) != 0 {
+		t.Fatalf("super likes: %+v", w.Super)
+	}
+	if w := want["a like on a like changes only the star"]; w.Count1 != 2 || !slices.Equal(w.Super[0], []int{0}) {
+		t.Fatalf("like on a like: %+v", w)
+	}
+	if w := want["the over-cap trim drops the star"]; !slices.Equal(w.Picked, []int{0}) || !slices.Equal(w.Super[3], []int{0}) {
+		t.Fatalf("trim: %+v", w)
 	}
 	if w := want["round 3 cut"]; w.Count2 != 3 || w.Count3 != 2 {
 		t.Fatalf("round 3 cut: %+v", w)

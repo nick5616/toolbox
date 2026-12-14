@@ -7,6 +7,7 @@ import { Icon } from "@/components";
 import { useThumbState } from "@/lib/thumbs";
 import { useElementSize } from "@/lib/useElementSize";
 import { containRect } from "../Peek";
+import { rotStyle } from "../wall/rotate";
 import type { WallMode } from "./marks";
 import styles from "./RoundsPeek.module.css";
 
@@ -16,7 +17,11 @@ export const PEEK_TIER = 1600;
 export interface RoundsPeekProps {
   path: string;
   name: string;
+  /** Already turned (the wall's aspect); `rot` turns the picture inside. */
   aspect: number;
+  rot?: number;
+  /** The blue star of a super like. */
+  star?: boolean;
   mark: number;
   mode: WallMode;
   /** Read-only walls show the photo without halves. */
@@ -28,7 +33,7 @@ export interface RoundsPeekProps {
   onClose: () => void;
 }
 
-export function RoundsPeek({ path, name, aspect, mark, mode, readOnly, placeholder, sticky, onHalf, onClose }: RoundsPeekProps) {
+export function RoundsPeek({ path, name, aspect, rot = 0, star = false, mark, mode, readOnly, placeholder, sticky, onHalf, onClose }: RoundsPeekProps) {
   const [box, setBox] = useState<HTMLDivElement | null>(null);
   const { width, height } = useElementSize(box);
   const t = useThumbState(path, PEEK_TIER);
@@ -41,7 +46,12 @@ export function RoundsPeek({ path, name, aspect, mark, mode, readOnly, placehold
   return (
     <div className={styles.peek} ref={setBox} data-testid="rounds-peek" role="dialog" aria-label={`${name}, full size`}>
       <div className={styles.photo} style={{ left: r.x, top: r.y, width: r.width, height: r.height }} data-mark={mark}>
-        {kept.current ? <img src={kept.current} alt="" draggable={false} /> : null}
+        {kept.current ? <img src={kept.current} alt="" draggable={false} style={rotStyle(rot, r.width, r.height)} /> : null}
+        {star && (
+          <span className={styles.star} aria-hidden="true" data-testid="super-star">
+            <Icon name="star" size={16} />
+          </span>
+        )}
         {!readOnly && (
           <>
             <button type="button" className={`${styles.half} ${styles.left}`} aria-label={`${left} ${name}`} aria-pressed={on("left")} onClick={() => onHalf("left")}>

@@ -12,8 +12,9 @@ import { panelDrawerId } from "@/workspace";
 import { ResultRow } from "../../_kit/ResultRow";
 import { copyPickNames, copyRoundsReport, flushSave, makeRoundsFolders, saveRoundsReport } from "../actions";
 import { baseName } from "../logic";
-import { replayRounds, setsOf } from "../rounds";
+import { replayRounds, rotOf, setsOf } from "../rounds";
 import { usePicks } from "../store";
+import { rotStyle } from "../wall/rotate";
 import { Wall } from "../wall/Wall";
 import styles from "./Report.module.css";
 
@@ -92,17 +93,21 @@ const Thumbs = memo(function Thumbs({ items }: { items: number[] }) {
   return (
     <span className={styles.thumbs}>
       {items.slice(0, 6).map((i) => (
-        <ReportThumb key={i} path={doc.items[i]?.path ?? ""} />
+        <ReportThumb key={i} path={doc.items[i]?.path ?? ""} rot={rotOf(doc, i)} />
       ))}
     </span>
   );
 });
 
-function ReportThumb({ path }: { path: string }) {
+/** The thumbnail box (Report.module.css `.thumb`). */
+const THUMB_W = 48;
+const THUMB_H = 32;
+
+function ReportThumb({ path, rot }: { path: string; rot: number }) {
   const [ref, src] = useLazyThumb<HTMLSpanElement>(path, 384);
   return (
     <span ref={ref} className={styles.thumb} data-tip={baseName(path)}>
-      {src ? <img src={src} alt="" draggable={false} /> : null}
+      {src ? <img src={src} alt="" draggable={false} style={rotStyle(rot, THUMB_W, THUMB_H)} /> : null}
     </span>
   );
 }

@@ -135,6 +135,9 @@ func funnelCollections(d *Doc, st FunnelState, rep *FunnelReport) []collection {
 			all = append(all, collection{CollectionSummary{Folder: "8 Favourite set - " + safeFolderName(top.Name), About: fmt.Sprintf("Everything you liked in %s, your favourite set.", top.Name)}, items})
 		}
 	}
+	// 9. Every photo with a blue star, whatever happened after.
+	all = append(all, collection{CollectionSummary{Folder: "9 Super likes", About: "Every photo you super liked (the blue star), in any round, wherever it ended up."},
+		in(func(i int) bool { return st.Liked1[i] && st.Starred(i, 4) })})
 	out := []collection{}
 	for _, c := range all {
 		if len(c.items) > 0 {

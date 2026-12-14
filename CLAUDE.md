@@ -556,6 +556,7 @@ A tool may have **its own design language** when its spec says so. **Paint+ and 
 - **Sets** are the analysis setups (`FunnelSets`/`setsOf`): "Not grouped" is key −1; without setups, plain chunks of 30 (keys −1000 − n).
 - **The wall** (`tools/picks/wall/`): justified rows (`layout.ts`, pure), virtualised, one thumbnail tier per wall (`TIERS`) through `lib/thumbs.ts`, with `PicksService.WarmThumbs` warming the disk cache in wall order. Rounds screens use Studio mode (the only non-bespoke tool that does, SPEC Phase 27 §0).
 - **The report** is computed only in Go (`BuildReport`, `FunnelReport`). The UI, `Markdown()` and `CSV()` render the same struct.
+- **Super likes and turning** (SPEC §17): a super like is a like event with `s: 1` (far-left strip, Q), starred from its round on (`FunnelState.Super`/`stars`); turning is `Item.Rot`, display only (top-middle ↺ ↻, R / Shift+R). Never rotate or rewrite the files.
 - **Mass operations come first** (SPEC §13). Drag to paint, Shift+click ranges and Shift+A/D/S (everything on screen) are each one batch (`FunnelEvent.b`, `voteMany`), and Undo pops a whole batch. Picks opens on the wall; the loupe is only where you left a session. Any new picking or sorting screen starts as a dense wall with mass gestures, never one item at a time.
 
 ## Polish rules (every screen)

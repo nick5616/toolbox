@@ -20,12 +20,13 @@ func TestSaveMergesBothWays(t *testing.T) {
 	stale := NewDoc("Shoot", s.paths, 3)
 	stale.Items[0].State, stale.Items[0].Stars, stale.Items[0].Note = StatePicked, 5, "hero"
 	stale.Items[4].State = StateRejected
+	stale.Items[2].Rot = -90 // turned left once: stored as 270
 	stale.Done = true
 	if _, err := sv.Save(id, stale); err != nil {
 		t.Fatal(err)
 	}
 	got := loadDoc(t, m, id)
-	if got.Items[0].State != StatePicked || got.Items[0].Stars != 5 || got.Items[0].Note != "hero" || got.Items[4].State != StateRejected || !got.Done {
+	if got.Items[0].State != StatePicked || got.Items[0].Stars != 5 || got.Items[0].Note != "hero" || got.Items[4].State != StateRejected || got.Items[2].Rot != 270 || !got.Done {
 		t.Fatalf("the user's fields were lost: %+v", got.Items[0])
 	}
 	if got.Analyzed != stored.Analyzed || len(got.Setups) != len(stored.Setups) || got.Items[0].Focus != stored.Items[0].Focus ||

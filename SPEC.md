@@ -462,3 +462,10 @@ Your words: "make the report include the 20 names in a copy-paste box and a pare
   8. `8 Favourite set - <name>`: everything you liked in the report's first set.
 - `FunnelReport.Collections` (`folder`, `about`, `count`) lets the Report show what "Make folders" will write before it runs. `ExportResult.Collections` lists the folders written (`name`, `folder`, `count`); the Report shows the parent with the kit's `ResultRow` (Reveal, Open, Save a copy) and each child folder with its count.
 - The folders need Rounds (a funnel), not picks: they work before Finish.
+
+## 17. Amendment (2026-12-13): super likes and turning photos
+
+- **Super like** is the far-left strip of every photo on a Rounds wall (22 % of its width; the like half keeps the next 28 %, the dislike half the right 50 %), or **Q** on the hovered/focused photo. It is a like with a blue star (event `s: 1`, only on `v: 1`). In Flaws it is a keep with a star. Again on a super liked photo leaves a plain like; the like half on it does the same. Drag and Shift+click from the strip super like many at once (one batch, one Ctrl+Z).
+- **The star** shows top left on the wall (the heart moves beside it) in the round it was given and every round after; the peek shows it too. A later dislike, clear or plain like in the same round takes it off; caps count it as a like. `FunnelState.Super[r-1]` (Go) / `stars[r-1]` (TS), shared vectors.
+- **Make folders** adds "9 Super likes": every photo liked in round 1 with a star from any round.
+- **Turning** a photo: hover the middle of its top edge for ↺ ↻ (or **R** / **Shift+R** on the hovered photo). `Item.Rot` (0/90/180/270, clockwise, `omitempty`) turns it on the wall, in the peek and in the report's thumbnails; the wall lays it out on its side without scrolling. The file is never changed and copies stay as shot.

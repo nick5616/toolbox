@@ -9,7 +9,7 @@ import { useElementSize } from "@/lib/useElementSize";
 import { useUI } from "@/state/ui";
 import { stopWarming } from "../actions";
 import { PICKED, baseName, type Doc } from "../logic";
-import { aspectOf, defaultRows, fitLayout, replayRounds, setsOf, type FunnelSet, type RoundNo, type Screen, type Vote } from "../rounds";
+import { aspectOf, defaultRows, fitLayout, replayRounds, setsOf, starredBy, type FunnelSet, type RoundNo, type Screen, type Vote } from "../rounds";
 import { setRoundsHandlers, usePicks } from "../store";
 import { Wall } from "../wall/Wall";
 import { markOf, type WallMode } from "./marks";
@@ -136,10 +136,10 @@ export function RoundsScreen() {
       // not remembered
     }
   }, []);
-  const vote = useCallback((item: number, v: Vote) => act().roundsVote(round as RoundNo, item, v), [round, act]);
+  const vote = useCallback((item: number, v: Vote, star?: boolean) => act().roundsVote(round as RoundNo, item, v, star), [round, act]);
   const voteMany = useCallback(
-    (list: number[], v: Vote, anchor: number) => {
-      act().roundsVoteMany(round as RoundNo, list, v, anchor);
+    (list: number[], v: Vote, anchor: number, star?: boolean) => {
+      act().roundsVoteMany(round as RoundNo, list, v, anchor, star);
       dismissHint();
     },
     [round, act, dismissHint],
@@ -154,6 +154,15 @@ export function RoundsScreen() {
   useEffect(() => () => act().setRoundsVisible([]), [act]);
   const marks = useCallback(
     (item: number): -1 | 0 | 1 => (st && round >= 1 && round <= 4 ? markOf(st, round as RoundNo, item) : 0),
+    [st, round],
+  );
+  /** The blue star: 2 super liked in this round, 1 in an earlier one. */
+  const starOf = useCallback(
+    (item: number): 0 | 1 | 2 => {
+      if (!st || round < 1 || round > 4) return 0;
+      if (st.stars[round - 1]?.[item]) return 2;
+      return starredBy(st, round - 1, item) ? 1 : 0;
+    },
     [st, round],
   );
 
@@ -352,6 +361,7 @@ export function RoundsScreen() {
           items={items}
           doc={doc}
           marks={marks}
+          starOf={starOf}
           mode={mode}
           rows={rows}
           widthScale={fit && fitL ? fitL.widthScale : 1}
@@ -370,6 +380,7 @@ export function RoundsScreen() {
           onHover={(i) => act().setHover(i)}
           onFocusItem={(i) => act().setRoundsFocus(i)}
           onZoom={(d) => act().setRoundsRows(round, rows - d)}
+          onRotate={(i, d) => act().roundsRotate([i], d)}
         />
         {setRoundNo && restItems.length > 0 && (
           <button type="button" className={styles.rest} onClick={() => setRest(true)}>

@@ -106,7 +106,7 @@ import { dismissToast, toast } from "@/components/toast";
 import type { PicksFunnelEvent } from "@/lib/api";
 import { fillSizes, finishRoundsCall, saveNow } from "./actions";
 import { MAX_ROWS } from "./wall/layout";
-import { nextBatch, redoVote, replayRounds, startFunnel, undoVote, vote, voteMany, type RoundNo, type Screen, type Vote } from "./rounds";
+import { nextBatch, redoVote, replayRounds, rotateItems, startFunnel, undoVote, vote, voteMany, type RoundNo, type Screen, type Vote } from "./rounds";
 import { markOf, voteForAct } from "./rounds/marks";
 
 export { MODULE_ID } from "./logic";
@@ -601,18 +601,20 @@ export interface PicksState {
   startRounds: () => void;
   /** Back to the loupe. */
   stopRounds: () => void;
-  /** One vote; false when it was refused (cap) or changed nothing. */
-  roundsVote: (round: RoundNo, item: number, v: Vote) => boolean;
+  /** One vote (`star`: a super like); false when it was refused (cap) or changed nothing. */
+  roundsVote: (round: RoundNo, item: number, v: Vote, star?: boolean) => boolean;
   /**
    * One mass vote (one batch, one undo step). `anchor` is the item Shift+click ranges start from next (default: the
    * last item). Returns how many changed; at the cap shows one toast with the counts.
    */
-  roundsVoteMany: (round: RoundNo, items: readonly number[], v: Vote, anchor?: number) => number;
+  roundsVoteMany: (round: RoundNo, items: readonly number[], v: Vote, anchor?: number, star?: boolean) => number;
+  /** Turns photos a quarter clockwise (1) or anticlockwise (−1) on screen; the files are never touched (R / Shift+R). */
+  roundsRotate: (items: readonly number[], dir: 1 | -1) => void;
   /** Shift+A / D / S: like (good, keep), dislike (not, cut) or clear everything on screen (Rounds 2 and 3: the whole set). */
   roundsActVisible: (what: "like" | "dislike" | "clear") => void;
   setRoundsVisible: (items: number[]) => void;
-  /** A, D or S on `item`: like/keep, dislike/cut, clear. */
-  roundsAct: (item: number, what: "like" | "dislike" | "clear") => void;
+  /** A, D or S on `item`: like/keep, dislike/cut, clear; Q super likes (sets the star, never toggles). */
+  roundsAct: (item: number, what: "like" | "dislike" | "clear" | "super") => void;
   roundsUndo: () => boolean;
   roundsRedoVote: () => boolean;
   setRound: (n: Screen) => void;
@@ -896,6 +898,14 @@ function roundsKeys(s: PicksState, k: string, shift: boolean): boolean {
       }
       if (t < 0) return false;
       s.roundsAct(t, k === "a" ? "like" : k === "d" ? "dislike" : "clear");
+      return true;
+    case "q":
+      if (!wall || t < 0 || shift) return false;
+      s.roundsAct(t, "super");
+      return true;
+    case "r":
+      if (!wall || t < 0) return false;
+      s.roundsRotate([t], shift ? -1 : 1);
       return true;
     case "-":
       if (!wall) return false;
@@ -1371,11 +1381,11 @@ export const usePicks = create<PicksState>((set, get) => {
       set({ mode: "loupe", noting: false, hover: -1, roundsDialog: false });
       void saveNow();
     },
-    roundsVote: (round, item, v) => {
+    roundsVote: (round, item, v, star) => {
       const { doc, roundsAnchor } = get();
       if (!doc?.funnel) return false;
       set({ roundsAnchor: { ...roundsAnchor, [round]: item } });
-      const next = vote(doc, round, item, v, Date.now());
+      const next = vote(doc, round, item, v, Date.now(), star);
       if (!next) {
         // Only Round 1 and the final have a like cap.
         if (v === 1 && (round === 1 || round === 4)) {
@@ -1393,13 +1403,13 @@ export const usePicks = create<PicksState>((set, get) => {
       edit(next);
       return true;
     },
-    roundsVoteMany: (round, items, v, anchor) => {
+    roundsVoteMany: (round, items, v, anchor, star) => {
       const { doc, roundsAnchor } = get();
       const f = doc?.funnel;
       if (!doc || !f || items.length === 0) return 0;
       const last = anchor ?? (items[items.length - 1] as number);
       const batch = Math.max(batchCounter + 1, nextBatch(doc));
-      const r = voteMany(doc, round, items, v, Date.now(), batch);
+      const r = voteMany(doc, round, items, v, Date.now(), batch, star);
       set({ roundsAnchor: { ...roundsAnchor, [round]: last } });
       if (r.applied.length > 0) {
         batchCounter = batch;
@@ -1412,6 +1422,7 @@ export const usePicks = create<PicksState>((set, get) => {
       }
       return r.applied.length;
     },
+    roundsRotate: (items, dir) => withDoc((doc) => rotateItems(doc, items, dir)),
     roundsActVisible: (what) => {
       const { doc, roundsVisible } = get();
       const f = doc?.funnel;
@@ -1428,6 +1439,10 @@ export const usePicks = create<PicksState>((set, get) => {
       const f = doc?.funnel;
       if (!doc || !f || f.round < 1 || f.round > 4) return;
       const round = f.round as RoundNo;
+      if (what === "super") {
+        get().roundsVote(round, item, 1, true);
+        return;
+      }
       const v = voteForAct(round, what, markOf(replayRounds(doc), round, item));
       if (v !== null) get().roundsVote(round, item, v);
     },
@@ -2384,6 +2399,7 @@ export const BRIDGED_ACTIONS = [
   "stopRounds",
   "roundsVote",
   "roundsVoteMany",
+  "roundsRotate",
   "roundsActVisible",
   "roundsAct",
   "roundsUndo",
