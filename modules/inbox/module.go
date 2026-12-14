@@ -50,6 +50,8 @@ type Deps struct {
 	Observe func(fn func(core.Job)) (stop func())
 	// Register lists a file the Inbox copied or recorded in the Library (nil = not listed).
 	Register func(path string)
+	// Async runs background work (nil = a goroutine); tests run it inline.
+	Async func(func())
 	// Now is the clock (tests).
 	Now func() time.Time
 }

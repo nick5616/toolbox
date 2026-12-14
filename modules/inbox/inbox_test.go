@@ -52,6 +52,7 @@ func newRig(t *testing.T, mut func(*Deps)) *rig {
 		Store: db, Library: func() string { return r.lib }, Emitter: r.ev,
 		Observe: func(fn func(core.Job)) func() { r.obs = fn; return func() {} },
 		Now:     func() time.Time { return r.clk },
+		Async:   func(f func()) { f() },
 	}
 	if mut != nil {
 		mut(&d)

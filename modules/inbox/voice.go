@@ -128,8 +128,19 @@ func (m *Module) onJob(j core.Job) {
 	if !ok || j.Status != core.JobDone {
 		return
 	}
+	outs := j.Outputs
+	// Observers must not block: reading the transcript and the DB write go to a goroutine.
+	run := m.d.Async
+	if run == nil {
+		run = func(f func()) { go f() }
+	}
+	run(func() { m.carryTranscript(itemID, outs) })
+}
+
+// carryTranscript puts a finished transcription's text into its item.
+func (m *Module) carryTranscript(itemID string, outs []core.Output) {
 	text := ""
-	for _, out := range j.Outputs {
+	for _, out := range outs {
 		if strings.EqualFold(filepath.Ext(out.Path), ".txt") {
 			if b, err := readCapped(out.Path, maxTranscriptBytes); err == nil {
 				text = strings.TrimSpace(string(b))
