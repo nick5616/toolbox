@@ -8,19 +8,6 @@ import { join, relative, sep } from "node:path";
 const root = new URL("../src", import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, "$1");
 const ALLOWED = [/^shell\//, /^desktop\//, /^styles\//, /^views\/setup\//, /^views\/BootError\./, /^components\/Toaster\./, /^blocks\/library-picker\//];
 const PENDING = new Set([
-  "blocks/app-picker/AppPicker.module.css",
-  "blocks/visuals/designer/designer.module.css",
-  "editor/export/ExportBanner.module.css",
-  "editor/export/ExportDialog.module.css",
-  "editor/inspector/EffectPicker.module.css",
-  "editor/matte/MatteDialog.module.css",
-  "tools/edit-studio/autofill/AutofillDialog.module.css",
-  "tools/edit-studio/sectionstyle/SectionStyleDialog.module.css",
-  "tools/glam/ui/glam.module.css",
-  "tools/grade/Grade.module.css",
-  "tools/photo-composer/Modal.module.css",
-  "tools/transcribe/TranscribeView.module.css",
-  "tools/video-editor/VideoEditorView.module.css",
 ]);
 const MEDIA = /@media[^{]*\((?:min-|max-)?(?:width|height)\s*:/;
 const UNITS = /(?<![\w-])-?\d*\.?\d+(?:d|s|l)?v(?:h|w|min|max)\b/;

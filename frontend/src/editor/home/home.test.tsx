@@ -213,4 +213,17 @@ describe("handoffs", () => {
     await waitFor(() => expect(useNewEditRequest.getState().pending).toEqual({ song: "/a/song.mp3", sources: [] }));
     expect(useUI.getState().handoff).toBeNull();
   });
+
+  it("a handoff carrying a project opens that project (Phase 28 §12.1)", async () => {
+    const opened: string[] = [];
+    function Harness() {
+      useEditHandoff("edit-studio", async (id) => void opened.push(id));
+      return null;
+    }
+    render(<Harness />);
+    useUI.getState().handOff({ moduleId: "edit-studio", inputs: [], project: { id: "p7" } });
+    await waitFor(() => expect(opened).toEqual(["p7"]));
+    expect(useUI.getState().handoff).toBeNull();
+    expect(useNewEditRequest.getState().pending).toBeNull();
+  });
 });

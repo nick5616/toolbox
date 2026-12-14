@@ -11,7 +11,7 @@ import { useEditStudio, useMarkers, useProject } from "@/editor/store";
 import { useEditorProfile } from "../profileContext";
 import { commit, insertAtPlayhead } from "../timeline/actions";
 import { addSourcePaths, pickAndAddSources, pickFolderAndAddSources, pickLibraryAndAddSources, prepare, relinkSource, watchPrepareJobs } from "./actions";
-import { startSourcesDrag, useSourceDropTarget } from "./dragSource";
+import { startSourcesDrag, useSourceDragEscape, useSourceDropTarget } from "./dragSource";
 import { useSourceSelection } from "./selection";
 import { SourceTile } from "./SourceTile";
 import { allTags, filterSources, MAX_SOURCES, normalizeTag, setSourceTags, toggleTag, usedCounts } from "./tags";
@@ -41,6 +41,7 @@ function Sources({ project }: { project: NormalProject }) {
   const panelRef = useRef<HTMLDivElement>(null);
   const onFilesDropped = useCallback((info: { paths: string[] }) => void addSourcePaths(info.paths), []);
   useSourceDropTarget(panelRef, onFilesDropped);
+  useSourceDragEscape();
 
   useEffect(() => watchPrepareJobs(), []);
   useEffect(() => {

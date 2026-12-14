@@ -3,7 +3,7 @@ import { cx, Icon } from "@/components";
 import type { PostSourceFile } from "@/lib/api";
 import { clickSelection, usedNumbers } from "./selection";
 import { cachedSourceThumb, formatDuration, loadClipDuration, loadSourceThumb } from "./sourceThumbs";
-import { startSourceDrag } from "./sourceDrag";
+import { startSourceDrag, useSourceDragEscape } from "./sourceDrag";
 import styles from "./SourceGrid.module.css";
 
 // The grid of a post's source pool (SPEC.md §B13.4), shared by Post Builder,
@@ -129,6 +129,7 @@ export function SourceGrid({
   emptyLabel,
 }: SourceGridProps) {
   const base = useId();
+  useSourceDragEscape();
   const list = useRef<HTMLDivElement>(null);
   const anchor = useRef("");
   const [activeIdx, setActiveIdx] = useState(0);

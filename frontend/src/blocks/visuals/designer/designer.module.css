@@ -689,7 +689,7 @@
 }
 
 /* Stacked only when the window is narrower than the app allows (side by side keeps the preview in view). */
-@media (max-width: 760px) {
+@container app (max-width: 760px) {
   .designer {
     grid-template-columns: 1fr;
     overflow-y: auto;

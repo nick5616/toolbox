@@ -6,9 +6,11 @@
  */
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Button, ClickInHost, ErrorBoundary, IconButton, MenuButton, SegmentedControl, ToolHeader, toast, type MenuItem } from "@/components";
+import { useAppWindow } from "@/desktop/window/context";
+import { useWindowDocument } from "@/desktop/window/hooks";
 import { EditStudioService, SettingsService } from "@/lib/api";
 import { toAppError } from "@/lib/errors";
-import { isEditableTarget } from "@/lib/shortcuts";
+import { isEditableTarget, useWindowKey } from "@/lib/shortcuts";
 import { useBeforePopOut } from "@/lib/popout";
 import { WorkspacePreviewFrame } from "@/workspace";
 import { useUI } from "@/state/ui";
@@ -102,7 +104,7 @@ export function EditorShell({ moduleId, profile }: EditorShellProps) {
       .catch(() => undefined);
   }, [moduleId, open]);
 
-  useEditHandoff(moduleId, (id) => void open(id));
+  useEditHandoff(moduleId, open);
 
   return (
     <EditorProfileProvider profile={profile}>
@@ -125,6 +127,7 @@ function Editor({ moduleId, profile }: { moduleId: string; profile: EditorProfil
   const name = useEditStudio((s) => s.name);
   const saveState = useEditStudio((s) => s.saveState);
   const saveError = useEditStudio((s) => s.saveError);
+  useWindowDocument(name, saveState === "dirty" || saveState === "saving" || saveState === "error");
   const canUndo = useEditStudio((s) => (s.history?.past.length ?? 0) > 0);
   const canRedo = useEditStudio((s) => (s.history?.future.length ?? 0) > 0);
   const analysisState = useEditStudio((s) => s.analysisState);
@@ -138,7 +141,8 @@ function Editor({ moduleId, profile }: { moduleId: string; profile: EditorProfil
   const [canvas, setCanvas] = useState<HTMLCanvasElement | null>(null);
   const [stats, setStats] = useState<EditCanvasStats | null>(null);
   const dialog = useEditStudio((s) => s.dialog);
-  const [split, setSplit] = useState(loadSplit);
+  const winH = useAppWindow()?.size.h;
+  const [split, setSplit] = useState(() => loadSplit(winH));
   const splitDrag = useRef<{ top: number; height: number } | null>(null);
   const projectId = useEditStudio((s) => s.projectId);
   const other = OTHER_TOOL[moduleId];
@@ -162,18 +166,17 @@ function Editor({ moduleId, profile }: { moduleId: string; profile: EditorProfil
   }, [projectId]);
 
   // Esc leaves Video focus, unless something else (a dialog, a menu, a text field) is using it.
-  useEffect(() => {
-    if (!switchable || focus !== "video") return;
-    const onKey = (e: KeyboardEvent) => {
+  // Capture: runs before a menu or popover closes itself on the same key.
+  useWindowKey(
+    "keydown",
+    (e) => {
       if (e.key !== "Escape" || e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey || e.shiftKey) return;
       if (isEditableTarget(e.target) || useEditStudio.getState().dialog) return;
       if (document.querySelector('[role="menu"],[role="dialog"],[role="alertdialog"],[role="listbox"]')) return;
       leaveVideoFocus();
-    };
-    // Capture: runs before a menu or popover closes itself on the same key.
-    window.addEventListener("keydown", onKey, true);
-    return () => window.removeEventListener("keydown", onKey, true);
-  }, [switchable, focus]);
+    },
+    { capture: true, when: switchable && focus === "video" },
+  );
 
   if (!project) return null;
   const setup = profile.song === "analyzed" && (!project.song || analysisState !== "ready" || setupOpen);
@@ -359,14 +362,16 @@ const SPLIT_KEY = "edit-studio.split";
 const clampSplit = (f: number) => Math.max(0.28, Math.min(0.72, f));
 
 /** The preview's share of the editor height (remembered per machine; smaller screens start lower). */
-function loadSplit(): number {
+function loadSplit(windowH?: number): number {
   try {
     const v = Number(localStorage.getItem(SPLIT_KEY));
     if (v > 0) return clampSplit(v);
   } catch {
     // storage unavailable: use the default
   }
-  return typeof window !== "undefined" && window.innerHeight < 850 ? 0.42 : 0.52;
+  // Inside a desktop window the content box is about 90 px shorter than the screen it replaces.
+  const h = windowH && windowH > 0 ? windowH + 90 : typeof window !== "undefined" ? window.innerHeight : 1000;
+  return h < 850 ? 0.42 : 0.52;
 }
 
 function saveSplit(f: number): void {

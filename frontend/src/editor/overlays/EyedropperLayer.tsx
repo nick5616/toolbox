@@ -5,7 +5,8 @@
  * `samplePre` returns the 5 × 5 average of the pre-effect pixel there; that
  * becomes the effect's colour. Esc or a click outside the picture cancels.
  */
-import { useEffect, type PointerEvent as RPointerEvent } from "react";
+import { type PointerEvent as RPointerEvent } from "react";
+import { useWindowKey } from "@/lib/shortcuts";
 import { parseEffects, serializeEffects } from "@/viz/edit/schema";
 import { rgbToHex, samplePre } from "@/viz/edit/preSampler";
 import { currentClip, patchClip } from "../inspector/inspectorState";
@@ -26,13 +27,9 @@ export function EyedropperLayer({ ctx, target }: { ctx: OverlayCtx; target: Pick
   const { clip, frame } = ctx;
   const endPick = useOverlayMode((s) => s.endPick);
 
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") endPick();
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [endPick]);
+  useWindowKey("keydown", (e) => {
+    if (e.key === "Escape") endPick();
+  });
 
   const click = (e: RPointerEvent<SVGRectElement>) => {
     if (e.button !== 0) return;

@@ -10,6 +10,7 @@ import { FromLibraryButton } from "@/blocks/library-picker";
 import { Button, ClickInHost, EmptyState, MenuButton, useClickIn } from "@/components";
 import { builtInLook } from "./builtins";
 import { spotActive } from "@/grade/spots";
+import { useWindowDocument } from "@/desktop/window/hooks";
 import { SettingsService } from "@/lib/api";
 import { useCommands } from "@/lib/commands";
 import { useToolHandoff } from "@/lib/embed";
@@ -121,6 +122,7 @@ export default function GradeView({ moduleId, variant }: GradeViewProps) {
   const format = useGrade((s) => s.format);
   const exporting = useGrade((s) => s.exporting);
 
+  useWindowDocument(selected ? baseName(selected) : null);
   useToolHandoff(moduleId, (h) => void addPaths(h.inputs));
   useEffect(() => {
     void loadMine();

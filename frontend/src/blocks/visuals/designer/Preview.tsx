@@ -3,6 +3,7 @@ import { useCallback, useEffect, useRef, useState, type ReactNode, type RefObjec
 import { Banner, Button, IconButton, SegmentedControl, Spinner } from "@/components";
 import { MediaPlayer, computeContentRect, useMediaSource, type ContentRect, type MediaPlayerHandle } from "@/components/media";
 import { VisualsCanvas } from "@/components/viz";
+import { useDrawTime } from "../useDrawTime";
 import type { Analysis } from "@/viz/analysis";
 import type { Show } from "@/viz/types";
 import styles from "./designer.module.css";
@@ -53,6 +54,9 @@ export function Preview({ inputPath, analysis, show, aspect, mode, hostPlayer, o
   const fs = useFullscreen(stage);
   fsRef.current = fs.toggle;
 
+  // A hidden window draws nothing (Phase 28 §4.8).
+  const drawTime = useDrawTime(timeMs);
+
   const media = useMediaSource(hostPlayer ? null : inputPath);
 
   useEffect(() => {
@@ -67,7 +71,7 @@ export function Preview({ inputPath, analysis, show, aspect, mode, hostPlayer, o
   }, [aspect]);
 
   const canvas = (
-    <VisualsCanvas show={show} analysis={analysis} timeMs={timeMs} aspect={aspect} mode={mode === "overlay" ? "overlay" : "opaque"} quality={quality} cover={cover ?? null} image={image ?? null} onFps={setFps} className={styles.canvas} />
+    <VisualsCanvas show={show} analysis={analysis} timeMs={drawTime} aspect={aspect} mode={mode === "overlay" ? "overlay" : "opaque"} quality={quality} cover={cover ?? null} image={image ?? null} onFps={setFps} className={styles.canvas} />
   );
   const words = (r: ContentRect) =>
     text !== "engine" && r.width > 0 ? (
@@ -88,7 +92,7 @@ export function Preview({ inputPath, analysis, show, aspect, mode, hostPlayer, o
           className={styles.videoPlayer}
           overlay={(r) => (
             <div className={styles.overlayRect} style={{ left: r.left, top: r.top, width: r.width, height: r.height }}>
-              <VisualsCanvas show={show} analysis={analysis} timeMs={timeMs} aspect={aspect} mode="overlay" quality={quality} onFps={setFps} className={styles.canvasFill} />
+              <VisualsCanvas show={show} analysis={analysis} timeMs={drawTime} aspect={aspect} mode="overlay" quality={quality} onFps={setFps} className={styles.canvasFill} />
               {text !== "engine" && <div className={styles.textLayer}>{text.overlay(r, timeMs)}</div>}
             </div>
           )}

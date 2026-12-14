@@ -7,6 +7,7 @@
  */
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Button, ClickIn, ClickInHost, DropZone, EmptyState, Spinner, type MenuItem } from "@/components";
+import { useWindowDocument } from "@/desktop/window/hooks";
 import { useBeforePopOut } from "@/lib/popout";
 import { useCompositionInputs } from "@/state/composition";
 import { useElementSize } from "@/lib/useElementSize";
@@ -42,6 +43,9 @@ export default function PostBuilderView(_props: ToolViewProps) {
   const ready = usePostBuilder((s) => s.ready);
   const postId = usePostBuilder((s) => s.postId);
   const postCount = usePostBuilder((s) => s.posts.length);
+  const postName = usePostBuilder((s) => s.name);
+  const saveState = usePostBuilder((s) => s.saveState);
+  useWindowDocument(postId ? postName : null, saveState === "dirty" || saveState === "saving" || saveState === "error");
 
   if (!ready) {
     return (

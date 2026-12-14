@@ -85,12 +85,12 @@
 }
 
 .panel {
-  position: fixed;
+  position: absolute; /* inside the window, not the screen (Phase 28) */
   top: 0;
   right: 0;
   bottom: 0;
   z-index: 20;
-  width: min(420px, 90vw);
+  width: min(420px, 90cqw);
   display: flex;
   flex-direction: column;
   background: var(--bg-panel);

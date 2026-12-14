@@ -5,7 +5,8 @@ import { EraserModel, EraserService, FilesService, JobsService, OutputKind, type
 import { toAppError } from "@/lib/errors";
 import { releaseImageUrl, wholeImageUrl } from "@/lib/wholeImage";
 import { formatBytes } from "@/lib/format";
-import { useShortcut } from "@/lib/shortcuts";
+import { useAppWindow } from "@/desktop/window/context";
+import { useShortcut, useWindowKey } from "@/lib/shortcuts";
 import { isActive, useJob } from "@/state/jobs";
 import { DepsGate, RecentResults, useDepsGate, useFileInputs, useModuleOptions } from "@/tools/_kit";
 import { FileActions } from "@/tools/_kit/FileActions";
@@ -390,9 +391,10 @@ export default function ObjectEraserView({ moduleId }: ToolViewProps) {
   useShortcut("Mod+Z", undo, { when: editing && embedFocus.active, allowInInputs: true });
   useShortcut(["Mod+Shift+Z", "Mod+Y"], redo, { when: editing && embedFocus.active, allowInInputs: true });
 
-  useEffect(() => {
-    if (!editing || !embedFocus.active) return;
-    const down = (e: KeyboardEvent) => {
+  const modKeysOn = editing && embedFocus.active;
+  useWindowKey(
+    "keydown",
+    (e) => {
       if (e.key === "Alt") {
         e.preventDefault();
         setAltDown(true);
@@ -400,24 +402,33 @@ export default function ObjectEraserView({ moduleId }: ToolViewProps) {
         e.preventDefault();
         setSpaceDown(true);
       }
-    };
-    const up = (e: KeyboardEvent) => {
+    },
+    { when: modKeysOn },
+  );
+  // A window losing focus drops its keyups, so the blur handler below clears the modifiers.
+  useWindowKey(
+    "keyup",
+    (e) => {
       if (e.key === "Alt") setAltDown(false);
       else if (e.key === " ") setSpaceDown(false);
-    };
+    },
+    { when: modKeysOn },
+  );
+  const winFocused = useAppWindow()?.focused !== false;
+  useEffect(() => {
+    if (winFocused) return;
+    setAltDown(false);
+    setSpaceDown(false);
+  }, [winFocused]);
+  useEffect(() => {
+    if (!modKeysOn) return;
     const blur = () => {
       setAltDown(false);
       setSpaceDown(false);
     };
-    window.addEventListener("keydown", down);
-    window.addEventListener("keyup", up);
     window.addEventListener("blur", blur);
-    return () => {
-      window.removeEventListener("keydown", down);
-      window.removeEventListener("keyup", up);
-      window.removeEventListener("blur", blur);
-    };
-  }, [editing, embedFocus.active]);
+    return () => window.removeEventListener("blur", blur);
+  }, [modKeysOn]);
 
   // ---- render ----
 

@@ -16,18 +16,6 @@ const ALLOWED = [/^lib\//, /^desktop\//, /^shell\//, /^components\/TooltipLayer\
 
 /** Files W4a/W4b move to `useWindowKey` (§20); remove each entry as it is done. */
 const PENDING = new Set<string>([
-  "blocks/sources/sourceDrag.ts",
-  "blocks/visuals/designer/useShowHistory.ts",
-  "editor/EditorShell.tsx",
-  "editor/overlays/EyedropperLayer.tsx",
-  "editor/timeline/ContextMenu.tsx",
-  "tools/edit-studio/beatsync/CutButton.tsx",
-  "tools/edit-studio/lanes/LaneSettingsPopover.tsx",
-  "tools/eraser/ObjectEraserView.tsx",
-  "tools/glam/GlamView.tsx",
-  "tools/glam/ui/Rail.tsx",
-  "tools/grade/Preview.tsx",
-  "tools/trimmer/TrimmerView.tsx",
 ]);
 
 const RAW_KEYS = /addEventListener\(\s*["'](keydown|keyup)["']/;

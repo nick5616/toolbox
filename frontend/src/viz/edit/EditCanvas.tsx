@@ -6,6 +6,7 @@
  * Nothing in the render path awaits.
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useAppWindow } from "@/desktop/window/context";
 import { GLUnavailableError } from "../gl/core";
 import { hasVideoDecoder } from "../frames/decoder";
 import { EditFrameProvider } from "../frames/provider";
@@ -106,6 +107,10 @@ export function EditCanvas({ inputs, width, height, timeMs, playing, quality, fu
   const [unavailable, setUnavailable] = useState<string | null>(null);
   const [decodeError, setDecodeError] = useState("");
   const decoder = useMemo(() => hasVideoDecoder(), []);
+  // A window nobody can see doesn't draw (Phase 28 §4.8); it catches up the moment it shows again. Playback itself never stops.
+  const visible = useAppWindow()?.visible !== false;
+  const visibleRef = useRef(visible);
+  visibleRef.current = visible;
 
   const fps = inputs?.project.fps ?? 30;
   const seed = inputs?.project.seed ?? 1;
@@ -139,7 +144,7 @@ export function EditCanvas({ inputs, width, height, timeMs, playing, quality, fu
     const e = engineRef.current;
     const p = providerRef.current;
     const { timeMs: t, playing: pl, compiled: c, fps: f } = latest.current;
-    if (!e || !p || !c) return;
+    if (!e || !p || !c || !visibleRef.current) return;
     const s = statsRef.current;
     let keys = e.needs(t);
     if (!decoder) keys = keys.filter((k) => p.isImageKey(k.stream));
@@ -214,6 +219,16 @@ export function EditCanvas({ inputs, width, height, timeMs, playing, quality, fu
     drawn.current = { k, c: compiled };
     renderNow();
   }, [compiled, timeMs, playing, renderNow, width, height, fps, seed, unavailable]);
+
+  // Showing again after being hidden: draw the current picture at once.
+  const wasVisible = useRef(visible);
+  useEffect(() => {
+    if (visible && !wasVisible.current) {
+      drawn.current = { k: -1, c: null };
+      renderNow();
+    }
+    wasVisible.current = visible;
+  }, [visible, renderNow]);
 
   // Paused: after 150 ms idle, decode +-0.5 s around the playhead (a seek cancels it in the provider).
   useEffect(() => {

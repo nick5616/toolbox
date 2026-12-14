@@ -5,6 +5,8 @@
 import { useEffect, useRef, useState } from "react";
 import { Button, SegmentedControl, Select, toast } from "@/components";
 import { useEditStudio, useMarkers, useProject } from "@/editor/store";
+import { useWindowKey } from "@/lib/shortcuts";
+import { viewportRect } from "@/lib/viewport";
 import { cutToBeat, readySources, type CutOptions } from "./cutLogic";
 import { HIT_LANES, HIT_LANE_TIPS } from "./hits";
 import styles from "./beatsync.module.css";
@@ -18,7 +20,7 @@ export function CutToBeat() {
   const [pos, setPos] = useState({ left: 0, top: 0 });
   const toggle = () => {
     const r = btn.current?.getBoundingClientRect();
-    if (r) setPos({ left: Math.min(r.left, window.innerWidth - 340), top: Math.max(8, r.top - 8) });
+    if (r) setPos({ left: Math.min(r.left, viewportRect(btn.current).right - 340), top: Math.max(8, r.top - 8) });
     setOpen((o) => !o);
   };
   return (
@@ -46,14 +48,12 @@ function CutPopover({ left, bottom, onClose }: { left: number; bottom: number; o
     const down = (e: MouseEvent) => {
       if (box.current && !box.current.contains(e.target as Node)) onClose();
     };
-    const key = (e: KeyboardEvent) => e.key === "Escape" && onClose();
     window.addEventListener("mousedown", down);
-    window.addEventListener("keydown", key);
-    return () => {
-      window.removeEventListener("mousedown", down);
-      window.removeEventListener("keydown", key);
-    };
+    return () => window.removeEventListener("mousedown", down);
   }, [onClose]);
+  useWindowKey("keydown", (e) => {
+    if (e.key === "Escape") onClose();
+  });
 
   if (!project) return null;
   // Where: the selected clips' track and span, a selected range, a selected track, else the first video track.

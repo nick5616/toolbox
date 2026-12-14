@@ -3,10 +3,10 @@
  * drop routing already turns a drop on this tool's page (or its drop zone)
  * into a `useUI` handoff, so both arrive here.
  */
-import { useEffect, useRef } from "react";
+import { useRef } from "react";
 import { toast } from "@/components";
+import { useToolHandoff } from "@/lib/embed";
 import { toAppError } from "@/lib/errors";
-import { useUI } from "@/state/ui";
 import { acceptsPath } from "@/tools/_kit/accepts";
 import { addSourcePaths, MEDIA_EXTENSIONS as MEDIA } from "../sources/actions";
 import { useEditStudio } from "@/editor/store";
@@ -75,14 +75,16 @@ export async function routeInputs(inputs: readonly string[], moduleId: string = 
  * an audio file starts a new edit (or offers to replace the song); videos and
  * photos go to the open edit's Sources. `open` opens a project by ID.
  */
-export function useEditHandoff(moduleId: string, open: (id: string) => void): void {
-  const handoff = useUI((s) => s.handoff);
+export function useEditHandoff(moduleId: string, open: (id: string) => void | Promise<void>): void {
   const openRef = useRef(open);
   openRef.current = open;
-  useEffect(() => {
-    if (handoff?.moduleId !== moduleId) return;
-    const h = useUI.getState().takeHandoff(moduleId);
-    if (!h) return;
+  useToolHandoff(moduleId, (h) => {
+    // `Handoff.project` (Phase 28 §12.1): open that edit first; any files then join it.
+    const id = h.project?.id;
+    if (id) {
+      void Promise.resolve(openRef.current(id)).then(() => (h.inputs.length ? routeInputs(h.inputs, moduleId) : undefined));
+      return;
+    }
     void routeInputs(h.inputs, moduleId);
-  }, [handoff, moduleId]);
+  });
 }

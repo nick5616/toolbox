@@ -11,6 +11,9 @@
  */
 import { Suspense, lazy, useEffect, useRef, useState } from "react";
 import { ClickInHost, Spinner } from "@/components";
+import { useKeepAwake, useWindowDocument } from "@/desktop/window/hooks";
+import { isActive } from "@/state/jobs";
+import { useVizJob, type VizJob } from "./useVizJob";
 import { SettingsService, type AnalysisRef } from "@/lib/api";
 import { useIsEmbedded, useToolHandoff } from "@/lib/embed";
 import { useCompositionInputs } from "@/state/composition";
@@ -159,6 +162,12 @@ export default function VisualizerView({ moduleId }: ToolViewProps) {
 
   usePrefs();
   ws.useHost();
+  useWindowDocument(input ? (input.split(/[\\/]/).pop() ?? input) : null);
+  // A render (or its preview) is drawn in this window's webview: keep it awake until it ends.
+  const rendering = useVizJob("render");
+  const previewing = useVizJob("preview");
+  const live = (j: VizJob["job"]) => !!j && isActive(j);
+  useKeepAwake(live(rendering.job) ? "Rendering a video" : live(previewing.job) ? "Rendering a preview" : null);
   useToolHandoff(moduleId, applyHandoff);
   useLastSource();
   useCompositionInputs(moduleId, input ? { stems: [input], "bpm-key": [input] } : {});

@@ -4,9 +4,9 @@
  * a record of whether Shift was held, so the drop can choose "source length"
  * instead of "fill to the next marker".
  */
-import { startSourceDrag, useSourceDropTarget, type SourceDropInfo } from "@/blocks/sources/sourceDrag";
+import { startSourceDrag, useSourceDragEscape, useSourceDropTarget, type SourceDropInfo } from "@/blocks/sources/sourceDrag";
 
-export { useSourceDropTarget };
+export { useSourceDragEscape, useSourceDropTarget };
 export type { SourceDropInfo };
 
 let shift = false;
