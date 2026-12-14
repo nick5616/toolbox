@@ -10,6 +10,7 @@ import { useDeps } from "@/state/deps";
 import { useDesktop } from "@/state/desktop";
 import { useJobs } from "@/state/jobs";
 import { useSettings } from "@/state/settings";
+import { useDesktop as useWindowManager } from "@/desktop/store";
 import { useUI } from "@/state/ui";
 import { openNewWorkspace, openWorkspaceSettings, switchTo, useWorkspace, workspaceIcon } from "@/state/workspace";
 import type { WorkspaceInfo } from "@/lib/api";
@@ -117,19 +118,19 @@ export function useBuiltinCommands(): void {
     ...popOutCommands,
     {
       id: "shell.toggle-tray",
-      title: "Toggle job tray",
+      title: "Activity (jobs and notifications)",
       section: "Actions",
       icon: "activity",
       shortcut: "Mod+J",
       run: () => useUI.getState().setTrayOpen(!useUI.getState().trayOpen),
     },
     {
-      id: "shell.toggle-sidebar",
-      title: "Toggle sidebar",
+      id: "shell.show-desktop",
+      title: "Show desktop",
       section: "Actions",
-      icon: "panel-left",
+      icon: "layout-grid",
       shortcut: "Mod+Backslash",
-      run: () => useUI.getState().toggleSidebar(),
+      run: () => useWindowManager.getState().showDesktop(),
     },
     {
       id: "shell.shortcuts",
