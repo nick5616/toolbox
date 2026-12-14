@@ -18,6 +18,7 @@ import { useEditorMode } from "./editorMode";
 import { runWithoutFiles } from "./runNoFiles";
 import { scheduleOf } from "./scheduleModel";
 import { GraphEditor } from "./GraphEditor";
+import type { SourcesState } from "./circuit/Sources";
 import { RunHistoryBody, TriggersBody, stepPanelSummary, triggersSummary } from "./panels";
 import { StepCard } from "./StepCard";
 import { pipelinesWorkspace } from "./workspace";
@@ -268,6 +269,16 @@ function EditorInner({ entry, onNew }: { entry: PipelineEntry; onNew?: () => voi
     });
   }, [watchMessage, clipActive, clipMessage, schedActive, schedMessage, schedNext, historyText, runCount, catalog]);
 
+  const watchLit = draft.watch.enabled && entry.watch.active;
+  const sources = useMemo<SourcesState>(
+    () => ({
+      watch: { on: watchLit, tip: watchLit ? "Watching a folder: new files start a run" : "No folder is being watched" },
+      schedule: { on: schedActive, tip: schedActive ? "On a schedule" : "No schedule" },
+      clip: { on: clipActive, tip: clipActive ? "Starts when you copy something that matches" : "Not watching the clipboard" },
+    }),
+    [watchLit, schedActive, clipActive],
+  );
+
   const openStep = (id: string, pointer?: string) => {
     useDraft.getState().select(id);
     openDrawer(panelDrawerId("step"));
@@ -409,6 +420,7 @@ function EditorInner({ entry, onNew }: { entry: PipelineEntry; onNew?: () => voi
             catalog={catalog}
             modules={modules}
             runs={activeRunList}
+            sources={sources}
             dropTargetId={`pipeline-drop:${pipelineId}`}
             onEdit={edit}
             onLayout={editLayout}

@@ -1,0 +1,313 @@
+/*
+ * The circuit look (Phase 28 §B3): modules, light guides, particles, lamps.
+ * The light vocabulary's own classes (forge-flow, forge-run, forge-pulse,
+ * forge-flare) carry every animation that already exists; the only motion
+ * defined here is particle travel (offset-distance), which honours the same
+ * switches: light off, reduced motion, hidden page/window.
+ */
+
+/* --- Light guides ----------------------------------------------------------- */
+
+.guide {
+  --c: var(--type-files);
+  --bright: 1;
+}
+
+.underlay {
+  fill: none;
+  stroke: var(--c);
+  stroke-width: 9;
+  stroke-linecap: round;
+  opacity: calc(0.16 * var(--light-level, 1) * var(--bright));
+  pointer-events: none;
+}
+
+.core {
+  fill: none;
+  stroke: var(--c);
+  stroke-width: 2.2;
+  stroke-linecap: round;
+  opacity: calc(0.45 + 0.5 * var(--bright));
+  pointer-events: none;
+}
+
+.guideValue .underlay {
+  stroke-width: 5;
+}
+
+.guideValue .core {
+  stroke-width: 1.6;
+}
+
+.guideDashed .core {
+  stroke-dasharray: 5 4;
+}
+
+.guideOn .core {
+  stroke-width: 3;
+  opacity: 1;
+}
+
+.guideOn .underlay {
+  opacity: calc(0.28 * var(--light-level, 1));
+}
+
+.guideDim .core,
+.guideDim .underlay {
+  opacity: 0.2;
+}
+
+/* The travelling dashes sit on top of the core, whiter than it. */
+.dashes {
+  fill: none;
+  stroke: color-mix(in srgb, #fff 65%, var(--c));
+  stroke-width: 2.4;
+  stroke-linecap: round;
+  pointer-events: none;
+}
+
+:root[data-theme="light"] .dashes {
+  stroke: color-mix(in srgb, #000 20%, var(--c));
+}
+
+.countLabel {
+  fill: var(--fg-muted);
+  font-size: 11px;
+  font-weight: 600;
+  paint-order: stroke;
+  stroke: var(--bg-inset);
+  stroke-width: 4px;
+  stroke-linejoin: round;
+  pointer-events: none;
+}
+
+.countHot {
+  fill: var(--c);
+}
+
+/* --- Particles ---------------------------------------------------------------- */
+
+.particles {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 0;
+  height: 0;
+  pointer-events: none;
+}
+
+.stream {
+  position: absolute;
+  left: 0;
+  top: 0;
+}
+
+.dot {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 7px;
+  height: 7px;
+  margin: -3.5px 0 0 -3.5px;
+  border-radius: 50%;
+  background: color-mix(in srgb, #fff 60%, var(--c));
+  box-shadow: 0 0 calc(8px * var(--light-level, 1)) var(--c);
+  offset-path: var(--path);
+  offset-rotate: 0deg;
+  offset-distance: var(--at, 0%);
+  animation: travel 2.4s linear infinite;
+  animation-delay: var(--delay, 0s);
+  will-change: offset-distance;
+}
+
+.streamDense .dot {
+  width: 5px;
+  height: 5px;
+  margin: -2.5px 0 0 -2.5px;
+  animation-duration: 1.1s;
+}
+
+@keyframes travel {
+  from {
+    offset-distance: 0%;
+  }
+  to {
+    offset-distance: 100%;
+  }
+}
+
+:root[data-light="off"] .dot {
+  animation: none;
+  box-shadow: none;
+}
+
+:root[data-reduce-motion] .dot {
+  animation: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dot {
+    animation: none;
+  }
+}
+
+:root[data-page-hidden] .dot,
+[data-window-hidden] .dot {
+  animation-play-state: paused;
+}
+
+/* --- Module face: LED strip --------------------------------------------------- */
+
+div.led {
+  position: absolute;
+  left: 8px;
+  right: 8px;
+  top: 0;
+  height: 3px;
+  border-radius: 0 0 3px 3px;
+  background: color-mix(in srgb, var(--fg-muted) 22%, transparent);
+  box-shadow: var(--inset-bevel);
+  pointer-events: none;
+}
+
+.led[data-led="queued"] {
+  background: color-mix(in srgb, var(--light-ember) 38%, transparent);
+}
+
+.led[data-led="running"] {
+  --run-color: var(--light-ember);
+  background: color-mix(in srgb, var(--light-ember) 45%, transparent);
+}
+
+.led[data-led="you"] {
+  --pulse-color: var(--light-you);
+  background: var(--light-you);
+}
+
+.led[data-led="done"] {
+  background: var(--light-ok);
+  box-shadow: 0 0 calc(8px * var(--light-level, 1)) color-mix(in srgb, var(--light-ok) 60%, transparent);
+}
+
+.led[data-led="failed"] {
+  background: var(--light-alarm);
+  box-shadow: 0 0 calc(8px * var(--light-level, 1)) color-mix(in srgb, var(--light-alarm) 60%, transparent);
+}
+
+/* A waiting module beacons with its whole body. */
+.beacon {
+  --pulse-color: var(--light-you);
+}
+
+/* --- Triggers: light sources at the left edge ----------------------------------- */
+
+.sources {
+  position: absolute;
+  left: 0;
+  top: 50%;
+  transform: translateY(-50%);
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-1) var(--space-2) 0;
+  pointer-events: auto;
+}
+
+.lamp {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 0 13px 13px 0;
+  color: var(--fg-muted);
+  background-color: var(--metal-bottom);
+  background-image: var(--chrome-grain), var(--chrome-bg);
+  box-shadow: var(--chrome-bevel);
+}
+
+.lamp[data-lit="true"] {
+  color: var(--light-ember);
+  --flare-color: var(--light-ember);
+  box-shadow: var(--chrome-bevel), var(--glow-ember);
+}
+
+.lamp[data-lit="false"] {
+  opacity: 0.55;
+}
+
+/* --- Wire drag: legal ports light up, the rest go dark --------------------------- */
+
+.portLit {
+  box-shadow: var(--glow-signal);
+}
+
+/* --- Template previews: a lit circuit of the template's tools ----------------------- */
+
+.preview {
+  display: flex;
+  align-items: center;
+  margin-top: var(--space-1);
+  min-width: 0;
+}
+
+.chip {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  border-radius: var(--r-sm, 4px);
+  color: var(--fg-muted);
+  background-color: var(--metal-bottom);
+  background-image: var(--chrome-grain), var(--chrome-bg);
+  box-shadow: var(--chrome-bevel);
+}
+
+
+.link {
+  flex: 1 1 8px;
+  min-width: 6px;
+  max-width: 22px;
+  height: 4px;
+  overflow: visible;
+}
+
+.linkCore {
+  fill: none;
+  stroke: var(--type-files);
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  opacity: 0.5;
+}
+
+.linkDash {
+  fill: none;
+  stroke: color-mix(in srgb, #fff 65%, var(--type-files));
+  stroke-width: 2;
+  stroke-linecap: round;
+}
+
+:root[data-theme="light"] .linkDash {
+  stroke: color-mix(in srgb, #000 20%, var(--type-files));
+}
+
+/* Lit when the pointer is on the card: the chips glow and light runs through the wires. */
+.previewOn .chip {
+  color: var(--light-ember);
+  box-shadow: var(--chrome-bevel), 0 0 calc(8px * var(--light-level, 1)) color-mix(in srgb, var(--light-ember) 45%, transparent);
+}
+
+.previewOn .linkCore {
+  opacity: 1;
+}
+
+.more {
+  flex: none;
+  margin-left: var(--space-1);
+  color: var(--fg-muted);
+  font-size: var(--text-sm);
+}

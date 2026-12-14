@@ -1,18 +1,23 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent } from "react";
 import { useShallow } from "zustand/react/shallow";
 import { Button, IconButton, cx } from "@/components";
 import { useElementSize } from "@/lib/useElementSize";
 import { useJobs } from "@/state/jobs";
 import { usePipelines, type RunView } from "@/state/pipelines";
-import { inPortPos, INPUT_NODE, MAX_ZOOM, MIN_ZOOM, outPortPos, paramPortPos, valueOutPos, wiredPortsByNode, wirePath, type Pt, type View } from "./graphModel";
-import { WireCanvas, type WireSpec } from "./graph/WireCanvas";
-import { svgWireStyle } from "./graph/wireStyle";
+import { bezierAt, inPortPos, INPUT_NODE, MAX_ZOOM, MIN_ZOOM, outPortPos, paramPortPos, valueOutPos, wireBezier, wiredPortsByNode, wirePath, type Pt, type View } from "./graphModel";
+import type { WireSpec } from "./graph/WireCanvas";
+import { LightWire } from "./circuit/LightWire";
+import { Particles, type ParticleWire } from "./circuit/Particles";
+import { allocateParticles, wireBrightness } from "./circuit/ledModel";
+import { onFly, requestFly } from "./circuit/fly";
+import { useLightActive } from "./circuit/useLightActive";
+import circuit from "./circuit/Circuit.module.css";
 import { GraphNodeView } from "./GraphNodeView";
 import { cellProgress } from "./RunGrid";
 import { focusBands, focusSpans } from "./editorModel";
 import { FocusBands } from "./FocusBands";
 import { RunGraphPanel } from "./RunGraphPanel";
-import { emptyStats, filesText, needsYouSteps, runGraph, runWireState, statsText, stepProgress, stepStats, wrapRunGraph, type StepRunStats } from "./RunGraphModel";
+import { emptyStats, filesText, needsYouSteps, reachedCount, runGraph, runSummaryText, runWireState, statsText, stepProgress, stepStats, wrapRunGraph, type StepRunStats } from "./RunGraphModel";
 import graphStyles from "./GraphEditor.module.css";
 import styles from "./RunGraph.module.css";
 
@@ -57,7 +62,8 @@ export function RunGraph({ run }: { run: RunView }) {
   const size = useElementSize(vp);
   const [view, setViewState] = useState<View>({ x: 24, y: 24, zoom: 1 });
   const [selected, setSelected] = useState<string | null>(null);
-  const [glActive, setGlActive] = useState(false);
+  const lightOn = useLightActive();
+  const [flying, setFlying] = useState(false);
   const latest = useRef({ view });
   latest.current = { view };
   const fitted = useRef(false);
@@ -159,8 +165,23 @@ export function RunGraph({ run }: { run: RunView }) {
     cleanup.current = stop;
   };
 
-  const wireSpecs = useMemo<WireSpec[]>(() => {
-    const out: WireSpec[] = [];
+  // The camera flies to a module when the Needs-you panel asks (and selects it).
+  useEffect(() => {
+    return onFly(run.id, (r) => {
+      const n = nodeById.get(r.stepId);
+      if (!n) return;
+      setSelected(r.stepId);
+      if (size.width === 0) return;
+      setFlying(true);
+      const zoom = latest.current.view.zoom;
+      setView({ zoom, x: size.width / 2 - (n.x + n.w / 2) * zoom, y: size.height / 2 - (n.y + n.h / 2) * zoom });
+      window.setTimeout(() => setFlying(false), 420);
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [run.id, nodeById, size.width, size.height]);
+
+  const wireSpecs = useMemo<(WireSpec & { transit: number; reached: number })[]>(() => {
+    const out: (WireSpec & { transit: number; reached: number })[] = [];
     for (const w of graph.wires) {
       const a = nodeById.get(w.from);
       const b = nodeById.get(w.to);
@@ -176,10 +197,22 @@ export function RunGraph({ run }: { run: RunView }) {
         value,
         dashed: value && w.loose === true,
         state: runWireState(from, to),
+        // Items being worked on by the step this wire feeds are the ones in transit.
+        transit: value ? 0 : to.running,
+        reached: value ? 0 : reachedCount(to),
       });
     }
     return out;
   }, [graph.wires, nodeById, stats]);
+
+  const totalItems = run.items.length;
+  const wireD = useMemo(() => new Map(wireSpecs.map((w) => [w.id, wirePath(w.a, w.b)] as const)), [wireSpecs]);
+  const alloc = useMemo(() => allocateParticles(wireSpecs.map((w) => ({ id: w.id, transit: w.transit }))), [wireSpecs]);
+  const particleWires = useMemo<ParticleWire[]>(
+    () => wireSpecs.map((w) => ({ id: w.id, d: wireD.get(w.id) ?? "", type: w.type, count: alloc.get(w.id)?.count ?? 0, dense: alloc.get(w.id)?.dense ?? false })),
+    [wireSpecs, wireD, alloc],
+  );
+  const summaryText = useMemo(() => runSummaryText(run, (id) => stats.get(id) ?? emptyStats()), [run, stats]);
 
   const centre = { x: size.width / 2, y: size.height / 2 };
   const selectedStep = selected ? run.steps.find((s) => s.id === selected) : undefined;
@@ -197,18 +230,31 @@ export function RunGraph({ run }: { run: RunView }) {
           data-bg="1"
           onPointerDown={onViewportDown}
         >
-          <WireCanvas wires={wireSpecs} view={view} width={size.width} height={size.height} onGL={setGlActive} />
-          <div className={graphStyles.layer} data-bg="1" style={{ transform: `translate(${view.x}px, ${view.y}px) scale(${view.zoom})` }}>
+          <p className={graphStyles.srOnly} data-testid="run-summary">
+            {summaryText}
+          </p>
+          <div
+            className={cx(graphStyles.layer, flying && styles.flying)}
+            data-bg="1"
+            data-light={lightOn ? "on" : "off"}
+            style={{ transform: `translate(${view.x}px, ${view.y}px) scale(${view.zoom})` }}
+          >
             <svg className={graphStyles.wires} width="1" height="1" aria-hidden="true">
-              {wireSpecs.map((w) => (
-                <path
-                  key={w.id}
-                  d={wirePath(w.a, w.b)}
-                  className={cx(graphStyles.wire, glActive && graphStyles.wireHidden, w.state === "failed" && graphStyles.wireFailed, w.state === "dim" && styles.wireDim)}
-                  style={svgWireStyle(w.type, w.value === true, w.dashed === true, w.state === "failed")}
-                />
-              ))}
+              {wireSpecs.map((w) => {
+                const mid = bezierAt(wireBezier(w.a, w.b), 0.5);
+                const hot = w.transit > 0;
+                return (
+                  <LightWire key={w.id} d={wireD.get(w.id) ?? ""} type={w.type} value={w.value === true} dashed={w.dashed === true} state={w.state} active={lightOn} bright={wireBrightness(w.reached, totalItems)}>
+                    {!w.value && w.reached > 0 && (
+                      <text x={mid.x} y={mid.y - 8} textAnchor="middle" className={cx(circuit.countLabel, hot && circuit.countHot)} style={{ ["--c"]: `var(--type-${w.type})` } as CSSProperties} data-wire-count={w.id}>
+                        {`${alloc.get(w.id)?.dense ? w.transit : w.reached} →`}
+                      </text>
+                    )}
+                  </LightWire>
+                );
+              })}
             </svg>
+            <Particles wires={particleWires} active={lightOn} />
             <FocusBands bands={bands} />
             {graph.nodes.map((n) => {
               const step = run.steps.find((s) => s.id === n.id);
@@ -245,7 +291,10 @@ export function RunGraph({ run }: { run: RunView }) {
           <IconButton size="sm" icon="zoom-in" label="Zoom in" onClick={() => zoomAt(1.2, centre)} />
           <IconButton size="sm" icon="maximize" label="Fit everything in view" onClick={fit} />
           {firstNeed && (
-            <Button size="sm" variant="primary" data-tip="A step is waiting for you: open it to continue or skip" onClick={() => setSelected(firstNeed)}>
+            <Button size="sm" variant="primary" data-tip="A step is waiting for you: open it to continue or skip" onClick={() => {
+                setSelected(firstNeed);
+                requestFly(run.id, firstNeed);
+              }}>
               {needs.length === 1 ? "1 step needs you" : `${needs.length} steps need you`}
             </Button>
           )}
