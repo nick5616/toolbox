@@ -12,6 +12,7 @@ import (
 	"toolbox/modules/sheetsplit"
 
 	"toolbox/core"
+	corenotes "toolbox/core/notes"
 	"toolbox/core/pipeline"
 	"toolbox/core/viz"
 	"toolbox/modules/archiver"
@@ -31,10 +32,12 @@ import (
 	"toolbox/modules/lanshare"
 	"toolbox/modules/lyricvideo"
 	"toolbox/modules/midi"
+	"toolbox/modules/notes"
 	"toolbox/modules/ocr"
 	"toolbox/modules/organize"
 	"toolbox/modules/pdf"
 	"toolbox/modules/posts"
+	"toolbox/modules/recall"
 	"toolbox/modules/redact"
 	"toolbox/modules/scenes"
 	"toolbox/modules/silence"
@@ -46,6 +49,7 @@ import (
 	"toolbox/modules/upscale"
 	"toolbox/modules/vault"
 	"toolbox/modules/visualizer"
+	"toolbox/modules/workbench"
 )
 
 // realRunner registers the modules the templates use the way main.go does and
@@ -100,6 +104,9 @@ func realRunner(t *testing.T, extra ...core.Module) *pipeline.Runner {
 		func() error { return editstudio.Register(reg, editstudio.New(editstudio.Config{})) },
 		func() error { _, err := focusmod.Register(reg, fakeFocus{}, nil); return err },
 		func() error { _, err := foundry.Register(reg, nil); return err },
+		func() error { return notes.Register(reg, corenotes.New(corenotes.Config{})) },
+		func() error { return recall.Register(reg, recall.New(recall.NewEngine(recall.Config{}))) },
+		func() error { return workbench.Register(reg, workbench.New(workbench.Deps{})) },
 	} {
 		if err := register(); err != nil {
 			t.Fatal(err)
@@ -123,6 +130,7 @@ var userChoices = map[string]map[string]string{
 	TplDeepWork:         {"focus": "Pick a profile"},
 	TplSampleAndMake:    {"focus": "Pick a profile", "open": "Pick an app"},
 	TplFeatureInbox:     {"queue": "Choose a project", "deploy": "Choose a project"},
+	TplProgressTimelaps: {"log": "Pick a project"},
 }
 
 func TestTemplatesDescribeAgainstRealModules(t *testing.T) {
@@ -149,7 +157,7 @@ func TestTemplatesDescribeAgainstRealModules(t *testing.T) {
 						t.Errorf("step %d (%s): %s", i+1, id, p)
 					}
 					for _, w := range sc.Info.Warnings {
-						if w == "Local Chat isn't available" { // no chat model in this harness
+						if w == "Local Chat isn't available" || w == "Download a model in Local Chat first" { // no chat model in this harness
 							continue
 						}
 						t.Errorf("step %d (%s): warning %q", i+1, id, w)
@@ -157,7 +165,7 @@ func TestTemplatesDescribeAgainstRealModules(t *testing.T) {
 					continue
 				}
 				flagged[id] = true
-				if !slices.ContainsFunc(sc.Problems, func(p string) bool { return strings.Contains(p, want) }) {
+				if !slices.ContainsFunc(append(slices.Clone(sc.Problems), sc.Info.Warnings...), func(p string) bool { return strings.Contains(p, want) }) {
 					t.Errorf("step %d (%s) should ask the user (%q); problems = %v", i+1, id, want, sc.Problems)
 				}
 			}

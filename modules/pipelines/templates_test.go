@@ -31,10 +31,12 @@ import (
 	"toolbox/modules/lanshare"
 	"toolbox/modules/lyricvideo"
 	"toolbox/modules/midi"
+	"toolbox/modules/notes"
 	"toolbox/modules/ocr"
 	"toolbox/modules/organize"
 	"toolbox/modules/pdf"
 	"toolbox/modules/posts"
+	"toolbox/modules/recall"
 	"toolbox/modules/redact"
 	"toolbox/modules/scenes"
 	"toolbox/modules/silence"
@@ -46,6 +48,7 @@ import (
 	"toolbox/modules/upscale"
 	"toolbox/modules/vault"
 	"toolbox/modules/visualizer"
+	"toolbox/modules/workbench"
 )
 
 // strictDecoders decode a tool step's options the way its module will.
@@ -89,6 +92,10 @@ var strictDecoders = map[string]func(json.RawMessage) error{
 	stFocus:                decodes[focusmod.StepOptions],
 	foundry.ModuleID:       decodes[foundry.JobOptions],
 	foundry.DeployModuleID: decodes[foundry.DeployOptions],
+	notes.ModuleID:         decodes[notes.AppendOptions],
+	notes.MakeModuleID:     decodes[notes.MakeOptions],
+	recall.ModuleID:        decodes[recall.Options],
+	workbench.ModuleID:     decodes[workbench.StepOptions],
 }
 
 func decodes[T any](raw json.RawMessage) error {
@@ -112,6 +119,9 @@ var toolVars = map[string][]string{
 	stPostBuilder:    {"post_folder", "caption"},
 	stFocus:          {"focus_ends", "focus_minutes", "focus_profile"},
 	foundry.ModuleID: {"items", "titles"},
+	stArchiver:       {"title", "url"},
+	notes.ModuleID:   {"note_path", "note_name"},
+	recall.ModuleID:  {"answer", "sources"},
 }
 
 var builtinVars = []string{"item", "name", "ext", "role", "n", "date", "time", "pipeline"}
@@ -149,7 +159,8 @@ func TestTemplatesShape(t *testing.T) {
 		TplForeignVideo, TplReceipts, TplLecture, TplBeforeSharing, TplMusicVideo, TplReadingList,
 		TplReadItToMe, TplAudiobook, TplTightLecture, TplPodcastPolish, TplCameraRoll, TplShopShots, TplStoryboard,
 		TplMeetingMinutes, TplLinkToNotes, TplHighlightReel, TplReactionGIF, TplNarratedSlideshow, TplSongEverything, TplVerticalCut, TplSendToMyComputer,
-		TplMusicSession, TplPomodoro, TplDeepWork, TplSampleAndMake, TplProofsToPicks, TplPhotoStopMotion, TplGlamPartyPack, TplFeatureInbox}
+		TplMusicSession, TplPomodoro, TplDeepWork, TplSampleAndMake, TplProofsToPicks, TplPhotoStopMotion, TplGlamPartyPack, TplFeatureInbox,
+		TplInboxZero, TplVoiceMemoToNote, TplArchiveWhatIRead, TplWeeklyReview, TplProgressTimelaps}
 	tpls := Templates()
 	if len(tpls) != len(want) {
 		t.Fatalf("%d templates, want %d", len(tpls), len(want))
@@ -182,7 +193,7 @@ func TestTemplatesShape(t *testing.T) {
 				}
 				seen[s.ID] = i
 				switch {
-				case i == 0 && s.From == "none" && s.Type == stFocus: // Phase 18: focus-first templates read nothing
+				case i == 0 && s.From == "none" && (s.Type == stFocus || s.Type == recall.ModuleID): // focus-first and Recall-first templates read nothing
 				case i == 0 && s.From != "input":
 					t.Errorf("step 1 must read the run's inputs, has From %q", s.From)
 				case s.From == "input" || s.From == "none":
