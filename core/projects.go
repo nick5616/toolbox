@@ -12,10 +12,12 @@ const (
 	ProjectPost        ProjectKind = "post"
 	ProjectComposition ProjectKind = "composition"
 	ProjectVideo       ProjectKind = "video"
-	ProjectEdit        ProjectKind = "edit"     // Edit Studio (Phase 9)
-	ProjectPaint       ProjectKind = "paint"    // Paint+ (Phase 19)
-	ProjectPicks       ProjectKind = "picks"    // Picks (Phase 23)
-	ProjectFlipbook    ProjectKind = "flipbook" // Flipbook (Phase 22)
+	ProjectEdit        ProjectKind = "edit"      // Edit Studio (Phase 9)
+	ProjectPaint       ProjectKind = "paint"     // Paint+ (Phase 19)
+	ProjectPicks       ProjectKind = "picks"     // Picks (Phase 23)
+	ProjectFlipbook    ProjectKind = "flipbook"  // Flipbook (Phase 22)
+	ProjectWorkbench   ProjectKind = "workbench" // Workbench hobby projects (Phase 28 §B2.3)
+	ProjectBoard       ProjectKind = "board"     // Boards (Phase 28 §B2.4)
 )
 
 // MaxProjectBytes caps a project document's JSON.

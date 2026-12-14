@@ -188,6 +188,7 @@ export function acceptsNoun(type: StepType): string {
 }
 
 export const CATEGORY_LABELS: Record<string, string> = {
+  [Category.CategoryMind]: "Mind",
   [Category.CategoryMedia]: "Video & media",
   [Category.CategoryAudio]: "Audio",
   [Category.CategoryImage]: "Images",
@@ -197,6 +198,7 @@ export const CATEGORY_LABELS: Record<string, string> = {
 };
 
 export const CATEGORY_ORDER: string[] = [
+  Category.CategoryMind,
   Category.CategoryMedia,
   Category.CategoryAudio,
   Category.CategoryImage,

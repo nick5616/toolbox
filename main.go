@@ -531,6 +531,14 @@ func run() error {
 	if err := grade.Register(reg, gradeMod); err != nil {
 		return err
 	}
+	// The second brain (Phase 28 §B2): each tool wires itself (wiring_mind_*.go).
+	mindServices, err := wireMind(&mindDeps{
+		Reg: reg, Jobs: jobs, DB: db, Paths: paths, Settings: settings, Emitter: emitter, Deps: depSvc, Engine: engine,
+		Library: libraryDir, Text: chatSvc, Vision: chatSvc, Search: searchIdx, Opts: api.Options(),
+	})
+	if err != nil {
+		return err
+	}
 	if err := wsjobs.Register(reg, wsjobs.New(wsjobs.Config{
 		Boot: boot, Trash: trash.Default(),
 		Register: func(path string) error { // baseline copies appear in the Library like an import
@@ -678,7 +686,7 @@ func run() error {
 	app := application.New(application.Options{
 		Name:        "Toolbox",
 		Description: "Local media and utility toolbox",
-		Services: []application.Service{
+		Services: append([]application.Service{
 			application.NewServiceWithOptions(&api.ModulesService{Reg: reg}, opts),
 			application.NewServiceWithOptions(&api.JobsService{Jobs: jobs}, opts),
 			application.NewServiceWithOptions(&api.LibraryService{
@@ -742,7 +750,7 @@ func run() error {
 			application.NewServiceWithOptions(posts.NewService(jobs, postsMod), opts),
 			application.NewServiceWithOptions(editstudio.NewService(jobs, editMod), opts),
 			application.NewServiceWithOptions(paint.NewService(jobs, paintMod), opts),
-		},
+		}, mindServices...),
 		Assets: application.AssetOptions{
 			Handler: application.AssetFileServerFS(assets),
 			// Local media for the players, in-process: no socket (SPEC.md §3.2).

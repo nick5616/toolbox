@@ -737,7 +737,8 @@ W1, W2, W3, W4a and W4b run in parallel after W0. They don't share files. W2 and
 ## Part B status (2026-12-13)
 
 - **"do the new look too":** **§B1 (Forge: the gunmetal-and-light language) and §B3 (Pipelines in light) are approved**, with the look questions as proposed: the light level defaults to Lively (Q5), the light theme becomes Steel (Q6), and Ember stays the main accent with Signal for focus and links (Q7).
-- **§B2 (the second-brain tools) still waits** for your answers to Q1–Q4.
+- **§B2 (the second-brain tools) approved** ("do whatever makes the most sense and we can morph as needed subsequently"): Q1–Q4 as proposed, so plain `.md` notes, CodeMirror 6, voice memos in Inbox, and all seven tools. The B0 amendments hold.
+- **Build notes:** the migrations (0015 second brain tables, 0016 project kinds `workbench` and `board`), the Mind category and `wiring_mind.go` (each tool registers itself from `wiring_mind_<tool>.go`) are the foundation. Builders regenerate bindings in their worktree; the architect regenerates again at each merge. The new widgets (Inbox, Next actions, Continue, Resurface) and the five templates (§B2.9) are wired at integration, after the tools merge.
 
 ---
 ---

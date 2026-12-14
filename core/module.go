@@ -9,6 +9,7 @@ import (
 type Category string
 
 const (
+	CategoryMind     Category = "mind" // the second brain (Phase 28 §B2)
 	CategoryMedia    Category = "media"
 	CategoryAudio    Category = "audio"
 	CategoryImage    Category = "image"

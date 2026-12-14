@@ -162,6 +162,10 @@ func moduleForProject(p core.StoredProject) string {
 		return "picks"
 	case core.ProjectFlipbook:
 		return "flipbook"
+	case core.ProjectWorkbench:
+		return "workbench"
+	case core.ProjectBoard:
+		return "boards"
 	case core.ProjectEdit:
 		// Edit Studio projects have an analysed song (editstudio.FlagMusicEdit);
 		// everything else opens in the Video Editor.
@@ -180,7 +184,7 @@ func moduleForProject(p core.StoredProject) string {
 func (s *LibraryService) places(ctx context.Context) (core.LibraryPlaces, error) {
 	res := core.LibraryPlaces{Projects: []core.LibraryProject{}, SavedMasks: []core.LibrarySavedMask{}}
 	if s.Projects != nil {
-		for _, kind := range []core.ProjectKind{core.ProjectPost, core.ProjectComposition, core.ProjectVideo, core.ProjectEdit, core.ProjectPaint, core.ProjectPicks, core.ProjectFlipbook} {
+		for _, kind := range []core.ProjectKind{core.ProjectPost, core.ProjectComposition, core.ProjectVideo, core.ProjectEdit, core.ProjectPaint, core.ProjectPicks, core.ProjectFlipbook, core.ProjectWorkbench, core.ProjectBoard} {
 			list, err := s.Projects.ListProjects(ctx, kind)
 			if err != nil {
 				return res, err

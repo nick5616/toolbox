@@ -50,7 +50,7 @@ Personal, local-only desktop app (Wails v3 + Go + React/TS) that wraps open-sour
   - never in a dry run.
 
   Programs already open when a session starts are only asked to close (WM_CLOSE / the app's own quit); force-closing them needs a click. If the focus engine errors, it stops enforcing (fail-open) and says so.
-- **Camera and microphone: Flipbook only** (`modules/flipbook`, `frontend/src/flipbook/camera`; approved 2026-11-28). They turn on **only while the user is in Shoot mode (camera) or recording a sound (microphone)**; nothing starts them at launch, in the background, from a pipeline or in another window.
+- **Camera and microphone: Flipbook, and the microphone for Inbox voice memos** (`modules/flipbook`, `frontend/src/flipbook/camera`; approved 2026-11-28; Inbox voice memos approved 2026-12-13, main window only, never the capture popup). They turn on **only while the user is in Shoot mode (camera), recording a sound (microphone) or recording a voice memo**; nothing starts them at launch, in the background, from a pipeline or in another window. A Flipbook or Inbox window that is minimised, asleep, closed or covered by a full-screen window stops them.
   - **Always visible:** while a stream is live, a red "Camera on" or "Mic on" badge shows on the hinge and in the tool header.
   - **Automatic stop:** the stream stops (`track.stop()` on every track) when the user leaves Shoot mode or the tool, when the window is hidden or minimised, and after 5 minutes with no capture.
   - **Nothing is kept unless the user presses:** only captured frames and recorded sounds are saved, inside the flipbook's project folder. No buffer, no preview cache, nothing sent anywhere.

@@ -55,6 +55,10 @@ export enum Category {
      */
     $zero = "",
 
+    /**
+     * the second brain (Phase 28 §B2)
+     */
+    CategoryMind = "mind",
     CategoryMedia = "media",
     CategoryAudio = "audio",
     CategoryImage = "image",
@@ -1909,6 +1913,16 @@ export enum ProjectKind {
      * Flipbook (Phase 22)
      */
     ProjectFlipbook = "flipbook",
+
+    /**
+     * Workbench hobby projects (Phase 28 §B2.3)
+     */
+    ProjectWorkbench = "workbench",
+
+    /**
+     * Boards (Phase 28 §B2.4)
+     */
+    ProjectBoard = "board",
 };
 
 export interface RunBrief {
