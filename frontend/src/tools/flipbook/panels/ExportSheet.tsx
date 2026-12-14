@@ -6,6 +6,7 @@
  * job's outputs as `LastExport` rows (Reveal, Open, Save a copy…, Send to).
  */
 import { useEffect, useMemo, useRef, useState } from "react";
+import { useWindowKey } from "@/lib/shortcuts";
 import { toast } from "@/components";
 import { LastExport } from "@/editor/export/LastExport";
 import { DepsService, FlipbookService, JobsService, JobStatus, type FlipExportOptions } from "@/lib/api";
@@ -100,16 +101,16 @@ export function ExportSheet({ projectId, onClose }: ExportSheetProps) {
     panel.current?.querySelector<HTMLElement>("input[type=radio]:checked")?.focus();
   }, []);
 
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
+  useWindowKey(
+    "keydown",
+    (e) => {
       if (e.key === "Escape") {
         e.stopPropagation();
         onClose();
       }
-    };
-    document.addEventListener("keydown", onKey, true);
-    return () => document.removeEventListener("keydown", onKey, true);
-  }, [onClose]);
+    },
+    { capture: true },
+  );
 
   const plan = useMemo(() => (doc ? predict(doc, choice) : null), [doc, choice]);
   if (!doc || !plan) return null;

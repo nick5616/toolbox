@@ -1,12 +1,13 @@
 /**
  * Flipbook (Phase 22): the shelf and the two-screen studio, in Flipbook's own
- * design language (SPEC §0.1, §3). Studio mode (F) takes the whole window: the
- * shell hides its sidebar and top bar while `useUI.studio` is on. Dropped,
+ * design language (SPEC §0.1, §3). Studio mode (F) makes the tool's window full
+ * screen (Phase 28 §11.5). Dropped,
  * pasted and sent files arrive as hand-offs (photos, a video or a `.flipbook`
  * file); the palette and Mod+O get Flipbook's commands.
  */
 import { useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "@/components";
+import { useFullscreen } from "@/desktop/window/hooks";
 import { FilesService } from "@/lib/api";
 import { useCommands } from "@/lib/commands";
 import { useIsEmbedded, useToolHandoff } from "@/lib/embed";
@@ -14,7 +15,6 @@ import { toAppError } from "@/lib/errors";
 import { useMediaQuery } from "@/lib/media";
 import { useShortcut } from "@/lib/shortcuts";
 import type { ToolViewProps } from "@/lib/toolActions";
-import { useUI } from "@/state/ui";
 import { addPhotoFrames, closeFlipbook, deleteFrames, flushNow, goTo, newFrame, openFlipbook } from "./actions";
 import { classify, createImportBook, createShootBook, IMAGE_EXTS, importPackage, importPhotos, importVideo, photosLabel } from "./intake";
 import { Shelf, VideoDialog, type VideoChoice } from "./Shelf";
@@ -29,8 +29,8 @@ export default function FlipbookView(_props: ToolViewProps) {
   ws.useHost();
   const id = useFlipbook((s) => s.id);
   const embedded = useIsEmbedded();
-  const studioFlag = useUI((s) => s.studio);
-  const studio = studioFlag && !embedded;
+  const [fullFlag, setFull] = useFullscreen();
+  const studio = fullFlag && !embedded;
   // Both hooks always run (a short-circuit would change the hook order when the width crosses).
   const narrowW = useMediaQuery("(max-width: 1099px)");
   const shortH = useMediaQuery("(max-height: 659px)");
@@ -43,8 +43,8 @@ export default function FlipbookView(_props: ToolViewProps) {
   openRef.current = id;
 
   const toggleStudio = useCallback(() => {
-    if (!embedded) useUI.getState().setStudio(!useUI.getState().studio);
-  }, [embedded]);
+    if (!embedded) setFull(!fullFlag);
+  }, [embedded, fullFlag, setFull]);
   useShortcut("f", toggleStudio, { when: !id });
 
   const fail = (what: string) => (e: unknown) => toast({ tone: "danger", title: what, description: toAppError(e).message });
@@ -135,6 +135,14 @@ export default function FlipbookView(_props: ToolViewProps) {
 
   // Dropped, pasted or sent files.
   useToolHandoff("flipbook", (h) => {
+    // A saved flipbook (Handoff.project): open it like a shelf pick.
+    if (h.project?.id) {
+      void (async () => {
+        if (openRef.current && openRef.current !== h.project?.id) await closeFlipbook();
+        if (openRef.current !== h.project?.id) await openProject(h.project?.id ?? "", "");
+      })();
+      return;
+    }
     const k = classify(h.inputs);
     if (k.packages[0]) void openPackage(k.packages[0]);
     else if (k.videos[0]) setVideo(k.videos[0]);

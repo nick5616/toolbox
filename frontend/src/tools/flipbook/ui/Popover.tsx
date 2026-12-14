@@ -6,6 +6,7 @@
  */
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { cx } from "@/components/cx";
+import { useWindowKey } from "@/lib/shortcuts";
 import { Button } from "./Button";
 import styles from "./ui.module.css";
 
@@ -52,19 +53,19 @@ export function Popover({ open, title, anchor, onClose, width = 280, maxHeight =
       if (ref.current?.contains(t) || anchor?.contains(t)) return;
       onClose();
     };
-    const onKey = (e: KeyboardEvent) => {
+    document.addEventListener("pointerdown", onDown, true);
+    return () => document.removeEventListener("pointerdown", onDown, true);
+  }, [open, anchor, onClose]);
+  useWindowKey(
+    "keydown",
+    (e) => {
       if (e.key !== "Escape") return;
       e.stopPropagation();
       onClose();
       anchor?.focus();
-    };
-    document.addEventListener("pointerdown", onDown, true);
-    document.addEventListener("keydown", onKey, true);
-    return () => {
-      document.removeEventListener("pointerdown", onDown, true);
-      document.removeEventListener("keydown", onKey, true);
-    };
-  }, [open, anchor, onClose]);
+    },
+    { capture: true, when: open },
+  );
 
   if (!open) return null;
   return (

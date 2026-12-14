@@ -1,5 +1,6 @@
 /** The set list of Rounds 2 and 3: "Set 7 of 31 ▾" opens every set with its counts for the round on screen; a click jumps. */
 import { useEffect, useRef, useState } from "react";
+import { useWindowKey } from "@/lib/shortcuts";
 import { Icon } from "@/components";
 import styles from "./Strip.module.css";
 
@@ -32,19 +33,19 @@ export function SetList({ sets, current, label, onJump, emptyTip }: SetListProps
     const away = (e: MouseEvent) => {
       if (box.current && !box.current.contains(e.target as Node)) setOpen(false);
     };
-    const esc = (e: KeyboardEvent) => {
+    document.addEventListener("mousedown", away);
+    return () => document.removeEventListener("mousedown", away);
+  }, [open]);
+  useWindowKey(
+    "keydown",
+    (e) => {
       if (e.key !== "Escape") return;
       e.preventDefault();
       e.stopImmediatePropagation();
       setOpen(false);
-    };
-    document.addEventListener("mousedown", away);
-    window.addEventListener("keydown", esc, true);
-    return () => {
-      document.removeEventListener("mousedown", away);
-      window.removeEventListener("keydown", esc, true);
-    };
-  }, [open]);
+    },
+    { capture: true, when: open },
+  );
   return (
     <div className={styles.setList} ref={box}>
       <button type="button" className={styles.setButton} aria-haspopup="listbox" aria-expanded={open} data-tip="Every set: jump to one" onClick={() => setOpen((o) => !o)}>

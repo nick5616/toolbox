@@ -15,6 +15,7 @@ import {
 } from "@/components";
 import { FilesService, VaultService, type VaultEntry, type VaultState } from "@/lib/api";
 import { useToolHandoff } from "@/lib/embed";
+import { useWindowKey } from "@/lib/shortcuts";
 import { toAppError } from "@/lib/errors";
 import { formatBytes } from "@/lib/format";
 import { announceWhenDone, isActive, useOrderedJobs } from "@/state/jobs";
@@ -63,13 +64,9 @@ type Dialog =
   | null;
 
 function Preview({ entry, url, onClose }: { entry: VaultEntry; url: string; onClose: () => void }) {
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onClose();
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [onClose]);
+  useWindowKey("keydown", (e) => {
+    if (e.key === "Escape") onClose();
+  });
   return (
     <div className={styles.backdrop} onMouseDown={onClose}>
       <div className={styles.previewPanel} role="dialog" aria-modal="true" aria-label={`Preview of ${entry.name}`} onMouseDown={(e) => e.stopPropagation()}>

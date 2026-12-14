@@ -6,6 +6,8 @@
  * the peek becomes a 2x lens inside the card instead (`peekFits`).
  */
 import { useEffect, useState } from "react";
+import { useAppWindow } from "@/desktop/window/context";
+import { useWindowKey } from "@/lib/shortcuts";
 import { useElementSize } from "@/lib/useElementSize";
 import { baseName, faceView, type Item } from "./logic";
 import { useLoupeImage, viewTransform } from "./ZoomPane";
@@ -71,18 +73,16 @@ export function zoomText(z: number): string {
 /** Whether Shift is held (the peek then shows the whole picture). */
 export function useShiftHeld(): boolean {
   const [held, setHeld] = useState(false);
+  useWindowKey("keydown", (e) => setHeld(e.shiftKey));
+  useWindowKey("keyup", (e) => setHeld(e.shiftKey));
+  // Losing the app's or the desktop window's focus lets go of Shift.
+  const winFocused = useAppWindow()?.focused ?? true;
   useEffect(() => {
-    const on = (e: KeyboardEvent) => setHeld(e.shiftKey);
+    if (!winFocused) setHeld(false);
     const off = () => setHeld(false);
-    window.addEventListener("keydown", on);
-    window.addEventListener("keyup", on);
     window.addEventListener("blur", off);
-    return () => {
-      window.removeEventListener("keydown", on);
-      window.removeEventListener("keyup", on);
-      window.removeEventListener("blur", off);
-    };
-  }, []);
+    return () => window.removeEventListener("blur", off);
+  }, [winFocused]);
   return held;
 }
 

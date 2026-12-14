@@ -12,6 +12,7 @@
  * over the picture (the box centre until the pointer has been there).
  */
 import { useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent, type WheelEvent as ReactWheelEvent } from "react";
+import { useWindowKey } from "@/lib/shortcuts";
 import { Button, IconButton } from "@/components";
 import { useElementSize } from "@/lib/useElementSize";
 import { cachedThumb, loadThumb } from "@/lib/thumbs";
@@ -240,13 +241,11 @@ function InspectorBody() {
   };
   useEffect(() => {
     poke();
-    const onKey = () => poke();
-    window.addEventListener("keydown", onKey, true);
     return () => {
-      window.removeEventListener("keydown", onKey, true);
       if (hideTimer.current) clearTimeout(hideTimer.current);
     };
   }, []);
+  useWindowKey("keydown", () => poke(), { capture: true });
 
   const setView = (v: InspectView) => usePicks.getState().setInspectView(v);
 
@@ -258,8 +257,9 @@ function InspectorBody() {
   }, [ready, zoomNow, fitNow]);
 
   // Space: fit <-> 100 % around the pointer. Capture phase + stopPropagation keeps the store's key map out of it.
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
+  useWindowKey(
+    "keydown",
+    (e) => {
       if (e.key !== " " || e.ctrlKey || e.altKey || e.metaKey) return;
       const t = e.target as HTMLElement | null;
       if (t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.tagName === "SELECT" || t.isContentEditable)) return;
@@ -269,10 +269,9 @@ function InspectorBody() {
       const d = dimsRef.current;
       const a = anchor.current ?? { x: d.bw / 2, y: d.bh / 2 };
       setView(toggleFit100(usePicks.getState().inspectView, d, a.x, a.y));
-    };
-    window.addEventListener("keydown", onKey, true);
-    return () => window.removeEventListener("keydown", onKey, true);
-  }, []);
+    },
+    { capture: true },
+  );
 
   // The picture after this one: its thumbnail is cached before the arrow is pressed.
   useEffect(() => {

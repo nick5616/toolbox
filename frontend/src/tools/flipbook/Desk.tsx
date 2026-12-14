@@ -7,6 +7,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { Rect } from "@/flipbook/api";
 import type { ComposeFrame, OnionFrames } from "@/flipbook/types";
+import { useAppWindow } from "@/desktop/window/context";
+import { useWindowKey } from "@/lib/shortcuts";
 import { useElementSize } from "@/lib/useElementSize";
 import { buildFrame, buildOnion, type ComposeCtx } from "./compose";
 import { getDesk, setDesk } from "./deskApi";
@@ -173,23 +175,20 @@ export function Desk({ onMakeStamp }: DeskProps) {
   }, [area, fit]);
 
   // Hold H to pan.
+  const holdH = (down: boolean) => (e: KeyboardEvent) => {
+    if (e.key.toLowerCase() === "h" && !e.ctrlKey && !e.metaKey && !e.altKey) {
+      const t = e.target as HTMLElement | null;
+      if (t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.tagName === "SELECT")) return;
+      setHandHeld(down);
+    }
+  };
+  useWindowKey("keydown", holdH(true));
+  useWindowKey("keyup", holdH(false));
+  // Losing the window's focus lets go of the hand.
+  const winFocused = useAppWindow()?.focused ?? true;
   useEffect(() => {
-    const on = (down: boolean) => (e: KeyboardEvent) => {
-      if (e.key.toLowerCase() === "h" && !e.ctrlKey && !e.metaKey && !e.altKey) {
-        const t = e.target as HTMLElement | null;
-        if (t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.tagName === "SELECT")) return;
-        setHandHeld(down);
-      }
-    };
-    const dn = on(true);
-    const up = on(false);
-    window.addEventListener("keydown", dn);
-    window.addEventListener("keyup", up);
-    return () => {
-      window.removeEventListener("keydown", dn);
-      window.removeEventListener("keyup", up);
-    };
-  }, []);
+    if (!winFocused) setHandHeld(false);
+  }, [winFocused]);
 
   const toCanvas = (e: { clientX: number; clientY: number }) => {
     const r = canvasRef.current?.getBoundingClientRect();

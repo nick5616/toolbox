@@ -5,13 +5,14 @@
  */
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ToolHeader, toast } from "@/components";
+import { useAppWindow } from "@/desktop/window/context";
+import { useFullscreen } from "@/desktop/window/hooks";
 import { FoundryService } from "@/lib/api";
 import { useIsEmbedded, useToolHandoff } from "@/lib/embed";
 import { useElementSize } from "@/lib/useElementSize";
 import { toAppError } from "@/lib/errors";
 import { subscribeFoundry, useFoundry } from "@/foundry/state";
 import { useFoundryView } from "@/foundry/viewState";
-import { useUI } from "@/state/ui";
 import { ArmSheet } from "./ui/ArmSheet";
 import { Chamber } from "./ui/Chamber";
 import { Conduit } from "./ui/Conduit";
@@ -41,17 +42,28 @@ export const OVERLAY_AT = 1100;
 export const RAIL_BELOW = 820;
 /** The inline Inscribe field needs a window this tall (SPEC §8.2). */
 export const DOCK_MIN_HEIGHT = 720;
+/** The same, measured on a desktop window's content (the title bar and taskbar take their share of the screen). */
+export const DOCK_MIN_CONTENT_HEIGHT = 640;
+/** "Open in Studio mode" applies once per page, so waking a window or reopening the tool never overrides the user. */
+let studioApplied = false;
+/** Tests only. */
+export function resetStudioDefault(): void {
+  studioApplied = false;
+}
 
 const REQUEST_FILE = /\.(md|markdown|txt)$/i;
 
-function useWindowHeight(): number {
+/** Whether the view is tall enough for the inline Inscribe field: the window's content in a desktop window, else the page. */
+function useDockHeight(): boolean {
+  const win = useAppWindow();
   const [h, setH] = useState(() => window.innerHeight);
   useEffect(() => {
+    if (win) return;
     const on = () => setH(window.innerHeight);
     window.addEventListener("resize", on);
     return () => window.removeEventListener("resize", on);
-  }, []);
-  return h;
+  }, [win]);
+  return win ? win.size.h >= DOCK_MIN_CONTENT_HEIGHT : h >= DOCK_MIN_HEIGHT;
 }
 
 /** Request files dropped on Foundry (or sent to it): the text of each .md/.txt becomes an item to inscribe. */
@@ -76,11 +88,11 @@ export default function FoundryView(_props: { moduleId?: string }) {
   const haveSettings = useFoundry((s) => s.settings !== null);
   const selected = useFoundry((s) => !!s.items[s.selected]);
   const chamberOpen = useFoundryView((s) => s.chamberOpen);
-  const studioFlag = useUI((s) => s.studio);
-  const studio = studioFlag && !embedded;
+  const [fullFlag, setFull] = useFullscreen();
+  const studio = fullFlag && !embedded;
   const [root, setRoot] = useState<HTMLDivElement | null>(null);
   const { width } = useElementSize(root);
-  const winH = useWindowHeight();
+  const tallEnough = useDockHeight();
   const model = useQueueModel();
   const overlay = width > 0 && width <= OVERLAY_AT;
   const rail = width > 0 && width < RAIL_BELOW && !embedded;
@@ -94,17 +106,17 @@ export default function FoundryView(_props: { moduleId?: string }) {
     void useFoundry.getState().load();
     return release;
   }, []);
-  // Studio mode starts as Settings says (default on), and the window goes back to how it was when you leave.
+  // Studio mode is the window's full screen (Phase 28 §11.5). Settings' "Open in Studio mode" asks for it the first time
+  // the tool opens on this page; after that the desktop remembers how the window was left.
   useEffect(() => {
-    if (embedded || !haveSettings) return;
-    const prev = useUI.getState().studio;
-    useUI.getState().setStudio(studioDefault.current);
-    return () => useUI.getState().setStudio(prev);
-  }, [embedded, haveSettings]);
+    if (embedded || !haveSettings || studioApplied) return;
+    studioApplied = true;
+    if (studioDefault.current) setFull(true);
+  }, [embedded, haveSettings, setFull]);
 
   const toggleStudio = useCallback(() => {
-    if (!embedded) useUI.getState().setStudio(!useUI.getState().studio);
-  }, [embedded]);
+    if (!embedded) setFull(!fullFlag);
+  }, [embedded, fullFlag, setFull]);
 
   useGateToasts();
   useFoundryKeys({ model, forge, overlay });
@@ -121,7 +133,7 @@ export default function FoundryView(_props: { moduleId?: string }) {
 
   const showChamber = forge && selected && (!overlay || chamberOpen);
   const first = loaded && !haveFolder;
-  const dock = forge && !first && winH >= DOCK_MIN_HEIGHT;
+  const dock = forge && !first && tallEnough;
 
   return (
     <div ref={setRoot} className={styles.root} data-design="foundry" data-testid="foundry-root" data-studio={studio} data-overlay={overlay}>

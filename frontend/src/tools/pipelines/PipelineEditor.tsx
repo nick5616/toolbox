@@ -1,5 +1,7 @@
 import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
 import { Banner, Button, ClickInHost, ConfirmDialog, EmptyState, IconButton, MenuButton, SegmentedControl, ToolHeader, Tooltip, cx, toast, useClickIn } from "@/components";
+import { useWindowDocument } from "@/desktop/window/hooks";
+import { useWindowKey } from "@/lib/shortcuts";
 import { PipelinesService, RunStatus, type PipelineEntry, type PipelineStep, type StepCheck, type StepType } from "@/lib/api";
 import { formatRelativeTime } from "@/lib/format";
 import { toAppError } from "@/lib/errors";
@@ -79,6 +81,7 @@ function EditorInner({ entry, onNew }: { entry: PipelineEntry; onNew?: () => voi
   const draft = useDraft((s) => s.draft) ?? entry.pipeline;
   const check = useDraft((s) => s.check);
   const saveState = useDraft((s) => s.saveState);
+  useWindowDocument(draft.name || null, saveState.kind === "saving" || saveState.kind === "error");
   const canUndo = useDraft((s) => s.canUndo);
   const canRedo = useDraft((s) => s.canRedo);
   const stepId = useDraft((s) => s.stepId);
@@ -103,24 +106,20 @@ function EditorInner({ entry, onNew }: { entry: PipelineEntry; onNew?: () => voi
   useEffect(() => () => dragCleanup.current?.(), []);
 
   // Mod+Z / Mod+Shift+Z / Mod+Y; text fields keep their own undo.
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (!(e.metaKey || e.ctrlKey) || e.altKey) return;
-      const t = e.target instanceof Element ? e.target : null;
-      if (t?.closest("input, textarea, select, [contenteditable]")) return;
-      const k = e.key.toLowerCase();
-      if (k === "z") {
-        e.preventDefault();
-        if (e.shiftKey) redo();
-        else undo();
-      } else if (k === "y" && !e.shiftKey) {
-        e.preventDefault();
-        redo();
-      }
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [undo, redo]);
+  useWindowKey("keydown", (e) => {
+    if (!(e.metaKey || e.ctrlKey) || e.altKey) return;
+    const t = e.target instanceof Element ? e.target : null;
+    if (t?.closest("input, textarea, select, [contenteditable]")) return;
+    const k = e.key.toLowerCase();
+    if (k === "z") {
+      e.preventDefault();
+      if (e.shiftKey) redo();
+      else undo();
+    } else if (k === "y" && !e.shiftKey) {
+      e.preventDefault();
+      redo();
+    }
+  });
 
   useLayoutEffect(() => {
     const id = focusHandle.current;

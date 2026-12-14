@@ -1,9 +1,10 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Button, StatusChip, type ChipStatus } from "@/components";
 import { CellStatus } from "@/lib/api";
 import { useJobs } from "@/state/jobs";
 import { useModules } from "@/state/modules";
 import type { RunItemView, RunView } from "@/state/pipelines";
+import { viewportRect, type ViewRect } from "@/lib/viewport";
 import { useUI } from "@/state/ui";
 import { cellLook, stepName } from "./RunGridModel";
 import { RunFileRow } from "./RunResultsFileRow";
@@ -26,6 +27,9 @@ const WIDTH = 340;
 /** Details of one grid cell: message or error, jobs, files and variables. */
 export function CellPopover({ run, item, stepIndex, anchor, onClose }: CellPopoverProps) {
   const ref = useRef<HTMLDivElement>(null);
+  // The box the popover stays in: its window's content (the page outside a desktop window).
+  const [box, setBox] = useState<ViewRect>(() => viewportRect(null));
+  useLayoutEffect(() => setBox(viewportRect(ref.current)), []);
   const byId = useJobs((s) => s.byId);
   const toolName = useModules((s) => s.byId[run.steps[stepIndex]?.type ?? ""]?.name ?? run.steps[stepIndex]?.type ?? "");
   const step = run.steps[stepIndex];
@@ -42,7 +46,7 @@ export function CellPopover({ run, item, stepIndex, anchor, onClose }: CellPopov
 
   if (!step || !cell) return null;
   const look = cellLook(cell);
-  const left = Math.max(8, Math.min(anchor.left, window.innerWidth - WIDTH - 8));
+  const left = Math.max(box.left + 8, Math.min(anchor.left, box.right - WIDTH - 8));
   const vars = Object.entries(item.vars);
 
   const showLog = (id: string) => {

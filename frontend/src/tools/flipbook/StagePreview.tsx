@@ -9,6 +9,7 @@
  * the previous picture (never a blank).
  */
 import { useEffect, useMemo, useRef, useState } from "react";
+import { useAppWindow } from "@/desktop/window/context";
 import type { InkStore } from "@/flipbook/api";
 import { frameStartsMs } from "@/flipbook/timing";
 import { useShortcut } from "@/lib/shortcuts";
@@ -44,6 +45,11 @@ function clock(ms: number): string {
 }
 
 export function StagePreview() {
+  // Out of sight (minimised, asleep, covered): playback goes on, the drawing doesn't (Phase 28 §4.8).
+  const win = useAppWindow();
+  const visible = win ? win.visible : true;
+  const visibleRef = useRef(visible);
+  visibleRef.current = visible;
   const id = useFlipbook((s) => s.id);
   const doc = useFlipbook((s) => s.doc);
   const frameIndex = useFlipbook((s) => s.frameIndex);
@@ -80,7 +86,7 @@ export function StagePreview() {
 
   // Still picture: the current frame, drawn whole.
   useEffect(() => {
-    if (playing || !doc || !store) return;
+    if (playing || !doc || !store || !visible) return;
     let cancelled = false;
     const ctx: ComposeCtx = { projectId: id, doc, store };
     void buildFrame(ctx, frameIndex).then((f) => {
@@ -89,7 +95,7 @@ export function StagePreview() {
     return () => {
       cancelled = true;
     };
-  }, [playing, doc, store, frameIndex, id, comp, ready, reloaded]);
+  }, [playing, doc, store, frameIndex, id, comp, ready, reloaded, visible]);
 
   // Playback.
   const playerRef = useRef<ReturnType<typeof engine.createPlayer> | null>(null);
@@ -106,7 +112,7 @@ export function StagePreview() {
       const cur = docRef.current;
       if (!cur) return;
       const ctx: ComposeCtx = { projectId: id, doc: cur, store };
-      const f = buildFrameNow(ctx, i, photos.current);
+      const f = visibleRef.current ? buildFrameNow(ctx, i, photos.current) : null;
       if (f) comp.current?.drawFrame("stage", f);
       if (i !== last) {
         last = i;

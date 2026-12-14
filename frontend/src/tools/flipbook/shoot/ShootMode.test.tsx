@@ -19,6 +19,7 @@ vi.mock("@/lib/api", async (orig) => {
 import { setEngine } from "../sound/engine";
 import { setFlipDoc, useLocalFlipDoc } from "../sound/docAccess";
 import { fakeCamera, fakeInterval, fakeMediaDevices, makeDoc, type FakeMedia } from "../sound/testing";
+import { fakeWindow, routeKeys } from "../windowKit";
 import { useDeviceLive } from "./liveStore";
 import { ShootMode, readShootPrefs } from "./ShootMode";
 
@@ -60,6 +61,56 @@ afterEach(() => {
   vi.useRealTimers();
   setVisibility("visible");
   useDeviceLive.setState({ camera: false, mic: false });
+});
+
+describe("Shoot mode in a desktop window (Phase 28 §0.4)", () => {
+  it("minimising the window stops every track and the badge", async () => {
+    const { handle, wrapper } = fakeWindow();
+    render(<ShootMode projectId="p1" onCapture={vi.fn()} onExit={vi.fn()} />, { wrapper });
+    await screen.findByText("Camera on");
+    expect(media.liveTracks).toBe(1);
+    act(() => handle.update({ minimized: true, visible: false }));
+    expect(media.liveTracks).toBe(0);
+    expect(screen.queryByText("Camera on")).toBeNull();
+    expect(useDeviceLive.getState().camera).toBe(false);
+  });
+
+  it("a window covered by a full-screen one (visible false, not minimised) stops the camera", async () => {
+    const { handle, wrapper } = fakeWindow();
+    render(<ShootMode projectId="p1" onCapture={vi.fn()} onExit={vi.fn()} />, { wrapper });
+    await screen.findByText("Camera on");
+    act(() => handle.update({ visible: false }));
+    expect(media.liveTracks).toBe(0);
+    expect(useDeviceLive.getState().camera).toBe(false);
+  });
+
+  it("falling asleep (the tree unmounts) and closing both stop every track", async () => {
+    const { wrapper } = fakeWindow();
+    const { unmount } = render(<ShootMode projectId="p1" onCapture={vi.fn()} onExit={vi.fn()} />, { wrapper });
+    await screen.findByText("Camera on");
+    unmount();
+    expect(media.liveTracks).toBe(0);
+    expect(useDeviceLive.getState().camera).toBe(false);
+  });
+
+  it("Escape reaches Shoot mode only while its window is the focused one", async () => {
+    const { wrapper } = fakeWindow();
+    const off = routeKeys("other");
+    try {
+      const onExit = vi.fn();
+      render(<ShootMode projectId="p1" onCapture={vi.fn()} onExit={onExit} />, { wrapper });
+      await screen.findByText("Camera on");
+      fireEvent.keyDown(window, { key: "Escape" });
+      expect(onExit).not.toHaveBeenCalled();
+      expect(media.liveTracks).toBe(1);
+      routeKeys("w1");
+      fireEvent.keyDown(window, { key: "Escape" });
+      expect(onExit).toHaveBeenCalledTimes(1);
+      expect(media.liveTracks).toBe(0);
+    } finally {
+      off();
+    }
+  });
 });
 
 describe("Shoot mode", () => {

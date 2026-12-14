@@ -8,6 +8,7 @@
  * over, and draws the caret and the ghost.
  */
 import { useCallback, useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
+import { useWindowKey } from "@/lib/shortcuts";
 import { effectiveOrder, placeOf } from "./order";
 import { usePicks } from "./store";
 
@@ -129,6 +130,9 @@ export function useMoveDrag(opts: MoveDragOptions): {
   o.current = opts;
   const cur = useRef<DragView | null>(null);
   const cleanup = useRef<(() => void) | null>(null);
+  // Esc cancels a drag: only the focused desktop window gets keys (Phase 28 §11.2); the handler is the running drag's.
+  const keyRef = useRef<((ev: KeyboardEvent) => void) | null>(null);
+  useWindowKey("keydown", (ev) => keyRef.current?.(ev), { capture: true });
 
   useEffect(() => () => cleanup.current?.(), []);
 
@@ -163,7 +167,7 @@ export function useMoveDrag(opts: MoveDragOptions): {
         window.removeEventListener("pointermove", move, true);
         window.removeEventListener("pointerup", up, true);
         window.removeEventListener("pointercancel", cancel, true);
-        window.removeEventListener("keydown", key, true);
+        keyRef.current = null;
         if (raf) cancelAnimationFrame(raf);
         try {
           if (pending.id !== undefined) pending.el?.releasePointerCapture?.(pending.id);
@@ -218,7 +222,7 @@ export function useMoveDrag(opts: MoveDragOptions): {
       window.addEventListener("pointermove", move, true);
       window.addEventListener("pointerup", up, true);
       window.addEventListener("pointercancel", cancel, true);
-      window.addEventListener("keydown", key, true);
+      keyRef.current = key;
       cleanup.current = () => void stop();
     },
     [],

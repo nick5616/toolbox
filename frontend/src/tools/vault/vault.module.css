@@ -285,7 +285,7 @@
 /* Preview modal */
 .backdrop {
   position: fixed;
-  inset: 0;
+  inset: var(--win-inset, 0);
   z-index: 50;
   display: flex;
   align-items: center;
@@ -298,8 +298,8 @@
   display: flex;
   flex-direction: column;
   gap: var(--space-2);
-  max-width: min(90vw, 960px);
-  max-height: 90vh;
+  max-width: min(90cqw, 960px);
+  max-height: 90cqh;
   padding: var(--space-3);
   background: var(--bg-panel);
   border: 1px solid var(--pop-border);
@@ -324,7 +324,7 @@
 
 .previewImg {
   max-width: 100%;
-  max-height: calc(90vh - 80px);
+  max-height: calc(90cqh - 80px);
   object-fit: contain;
   border-radius: var(--r-md);
 }

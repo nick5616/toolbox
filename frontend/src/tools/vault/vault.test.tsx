@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -37,6 +38,9 @@ vi.mock("@/lib/api", async (orig) => {
   };
 });
 
+import { AppWindowContext, MutableWindowHandle } from "@/desktop/window/context";
+import { useDesktop } from "@/desktop/store";
+import { useModules, type ModuleView } from "@/state/modules";
 import { passphraseStrength } from "./useVaultState";
 import VaultView from "./VaultView";
 
@@ -229,5 +233,40 @@ describe("Vault unlocked", () => {
     await user.click(launcher);
     await user.click(await screen.findByRole("button", { name: "Taxes" }));
     await waitFor(() => expect(screen.getByRole("button", { name: /Folders/ }).textContent).toContain("Taxes"));
+  });
+});
+
+describe("in a desktop window (Phase 28)", () => {
+  function inWindow() {
+    const m = { id: "vault", name: "Vault", icon: "lock", hidden: false } as ModuleView;
+    useModules.setState({ list: [m], byId: { vault: m } });
+    useDesktop.getState().setArea({ w: 1600, h: 900 }, { w: 1600, h: 944 });
+    const id = useDesktop.getState().open("vault") as string;
+    const handle = new MutableWindowHandle({ id, app: "vault", focused: true, visible: true, resizing: false, mode: "normal", minimized: false, size: { w: 900, h: 540 }, root: null });
+    const wrapper = ({ children }: { children: ReactNode }) => <AppWindowContext.Provider value={handle}>{children}</AppWindowContext.Provider>;
+    return { id, wrapper };
+  }
+
+  it("an unlocked vault is held awake and titled Unlocked; closing the window locks it", async () => {
+    svc.State.mockResolvedValue({ ...base, unlocked: true, lockAt: 0 });
+    const { id, wrapper } = inWindow();
+    const view = render(<VaultView moduleId="vault" />, { wrapper });
+    await screen.findByRole("button", { name: "Lock" });
+    expect(useDesktop.getState().windows[id]?.doc?.name).toBe("Unlocked");
+    expect(Object.values(useDesktop.getState().windows[id]?.keepAwake ?? {})).toContain("Closing locks the Vault");
+    expect(svc.Lock).not.toHaveBeenCalled();
+    view.unmount();
+    await waitFor(() => expect(svc.Lock).toHaveBeenCalled());
+    expect(useDesktop.getState().windows[id]?.doc).toBeNull();
+  });
+
+  it("a locked vault holds nothing and does not lock again on close", async () => {
+    const { id, wrapper } = inWindow();
+    const view = render(<VaultView moduleId="vault" />, { wrapper });
+    await screen.findByText(/Unlock/);
+    expect(useDesktop.getState().windows[id]?.doc).toBeNull();
+    view.unmount();
+    await new Promise((r) => setTimeout(r, 10));
+    expect(svc.Lock).not.toHaveBeenCalled();
   });
 });

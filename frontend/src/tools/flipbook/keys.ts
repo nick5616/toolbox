@@ -5,7 +5,8 @@
  * select, a slider, a menu or a dialog leaves every key alone.
  */
 import { useEffect, useRef } from "react";
-import { isEditableTarget } from "@/lib/shortcuts";
+import { useAppWindow } from "@/desktop/window/context";
+import { isEditableTarget, useWindowKey } from "@/lib/shortcuts";
 import { copyFrames, deleteFrames, duplicateFrames, flushNow, goTo, newFrame, nudgeHold, pasteFrames, redo, setView, undo } from "./actions";
 import { getDesk } from "./deskApi";
 import { useFlipbook } from "./store";
@@ -32,6 +33,15 @@ export function leaveKey(t: EventTarget | null): boolean {
 export function useStudioKeys(actions: StudioKeyActions, when: boolean): void {
   const ref = useRef(actions);
   ref.current = actions;
+  // The listeners are `useWindowKey`s (only the focused desktop window sees keys); the held-key state lives in the effect.
+  const handlers = useRef<{ down(e: KeyboardEvent): void; up(e: KeyboardEvent): void; blur(): void } | null>(null);
+  useWindowKey("keydown", (e) => handlers.current?.down(e), { when });
+  useWindowKey("keyup", (e) => handlers.current?.up(e), { when });
+  // A window that loses focus lets go of every held key (Q, V, H, the thumb flip).
+  const focused = useAppWindow()?.focused ?? true;
+  useEffect(() => {
+    if (!focused) handlers.current?.blur();
+  }, [focused]);
   useEffect(() => {
     if (!when) return;
     let flip: ReturnType<typeof setTimeout> | undefined;
@@ -122,13 +132,11 @@ export function useStudioKeys(actions: StudioKeyActions, when: boolean): void {
       S().patch({ lightTable: false });
       ref.current.setPeek(false);
     };
-    window.addEventListener("keydown", down);
-    window.addEventListener("keyup", up);
+    handlers.current = { down, up, blur };
     window.addEventListener("blur", blur);
     return () => {
       stopFlip();
-      window.removeEventListener("keydown", down);
-      window.removeEventListener("keyup", up);
+      handlers.current = null;
       window.removeEventListener("blur", blur);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps

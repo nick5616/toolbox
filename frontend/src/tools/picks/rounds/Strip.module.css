@@ -177,7 +177,7 @@
   top: 100%;
   left: 0;
   z-index: 20;
-  max-height: 60vh;
+  max-height: 60cqh;
   min-width: 280px;
   margin: 4px 0 0;
   padding: var(--space-1);
