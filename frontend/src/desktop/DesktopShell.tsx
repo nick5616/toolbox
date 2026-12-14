@@ -7,7 +7,7 @@
  * W0 owns this file's structure and the slots (`<Surface/>`, `<Widgets/>`,
  * `<Taskbar/>`); W1–W3 fill the slots without editing it.
  */
-import { lazy, Suspense, useEffect, useRef } from "react";
+import { lazy, Suspense, useEffect, useMemo, useRef } from "react";
 import { LibraryPickerHost } from "@/blocks/library-picker";
 import { Toaster } from "@/components";
 import { setNavigator, useUI } from "@/state/ui";
@@ -37,13 +37,26 @@ import styles from "./DesktopShell.module.css";
 
 const SetupView = lazy(() => import("@/views/setup/SetupView").then((m) => ({ default: m.SetupView })));
 
+/**
+ * Windows render in a stable DOM order (when they opened) and stack by z-index
+ * from `order`. Re-ordering the DOM on focus would detach the window under the
+ * pointer mid-click: the first click on a background window's controls was
+ * lost, and a drag started on it didn't move.
+ */
 function WindowsLayer() {
   const order = useOrder();
+  const stableKey = useDesktop((s) =>
+    Object.values(s.windows)
+      .sort((a, b) => a.openedAt - b.openedAt || a.id.localeCompare(b.id))
+      .map((w) => w.id)
+      .join("\u0000"),
+  );
+  const stable = useMemo(() => (stableKey ? stableKey.split("\u0000") : []), [stableKey]);
   return (
     <div className={styles.windows}>
       <MacStrip />
-      {order.map((id, i) => (
-        <AppWindow key={id} id={id} index={i} />
+      {stable.map((id) => (
+        <AppWindow key={id} id={id} index={Math.max(0, order.indexOf(id))} />
       ))}
     </div>
   );
