@@ -72,6 +72,23 @@ function AppWindowImpl({ id, index }: { id: WindowId; index: number }) {
   const [slot, setSlot] = useState<HTMLElement | null>(null);
   const [frameEl, setFrameEl] = useState<HTMLElement | null>(null);
   const [, setHeaders] = useState(0);
+  // The tool's header already names the document: the title bar doesn't repeat it.
+  const docName = useDesktop((s) => s.windows[id]?.doc?.name ?? "");
+  const [slotNamesDoc, setSlotNamesDoc] = useState(false);
+  useEffect(() => {
+    if (!slot || !docName || typeof MutationObserver === "undefined") {
+      setSlotNamesDoc(false);
+      return;
+    }
+    const check = () => {
+      const inputs = Array.from(slot.querySelectorAll("input")).map((i) => i.value);
+      setSlotNamesDoc((slot.textContent ?? "").includes(docName) || inputs.includes(docName));
+    };
+    check();
+    const mo = new MutationObserver(check);
+    mo.observe(slot, { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ["value"] });
+    return () => mo.disconnect();
+  }, [slot, docName]);
   const reportHeader = useCallback((present: boolean) => setHeaders((n) => Math.max(0, n + (present ? 1 : -1))), []);
   const handle = useFrameHandle(id, root);
   const frameRef = useRef<HTMLElement | null>(null);
@@ -211,7 +228,7 @@ function AppWindowImpl({ id, index }: { id: WindowId; index: number }) {
       onBlur={(e) => rememberFocus(id, e.target as HTMLElement)}
     >
       <div className={styles.inner}>
-        {full ? <h2 id={titleId} className={styles.srTitle}>{meta?.name ?? w.app}</h2> : <TitleBar id={id} titleId={titleId} setSlot={setSlot} gestures={gestures} trafficLights={isMac && w.mode === "maximized"} />}
+        {full ? <h2 id={titleId} className={styles.srTitle}>{meta?.name ?? w.app}</h2> : <TitleBar id={id} titleId={titleId} setSlot={setSlot} gestures={gestures} trafficLights={isMac && w.mode === "maximized"} hideDoc={slotNamesDoc} />}
         <div ref={setContent} id={`${WINDOW_DROP_PREFIX}${id}`} className={styles.content} tabIndex={-1} {...{ [WINDOW_CONTENT_ATTR]: id }} data-file-drop-target>
           <AppWindowContext.Provider value={handle}>
             <HeaderPresenceContext.Provider value={reportHeader}>

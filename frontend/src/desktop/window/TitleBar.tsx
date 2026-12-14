@@ -96,9 +96,11 @@ export interface TitleBarProps {
   gestures: Gestures;
   /** Leave room for the macOS traffic lights (a maximised window's bar takes the OS strip). */
   trafficLights: boolean;
+  /** The tool's own header (in the slot) already names the document: don't repeat it (polish rule "never repeat a title"). */
+  hideDoc?: boolean;
 }
 
-export function TitleBar({ id, titleId, setSlot, gestures, trafficLights }: TitleBarProps) {
+export function TitleBar({ id, titleId, setSlot, gestures, trafficLights, hideDoc = false }: TitleBarProps) {
   const w = useWindow(id);
   const byId = useModules((s) => s.byId);
   const [maxEl, setMaxEl] = useState<HTMLButtonElement | null>(null);
@@ -130,7 +132,7 @@ export function TitleBar({ id, titleId, setSlot, gestures, trafficLights }: Titl
 
   return (
     <header
-      className={cx(styles.titlebar, w.doc && styles.hasDoc, isMac && maximized && styles.drag)}
+      className={cx(styles.titlebar, w.doc && !hideDoc && styles.hasDoc, isMac && maximized && styles.drag)}
       style={style}
       onPointerDown={gestures.onTitlePointerDown}
       onDoubleClick={(e) => {
@@ -146,7 +148,7 @@ export function TitleBar({ id, titleId, setSlot, gestures, trafficLights }: Titl
       />
       <h2 id={titleId} className={styles.title} title={full}>
         <span className={styles.name}>{name}</span>
-        {w.doc ? (
+        {w.doc && !hideDoc ? (
           <span className={styles.doc}>
             <span className={styles.sep}> — </span>
             {w.doc.name}

@@ -1,5 +1,22 @@
 .wrap {
   border-bottom: 1px solid var(--line);
+  container: jobrow / inline-size;
+}
+
+/* Narrow lists (the Activity flyout, small windows): the message column goes, the meter shrinks. */
+@container jobrow (max-width: 560px) {
+  .row {
+    grid-template-columns: 20px minmax(60px, 1fr) auto 56px 56px auto;
+    gap: var(--space-2);
+  }
+
+  .message {
+    display: none;
+  }
+
+  .meter {
+    width: 56px;
+  }
 }
 
 .row {
