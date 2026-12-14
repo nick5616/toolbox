@@ -1255,3 +1255,16 @@ Nine packages (F1 engine, F2 runner, F3 repos/git/claims/hook, F4 PTY, F5 Obelis
 - **Pre-existing test failures** (not from this phase): `GradeView.test.tsx` "writes a .cube only when the baker exists" fails on main without these changes; `flipbook/frames/saver.test.ts` is timing-flaky under a full parallel run and passes alone.
 - **Two localStorage keys, not one.** Preferences (pins, shortcuts, widgets, wallpaper, auto-hide, restore, sleep minutes, reduce motion) live in `toolbox.desktop.prefs` (`desktop/prefs.ts`, W0, shape frozen); the window session (open windows, frames, focus) lives in `toolbox.desktop` (W1's `persist.ts`). Two owners, no shared file. The first run migrates `toolbox.ui`'s pinned and recent tools into pins and shortcuts.
 - **`useWindowDocument` / `useKeepAwake`** live in `desktop/window/hooks.ts` (W0), so the tool sweeps can adopt them while W1 builds the frame.
+
+## Phase 28 build and QA (2026-12-13)
+
+- **Six packages merged** (W1 frame, W2 taskbar/Start/Activity, W3 surface/widgets/drops, W4a–c tool sweeps). Both contract allow-lists (raw key listeners, viewport CSS) are empty: every tool routes keys through its window and lays out by its window.
+- **Start replaces the palette:** `shell/CommandPalette.tsx` re-exports Start; `useUI.paletteOpen` opens it and `useUI.trayOpen` opens Activity, so every existing caller keeps working.
+- **Native drops carry no pointer position** (`FilesDropped` has only a target id): window contents carry `id="window-drop:<id>"`, taskbar buttons `tool-drop:<app>`, and a document-level `dragover` tracker covers the rest for 1.5 s.
+- **Undo across sleep:** `lib/parkedHistory` gained a sleep park (`parkForSleep`, adopted up to 7 days later; pop-out parks keep their 60 s limit).
+- **Title bars never repeat a document name** the tool's own header already shows (the frame watches its header slot); the taskbar, previews and the switcher still name the document.
+- **Job rows** drop their message column below 560 px (a container query), so they fit the Activity flyout.
+- **Vault:** closing its desktop window locks it (the keep-awake says so first). **Foundry's "Open in Studio mode"** asks for full screen once per page load; the window's remembered mode wins after that.
+- **Fast Refresh:** `Taskbar.tsx` and `ShortcutsOverlay.tsx` export non-components, so Vite reloads them fully; harmless.
+- **QA** (sandboxed dev build, your own Toolbox untouched): 1600 × 900 and 960 × 600 dark. Windows open, cascade, snap to edges (left/right halves), the switcher (Ctrl+`) cycles most-recent first, sleep shows the card and wakes on focus, session restore brings windows back asleep except the focused one, 960 × 600 opens tools maximised with the taskbar auto-hidden. A window drag with 4 awake windows (Library, Downloader, Pipelines, Video Editor) ran at p50 6.9 ms / p95 7.0 ms per frame.
+- **Full suite:** 6,970 tests pass; the only failure is the pre-existing Color Grader `.cube` test.
