@@ -71,7 +71,7 @@ void main() {
   v_bright = bright;
   v_halo = halo * u_light;
   v_ring = sel;
-  gl_PointSize = max(2.0, size * 2.4 * u_dpr);
+  gl_PointSize = clamp(size * 2.4 * u_dpr, 2.0, 96.0);
 }`;
 
 const POINT_FS = `#version 300 es

@@ -2,7 +2,9 @@ package atlas
 
 import (
 	"context"
+	"database/sql"
 	"encoding/json"
+	"fmt"
 	"os"
 	"path/filepath"
 	"strconv"
@@ -447,5 +449,64 @@ func TestValidateAndStep(t *testing.T) {
 	d := m.Descriptor()
 	if d.Category != core.CategoryMind || d.ID != "atlas" || d.OutputSubdir == "" || !d.Accepts.Any {
 		t.Errorf("descriptor = %+v", d)
+	}
+}
+
+func TestStepDefaultsAreWhatTheFrontendMirrors(t *testing.T) {
+	// frontend/src/pipelines/steps/atlasRecall.test.tsx pins the same JSON.
+	b, err := json.Marshal(New(NewBuilder(Config{}), nil).StepDefaults())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(b) != `{"limit":10,"similar":true}` {
+		t.Fatalf("defaults = %s", b)
+	}
+}
+
+// The graph for a big library must come back fast: the renderer's budget is
+// 20 000 nodes, and building them is Go's share of "opens in a moment".
+func TestAllWithTwentyThousandFiles(t *testing.T) {
+	if testing.Short() {
+		t.Skip("slow")
+	}
+	f := newFixture(t)
+	c, err := sql.Open("sqlite", f.path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer c.Close()
+	tx, err := c.Begin()
+	if err != nil {
+		t.Fatal(err)
+	}
+	now := f.now.UnixMilli()
+	for i := 0; i < 20000; i++ {
+		id := fmt.Sprintf("o%06d", i)
+		mod := []string{"stems", "gif"}[i%2]
+		if _, err := tx.Exec(`INSERT INTO outputs (id, module_id, path, name, kind, size_bytes, created_at) VALUES (?,?,?,?,?,?,?)`,
+			id, mod, filepath.Join(f.lib, "Out", fmt.Sprintf("f%06d.png", i)), fmt.Sprintf("f%06d.png", i), "image", 1, now-int64(i)*1000); err != nil {
+			t.Fatal(err)
+		}
+		if i > 0 && i%3 != 0 {
+			if _, err := tx.Exec(`INSERT INTO output_inputs (output_id, input_path) VALUES (?,?)`, id, filepath.Join(f.lib, "Out", fmt.Sprintf("f%06d.png", i-1))); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+	if err := tx.Commit(); err != nil {
+		t.Fatal(err)
+	}
+	start := time.Now()
+	g, err := f.b.All(context.Background(), 0)
+	took := time.Since(start)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Logf("All(20 000 files): %d nodes, %d edges in %v", len(g.Nodes), len(g.Edges), took)
+	if len(g.Nodes) < 20000 || len(g.Edges) < 20000 {
+		t.Fatalf("nodes %d edges %d", len(g.Nodes), len(g.Edges))
+	}
+	if took > 3*time.Second {
+		t.Errorf("took %v", took)
 	}
 }

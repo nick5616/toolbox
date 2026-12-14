@@ -518,3 +518,15 @@ func TestSymlinkedNotesAreNotFollowed(t *testing.T) {
 		t.Fatalf("a link out of Notes must not be read: %+v, %v", ans, err)
 	}
 }
+
+func TestStepDefaultsAreWhatTheFrontendMirrors(t *testing.T) {
+	// frontend/src/pipelines/steps/atlasRecall.test.tsx pins the same JSON.
+	b, err := json.Marshal(New(newEnv(t).e).StepDefaults())
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := `{"question":"What did I work on this week?","scope":{"kind":"week","ref":""},"limit":8}`
+	if string(b) != want {
+		t.Fatalf("defaults = %s", b)
+	}
+}

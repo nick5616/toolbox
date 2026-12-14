@@ -27,6 +27,7 @@ import "./proofsUnwatermark";
 import "./proofsPicks";
 import "./flipbook";
 import "./foundry";
+import "./atlasRecall";
 import { registerSteps as registerTts, registerStepFallback, type StepUI } from "./registry";
 import { ttsSteps } from "./tts";
 import { outsideStepUI } from "./outside";

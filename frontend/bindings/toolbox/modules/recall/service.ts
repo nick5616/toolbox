@@ -48,13 +48,6 @@ export function Enqueue(opts: $models.Options): $CancellablePromise<core$0.Job[]
 }
 
 /**
- * Markdown renders an answer as Markdown (Copy, Save as…).
- */
-export function Markdown(a: $models.Answer): $CancellablePromise<string> {
-    return $Call.ByID(1543118942, a);
-}
-
-/**
  * Projects lists the Workbench projects offered as scopes.
  */
 export function Projects(): $CancellablePromise<$models.ProjectChip[] | null> {

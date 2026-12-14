@@ -85,11 +85,6 @@ func (s *Service) Cancel(id string) {
 // SaveToDaily adds the answer to today's daily note and returns the note's path.
 func (s *Service) SaveToDaily(a Answer) (string, error) { return s.e.SaveToDaily(a) }
 
-// Markdown renders an answer as Markdown (Copy, Save as…).
-func (s *Service) Markdown(a Answer) string {
-	return fmt.Sprintf("# %s\n\n%s", oneLine(a.Question), AnswerMarkdown(a))
-}
-
 // Enqueue submits an "Ask your notes" job (the step's own job).
 func (s *Service) Enqueue(opts Options) ([]core.Job, error) {
 	raw, err := json.Marshal(opts)
