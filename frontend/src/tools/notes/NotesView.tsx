@@ -117,6 +117,11 @@ export default function NotesView({ moduleId }: ToolViewProps) {
 
   // Send to → Notebook: files become links, text goes in under its title.
   useToolHandoff(moduleId, (h) => {
+    // The desktop's Resurface widget opens a note by path (Handoff.project.id is the note's path here).
+    if (h.project?.id) {
+      void nb.open(h.project.id);
+      return;
+    }
     if (h.inputs.length === 0 && !h.text) return;
     void (async () => {
       try {

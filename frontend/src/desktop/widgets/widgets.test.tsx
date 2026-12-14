@@ -108,7 +108,7 @@ describe("the stack", () => {
     const w = setWidgetOn(usePrefs.getState().widgets, "needs", false);
     expect(moveWidget(w, "results", -1).map((x) => x.id).slice(0, 3)).toEqual(["results", "needs", "jobs"]);
     expect(moveWidget(w, "jobs", -1)).toBe(w);
-    expect(moveWidget(w, "next", 1)).toBe(w);
+    expect(moveWidget(w, "resurface", 1)).toBe(w);
   });
 });
 

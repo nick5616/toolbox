@@ -48,7 +48,11 @@ type Config struct {
 	Library         func() string
 	// Support is the support folder: never read, and where note history goes.
 	Support string
-	Now     func() time.Time
+	// AppendDaily adds Markdown to today's daily note through the Notebook
+	// (history and index stay consistent) and returns the note's path relative
+	// to <library>/Notes. Nil = Recall appends to the file itself.
+	AppendDaily func(markdown string) (rel string, err error)
+	Now         func() time.Time
 }
 
 // Engine answers questions.

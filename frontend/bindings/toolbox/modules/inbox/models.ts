@@ -101,6 +101,12 @@ export interface Destination {
     "newNote": boolean;
 
     /**
+     * Board (kind "board") names the board; empty = the board called "Inbox"
+     * (made when there is none).
+     */
+    "board": string;
+
+    /**
      * Project (kind "project") names the project.
      */
     "project": string;
@@ -162,4 +168,9 @@ export interface RouteResult {
      * Note is the note written (relative to <library>/Notes, "/" separated), "" otherwise.
      */
     "note": string;
+
+    /**
+     * Board is the board the tiles went to ("" for other destinations).
+     */
+    "board": string;
 }

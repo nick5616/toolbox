@@ -425,7 +425,11 @@ func (m *Module) appendLog(d *Doc, name, text string, files []string) error {
 		return err
 	}
 	at := m.now()
-	if err := appendEntry(abs, name, at, text, files); err != nil {
+	if m.d.Append != nil {
+		if err := m.d.Append(d.NoteFile, strings.TrimRight(formatEntry(at, text, files), "\n")); err != nil {
+			return err
+		}
+	} else if err := appendEntry(abs, name, at, text, files); err != nil {
 		return err
 	}
 	d.LastLogAt = at.UnixMilli()

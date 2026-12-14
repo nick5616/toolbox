@@ -84,7 +84,7 @@ describe("Settings → Desktop", () => {
     fireEvent.click(group.getByRole("switch", { name: "Latest results" }));
     expect(usePrefs.getState().widgets.find((w) => w.id === "results")?.on).toBe(false);
     fireEvent.click(group.getByRole("button", { name: "Move Pick up again up" }));
-    expect(usePrefs.getState().widgets.map((w) => w.id)).toEqual(["jobs", "needs", "continue", "results", "next"]);
+    expect(usePrefs.getState().widgets.map((w) => w.id)).toEqual(["jobs", "needs", "continue", "results", "next", "inbox", "actions", "later", "resurface"]);
     // The first can't go up, the last can't go down.
     expect(group.getByRole("button", { name: "Move Working on it up" }).hasAttribute("disabled") || (group.getByRole("button", { name: "Move Working on it up" }) as HTMLButtonElement).disabled).toBe(true);
   });

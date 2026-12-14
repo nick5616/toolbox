@@ -15,10 +15,14 @@ import (
 	notesmod "toolbox/modules/notes"
 )
 
-// mindNotebook is the one Notebook. Tools wired after "notes" (wireMind runs
-// in name order: Recall and Workbench) may write notes through it; Atlas is
-// wired earlier and reads the notes tables directly.
+// mindNotebook is the one Notebook. "notes" is wired first (mindFirst), so
+// Inbox, Recall and Workbench write their appends through it; Atlas reads the
+// notes tables directly.
 var mindNotebook *notes.Notebook
+
+// mindPruneNotesHistory drops Notebook history older than 30 days; main.go
+// calls it from its deferred chores (nil until Notebook is wired).
+var mindPruneNotesHistory func() int
 
 func init() {
 	application.RegisterEvent[notes.Changed](notes.EventChanged)
@@ -36,6 +40,7 @@ func wireNotes(d *mindDeps) ([]application.Service, error) {
 		FindByName: func(name string) string { return d.DB.OutputPathByName(context.Background(), name) },
 	})
 	mindNotebook = nb
+	mindPruneNotesHistory = func() int { return nb.PruneHistory() }
 	if err := notesmod.Register(d.Reg, nb); err != nil {
 		return nil, err
 	}

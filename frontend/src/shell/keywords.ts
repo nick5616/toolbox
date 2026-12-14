@@ -48,6 +48,13 @@ export const TOOL_KEYWORDS: Record<string, string[]> = {
   picks: ["choose", "select", "favourites", "favorites", "shortlist", "cull", "proofs", "photographer", "edits", "rate", "rank", "ranking", "this or that", "compare"],
   flipbook: ["animation", "animate", "stop motion", "stop-motion", "flipbook", "frame by frame", "onion skin", "rotoscope", "gif", "doodle", "cartoon", "draw", "flip"],
   glam: ["beauty", "filter", "filters", "face filter", "makeup", "selfie", "cute", "kawaii", "stickers", "cat ears", "sparkle", "glow up", "hair colour", "hair color", "eye colour", "face paint", "photo booth"],
+  inbox: ["capture", "jot", "quick note", "thought", "idea", "save link", "voice memo", "triage", "sort", "gtd", "dump"],
+  notes: ["notebook", "note", "notes", "markdown", "write", "journal", "daily note", "wiki", "obsidian", "backlinks", "diary"],
+  workbench: ["project", "hobby", "build", "next action", "todo", "to do", "log", "progress", "timelapse", "make", "diy", "amp", "guitar", "pedal"],
+  later: ["read later", "watch later", "queue", "bookmark", "reading list", "watchlist", "save for later", "try later", "pocket"],
+  boards: ["mood board", "moodboard", "pinterest", "inspiration", "references", "collage", "pin", "palette", "swatches", "canvas"],
+  atlas: ["graph", "constellation", "map", "connections", "related", "timeline", "links", "overview", "explore", "second brain"],
+  recall: ["ask", "question", "answer", "search my notes", "what did i", "remember", "find", "chat with notes", "second brain", "cited"],
 };
 
 /** Words for one tool (frontend map plus any the descriptor carries). */

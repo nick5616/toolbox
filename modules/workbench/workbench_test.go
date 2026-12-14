@@ -441,3 +441,25 @@ func TestIsAPipelineStep(t *testing.T) {
 		t.Errorf("descriptor = %+v", d)
 	}
 }
+
+// With an Append hook (the Notebook), entries go through it and Workbench
+// doesn't write the note itself.
+func TestLogUsesTheAppendHook(t *testing.T) {
+	f := newFixture(t)
+	var rels, entries []string
+	f.m.d.Append = func(rel, md string) error { rels = append(rels, rel); entries = append(entries, md); return nil }
+	ctx := context.Background()
+	p, _ := f.m.Create(ctx, "Bench", "")
+	if err := os.Remove(p.NotePath); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := f.m.AddLog(ctx, p.ID, "Cut the legs.", nil); err != nil {
+		t.Fatal(err)
+	}
+	if len(rels) != 1 || rels[0] != p.Doc.NoteFile || !strings.HasPrefix(entries[0], "## 2026-12-13 14:05\n\nCut the legs.") {
+		t.Fatalf("hook got %v %q", rels, entries)
+	}
+	if _, err := os.Stat(p.NotePath); err == nil {
+		t.Error("the note was written around the hook")
+	}
+}

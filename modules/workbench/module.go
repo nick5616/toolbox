@@ -23,6 +23,10 @@ type Deps struct {
 	ProjectsDir string // <support>/projects
 	// Library is the library folder right now (settings can move it).
 	Library func() string
+	// Append adds Markdown to a note (relative to <library>/Notes) through the
+	// Notebook, so history and the index stay consistent; it creates the note.
+	// Nil = Workbench writes the file itself.
+	Append func(rel, markdown string) error
 	// Jobs submits timelapse jobs (nil = "Make a timelapse" says it can't).
 	Jobs *core.Jobs
 	// Now is the clock (tests set it).

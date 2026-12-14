@@ -81,6 +81,14 @@ func (e *Engine) SaveToDaily(a Answer) (string, error) {
 		return "", core.ValidationError("Your library folder isn't set up yet", nil)
 	}
 	now := e.cfg.Now()
+	if e.cfg.AppendDaily != nil {
+		block := fmt.Sprintf("## Recall · %s\n\n%s", now.Format("15:04"), AnswerMarkdown(a))
+		rel, err := e.cfg.AppendDaily(block)
+		if err != nil {
+			return "", err
+		}
+		return filepath.Join(dir, filepath.FromSlash(rel)), nil
+	}
 	day := now.Format("2006-01-02")
 	path := filepath.Join(dir, "Daily", day+".md")
 	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {

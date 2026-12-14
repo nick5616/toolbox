@@ -232,7 +232,24 @@ func TestRouteToDailyAndNewNote(t *testing.T) {
 }
 
 func TestRouteProjectLaterBoardDiscard(t *testing.T) {
-	r := newRig(t, nil)
+	var laterGot, boardGot []string
+	r := newRig(t, func(d *Deps) {
+		d.Later = func(_ context.Context, items []Item) error {
+			for _, it := range items {
+				laterGot = append(laterGot, it.Text)
+			}
+			return nil
+		}
+		d.Board = func(_ context.Context, board string, items []Item) (string, error) {
+			if board == "" {
+				board = "Inbox"
+			}
+			for _, it := range items {
+				boardGot = append(boardGot, board+":"+it.Text)
+			}
+			return board, nil
+		}
+	})
 	ctx := context.Background()
 	mk := func(s string) string {
 		res, err := r.m.Capture(ctx, CaptureRequest{Kind: CaptureText, Text: s})
@@ -263,6 +280,9 @@ func TestRouteProjectLaterBoardDiscard(t *testing.T) {
 	}
 	if err := r.m.Discard(ctx, []string{d}); err != nil {
 		t.Fatal(err)
+	}
+	if len(laterGot) != 1 || laterGot[0] != "b" || len(boardGot) != 1 || boardGot[0] != "Inbox:c" {
+		t.Fatalf("hooks got later=%v board=%v", laterGot, boardGot)
 	}
 	if later, _ := r.db.InboxRoutedTo(ctx, "later", 0); len(later) != 1 || later[0].ID != b {
 		t.Fatalf("later = %+v", later)
@@ -478,5 +498,28 @@ func TestStepAndJob(t *testing.T) {
 	}
 	if err := r.m.Validate(nil, []byte(`{}`)); core.AsAppError(err) == nil {
 		t.Fatal("a job with nothing to add must be refused")
+	}
+}
+
+// A destination that fails leaves the items open, and one with no hook says so.
+func TestRouteLaterAndBoardFailLeaveItemsOpen(t *testing.T) {
+	boom := errors.New("later is down")
+	r := newRig(t, func(d *Deps) {
+		d.Later = func(context.Context, []Item) error { return boom }
+	})
+	ctx := context.Background()
+	res, err := r.m.Capture(ctx, CaptureRequest{Kind: CaptureText, Text: "x"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	id := res.Items[0].ID
+	if _, err := r.m.Route(ctx, []string{id}, Destination{Kind: DestLater}); !errors.Is(err, boom) {
+		t.Fatalf("err = %v", err)
+	}
+	if _, err := r.m.Route(ctx, []string{id}, Destination{Kind: DestBoard}); core.AsAppError(err) == nil {
+		t.Fatal("no board hook: want an app error")
+	}
+	if open, _ := r.m.List(ctx, true); len(open) != 1 {
+		t.Fatalf("open = %d, want the item still open", len(open))
 	}
 }

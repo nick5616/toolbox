@@ -48,6 +48,17 @@ type Deps struct {
 	Transcribe func(path string) (jobID string, err error)
 	// Observe follows jobs (core.Jobs.Observe); it carries a transcript back to its item.
 	Observe func(fn func(core.Job)) (stop func())
+	// Later queues items in Later (read / watch / try); Board puts them on a
+	// board as tiles ("" board = the Inbox board) and returns its name. Both
+	// run before the items are marked sorted, so a failure leaves them open
+	// (Later skips what is already waiting, so trying again is safe). Nil =
+	// that destination isn't available.
+	Later func(ctx context.Context, items []Item) error
+	Board func(ctx context.Context, board string, items []Item) (string, error)
+	// AppendDaily adds Markdown to today's daily note through the Notebook
+	// (history and index stay consistent) and returns the note's path
+	// relative to <library>/Notes. Nil = the Inbox appends to the file itself.
+	AppendDaily func(markdown string) (rel string, err error)
 	// Register lists a file the Inbox copied or recorded in the Library (nil = not listed).
 	Register func(path string)
 	// Async runs background work (nil = a goroutine); tests run it inline.

@@ -86,3 +86,11 @@ func Place(existing []Tile, fresh []Tile) {
 func LinkTile(rawURL string) Tile {
 	return Tile{ID: core.NewID(), Kind: KindLink, URL: strings.TrimSpace(rawURL), W: 280, H: 120, Colors: []string{}}
 }
+
+// TextTile makes a text card (cut to MaxTextChars).
+func TextTile(text string) Tile {
+	if r := []rune(text); len(r) > MaxTextChars {
+		text = string(r[:MaxTextChars])
+	}
+	return Tile{ID: core.NewID(), Kind: KindText, Text: text, W: 260, H: 160, Colors: []string{}}
+}

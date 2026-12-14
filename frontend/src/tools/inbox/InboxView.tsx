@@ -177,8 +177,8 @@ export default function InboxView({ moduleId }: ToolViewProps) {
           await InboxService.Discard(ids);
           toast({ title: ids.length === 1 ? "Set aside" : `Set ${ids.length} items aside`, tone: "neutral" });
         } else {
-          const res = await InboxService.Route(ids, { kind: destKindOf(dest), newNote, project: project ?? "" });
-          const where = { note: res.note ? `the note ${res.note.replace(/\.md$/, "")}` : "your note", project: `${project ?? ""}`, later: "Later", board: "a board" }[dest];
+          const res = await InboxService.Route(ids, { kind: destKindOf(dest), newNote, project: project ?? "", board: "" });
+          const where = { note: res.note ? `the note ${res.note.replace(/\.md$/, "")}` : "your note", project: `${project ?? ""}`, later: "Later", board: res.board ? `the board ${res.board}` : "a board" }[dest];
           toast({ title: `${res.routed} sent to ${where}`, tone: "success" });
         }
         setSel(EMPTY_SELECTION);

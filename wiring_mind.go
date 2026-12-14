@@ -7,6 +7,7 @@ package main
 
 import (
 	"fmt"
+	"slices"
 	"sort"
 
 	"github.com/wailsapp/wails/v3/pkg/application"
@@ -52,13 +53,27 @@ func registerMindWiring(name string, fn mindWiring) {
 	mindWirings[name] = fn
 }
 
-// wireMind runs every tool's wiring in name order.
+// mindFirst are the wirings other tools lean on (Inbox routes into Boards and
+// Later, and writes through the Notebook; Recall and Workbench write through
+// it too). They run first, in this order; everything else follows by name.
+var mindFirst = []string{"notes", "boards", "later"}
+
+// wireMind runs every tool's wiring: mindFirst, then the rest in name order.
 func wireMind(d *mindDeps) ([]application.Service, error) {
 	names := make([]string, 0, len(mindWirings))
-	for n := range mindWirings {
-		names = append(names, n)
+	for _, n := range mindFirst {
+		if _, ok := mindWirings[n]; ok {
+			names = append(names, n)
+		}
 	}
-	sort.Strings(names)
+	rest := make([]string, 0, len(mindWirings))
+	for n := range mindWirings {
+		if !slices.Contains(mindFirst, n) {
+			rest = append(rest, n)
+		}
+	}
+	sort.Strings(rest)
+	names = append(names, rest...)
 	var out []application.Service
 	for _, n := range names {
 		svcs, err := mindWirings[n](d)

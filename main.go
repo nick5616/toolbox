@@ -658,6 +658,11 @@ func run() error {
 			paintMod.PruneTmp,      // tmp/paint (Lab crops and results)
 			gradeMod.PruneCache,    // cache/grade (30 days, 5 GB)
 			glamMod.PruneCache,     // cache/glam (60 days, 2 GB)
+			func() { // Notebook history (30 days)
+				if mindPruneNotesHistory != nil {
+					mindPruneNotesHistory()
+				}
+			},
 		} {
 			if ctx.Err() != nil {
 				return

@@ -76,6 +76,9 @@ type Destination struct {
 	// NewNote (kind "note") makes one new note from the whole selection
 	// instead of appending to today's daily note.
 	NewNote bool `json:"newNote"`
+	// Board (kind "board") names the board; empty = the board called "Inbox"
+	// (made when there is none).
+	Board string `json:"board"`
 	// Project (kind "project") names the project.
 	Project string `json:"project"`
 }
@@ -85,6 +88,8 @@ type RouteResult struct {
 	Routed int `json:"routed"`
 	// Note is the note written (relative to <library>/Notes, "/" separated), "" otherwise.
 	Note string `json:"note"`
+	// Board is the board the tiles went to ("" for other destinations).
+	Board string `json:"board"`
 }
 
 // Changed is the payload of the inbox:changed event.

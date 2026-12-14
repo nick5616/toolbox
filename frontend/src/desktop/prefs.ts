@@ -10,8 +10,9 @@ import { create } from "zustand";
 import { currentWindow } from "@/lib/windows";
 import type { AppId } from "./types";
 
-export type WidgetId = "jobs" | "needs" | "results" | "continue" | "next";
-export const WIDGET_IDS: readonly WidgetId[] = ["jobs", "needs", "results", "continue", "next"];
+export type WidgetId = "jobs" | "needs" | "results" | "continue" | "next" | "inbox" | "actions" | "later" | "resurface";
+/** New ids go at the end: `parsePrefs` appends any a saved list lacks, switched on. */
+export const WIDGET_IDS: readonly WidgetId[] = ["jobs", "needs", "results", "continue", "next", "inbox", "actions", "later", "resurface"];
 
 export interface DesktopShortcut {
   kind: "tool" | "pipeline";

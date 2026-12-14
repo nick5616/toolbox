@@ -119,6 +119,7 @@ func TestEveryToolIsInOnePack(t *testing.T) {
 		func() error { _, err := mediaindex.Register(reg, mediaindex.Deps{}); return err },
 		func() error { return captions.Register(reg, captions.New(captions.Config{})) },
 		func() error { return grade.Register(reg, grade.New(grade.Config{})) },
+		func() error { registerMindForTest(t, reg); return nil },
 	} {
 		if err := register(); err != nil {
 			t.Fatal(err)
