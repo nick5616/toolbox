@@ -169,7 +169,10 @@ export default function PhotoComposerView({ moduleId }: ToolViewProps) {
   useToolHandoff(moduleId, (h) => {
     took.current = true;
     const slide = h.postSlide;
-    if (slide) {
+    if (h.project?.id) {
+      // Phase 28 §12.1: open that saved composition (any files join it).
+      void openProject(h.project.id, null, h.inputs);
+    } else if (slide) {
       void (async () => {
         // A build only makes new compositions; an existing one opens as it is.
         if (slide.projectId && (await openProject(slide.projectId, { ...slide, build: undefined }, slide.build ? [] : h.inputs))) return;

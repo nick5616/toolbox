@@ -13,6 +13,7 @@ import { Suspense, lazy, useEffect } from "react";
 import { Button, ClickInHost, DropZone, Spinner } from "@/components";
 import { fixtureFlag } from "@/components/viz/useVisualsAnalysis";
 import { SettingsService } from "@/lib/api";
+import { useWindowDocument } from "@/desktop/window/hooks";
 import { useIsEmbedded, useToolHandoff } from "@/lib/embed";
 import { useCompositionInputs } from "@/state/composition";
 import { DepsGate } from "@/tools/_kit";
@@ -114,6 +115,8 @@ function EmptySong({ moduleId }: { moduleId: string }) {
 export default function LyricVideoView({ moduleId }: ToolViewProps) {
   const songPath = useLyricVideo((s) => s.songPath);
 
+  const title = useLyricVideo((s) => s.meta.title);
+  useWindowDocument(songPath ? title || (songPath.split(/[\\/]/).pop() ?? songPath) : null);
   usePrefsPersistence(moduleId);
   useEngineRequirement();
   ws.useHost();

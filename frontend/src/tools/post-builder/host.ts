@@ -75,6 +75,13 @@ export function usePostHost(): void {
   const applyHandoff = useCallback(
     async (h: Handoff) => {
       const s = st();
+      if (h.project?.id) {
+        // Phase 28 §12.1: open that saved post (any files join it once it has loaded).
+        if (h.inputs.length > 0) pendingAdd.current = { postId: h.project.id, paths: h.inputs };
+        await s.openPost(h.project.id);
+        drainPending();
+        return;
+      }
       if (h.postSlide) {
         const ps = h.postSlide;
         s.setPendingSelect(ps.slideId);

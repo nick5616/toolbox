@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent as RKeyboardEvent } from "react";
 import { Button, IconButton, MenuButton, Spinner, TextField, toast, useClickIn } from "@/components";
 import { ComposerService, PostsService, type ComposerLayer, type Composition, type ProjectInfo } from "@/lib/api";
+import { useWindowDocument } from "@/desktop/window/hooks";
 import { toAppError } from "@/lib/errors";
 import { useBeforePopOut } from "@/lib/popout";
 import { applyLayout } from "@/composer/layouts";
@@ -193,6 +194,7 @@ export function Editor({ project, initialDoc, postSlide, incoming, onClose, onIn
     st().setSaveState(autosave.state);
   }, [autosave.state, st]);
   useBeforePopOut(MODULE_ID, () => autosave.flush());
+  useWindowDocument(name || project.name, autosave.state === "dirty" || autosave.state === "saving" || autosave.state === "error");
 
   // ---- images (this window's own bitmaps) ----
   useLoadComposerImages(recorded, true);

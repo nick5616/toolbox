@@ -11,6 +11,7 @@
  */
 import { Suspense, lazy, useEffect, useRef, useState } from "react";
 import { ClickInHost, Spinner } from "@/components";
+import { useWindowDocument } from "@/desktop/window/hooks";
 import { SettingsService, type AnalysisRef } from "@/lib/api";
 import { useIsEmbedded, useToolHandoff } from "@/lib/embed";
 import { useCompositionInputs } from "@/state/composition";
@@ -159,6 +160,7 @@ export default function VisualizerView({ moduleId }: ToolViewProps) {
 
   usePrefs();
   ws.useHost();
+  useWindowDocument(input ? (input.split(/[\\/]/).pop() ?? input) : null);
   useToolHandoff(moduleId, applyHandoff);
   useLastSource();
   useCompositionInputs(moduleId, input ? { stems: [input], "bpm-key": [input] } : {});

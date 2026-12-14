@@ -6,6 +6,7 @@
  */
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Button, ClickInHost, ErrorBoundary, IconButton, MenuButton, SegmentedControl, ToolHeader, toast, type MenuItem } from "@/components";
+import { useWindowDocument } from "@/desktop/window/hooks";
 import { EditStudioService, SettingsService } from "@/lib/api";
 import { toAppError } from "@/lib/errors";
 import { isEditableTarget, useWindowKey } from "@/lib/shortcuts";
@@ -102,7 +103,7 @@ export function EditorShell({ moduleId, profile }: EditorShellProps) {
       .catch(() => undefined);
   }, [moduleId, open]);
 
-  useEditHandoff(moduleId, (id) => void open(id));
+  useEditHandoff(moduleId, open);
 
   return (
     <EditorProfileProvider profile={profile}>
@@ -125,6 +126,7 @@ function Editor({ moduleId, profile }: { moduleId: string; profile: EditorProfil
   const name = useEditStudio((s) => s.name);
   const saveState = useEditStudio((s) => s.saveState);
   const saveError = useEditStudio((s) => s.saveError);
+  useWindowDocument(name, saveState === "dirty" || saveState === "saving" || saveState === "error");
   const canUndo = useEditStudio((s) => (s.history?.past.length ?? 0) > 0);
   const canRedo = useEditStudio((s) => (s.history?.future.length ?? 0) > 0);
   const analysisState = useEditStudio((s) => s.analysisState);

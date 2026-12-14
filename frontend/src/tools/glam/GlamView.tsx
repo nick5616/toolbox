@@ -10,6 +10,7 @@ import { useEmbed, useToolHandoff } from "@/lib/embed";
 import { openLibrary } from "@/lib/openLibrary";
 import { useBeforePopOut } from "@/lib/popout";
 import { useAppWindow } from "@/desktop/window/context";
+import { useWindowDocument } from "@/desktop/window/hooks";
 import { useShortcut, isEditableTarget, useWindowKey } from "@/lib/shortcuts";
 import type { ToolViewProps } from "@/lib/toolActions";
 import { isActive, useJobs } from "@/state/jobs";
@@ -131,6 +132,7 @@ function Body({ moduleId }: { moduleId: string }) {
   useToolHandoff(moduleId, (h) => void addPaths(h.inputs));
   useRemembered();
   useGlamKeys();
+  useWindowDocument(selected ? baseName(selected) : null);
   useEffect(() => {
     void loadMine();
     void loadRemembered();
