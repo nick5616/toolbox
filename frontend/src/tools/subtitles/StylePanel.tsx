@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { FromLibraryButton } from "@/blocks/library-picker";
 import { Button, ColorSwatchPicker, IconButton, Section, SegmentedControl, Select, cx, toast, useClickIn } from "@/components";
+import { useDrawTime } from "@/blocks/visuals/useDrawTime";
 import { VisualsCanvas, VisualsPicker } from "@/components/viz";
 import { parseShow } from "@/components/viz/pickerModel";
 import { FilesService, MediaService, type SubtitleStyleInfo } from "@/lib/api";
@@ -49,6 +50,11 @@ interface BackdropArgs {
 
 /** What the style previews draw under the cue: visuals, a colour or an image (SPEC.md 9.3). */
 function burnBackdrop(a: BackdropArgs): ReactNode {
+  return <BurnBackdrop {...a} />;
+}
+
+function BurnBackdrop(a: BackdropArgs): ReactNode {
+  const timeMs = useDrawTime(a.timeMs);
   if (a.audio && a.background === "color") return <div className={styles.layer} style={{ background: a.color }} />;
   if (a.audio && a.background === "image") {
     return <div className={styles.layer}>{a.image && <img src={a.image} alt="" className={styles.layerImg} />}</div>;
@@ -56,7 +62,7 @@ function burnBackdrop(a: BackdropArgs): ReactNode {
   if (!a.show) return null;
   return (
     <div className={styles.layer}>
-      <VisualsCanvas show={a.show} analysis={a.analysis} timeMs={a.timeMs} aspect={a.aspect} mode={a.audio ? "opaque" : "overlay"} />
+      <VisualsCanvas show={a.show} analysis={a.analysis} timeMs={timeMs} aspect={a.aspect} mode={a.audio ? "opaque" : "overlay"} />
     </div>
   );
 }

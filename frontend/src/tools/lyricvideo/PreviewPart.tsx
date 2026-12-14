@@ -8,6 +8,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { IconButton } from "@/components";
 import { formatMs } from "@/components/media";
+import { useDrawTime } from "@/blocks/visuals/useDrawTime";
 import { VisualsCanvas } from "@/components/viz";
 import { loadRef } from "@/components/viz/useVisualsAnalysis";
 import { useElementSize } from "@/lib/useElementSize";
@@ -45,6 +46,7 @@ export function PreviewStage() {
   const coverUrl = useLyricVideo((s) => s.coverUrl);
   const imageUrl = useLyricVideo((s) => s.imageUrl);
   const analysis = useBackdropAnalysis();
+  const drawMs = useDrawTime(playheadMs);
   const [box, setBox] = useState<HTMLDivElement | null>(null);
   const { width, height } = useElementSize(box);
   const look = prefs.look;
@@ -63,7 +65,7 @@ export function PreviewStage() {
           coverUrl={coverUrl}
           imageUrl={imageUrl}
           backdropNode={
-            show && analysis ? <VisualsCanvas show={show} analysis={analysis} timeMs={playheadMs} aspect={ratio} mode="opaque" cover={coverUrl ?? null} /> : undefined
+            show && analysis ? <VisualsCanvas show={show} analysis={analysis} timeMs={drawMs} aspect={ratio} mode="opaque" cover={coverUrl ?? null} /> : undefined
           }
         />
       </div>

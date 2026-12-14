@@ -10,7 +10,7 @@ import { useEmbed, useToolHandoff } from "@/lib/embed";
 import { openLibrary } from "@/lib/openLibrary";
 import { useBeforePopOut } from "@/lib/popout";
 import { useAppWindow } from "@/desktop/window/context";
-import { useWindowDocument } from "@/desktop/window/hooks";
+import { useKeepAwake, useWindowDocument } from "@/desktop/window/hooks";
 import { useShortcut, isEditableTarget, useWindowKey } from "@/lib/shortcuts";
 import type { ToolViewProps } from "@/lib/toolActions";
 import { isActive, useJobs } from "@/state/jobs";
@@ -128,6 +128,8 @@ function Body({ moduleId }: { moduleId: string }) {
   })?.jobId ?? "");
   const progress = useJobs((s) => (activeId ? (s.byId[activeId]?.progress ?? 0) : 0));
   const activeLabel = started.find((x) => x.jobId === activeId)?.label ?? "Saving";
+  // The renders (Save, Make it move, …) are drawn in this window's webview: keep it awake until they finish.
+  useKeepAwake(activeId ? activeLabel : null);
 
   useToolHandoff(moduleId, (h) => void addPaths(h.inputs));
   useRemembered();

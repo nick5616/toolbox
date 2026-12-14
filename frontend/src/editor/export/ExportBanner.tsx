@@ -5,6 +5,7 @@
  * Mounted by ExportDialog, so it stays visible after the dialog closes.
  */
 import { Banner, Button, IconButton, Meter, Tooltip, toast } from "@/components";
+import { useKeepAwake } from "@/desktop/window/hooks";
 import { JobStatus, JobsService, type EditResult } from "@/lib/api";
 import { toAppError } from "@/lib/errors";
 import { useJob, type JobView } from "@/state/jobs";
@@ -51,9 +52,11 @@ function Done({ job, onDismiss }: { job: JobView; onDismiss(): void }) {
 export function ExportBanner() {
   const jobId = useEditStudio((s) => s.jobs.render);
   const job = useJob(jobId ?? "");
+  const active = !!job && (job.status === JobStatus.JobQueued || job.status === JobStatus.JobRunning);
+  // The frames are drawn in this window's webview, so the window can't sleep or close unasked meanwhile (Phase 28 §11.4).
+  useKeepAwake(active ? "Exporting a video" : null);
   if (!jobId || !job) return null;
   const dismiss = () => useEditStudio.getState().setJob("render", undefined);
-  const active = job.status === JobStatus.JobQueued || job.status === JobStatus.JobRunning;
   let body;
   if (active) {
     const queued = job.status === JobStatus.JobQueued;
