@@ -5,6 +5,7 @@ package main
 // (30 days) the first time a Notebook or Atlas window holds the watcher.
 
 import (
+	"context"
 	"path/filepath"
 
 	"github.com/wailsapp/wails/v3/pkg/application"
@@ -13,6 +14,11 @@ import (
 	"toolbox/core/trash"
 	notesmod "toolbox/modules/notes"
 )
+
+// mindNotebook is the one Notebook. Tools wired after "notes" (wireMind runs
+// in name order: Recall and Workbench) may write notes through it; Atlas is
+// wired earlier and reads the notes tables directly.
+var mindNotebook *notes.Notebook
 
 func init() {
 	application.RegisterEvent[notes.Changed](notes.EventChanged)
@@ -27,9 +33,12 @@ func wireNotes(d *mindDeps) ([]application.Service, error) {
 		Store:      d.DB,
 		Trash:      trash.Default(),
 		Emit:       d.Emitter,
+		FindByName: func(name string) string { return d.DB.OutputPathByName(context.Background(), name) },
 	})
+	mindNotebook = nb
 	if err := notesmod.Register(d.Reg, nb); err != nil {
 		return nil, err
 	}
-	return []application.Service{application.NewServiceWithOptions(notesmod.NewService(nb), d.Opts)}, nil
+	open := func(p string) error { return application.Get().Browser.OpenFile(p) }
+	return []application.Service{application.NewServiceWithOptions(notesmod.NewService(nb, open), d.Opts)}, nil
 }

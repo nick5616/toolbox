@@ -224,6 +224,14 @@ import {
   Bell,
   CalendarDays,
   Keyboard,
+  // Phase 28 Part B (Notebook)
+  NotebookPen,
+  FilePlus,
+  Hammer,
+  ChefHat,
+  Lightbulb,
+  Bug,
+  Link2,
 } from "lucide-react";
 
 /** Static map: only these icons end up in the bundle. */
@@ -459,6 +467,14 @@ const icons = {
   "list-ordered": ListOrdered,
   trophy: Trophy,
   equal: Equal,
+  // Phase 28 Part B (Notebook)
+  "notebook-pen": NotebookPen,
+  "file-plus": FilePlus,
+  hammer: Hammer,
+  "chef-hat": ChefHat,
+  lightbulb: Lightbulb,
+  bug: Bug,
+  "link-2": Link2,
 } satisfies Record<string, LucideIcon>;
 
 export type IconName = keyof typeof icons;

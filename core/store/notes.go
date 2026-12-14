@@ -231,6 +231,17 @@ func (d *DB) NotesWithTag(ctx context.Context, tag string) ([]notes.Row, error) 
 	return rs, d.attachTags(ctx, rs)
 }
 
+// OutputPathByName finds the newest library output with this file name
+// (case-insensitive), for ![[bare name]] embeds; "" when there is none.
+func (d *DB) OutputPathByName(ctx context.Context, name string) string {
+	var p string
+	err := d.ro.QueryRowContext(ctx, `SELECT path FROM outputs WHERE name = ? COLLATE NOCASE ORDER BY created_at DESC LIMIT 1`, name).Scan(&p)
+	if err != nil {
+		return ""
+	}
+	return p
+}
+
 // SearchNotes implements notes.Store. Title and file-name prefixes rank first.
 func (d *DB) SearchNotes(ctx context.Context, q string, limit int) ([]notes.Row, error) {
 	if limit <= 0 || limit > 200 {

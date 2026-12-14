@@ -209,7 +209,7 @@ func TestMakeStepCreatesNoteFromTemplate(t *testing.T) {
 
 func TestSendToToday(t *testing.T) {
 	e := newEnv(t)
-	svc := NewService(e.nb)
+	svc := NewService(e.nb, nil)
 	doc, err := svc.SendToToday(nil, "Transcript of memo.m4a", "Hello world")
 	if err != nil || !strings.Contains(doc.Content, "**Transcript of memo.m4a**") || !strings.HasSuffix(doc.Content, "Hello world\n") {
 		t.Fatalf("send = %+v, %v", doc, err)

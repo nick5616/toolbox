@@ -297,7 +297,7 @@ func (n *Notebook) saveLocked(p, full, content string, baseMTime int64, force bo
 		}
 	}
 	if current != nil {
-		n.snapshot(p, current)
+		n.snapshot(p, current, force)
 	}
 	if err := n.writeAtomic(full, []byte(content)); err != nil {
 		return SaveResult{}, core.Errorf(core.CodeInternal, "Couldn't save the note").WithHint("Check that the Notes folder is writable").WithCause(err)
@@ -600,7 +600,7 @@ func (n *Notebook) Rename(from, to string) (RenameResult, error) {
 		if cnt == 0 {
 			continue
 		}
-		n.snapshot(sp, []byte(text))
+		n.snapshot(sp, []byte(text), false)
 		if err := n.writeAtomic(sfull, []byte(out)); err != nil {
 			continue
 		}

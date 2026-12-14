@@ -43,12 +43,12 @@ func (n *Notebook) historyDirOf(rel string) string {
 }
 
 // snapshot copies the current file into history unless a recent one exists.
-func (n *Notebook) snapshot(rel string, current []byte) {
+func (n *Notebook) snapshot(rel string, current []byte, force bool) {
 	if n.cfg.HistoryDir == "" || len(current) == 0 {
 		return
 	}
 	dir := n.historyDirOf(rel)
-	if vs := n.versionsIn(dir); len(vs) > 0 && n.now().Sub(time.UnixMilli(vs[0].Time)) < SnapshotEvery {
+	if vs := n.versionsIn(dir); !force && len(vs) > 0 && n.now().Sub(time.UnixMilli(vs[0].Time)) < SnapshotEvery {
 		return
 	}
 	if err := os.MkdirAll(dir, 0o755); err != nil {

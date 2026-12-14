@@ -111,6 +111,21 @@ export function Open(path: string): $CancellablePromise<notes$0.Doc> {
 }
 
 /**
+ * OpenEmbed opens an embedded library file in its default app. Only files
+ * inside the library resolve.
+ */
+export function OpenEmbed(target: string): $CancellablePromise<void> {
+    return $Call.ByID(288369590, target);
+}
+
+/**
+ * OpenNote opens a note in the default app for .md files.
+ */
+export function OpenNote(path: string): $CancellablePromise<void> {
+    return $Call.ByID(2308475525, path);
+}
+
+/**
  * ReadVersion returns an earlier version's text.
  */
 export function ReadVersion(path: string, id: string): $CancellablePromise<string> {

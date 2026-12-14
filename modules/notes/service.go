@@ -2,6 +2,7 @@ package notes
 
 import (
 	"context"
+	"os"
 	"time"
 
 	"toolbox/core"
@@ -9,10 +10,47 @@ import (
 )
 
 // Service is Notebook's typed Wails service: a thin layer over core/notes.
-type Service struct{ nb *notes.Notebook }
+type Service struct {
+	nb   *notes.Notebook
+	open func(path string) error
+}
 
-// NewService builds the service.
-func NewService(nb *notes.Notebook) *Service { return &Service{nb: nb} }
+// NewService builds the service. open opens a file in its default app (main.go
+// passes Wails' browser.OpenFile; modules never import Wails); nil disables
+// OpenNote and OpenEmbed. It is a constructor argument, not a method, so it
+// stays out of the bindings.
+func NewService(nb *notes.Notebook, open func(path string) error) *Service {
+	return &Service{nb: nb, open: open}
+}
+
+// OpenNote opens a note in the default app for .md files.
+func (s *Service) OpenNote(path string) error {
+	abs, err := s.nb.AbsPath(path)
+	if err != nil {
+		return err
+	}
+	if _, err := os.Stat(abs); err != nil {
+		return core.Errorf(core.CodeNotFound, "That note doesn't exist")
+	}
+	return s.openFile(abs)
+}
+
+// OpenEmbed opens an embedded library file in its default app. Only files
+// inside the library resolve.
+func (s *Service) OpenEmbed(target string) error {
+	e := s.nb.ResolveEmbed(target)
+	if !e.Found || e.Path == "" {
+		return core.Errorf(core.CodeNotFound, "That file isn't in your library")
+	}
+	return s.openFile(e.Path)
+}
+
+func (s *Service) openFile(abs string) error {
+	if s.open == nil {
+		return core.Errorf(core.CodeInternal, "Opening files isn't available here")
+	}
+	return s.open(abs)
+}
 
 // LinkTarget is what a [[link]] points at.
 type LinkTarget struct {
