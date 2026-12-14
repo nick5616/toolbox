@@ -1,14 +1,15 @@
+/*
+ * A desktop window's frame. Positioned with left/top/width/height only (never a
+ * transform at rest), isolated so a tool's z-indexes can't climb over the
+ * taskbar or other windows. The border, radius and clipping live on `.inner`
+ * so the resize handles can sit outside it.
+ */
 .frame {
   position: absolute;
-  display: flex;
-  flex-direction: column;
   min-width: 0;
   min-height: 0;
-  background: var(--bg-app);
-  border: 1px solid var(--line-strong);
   border-radius: var(--win-radius);
   box-shadow: var(--win-shadow-inactive);
-  overflow: hidden;
   isolation: isolate;
   pointer-events: auto;
 }
@@ -19,70 +20,40 @@
 
 .flush {
   border-radius: 0;
-  border-color: transparent;
+  box-shadow: none;
 }
 
 .full {
+  box-shadow: none;
+}
+
+.inner {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  background: var(--bg-app);
+  border: 1px solid var(--line-strong);
+  border-radius: inherit;
+}
+
+.flush .inner,
+.full .inner {
   border: 0;
 }
 
-.titlebar {
-  flex: none;
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  height: var(--titlebar-h);
-  padding: 0 var(--space-1) 0 var(--space-3);
-  background: var(--bg-sidebar);
-  border-bottom: 1px solid var(--line);
-  color: var(--fg-muted);
-  container: toolbar-compact / inline-size;
-  user-select: none;
-}
-
-.active .titlebar {
-  color: var(--fg);
-}
-
-.icon {
-  flex: none;
-  color: var(--accent);
-}
-
-.title {
-  flex: 0 1 auto;
-  min-width: 0;
-  margin: 0;
-  font-size: var(--text-md);
-  line-height: var(--text-md-lh);
-  font-weight: 600;
-  white-space: nowrap;
+.srTitle {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
   overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.doc {
-  font-weight: 400;
-  color: var(--fg-subtle);
-}
-
-.dirty {
-  color: var(--accent);
-}
-
-.slot {
-  flex: 1 1 auto;
-  min-width: 0;
-  display: flex;
-  align-items: center;
-  justify-content: flex-end;
-}
-
-.controls {
-  flex: none;
-  display: flex;
-  align-items: center;
-  gap: 2px;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }
 
 .content {
@@ -92,6 +63,7 @@
   display: flex;
   flex-direction: column;
   container: app / size;
+  outline: none;
 }
 
 .host {
@@ -116,26 +88,102 @@
   overflow: hidden;
 }
 
-.sleeping {
-  width: 100%;
-  height: 100%;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: var(--space-2);
-  border: 0;
-  background: var(--bg-inset);
-  color: var(--fg);
-  font: inherit;
-  cursor: pointer;
+/* Resize handles: 6 px on the edges, 10 px at the corners, mostly outside the content. */
+.handle {
+  position: absolute;
+  z-index: 2;
 }
 
-.sleepHint {
-  color: var(--fg-subtle);
-  font-size: var(--text-sm);
+.h_n {
+  top: -4px;
+  left: 10px;
+  right: 10px;
+  height: 6px;
+  cursor: ns-resize;
 }
 
-:global(body[data-wm-interacting]) .content {
+.h_s {
+  bottom: -4px;
+  left: 10px;
+  right: 10px;
+  height: 6px;
+  cursor: ns-resize;
+}
+
+.h_e {
+  right: -4px;
+  top: 10px;
+  bottom: 10px;
+  width: 6px;
+  cursor: ew-resize;
+}
+
+.h_w {
+  left: -4px;
+  top: 10px;
+  bottom: 10px;
+  width: 6px;
+  cursor: ew-resize;
+}
+
+.h_ne,
+.h_nw,
+.h_se,
+.h_sw {
+  width: 10px;
+  height: 10px;
+}
+
+.h_ne {
+  top: -4px;
+  right: -4px;
+  cursor: nesw-resize;
+}
+
+.h_sw {
+  bottom: -4px;
+  left: -4px;
+  cursor: nesw-resize;
+}
+
+.h_nw {
+  top: -4px;
+  left: -4px;
+  cursor: nwse-resize;
+}
+
+.h_se {
+  bottom: -4px;
+  right: -4px;
+  cursor: nwse-resize;
+}
+
+/* The snap preview sits in the windows layer, between the dragged window and the rest. */
+.snapPreview {
+  position: absolute;
+  box-sizing: border-box;
+  border: 1px solid var(--accent);
+  border-radius: var(--win-radius);
+  background: var(--accent);
+  background: color-mix(in srgb, var(--accent) 18%, transparent);
   pointer-events: none;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .snapPreview {
+    animation: previewIn 120ms var(--ease-panel);
+  }
+}
+
+@keyframes previewIn {
+  from {
+    opacity: 0;
+    transform: scale(0.98);
+  }
+}
+
+/* While a window is dragged or resized nothing inside any window may take the pointer. */
+:global(body[data-wm-interacting]) .content,
+:global(body[data-wm-interacting]) .content :is(*, iframe, canvas, video) {
+  pointer-events: none !important;
 }

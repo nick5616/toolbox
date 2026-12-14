@@ -1,12 +1,29 @@
 /**
- * A desktop window (Phase 28 §5). W0: a plain frame with a title bar (icon,
- * title, the ToolHeader slot, minimise/maximise/close), a basic title-bar
- * drag, and the per-window providers. W1 replaces the frame (resize handles,
- * snapping, magnet, layouts, motion, sleeping card, app menu) but keeps the
- * providers and the `data-*` attributes.
+ * A desktop window (Phase 28 §5): the frame, its title bar, eight resize
+ * handles, the per-window providers and the tool inside.
+ *
+ * - Frames are positioned with left/top/width/height (never a transform), so
+ *   `position: fixed` content keeps its containing block; drag and resize write
+ *   those straight to the element (`useGestures`) and commit on release.
+ * - Focus: the capture-phase pointerdown focuses the window without
+ *   interfering with the click; DOM focus is restored on focus (§4.5).
+ * - `--win-inset` (§11.3) is kept on the frame for full-cover overlays.
+ * - Providers (per window): `AppWindowContext`, the title bar's header slot,
+ *   `ClickInHost` + `ConstituentDrawer`, the pipeline banner and an error
+ *   boundary (via `AppContent`).
  */
-import { memo, useCallback, useEffect, useId, useMemo, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent } from "react";
-import { ClickInHost, HeaderSlotProvider, Icon, IconButton, cx } from "@/components";
+import {
+  memo,
+  useCallback,
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type CSSProperties,
+} from "react";
+import { createPortal } from "react-dom";
+import { ClickInHost, ConfirmDialog, HeaderSlotProvider, cx } from "@/components";
 import { HeaderPresenceContext } from "@/components/ToolHeader";
 import { WINDOW_CONTENT_ATTR } from "@/lib/viewport";
 import { useModules } from "@/state/modules";
@@ -16,60 +33,31 @@ import { PipelineBanner } from "@/shell/PipelineBanner";
 import { PoppedOutPlaceholder } from "@/shell/PoppedOutPlaceholder";
 import { appMeta } from "../apps";
 import { Z } from "../layers";
-import { effectiveRect } from "../placement";
-import { isWindowVisible, useDesktop, useWindow, WINDOW_Z_BASE } from "../store";
-import type { WindowId } from "../types";
+import { animateMinimize, animateOpen, animateRestore, glide, shouldAnimateOpen, takeOpenFrom } from "../motion";
+import { effectiveRect, RESIZE_DIRS, sameFrame } from "../placement";
+import { macTop, useDesktop, useWindow, WINDOW_Z_BASE } from "../store";
+import { isMac } from "@/lib/platform";
+import type { Frame, WindowId } from "../types";
 import { AppContent } from "./AppContent";
-import { AppWindowContext, MutableWindowHandle } from "./context";
+import { AppWindowContext } from "./context";
+import { focusWindowDom, hasDomFocus, rememberFocus } from "./focus";
+import { SleepingCard } from "./SleepingCard";
+import { useSnapPreview } from "./snapPreview";
+import { TitleBar } from "./TitleBar";
+import { useFrameHandle } from "./useFrameHandle";
+import { useWindowGestures } from "./useGestures";
+import { writeInset } from "./winInset";
 import styles from "./AppWindow.module.css";
 
-/** Keeps the window's handle in step with the store and its content size. */
-function useHandle(id: WindowId, root: HTMLElement | null): MutableWindowHandle {
-  const w = useWindow(id);
-  const focused = useDesktop((s) => s.focused === id);
-  const visible = useDesktop((s) => isWindowVisible(s, id));
-  const resizing = useDesktop((s) => s.interacting === id);
-  const handle = useMemo(
-    () =>
-      new MutableWindowHandle({
-        id,
-        app: w?.app ?? id,
-        focused: false,
-        visible: true,
-        resizing: false,
-        mode: w?.mode ?? "normal",
-        minimized: false,
-        size: { w: 0, h: 0 },
-        root: null,
-      }),
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [id],
+/** The translucent zone shown under a window being dragged to an edge (§4.4). */
+function SnapPreview({ id, frameEl, z }: { id: WindowId; frameEl: HTMLElement | null; z: number }) {
+  const rect = useSnapPreview((s) => (s.id === id ? s.rect : null));
+  const layer = frameEl?.parentElement;
+  if (!rect || !layer) return null;
+  return createPortal(
+    <div className={styles.snapPreview} style={{ left: rect.x, top: rect.y, width: rect.w, height: rect.h, zIndex: z }} data-snap-preview aria-hidden="true" />,
+    layer,
   );
-  const hidden = typeof document !== "undefined" && document.hidden;
-  useEffect(() => {
-    if (!w) return;
-    handle.update({ app: w.app, focused, visible: visible && !hidden, resizing, mode: w.mode, minimized: w.minimized, root });
-  }, [handle, w, focused, visible, resizing, root, hidden]);
-  useEffect(() => {
-    const onVis = () => handle.update({ visible: !document.hidden && isWindowVisible(useDesktop.getState(), id) });
-    document.addEventListener("visibilitychange", onVis);
-    return () => document.removeEventListener("visibilitychange", onVis);
-  }, [handle, id]);
-  useEffect(() => {
-    if (!root || typeof ResizeObserver === "undefined") return;
-    let raf = 0;
-    const ro = new ResizeObserver(() => {
-      cancelAnimationFrame(raf);
-      raf = requestAnimationFrame(() => handle.update({ size: { w: root.clientWidth, h: root.clientHeight } }));
-    });
-    ro.observe(root);
-    handle.update({ size: { w: root.clientWidth, h: root.clientHeight } });
-    return () => {
-      cancelAnimationFrame(raf);
-      ro.disconnect();
-    };
-  }, [handle, root]);
-  return handle;
 }
 
 function AppWindowImpl({ id, index }: { id: WindowId; index: number }) {
@@ -77,124 +65,185 @@ function AppWindowImpl({ id, index }: { id: WindowId; index: number }) {
   const area = useDesktop((s) => s.area);
   const screen = useDesktop((s) => s.screen);
   const focused = useDesktop((s) => s.focused === id);
+  const closeAsk = useDesktop((s) => s.closeRequest === id);
   const byId = useModules((s) => s.byId);
   const [root, setRoot] = useState<HTMLElement | null>(null);
   const [slot, setSlot] = useState<HTMLElement | null>(null);
+  const [frameEl, setFrameEl] = useState<HTMLElement | null>(null);
   const [, setHeaders] = useState(0);
   const reportHeader = useCallback((present: boolean) => setHeaders((n) => Math.max(0, n + (present ? 1 : -1))), []);
-  const handle = useHandle(id, root);
-  const frameRef = useRef<HTMLElement>(null);
+  const handle = useFrameHandle(id, root);
+  const frameRef = useRef<HTMLElement | null>(null);
+  const rootRef = useRef<HTMLElement | null>(null);
+  const liveRef = useRef<Frame | null>(null);
+  const prevArea = useRef(area);
   const titleId = useId();
   const poppedOut = useToolPoppedOut(w?.app ?? id);
+  const gestures = useWindowGestures(id, frameRef, rootRef, liveRef);
 
-  if (!w) return null;
+  const minimized = w?.minimized ?? false;
+  const [hidden, setHidden] = useState(minimized);
+  const prevMin = useRef(minimized);
+  const pendingRestore = useRef(false);
+
+  const setFrame = useCallback((el: HTMLElement | null) => {
+    frameRef.current = el;
+    setFrameEl(el);
+  }, []);
+  const setContent = useCallback((el: HTMLElement | null) => {
+    rootRef.current = el;
+    setRoot(el);
+  }, []);
+
+  const top = macTop();
+  const rect = w ? effectiveRect(w, area, screen, top) : null;
+
+  // Open: from the launcher's rect (once per mounted window; restored sessions don't animate).
+  const openedOnce = useRef(false);
+  useEffect(() => {
+    const el = frameRef.current;
+    if (!el || openedOnce.current) return; // StrictMode runs effects twice
+    openedOnce.current = true;
+    const from = takeOpenFrom(id);
+    if (!useDesktop.getState().windows[id]?.minimized && shouldAnimateOpen(id)) animateOpen(el, from);
+  }, [id]);
+
+  // Minimise / restore animations, then hide for good.
+  useLayoutEffect(() => {
+    if (prevMin.current === minimized) return;
+    prevMin.current = minimized;
+    const el = frameRef.current;
+    if (minimized) {
+      void animateMinimize(el, id).then(() => {
+        if (useDesktop.getState().windows[id]?.minimized) setHidden(true);
+      });
+    } else {
+      el?.getAnimations?.().forEach((a) => a.cancel());
+      pendingRestore.current = true;
+      setHidden(false);
+    }
+  }, [minimized, id]);
+  useLayoutEffect(() => {
+    if (hidden || !pendingRestore.current) return;
+    pendingRestore.current = false;
+    animateRestore(frameRef.current, id);
+  }, [hidden, id]);
+
+  // Where the frame is: glide when the window manager moved it, and keep `--win-inset` current.
+  const rx = rect?.x;
+  const ry = rect?.y;
+  const rw = rect?.w;
+  const rh = rect?.h;
+  useLayoutEffect(() => {
+    const el = frameRef.current;
+    if (!el || rx === undefined || ry === undefined || rw === undefined || rh === undefined) return;
+    const next: Frame = { x: rx, y: ry, w: rw, h: rh };
+    const prev = liveRef.current;
+    const resized = prevArea.current.w !== area.w || prevArea.current.h !== area.h;
+    prevArea.current = area;
+    if (prev && !sameFrame(prev, next) && !resized && useDesktop.getState().interacting !== id) glide(el, prev, next);
+    liveRef.current = next;
+    writeInset(el, rootRef.current);
+  }, [rx, ry, rw, rh, area, id, w?.mode, w?.minimized, root]);
+
+  // Content layout changes (a title bar appearing, the toolbar wrapping) move the content box.
+  useEffect(() => {
+    if (!root || typeof ResizeObserver === "undefined") return;
+    let raf = 0;
+    const ro = new ResizeObserver(() => {
+      cancelAnimationFrame(raf);
+      raf = requestAnimationFrame(() => writeInset(frameRef.current, root));
+    });
+    ro.observe(root);
+    const onResize = () => writeInset(frameRef.current, root);
+    window.addEventListener("resize", onResize);
+    return () => {
+      cancelAnimationFrame(raf);
+      ro.disconnect();
+      window.removeEventListener("resize", onResize);
+    };
+  }, [root]);
+
+  // DOM focus follows window focus (§4.5): back to where it was, else the content root.
+  const wasFocused = useRef(false);
+  useEffect(() => {
+    if (focused && !wasFocused.current && !hasDomFocus(id)) focusWindowDom(id);
+    wasFocused.current = focused;
+  }, [focused, id]);
+
+  if (!w || !rect) return null;
   const meta = appMeta(w.app, byId);
-  const rect = effectiveRect(w, area, screen);
   const full = w.mode === "fullscreen";
+  const flush = w.mode !== "normal";
+  const z = full ? Z.fullscreen : WINDOW_Z_BASE + index;
   const style: CSSProperties = {
     left: rect.x,
     top: rect.y,
     width: rect.w,
     height: rect.h,
-    zIndex: full ? Z.fullscreen : WINDOW_Z_BASE + index,
-    visibility: w.minimized ? "hidden" : undefined,
+    zIndex: z,
+    visibility: hidden && minimized ? "hidden" : undefined,
   };
-  const desk = useDesktop.getState;
+  const handles = w.mode === "normal" && !w.snap;
+  const keepReasons = Object.values(w.keepAwake);
 
-  // W0's basic drag (W1 replaces it): pointer capture, direct style writes, commit on release.
-  const onTitleDown = (e: ReactPointerEvent<HTMLElement>) => {
-    if (e.button !== 0 || w.mode !== "normal") return;
-    if ((e.target as HTMLElement).closest("button, input, select, textarea, a, [data-no-drag]")) return;
-    const el = frameRef.current;
-    if (!el) return;
-    const start = { px: e.clientX, py: e.clientY, x: rect.x, y: rect.y };
-    const target = e.currentTarget;
-    target.setPointerCapture(e.pointerId);
-    desk().setInteracting(id);
-    let raf = 0;
-    let last = { x: start.x, y: start.y };
-    const move = (ev: PointerEvent) => {
-      last = { x: start.x + ev.clientX - start.px, y: Math.max(0, start.y + ev.clientY - start.py) };
-      cancelAnimationFrame(raf);
-      raf = requestAnimationFrame(() => {
-        el.style.left = `${last.x}px`;
-        el.style.top = `${last.y}px`;
-      });
-    };
-    const up = () => {
-      cancelAnimationFrame(raf);
-      target.removeEventListener("pointermove", move);
-      target.removeEventListener("pointerup", up);
-      target.removeEventListener("pointercancel", up);
-      desk().setInteracting(null);
-      desk().commitFrame(id, { x: last.x, y: last.y, w: rect.w, h: rect.h });
-    };
-    target.addEventListener("pointermove", move);
-    target.addEventListener("pointerup", up);
-    target.addEventListener("pointercancel", up);
+  const onPointerDownCapture = () => {
+    const s = useDesktop.getState();
+    if (s.focused === id && s.order[s.order.length - 1] === id && !s.windows[id]?.minimized) return; // already focused: no store write
+    s.focus(id);
   };
 
-  const title = meta?.name ?? w.app;
   return (
     <section
-      ref={frameRef}
+      ref={setFrame}
       role="dialog"
       aria-modal="false"
       aria-labelledby={titleId}
-      className={cx(styles.frame, focused && styles.active, w.mode !== "normal" && styles.flush, full && styles.full)}
+      className={cx(styles.frame, focused && styles.active, flush && styles.flush, full && styles.full)}
       style={style}
       data-window={id}
       data-app={w.app}
-      onPointerDownCapture={() => desk().focus(id)}
+      data-active={focused ? "true" : undefined}
+      data-mode={w.mode}
+      data-asleep={w.awake ? undefined : "true"}
+      onPointerDownCapture={onPointerDownCapture}
+      onBlur={(e) => rememberFocus(id, e.target as HTMLElement)}
     >
-      {full ? null : (
-        <header className={styles.titlebar} onPointerDown={onTitleDown} onDoubleClick={(e) => !(e.target as HTMLElement).closest("button") && desk().toggleMaximize(id)}>
-          <Icon name={meta?.icon ?? "app-window"} size={16} className={styles.icon} />
-          <h2 id={titleId} className={styles.title}>
-            {title}
-            {w.doc ? <span className={styles.doc}> — {w.doc.name}</span> : null}
-            {w.doc?.dirty ? <span className={styles.dirty}> •</span> : null}
-          </h2>
-          <div ref={setSlot} className={styles.slot} data-testid="header-slot" />
-          <div className={styles.controls}>
-            <IconButton size="sm" icon="picture-in-picture-2" label="Pop out" data-tip="Open in its own window" onClick={() => void desk().popOut(id)} />
-            <IconButton size="sm" icon="minus" label="Minimise" onClick={() => desk().minimize(id)} />
-            <IconButton size="sm" icon={w.mode === "maximized" ? "minimize-2" : "maximize-2"} label={w.mode === "maximized" ? "Restore" : "Maximise"} onClick={() => desk().toggleMaximize(id)} />
-            <IconButton size="sm" icon="x" label="Close" onClick={() => void desk().close(id)} />
-          </div>
-        </header>
-      )}
-      <div ref={setRoot} className={styles.content} {...{ [WINDOW_CONTENT_ATTR]: id }} data-file-drop-target>
-        <AppWindowContext.Provider value={handle}>
-          <HeaderPresenceContext.Provider value={reportHeader}>
-            <HeaderSlotProvider value={full ? null : slot}>
-              <PipelineBanner view={w.app} />
-              <ClickInHost className={styles.host}>
-                <main className={styles.view}>
-                  {poppedOut ? <PoppedOutPlaceholder windowKey={poppedOut} /> : w.awake ? <AppContent app={w.app} /> : <SleepingCard id={id} />}
-                </main>
-                <ConstituentDrawer view={w.app} />
-              </ClickInHost>
-            </HeaderSlotProvider>
-          </HeaderPresenceContext.Provider>
-        </AppWindowContext.Provider>
+      <div className={styles.inner}>
+        {full ? <h2 id={titleId} className={styles.srTitle}>{meta?.name ?? w.app}</h2> : <TitleBar id={id} titleId={titleId} setSlot={setSlot} gestures={gestures} trafficLights={isMac && w.mode === "maximized"} />}
+        <div ref={setContent} className={styles.content} tabIndex={-1} {...{ [WINDOW_CONTENT_ATTR]: id }} data-file-drop-target>
+          <AppWindowContext.Provider value={handle}>
+            <HeaderPresenceContext.Provider value={reportHeader}>
+              <HeaderSlotProvider value={full ? null : slot}>
+                <PipelineBanner view={w.app} />
+                <ClickInHost className={styles.host}>
+                  <main className={styles.view}>
+                    {poppedOut ? <PoppedOutPlaceholder windowKey={poppedOut} /> : w.awake ? <AppContent app={w.app} /> : <SleepingCard id={id} />}
+                  </main>
+                  <ConstituentDrawer view={w.app} />
+                </ClickInHost>
+              </HeaderSlotProvider>
+            </HeaderPresenceContext.Provider>
+          </AppWindowContext.Provider>
+          <ConfirmDialog
+            open={closeAsk}
+            title={`Close ${meta?.name ?? w.app}?`}
+            body={keepReasons.length > 0 ? keepReasons.join(". ") : "This window is still busy."}
+            confirmLabel="Close anyway"
+            tone="danger"
+            onConfirm={() => {
+              useDesktop.getState().cancelCloseRequest();
+              void useDesktop.getState().close(id);
+            }}
+            onCancel={() => useDesktop.getState().cancelCloseRequest()}
+          />
+        </div>
       </div>
+      {handles
+        ? RESIZE_DIRS.map((dir) => <div key={dir} className={cx(styles.handle, styles[`h_${dir}`])} data-resize={dir} onPointerDown={gestures.onHandlePointerDown(dir)} />)
+        : null}
+      <SnapPreview id={id} frameEl={frameEl} z={z} />
     </section>
-  );
-}
-
-/** W0's sleeping card (W1 replaces it with §4.7's). */
-function SleepingCard({ id }: { id: WindowId }) {
-  const w = useWindow(id);
-  const byId = useModules((s) => s.byId);
-  if (!w) return null;
-  return (
-    <button type="button" className={styles.sleeping} onClick={() => useDesktop.getState().wake(id)}>
-      <Icon name={appMeta(w.app, byId)?.icon ?? "app-window"} size={28} />
-      <span>{appMeta(w.app, byId)?.name ?? w.app}</span>
-      {w.doc ? <span>{w.doc.name}</span> : null}
-      <span className={styles.sleepHint}>Asleep · Click to wake</span>
-    </button>
   );
 }
 

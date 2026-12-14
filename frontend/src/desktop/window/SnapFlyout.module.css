@@ -1,0 +1,52 @@
+.flyout {
+  position: fixed;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: var(--space-2);
+  padding: var(--space-2);
+  background: var(--bg-raised);
+  border: 1px solid var(--pop-border);
+  border-radius: var(--r-md);
+  box-shadow: var(--shadow-pop);
+}
+
+.layout {
+  position: relative;
+  height: 44px;
+  border-radius: var(--r-sm, 4px);
+  background: var(--bg-inset);
+  overflow: hidden;
+}
+
+.zone {
+  position: absolute;
+  box-sizing: border-box;
+  padding: 0;
+  border: 2px solid var(--bg-inset);
+  border-radius: var(--r-sm, 4px);
+  background: var(--bg-hover);
+  cursor: pointer;
+}
+
+.zone:hover,
+.zone:focus-visible {
+  background: var(--accent);
+  outline: none;
+}
+
+.zone:focus-visible {
+  box-shadow: 0 0 0 2px var(--focus-ring, var(--accent));
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .flyout {
+    animation: pop var(--dur-fade, 120ms) var(--ease-out);
+  }
+}
+
+@keyframes pop {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+}
