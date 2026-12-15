@@ -86,14 +86,14 @@ describe("Taskbar buttons", () => {
       void useDesktop.getState().sleep("settings");
     });
     const state = (id: string) => btn(id).dataset.state;
+    // §24: one app on screen; the others are open in the background ("minimized").
     expect(state("library")).toBe("focused");
-    expect(state("downloader")).toBe("running");
+    expect(state("downloader")).toBe("minimized");
     expect(state("stems")).toBe("minimized");
-    expect(state("settings")).toBe("running");
     return vi.waitFor(() => expect(state("settings")).toBe("asleep")).then(() => {
       act(() => useDesktop.getState().focus("downloader"));
       expect(state("downloader")).toBe("focused");
-      expect(state("library")).toBe("running");
+      expect(state("library")).toBe("minimized");
     });
   });
 
@@ -106,7 +106,7 @@ describe("Taskbar buttons", () => {
     expect(useDesktop.getState().windows.downloader).toBeUndefined();
   });
 
-  it("follows Windows' semantics: open, focus, minimise when focused", () => {
+  it("opens or shows the app, and goes Home when it is already on screen", () => {
     render(<Taskbar />);
     fireEvent.click(btn("downloader"));
     expect(useDesktop.getState().windows.downloader).toBeTruthy();
@@ -116,7 +116,7 @@ describe("Taskbar buttons", () => {
     expect(useDesktop.getState().focused).toBe("downloader");
     fireEvent.click(btn("downloader"));
     expect(useDesktop.getState().windows.downloader?.minimized).toBe(true);
-    expect(useDesktop.getState().focused).toBe("library");
+    expect(useDesktop.getState().focused).toBeNull();
     fireEvent.click(btn("downloader"));
     expect(useDesktop.getState().windows.downloader?.minimized).toBe(false);
     expect(useDesktop.getState().focused).toBe("downloader");

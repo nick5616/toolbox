@@ -24,17 +24,17 @@ afterEach(() => cleanup());
 describe("Settings → Desktop", () => {
   it("has every preference from the spec", () => {
     render(<SettingsDesktop />);
-    expect(screen.getByRole("switch", { name: "Reopen my windows at start" })).toBeTruthy();
+    expect(screen.getByRole("switch", { name: "Reopen my apps at start" })).toBeTruthy();
     expect(screen.getByRole("radiogroup", { name: "Taskbar auto-hide" })).toBeTruthy();
     expect(screen.getByText("Wallpaper")).toBeTruthy();
     expect(screen.getByRole("group", { name: "Widgets" })).toBeTruthy();
-    expect(screen.getByRole("spinbutton", { name: "Sleep minimised windows after" })).toBeTruthy();
+    expect(screen.getByRole("spinbutton", { name: "Sleep background apps after" })).toBeTruthy();
     expect(screen.getByRole("switch", { name: "Reduce motion" })).toBeTruthy();
   });
 
   it("switches write through usePrefs", () => {
     render(<SettingsDesktop />);
-    fireEvent.click(screen.getByRole("switch", { name: "Reopen my windows at start" }));
+    fireEvent.click(screen.getByRole("switch", { name: "Reopen my apps at start" }));
     expect(usePrefs.getState().restore).toBe(false);
     fireEvent.click(screen.getByRole("switch", { name: "Reduce motion" }));
     expect(usePrefs.getState().reduceMotion).toBe(true);
@@ -50,7 +50,7 @@ describe("Settings → Desktop", () => {
 
   it("sleep minutes stay within 5–120", () => {
     render(<SettingsDesktop />);
-    const input = screen.getByRole("spinbutton", { name: "Sleep minimised windows after" });
+    const input = screen.getByRole("spinbutton", { name: "Sleep background apps after" });
     fireEvent.change(input, { target: { value: "500" } });
     fireEvent.blur(input);
     expect(usePrefs.getState().sleepMinutes).toBe(120);

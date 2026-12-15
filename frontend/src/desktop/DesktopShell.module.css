@@ -24,6 +24,11 @@
   overflow: hidden;
 }
 
+/* §24: Home is hidden while an app is on screen (it keeps its layout). */
+.area:not([data-home]) {
+  visibility: hidden;
+}
+
 /* The windows layer spans the area and the taskbar (full screen covers both). No z-index: windows stack against the taskbar. */
 .screen {
   grid-row: 2 / 4;

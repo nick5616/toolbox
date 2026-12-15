@@ -30,7 +30,7 @@ beforeEach(() => {
 });
 
 describe("Mod+1…9 (taskbar apps)", () => {
-  it("opens the n-th taskbar app, focuses it, and minimises it when it is already focused", () => {
+  it("opens the n-th taskbar app, shows it, and goes Home when it is already on screen", () => {
     render(<Harness />);
     press("2");
     expect(useDesktop.getState().focused).toBe("downloader");
@@ -40,7 +40,7 @@ describe("Mod+1…9 (taskbar apps)", () => {
     expect(useDesktop.getState().focused).toBe("downloader");
     press("2");
     expect(useDesktop.getState().windows.downloader?.minimized).toBe(true);
-    expect(useDesktop.getState().focused).toBe("stems");
+    expect(useDesktop.getState().focused).toBeNull();
     press("2");
     expect(useDesktop.getState().windows.downloader?.minimized).toBe(false);
     expect(useDesktop.getState().focused).toBe("downloader");

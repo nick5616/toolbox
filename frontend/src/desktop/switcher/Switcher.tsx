@@ -29,7 +29,7 @@ function Card({ id, selected, domId, onPick, onHover }: { id: WindowId; selected
   const jobs = useAppJobs(w?.app ?? id);
   if (!w) return null;
   const meta = appMeta(w.app, byId);
-  const state = !w.awake ? "Asleep" : w.minimized ? "Minimised" : "";
+  const state = !w.awake ? "Asleep" : ""; // §24: every app but the one on screen is "minimised"; that isn't news
   const line = jobLine(jobs);
   return (
     <button

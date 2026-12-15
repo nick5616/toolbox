@@ -120,7 +120,8 @@ describe("main window pop out", () => {
     const user = userEvent.setup();
     render(<DesktopShell />);
     act(() => void useDesktop.getState().open("stems"));
-    await user.click(within(winOf("stems")).getByRole("button", { name: "Pop out" }));
+    await user.click(within(winOf("stems")).getByRole("button", { name: "Stem Splitter menu" }));
+    await user.click(await screen.findByRole("menuitem", { name: /^Open in its own OS window/ }));
     await waitFor(() => expect(h.popOut).toHaveBeenCalled());
     const req = (h.popOut.mock.calls[0] as unknown as [{ key: string; query: string; title: string }])[0];
     expect(req.key).toBe("tool:stems");
@@ -128,17 +129,20 @@ describe("main window pop out", () => {
     expect(req.title).toBe("Stem Splitter — Toolbox");
   });
 
-  it("has no Pop out on the library window", () => {
+  it("can't pop out the library", async () => {
+    const user = userEvent.setup();
     render(<DesktopShell />);
     act(() => void useDesktop.getState().open("library"));
-    expect(within(winOf("library")).queryByRole("button", { name: "Pop out" })).toBeNull();
+    await user.click(within(winOf("library")).getByRole("button", { name: "Library menu" }));
+    expect((await screen.findByRole("menuitem", { name: /^Open in its own OS window/ })).getAttribute("aria-disabled")).toBe("true");
   });
 
   it("the desktop window closes on pop-out and the taskbar shows the app in its own window", async () => {
     const user = userEvent.setup();
     render(<DesktopShell />);
     act(() => void useDesktop.getState().open("stems"));
-    await user.click(within(winOf("stems")).getByRole("button", { name: "Pop out" }));
+    await user.click(within(winOf("stems")).getByRole("button", { name: "Stem Splitter menu" }));
+    await user.click(await screen.findByRole("menuitem", { name: /^Open in its own OS window/ }));
     await waitFor(() => expect(useDesktop.getState().windows.stems).toBeUndefined());
     expect(document.querySelector('[data-window="stems"]')).toBeNull();
     act(() => useWindows.getState().setOpen(["tool:stems"]));

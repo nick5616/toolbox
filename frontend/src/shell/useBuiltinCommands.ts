@@ -126,7 +126,7 @@ export function useBuiltinCommands(): void {
     },
     {
       id: "shell.show-desktop",
-      title: "Show desktop",
+      title: "Home: every app",
       section: "Actions",
       icon: "layout-grid",
       shortcut: "Mod+Backslash",

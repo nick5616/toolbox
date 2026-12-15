@@ -50,12 +50,24 @@ describe("desktop store", () => {
     expect(useDesktop.getState().open("settings")).toBe("settings");
   });
 
-  it("minimises to the next window, focuses back to front, and never grows z", () => {
+  it("shows one app at a time: opening one hides the others; they stay open (§24)", () => {
+    const d = useDesktop.getState();
+    d.open("downloader");
+    d.open("paint");
+    const s = useDesktop.getState();
+    expect(s.windows.downloader).toMatchObject({ minimized: true, awake: true });
+    expect(s.windows.paint).toMatchObject({ minimized: false, mode: "maximized" });
+    d.focus("downloader");
+    expect(useDesktop.getState().windows.paint?.minimized).toBe(true);
+    expect(useDesktop.getState().windows.downloader?.minimized).toBe(false);
+  });
+
+  it("minimising the app on screen goes Home, and focus brings it back in front", () => {
     const d = useDesktop.getState();
     d.open("downloader");
     d.open("paint");
     d.minimize("paint");
-    expect(useDesktop.getState().focused).toBe("downloader");
+    expect(useDesktop.getState().focused).toBeNull();
     d.focus("paint");
     expect(useDesktop.getState().order).toEqual(["downloader", "paint"]);
     expect(useDesktop.getState().windows.paint?.minimized).toBe(false);
@@ -86,7 +98,7 @@ describe("desktop store", () => {
     expect(useDesktop.getState().windows.paint?.mode).toBe("maximized");
   });
 
-  it("show desktop minimises everything and brings it back", () => {
+  it("Home (show desktop) hides every app and brings back the one you left", () => {
     const d = useDesktop.getState();
     d.open("downloader");
     d.open("paint");
@@ -94,8 +106,16 @@ describe("desktop store", () => {
     expect(Object.values(useDesktop.getState().windows).every((w) => w.minimized)).toBe(true);
     expect(useDesktop.getState().focused).toBeNull();
     useDesktop.getState().showDesktop();
-    expect(Object.values(useDesktop.getState().windows).every((w) => !w.minimized)).toBe(true);
     expect(useDesktop.getState().focused).toBe("paint");
+    expect(useDesktop.getState().windows.paint?.minimized).toBe(false);
+    expect(useDesktop.getState().windows.downloader?.minimized).toBe(true);
+  });
+
+  it("focusDesktop hides the app on screen", () => {
+    useDesktop.getState().open("downloader");
+    useDesktop.getState().focusDesktop();
+    expect(useDesktop.getState().focused).toBeNull();
+    expect(useDesktop.getState().windows.downloader?.minimized).toBe(true);
   });
 
   it("sleeps unless held awake, and wakes on focus", async () => {
@@ -115,11 +135,10 @@ describe("desktop store", () => {
     const d = useDesktop.getState();
     d.open("downloader");
     d.open("paint");
-    expect(isWindowVisible(useDesktop.getState(), "downloader")).toBe(true);
-    d.toggleMaximize("paint");
+    expect(isWindowVisible(useDesktop.getState(), "paint")).toBe(true);
     expect(isWindowVisible(useDesktop.getState(), "downloader")).toBe(false);
     d.minimize("paint");
-    expect(isWindowVisible(useDesktop.getState(), "downloader")).toBe(true);
+    expect(isWindowVisible(useDesktop.getState(), "paint")).toBe(false);
   });
 
   it("orders the switcher most recent first", () => {
@@ -158,42 +177,18 @@ describe("desktop store: window manager actions", () => {
     expect(useDesktop.getState().focused).toBe("paint");
   });
 
-  it("restores the window minimised last", () => {
-    const d = useDesktop.getState();
-    d.open("downloader");
-    d.open("paint");
-    d.open("library");
+  it("restores the app hidden last", () => {
     vi.useFakeTimers();
     vi.setSystemTime(1000);
-    useDesktop.getState().minimize("downloader");
+    useDesktop.getState().open("downloader");
     vi.setSystemTime(2000);
-    useDesktop.getState().minimize("paint");
+    useDesktop.getState().open("paint");
+    vi.setSystemTime(3000);
+    useDesktop.getState().focusDesktop();
     vi.useRealTimers();
     useDesktop.getState().restoreLastMinimized();
-    expect(useDesktop.getState().windows.paint?.minimized).toBe(false);
-    expect(useDesktop.getState().windows.downloader?.minimized).toBe(true);
     expect(useDesktop.getState().focused).toBe("paint");
-  });
-
-  it("steps through snaps with Mod+Alt+Left/Right and back to normal", () => {
-    const d = useDesktop.getState();
-    d.open("downloader");
-    useDesktop.getState().snapStep("downloader", "left");
-    expect(useDesktop.getState().windows.downloader?.snap).toBe("left");
-    useDesktop.getState().snapStep("downloader", "left");
-    expect(useDesktop.getState().windows.downloader?.snap).toBe("left-two-thirds");
-    useDesktop.getState().snapStep("downloader", "right");
-    expect(useDesktop.getState().windows.downloader?.snap).toBeNull();
-    useDesktop.getState().snapStep("downloader", "right");
-    expect(useDesktop.getState().windows.downloader?.snap).toBe("right");
-  });
-
-  it("snapping from maximised goes back to a normal window in the zone", () => {
-    const d = useDesktop.getState();
-    d.open("downloader");
-    d.toggleMaximize("downloader");
-    d.snap("downloader", "right");
-    expect(useDesktop.getState().windows.downloader).toMatchObject({ mode: "normal", snap: "right" });
+    expect(useDesktop.getState().windows.paint?.minimized).toBe(false);
   });
 
   it("full screen remembers where it came from", () => {
@@ -229,22 +224,22 @@ describe("desktop store: window manager actions", () => {
     expect(useDesktop.getState().closeRequest).toBeNull();
   });
 
-  it("closing the focused window focuses the next one, else the desktop", async () => {
+  it("closing the app on screen goes Home; the others stay open", async () => {
     const d = useDesktop.getState();
     d.open("downloader");
     d.open("paint");
     await useDesktop.getState().close("paint");
-    expect(useDesktop.getState().focused).toBe("downloader");
-    await useDesktop.getState().close("downloader");
     expect(useDesktop.getState().focused).toBeNull();
+    expect(useDesktop.getState().windows.downloader).toBeDefined();
   });
 
-  it("a desktop smaller than an app's minimum maximises its window", () => {
+  it("maximise, snap and snap steps do nothing: apps always fill the area (§24)", () => {
     useDesktop.getState().open("downloader");
-    useDesktop.getState().setArea({ w: 800, h: 500 }, { w: 800, h: 544 });
-    const w = useDesktop.getState().windows.downloader!;
-    expect(w.mode).toBe("maximized");
-    expect(w.frame.w).toBeLessThanOrEqual(800);
+    const before = useDesktop.getState().windows.downloader;
+    useDesktop.getState().toggleMaximize("downloader");
+    useDesktop.getState().snap("downloader", "left");
+    useDesktop.getState().snapStep("downloader", "right");
+    expect(useDesktop.getState().windows.downloader).toBe(before);
   });
 
   it("re-clamps normal windows when the area shrinks", () => {
@@ -273,7 +268,7 @@ describe("desktop store: window manager actions", () => {
     for (const id of ids) useDesktop.getState().open(id);
     expect(useDesktop.getState().windows.paint?.mode).toBe("fullscreen");
     expect(useDesktop.getState().windows.foundry?.mode).toBe("fullscreen");
-    expect(useDesktop.getState().windows.downloader?.mode).toBe("normal");
+    expect(useDesktop.getState().windows.downloader?.mode).toBe("maximized");
   });
 
   it("a leased full screen is remembered as the mode it returns to", async () => {
@@ -281,7 +276,7 @@ describe("desktop store: window manager actions", () => {
     useDesktop.getState().setMode("paint", "fullscreen", { leased: true });
     await useDesktop.getState().close("paint");
     useDesktop.getState().open("paint");
-    expect(useDesktop.getState().windows.paint?.mode).toBe("normal");
+    expect(useDesktop.getState().windows.paint?.mode).toBe("maximized");
   });
 
   it("focus is a no-op write when the window is already focused", () => {
@@ -308,6 +303,9 @@ describe("desktop store: window manager actions", () => {
     expect(s.windows.downloader).toBeUndefined();
     expect(s.windows.paint?.awake).toBe(false);
     expect(s.windows.library?.awake).toBe(true);
+    expect(s.windows.library?.minimized).toBe(false);
+    expect(s.windows.paint?.minimized).toBe(true);
+    expect(s.windows.paint?.mode).toBe("maximized");
     expect(s.focused).toBe("library");
     expect(s.mru()[0]).toBe("library");
     expect(getKeyTarget()).toBe("library");

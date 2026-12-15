@@ -135,6 +135,8 @@ export function DesktopShell() {
   const screenRef = useRef<HTMLDivElement>(null);
   const view = useUI((s) => s.view);
   const returnView = useUI((s) => s.returnView);
+  // §24: an app on screen covers Home; Home stops drawing (and can't be tabbed into) behind it.
+  const home = useDesktop((s) => s.focused === null);
 
   useBuiltinCommands();
   useShellShortcuts();
@@ -152,7 +154,7 @@ export function DesktopShell() {
       <div className={styles.banner}>
         <ToolsFolderBanner />
       </div>
-      <div ref={areaRef} className={styles.area}>
+      <div ref={areaRef} className={styles.area} data-home={home ? "" : undefined} inert={!home}>
         <Surface />
         <Widgets />
       </div>

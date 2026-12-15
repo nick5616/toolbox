@@ -108,11 +108,11 @@ describe("Paint+ window state", () => {
   it("Studio mode (F in the gallery) is the window's full screen", async () => {
     const { id, wrapper } = asDesktopWindow();
     render(<PaintView moduleId="paint" />, { wrapper });
-    expect(useDesktop.getState().windows[id]?.mode).toBe("normal");
+    expect(useDesktop.getState().windows[id]?.mode).toBe("maximized");
     await screen.findByRole("button", { name: "Studio mode" }).then((b) => fireEvent.click(b));
     expect(useDesktop.getState().windows[id]?.mode).toBe("fullscreen");
     fireEvent.click(await screen.findByRole("button", { name: "Leave Studio mode" }));
-    expect(useDesktop.getState().windows[id]?.mode).toBe("normal");
+    expect(useDesktop.getState().windows[id]?.mode).toBe("maximized");
     void useUI;
   });
 

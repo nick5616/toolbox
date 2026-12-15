@@ -1,13 +1,13 @@
 /**
- * A window's title bar (Phase 28 §5.1), one 36 px row that never wraps:
+ * An app's bar (Phase 28 §5.1, §24), one 36 px row that never wraps:
  *
- *   [app icon ▾] [Title — doc •] [ToolHeader slot ……] [composition chips] [⤢] [─] [□] [✕]
+ *   [⌂ Home] [app icon ▾] [Title — doc •] [ToolHeader slot ……] [composition chips] [✕]
  *
- * Its empty space drags the window; controls never start a drag. The slot is
- * where `<ToolHeader>` portals to; the chips are `CompositionBar` in its
- * condensed icon form.
+ * Nothing drags: apps are pages, not windows (§24). The slot is where
+ * `<ToolHeader>` portals to; the chips are `CompositionBar` in its condensed
+ * icon form.
  */
-import { useCallback, useEffect, useRef, useState, type CSSProperties } from "react";
+import { type CSSProperties } from "react";
 import { Icon, IconButton, cx } from "@/components";
 import { formatCombo, isMac } from "@/lib/platform";
 import { openLibrary } from "@/lib/openLibrary";
@@ -19,9 +19,6 @@ import { usePrefs } from "../prefs";
 import { useDesktop, useWindow } from "../store";
 import type { WindowId } from "../types";
 import { AppMenu, type AppMenuItem } from "./AppMenu";
-import { SnapLayoutsFlyout } from "./SnapFlyout";
-import { LAYOUT_HOVER_MS, useSnapLayouts } from "./snapLayouts";
-import type { Gestures } from "./useGestures";
 import styles from "./TitleBar.module.css";
 
 const isShellApp = (app: string) => app === LIBRARY_APP || app === SETTINGS_APP;
@@ -71,7 +68,7 @@ export function buildAppMenu(id: WindowId): AppMenuItem[] {
     },
   });
   if (!isShellApp(w.app)) items.push({ id: "library", label: "Show in Library", icon: "history", onSelect: () => openLibrary({ moduleId: w.app }) });
-  items.push({ id: "popout", label: "Pop out into its own window", icon: "picture-in-picture-2", separator: true, disabled: isShellApp(w.app), onSelect: () => void useDesktop.getState().popOut(id) });
+  items.push({ id: "popout", label: "Open in its own OS window", icon: "picture-in-picture-2", separator: true, disabled: isShellApp(w.app), onSelect: () => void useDesktop.getState().popOut(id) });
   items.push({
     id: "fullscreen",
     label: w.mode === "fullscreen" ? "Leave full screen" : "Full screen",
@@ -93,40 +90,22 @@ export interface TitleBarProps {
   id: WindowId;
   titleId: string;
   setSlot: (el: HTMLElement | null) => void;
-  gestures: Gestures;
   /** Leave room for the macOS traffic lights (a maximised window's bar takes the OS strip). */
   trafficLights: boolean;
   /** The tool's own header (in the slot) already names the document: don't repeat it (polish rule "never repeat a title"). */
   hideDoc?: boolean;
 }
 
-export function TitleBar({ id, titleId, setSlot, gestures, trafficLights, hideDoc = false }: TitleBarProps) {
+export function TitleBar({ id, titleId, setSlot, trafficLights, hideDoc = false }: TitleBarProps) {
   const w = useWindow(id);
   const byId = useModules((s) => s.byId);
-  const [maxEl, setMaxEl] = useState<HTMLButtonElement | null>(null);
-  const hoverTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
-  const setMaxRef = useCallback((el: HTMLButtonElement | null) => setMaxEl(el), []);
-
-  useEffect(() => () => clearTimeout(hoverTimer.current), []);
 
   if (!w) return null;
   const meta = appMeta(w.app, byId);
   const name = meta?.name ?? w.app;
   const maximized = w.mode === "maximized";
   const full = `${name}${w.doc ? ` — ${w.doc.name}` : ""}${w.doc?.dirty ? " (unsaved changes)" : ""}`;
-  const poppable = !isShellApp(w.app);
   const desk = useDesktop.getState;
-
-  const onMaxEnter = () => {
-    clearTimeout(hoverTimer.current);
-    hoverTimer.current = setTimeout(() => useSnapLayouts.getState().show(id), LAYOUT_HOVER_MS);
-  };
-  const onMaxLeave = () => {
-    clearTimeout(hoverTimer.current);
-    hoverTimer.current = setTimeout(() => {
-      if (!document.querySelector("[data-snap-layouts]:hover")) useSnapLayouts.getState().hide();
-    }, 250);
-  };
 
   const style: CSSProperties | undefined = trafficLights ? { paddingLeft: 78 } : undefined;
 
@@ -134,12 +113,9 @@ export function TitleBar({ id, titleId, setSlot, gestures, trafficLights, hideDo
     <header
       className={cx(styles.titlebar, "forge-chrome", "forge-sheen", w.doc && !hideDoc && styles.hasDoc, isMac && maximized && styles.drag)}
       style={style}
-      onPointerDown={gestures.onTitlePointerDown}
-      onDoubleClick={(e) => {
-        if (!(e.target as HTMLElement).closest("button, input, a, [data-no-drag]")) desk().toggleMaximize(id);
-      }}
       data-titlebar
     >
+      <IconButton size="sm" icon="layout-grid" label="Home" kbd="Mod+Backslash" data-tip="Home: every app" className={styles.noDrag} data-testid="app-home" onClick={() => desk().focusDesktop()} />
       <AppMenu
         label={`${name} menu`}
         trigger={<Icon name={meta?.icon ?? "app-window"} size={16} className={styles.icon} />}
@@ -166,25 +142,8 @@ export function TitleBar({ id, titleId, setSlot, gestures, trafficLights, hideDo
         <CompositionBar view={w.app} condensed iconOnly />
       </div>
       <div className={cx(styles.controls, styles.noDrag)}>
-        {poppable ? <IconButton size="sm" icon="picture-in-picture-2" label="Pop out" data-tip="Open in its own window" onClick={() => void desk().popOut(id)} /> : null}
-        <IconButton size="sm" icon="minus" label="Minimise" kbd="Mod+M" onClick={() => desk().minimize(id)} />
-        <IconButton
-          ref={setMaxRef}
-          size="sm"
-          icon={maximized ? "minimize-2" : "maximize-2"}
-          label={maximized ? "Restore" : "Maximise"}
-          kbd="Mod+Alt+ArrowUp"
-          aria-haspopup="dialog"
-          onClick={() => {
-            useSnapLayouts.getState().hide();
-            desk().toggleMaximize(id);
-          }}
-          onPointerEnter={onMaxEnter}
-          onPointerLeave={onMaxLeave}
-        />
-        <IconButton size="sm" icon="x" label="Close" kbd="Mod+Shift+W" className={styles.close} onClick={() => desk().requestClose(id)} />
+        <IconButton size="sm" icon="x" label="Close" kbd="Mod+Shift+W" data-tip="Close this app and go Home" className={styles.close} onClick={() => desk().requestClose(id)} />
       </div>
-      <SnapLayoutsFlyout id={id} anchor={maxEl} />
     </header>
   );
 }

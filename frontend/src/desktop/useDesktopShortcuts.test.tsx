@@ -13,7 +13,6 @@ import { jobLine, Switcher } from "./switcher/Switcher";
 import { useSwitcher } from "./switcher/switcherStore";
 import { useDesktop } from "./store";
 import { f6Regions, nextRegion, useDesktopShortcuts, verticalAction } from "./useDesktopShortcuts";
-import { useSnapLayouts } from "./window/snapLayouts";
 
 function mod(id: string): ModuleView {
   return { id, name: id.toUpperCase(), icon: "box", hidden: false } as ModuleView;
@@ -35,7 +34,6 @@ beforeEach(() => {
   const list = ["a", "b", "c"].map(mod);
   useModules.setState({ list, byId: Object.fromEntries(list.map((m) => [m.id, m])) });
   useSwitcher.getState().cancel();
-  useSnapLayouts.getState().hide();
   useJobs.setState({ byId: {} });
   document.body.innerHTML = "";
 });
@@ -75,45 +73,39 @@ describe("verticalAction and F6 helpers", () => {
 });
 
 describe("window shortcuts", () => {
-  it("Mod+M minimises the focused window, Mod+Shift+M brings the last one back", () => {
+  it("Mod+M goes Home, Mod+Shift+M brings the app back", () => {
     render(<Harness />);
     openAll();
     key("m", ctrl);
     expect(useDesktop.getState().windows.c?.minimized).toBe(true);
-    expect(useDesktop.getState().focused).toBe("b");
+    expect(useDesktop.getState().focused).toBeNull();
     key("M", { ...ctrl, shiftKey: true });
     expect(useDesktop.getState().windows.c?.minimized).toBe(false);
     expect(useDesktop.getState().focused).toBe("c");
   });
 
-  it("Mod+Alt+arrows maximise, restore, minimise and snap", () => {
+  it("Mod+Alt+arrows do nothing any more (no windows to snap, §24)", () => {
     render(<Harness />);
     openAll();
+    const before = useDesktop.getState().windows.c;
     key("ArrowUp", { ...ctrl, altKey: true });
-    expect(useDesktop.getState().windows.c?.mode).toBe("maximized");
-    key("ArrowDown", { ...ctrl, altKey: true });
-    expect(useDesktop.getState().windows.c?.mode).toBe("normal");
     key("ArrowLeft", { ...ctrl, altKey: true });
-    expect(useDesktop.getState().windows.c?.snap).toBe("left");
-    key("ArrowLeft", { ...ctrl, altKey: true });
-    expect(useDesktop.getState().windows.c?.snap).toBe("left-two-thirds");
-    key("ArrowRight", { ...ctrl, altKey: true });
-    expect(useDesktop.getState().windows.c?.snap).toBeNull();
-    key("ArrowDown", { ...ctrl, altKey: true });
-    expect(useDesktop.getState().windows.c?.minimized).toBe(true);
+    expect(useDesktop.getState().windows.c).toBe(before);
   });
 
-  it("Mod+Shift+F toggles full screen; Mod+Backslash shows the desktop and brings the windows back", () => {
+  it("Mod+Shift+F toggles full screen; Mod+Backslash goes Home and back to the app", () => {
     render(<Harness />);
     openAll();
     key("F", { ...ctrl, shiftKey: true });
     expect(useDesktop.getState().windows.c?.mode).toBe("fullscreen");
     key("F", { ...ctrl, shiftKey: true });
-    expect(useDesktop.getState().windows.c?.mode).toBe("normal");
+    expect(useDesktop.getState().windows.c?.mode).toBe("maximized");
     key("\\", ctrl);
     expect(Object.values(useDesktop.getState().windows).every((w) => w.minimized)).toBe(true);
+    expect(useDesktop.getState().focused).toBeNull();
     key("\\", ctrl);
-    expect(Object.values(useDesktop.getState().windows).every((w) => !w.minimized)).toBe(true);
+    expect(useDesktop.getState().focused).toBe("c");
+    expect(useDesktop.getState().windows.c?.minimized).toBe(false);
   });
 
   it("Mod+Shift+W closes the focused window (asking first when a keep-awake holds it)", async () => {
@@ -121,17 +113,11 @@ describe("window shortcuts", () => {
     openAll();
     key("W", { ...ctrl, shiftKey: true });
     await vi.waitFor(() => expect(useDesktop.getState().windows.c).toBeUndefined());
+    useDesktop.getState().focus("b");
     useDesktop.getState().holdAwake("b", "x", "Recording");
     key("W", { ...ctrl, shiftKey: true });
     expect(useDesktop.getState().closeRequest).toBe("b");
     expect(useDesktop.getState().windows.b).toBeDefined();
-  });
-
-  it("Mod+Alt+Z opens the layouts for the focused window", () => {
-    render(<Harness />);
-    openAll();
-    fireEvent.keyDown(window, { key: "Ω", code: "KeyZ", ctrlKey: true, altKey: true });
-    expect(useSnapLayouts.getState().openFor).toBe("c");
   });
 
   it("does nothing with no windows", () => {
@@ -245,7 +231,7 @@ describe("the switcher", () => {
     act(() => useSwitcher.getState().start(1));
     const card = screen.getAllByRole("option").find((o) => o.textContent?.includes("Fox sketch"))!;
     expect(card.textContent).toContain("Fox sketch •");
-    expect(card.textContent).toContain("Minimised");
+    expect(card.textContent).not.toContain("Minimised");
   });
 
   it("describes live jobs in one line", () => {

@@ -38,7 +38,7 @@ export interface AppButtonProps {
   receiving?: boolean;
 }
 
-const STATE_TEXT: Record<string, string> = { focused: "focused", running: "open", minimized: "minimised", asleep: "asleep", popped: "in its own window", idle: "" };
+const STATE_TEXT: Record<string, string> = { focused: "focused", running: "open", minimized: "open", asleep: "asleep", popped: "in its own window", idle: "" };
 
 export const AppButton = memo(function AppButton({ item, position, labels, badge, badgeTip, failed, focusing, receiving }: AppButtonProps) {
   const meta = appMeta(item.app);

@@ -198,7 +198,7 @@ describe("header", () => {
     );
     await waitFor(() => expect(useDesktop.getState().windows[id]?.mode).toBe("fullscreen")); // the settings default
     await userEvent.click(await screen.findByRole("button", { name: "Leave Studio mode" }));
-    expect(useDesktop.getState().windows[id]?.mode).toBe("normal");
+    expect(useDesktop.getState().windows[id]?.mode).toBe("maximized");
     useDesktop.getState().close(id);
   });
 });

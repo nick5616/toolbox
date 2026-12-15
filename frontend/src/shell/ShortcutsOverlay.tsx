@@ -25,23 +25,18 @@ export const GLOBAL_SHORTCUTS: Row[] = [
 
 /** What each window shortcut does (`DESKTOP_SHORTCUTS` is the list of keys; the window manager binds them). */
 export const WINDOW_SHORTCUT_LABELS: Record<(typeof DESKTOP_SHORTCUTS)[number], string> = {
-  "Mod+`": "Switch windows (hold Mod, tap ` to move)",
-  "Mod+Shift+`": "Switch windows, backwards",
-  "Mod+Shift+W": "Close the focused window",
-  "Mod+M": "Minimise the focused window",
-  "Mod+Shift+M": "Restore the last minimised window",
-  "Mod+Alt+ArrowUp": "Maximise, or restore from maximised",
-  "Mod+Alt+ArrowDown": "Restore, or minimise from normal",
-  "Mod+Alt+ArrowLeft": "Snap to the left half (repeat for the thirds)",
-  "Mod+Alt+ArrowRight": "Snap to the right half (repeat for the thirds)",
-  "Mod+Alt+Z": "Snap layouts for the focused window",
+  "Mod+`": "Switch between open apps (hold Mod, tap ` to move)",
+  "Mod+Shift+`": "Switch between open apps, backwards",
+  "Mod+Shift+W": "Close the app on screen",
+  "Mod+M": "Home (the app stays open)",
+  "Mod+Shift+M": "Back to the app you left last",
   "Mod+Shift+F": "Full screen on or off",
-  "Mod+Backslash": "Show the desktop, or bring the windows back",
-  F6: "Move keyboard focus between the taskbar, the desktop and the window",
+  "Mod+Backslash": "Home, or back to the app you left",
+  F6: "Move keyboard focus between the taskbar, Home and the app",
   "Shift+F6": "The same, backwards",
 };
 
-/** The "Windows" section's rows. */
+/** The "Apps" section's rows. */
 export function windowShortcutRows(): Row[] {
   return DESKTOP_SHORTCUTS.map((combo) => ({ id: `win:${combo}`, label: WINDOW_SHORTCUT_LABELS[combo], combo }));
 }
@@ -94,7 +89,7 @@ export function ShortcutsOverlay() {
         <h2 className={styles.title}>Keyboard shortcuts</h2>
         <div className={styles.body}>
           {group("Everywhere", global)}
-          {group("Windows", windows)}
+          {group("Apps", windows)}
           {group("In this tool", tool)}
           {tool.length === 0 && <p className={styles.none}>This tool has no shortcuts of its own.</p>}
         </div>

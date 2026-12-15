@@ -11,13 +11,13 @@ beforeEach(() => {
 });
 
 describe("ShortcutsOverlay", () => {
-  it("has a Windows section with every desktop shortcut and a description", () => {
+  it("has an Apps section with every desktop shortcut and a description", () => {
     render(<ShortcutsOverlay />);
-    const section = screen.getByRole("region", { name: "Windows" });
+    const section = screen.getByRole("region", { name: "Apps" });
     expect(within(section).getAllByRole("listitem")).toHaveLength(DESKTOP_SHORTCUTS.length);
     expect(windowShortcutRows().map((r) => r.combo)).toEqual([...DESKTOP_SHORTCUTS]);
     for (const combo of DESKTOP_SHORTCUTS) expect(WINDOW_SHORTCUT_LABELS[combo].length).toBeGreaterThan(8);
-    expect(within(section).getByText("Show the desktop, or bring the windows back")).toBeTruthy();
+    expect(within(section).getByText("Home, or back to the app you left")).toBeTruthy();
   });
 
   it("describes Mod+digit as taskbar apps (Mod+J comes from the shell's own command)", () => {

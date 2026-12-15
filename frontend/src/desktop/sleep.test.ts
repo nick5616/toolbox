@@ -164,6 +164,7 @@ describe("evaluateSleep", () => {
     await evaluateSleep(useDesktop.getState().windows.a!.minimizedAt + 21 * MIN);
     useDesktop.getState().focus("a");
     expect(useDesktop.getState().windows.a?.awake).toBe(true);
-    expect(await evaluateSleep(Date.now() + 100 * MIN)).toEqual([]);
+    // §24: focusing a hides b, so b is the one that can sleep now; a, on screen, can't.
+    expect(await evaluateSleep(Date.now() + 100 * MIN)).toEqual(["b"]);
   });
 });

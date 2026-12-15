@@ -9,7 +9,6 @@ import { isMac } from "@/lib/platform";
 import { useShortcut } from "@/lib/shortcuts";
 import { useSwitcher } from "./switcher/switcherStore";
 import { currentRegion, focusRegion, type FocusRegion } from "./window/focus";
-import { useSnapLayouts } from "./window/snapLayouts";
 import { useDesktop } from "./store";
 import type { WindowId, WindowState } from "./types";
 
@@ -103,25 +102,8 @@ function useSwitcherKeys() {
   }, []);
 }
 
-/** Mod+Alt+Z by `event.code` (⌥Z types "Ω" on a Mac, so the key name can't match). */
-function useLayoutsKey() {
-  useEffect(() => {
-    const on = (e: KeyboardEvent) => {
-      const mod = isMac ? e.metaKey && !e.ctrlKey : e.ctrlKey && !e.metaKey;
-      if (e.code !== "KeyZ" || !mod || !e.altKey || e.shiftKey) return;
-      const w = focusedWindow();
-      if (!w || w.mode === "fullscreen") return;
-      e.preventDefault();
-      useSnapLayouts.getState().show(w.id, true);
-    };
-    window.addEventListener("keydown", on);
-    return () => window.removeEventListener("keydown", on);
-  }, []);
-}
-
 export function useDesktopShortcuts(): void {
   useSwitcherKeys();
-  useLayoutsKey();
 
   useShortcut("Mod+Shift+W", () => {
     const w = focusedWindow();
@@ -132,30 +114,6 @@ export function useDesktopShortcuts(): void {
     if (w) useDesktop.getState().minimize(w.id);
   }, G);
   useShortcut("Mod+Shift+M", () => useDesktop.getState().restoreLastMinimized(), G);
-  useShortcut("Mod+Alt+ArrowUp", () => {
-    const w = focusedWindow();
-    if (!w) return;
-    if (verticalAction(w, "up") === "maximize") useDesktop.getState().setMode(w.id, "maximized");
-  }, G);
-  useShortcut("Mod+Alt+ArrowDown", () => {
-    const w = focusedWindow();
-    if (!w) return;
-    const a = verticalAction(w, "down");
-    const d = useDesktop.getState();
-    if (a === "restore") {
-      // From maximised: back to what it was (normal or its snap); from a snap: out of it.
-      if (w.mode === "normal") d.snap(w.id, null);
-      else d.setMode(w.id, "normal");
-    } else if (a === "minimize") d.minimize(w.id);
-  }, G);
-  useShortcut("Mod+Alt+ArrowLeft", () => {
-    const w = focusedWindow();
-    if (w) useDesktop.getState().snapStep(w.id, "left");
-  }, G);
-  useShortcut("Mod+Alt+ArrowRight", () => {
-    const w = focusedWindow();
-    if (w) useDesktop.getState().snapStep(w.id, "right");
-  }, G);
   useShortcut("Mod+Shift+F", () => {
     const w = focusedWindow();
     if (w) useDesktop.getState().toggleFullscreen(w.id);

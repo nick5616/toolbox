@@ -1290,3 +1290,13 @@ Collected from the seven builders' commits and code comments, plus the integrati
 - **Test harness:** the template describe test accepts a user-choice flagged as a step warning as well as a problem, and ignores "Download a model in Local Chat first" (no model in the harness).
 - **Frontend fixture:** `pipelines/catalogFixture.ts` lists the seven tools with their hidden step modules (`notes-job`, `workbench-log`, `later-add`) and the step-only `notes-make`; defaults are the Go dump. Window sizes: Inbox and Recall small (720 x 560), Atlas and Boards heavy.
 - **Architecture:** `/^atlas\//` is shared code; `src/atlas/architecture.test.ts` stays because it also forbids React and bindings.
+
+## Home and one app at a time (SPEC §24, 2026-12-14)
+
+- 2026-12-14 — The desktop no longer has windows: Home shows every app; an app opens alone, filling the desktop area above the taskbar. — Your call after Picks' Flaws round stopped taking votes in your app (not reproducible in a sandbox, with your session or a synthetic copy); the window frame's pointer handling was the suspect, and windows weren't earning their complexity.
+- 2026-12-14 — Implemented inside the existing window store rather than a new one: every window is `maximized` (or `fullscreen` when a tool asks), focusing one minimises the rest, Home is `focused === null` with everything minimised. — Keeps the frozen types, session restore, sleep, keyboard routing (`setKeyTarget`), the window contract hooks and Flipbook's camera stops (a hidden app is "minimised") working unchanged.
+- 2026-12-14 — The taskbar stays (Start, pins, open apps, status). — It's where jobs, Focus and receiving show; on short screens it auto-hides while an app is open, so the app is effectively full screen. The app bar's Home button and Mod+Backslash go back to Home.
+- 2026-12-14 — Background apps read "Open" (taskbar, previews), not "Minimised"; the switcher shows only "Asleep". — Every app but the one on screen is minimised now, so the word carried no information.
+- 2026-12-14 — Sleeping or closing the app on screen goes Home (not to the next app). — Matches "click an app, use it, go back Home"; the taskbar and Mod+` bring back another.
+- 2026-12-14 — `resetDesktop()` (desktop/testing.ts) clears the saved session. — A mounted DesktopShell restored an earlier test's session over the current test's windows.
+

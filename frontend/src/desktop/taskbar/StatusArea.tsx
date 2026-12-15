@@ -128,8 +128,8 @@ function ShowDesktop() {
     <button
       type="button"
       className={styles.sliver}
-      aria-label="Show desktop"
-      data-tip="Show the desktop"
+      aria-label="Home"
+      data-tip="Home: every app"
       data-tip-kbd="Mod+Backslash"
       data-testid="show-desktop"
       onClick={() => useDesktop.getState().showDesktop()}

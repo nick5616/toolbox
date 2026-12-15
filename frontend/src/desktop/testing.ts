@@ -41,4 +41,6 @@ export function resetDesktop(pins: string[] = []): void {
   usePrefs.setState({ pins, shortcuts: [], autoHide: "never", reduceMotion: false });
   useUI.setState({ paletteOpen: false, trayOpen: false, shortcutsOpen: false, seenFailed: [], recentTools: [], collapsedGroups: [], comingSoonOpen: false, view: "desktop" });
   setJobs([]);
+  // A session an earlier test saved would be restored over this test's windows by a mounted DesktopShell.
+  if (typeof localStorage !== "undefined") localStorage.removeItem("toolbox.desktop");
 }

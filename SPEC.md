@@ -734,6 +734,20 @@ W1, W2, W3, W4a and W4b run in parallel after W0. They don't share files. W2 and
   - **Keyboard:** Tab moves through the groups, arrows move within a group, and Enter opens.
   - Coming-soon tools aren't shown; Start still lists them.
 
+## 24. Amendment (2026-12-14): Home and one app at a time; no windows
+
+**What you said:** "it's definitely something to do with the drag window mechanism. let's simplify the desktop model to be a screen with all the apps on it and you click and it brings you to one of the apps fullscreened. No windows or anything like that."
+
+(Context: Picks' Flaws round stopped taking likes, dislikes and super likes in your app. It couldn't be reproduced in a sandbox, so the window frame's pointer handling is the suspect.)
+
+- **Home** is the desktop surface: every app in its groups, your Shortcuts and the widgets, above the taskbar.
+- **Clicking an app shows it alone**, filling everything above the taskbar (the taskbar auto-hides on short screens as before, so the app gets the whole window). There is nothing to drag, resize, snap, maximise or minimise, and the frame never touches the pointer: clicks go straight to the tool.
+- **The app bar** (one row, as before): **Home** (⌂, Mod+Backslash), the app icon menu, the title, the tool's header slot, the composition chips and **Close**. Minimise, Maximise, Pop out and the snap layouts are gone from the bar; "Open in its own OS window" stays in the app menu.
+- **Other open apps stay open in the background** (their state and jobs are kept; they sleep after Settings → Desktop's minutes, as minimised windows did). The taskbar lists them; clicking one shows it, clicking the one on screen goes Home. Mod+` switches between them. Mod+M goes Home; Mod+Shift+M brings back the app you left.
+- **Closing** the app on screen goes Home. Tools that ask for full screen (Picks Rounds, Paint+ and Foundry Studio mode, Mod+Shift+F) still get the whole screen without the bar; leaving it gives the bar back.
+- **Kept for compatibility:** the window store and its types (`WindowState.frame`, `snap`, `mode`), so the window contract (§11), session restore, sleep, keys and Flipbook's camera rules keep working. A restored session shows only the app you were using; frames and snaps are ignored.
+- **Removed:** window drag and resize (`useGestures`), snap layouts and their flyout, the snap preview, Mod+Alt+arrows and Mod+Alt+Z.
+
 ## Part B status (2026-12-13)
 
 - **"do the new look too":** **§B1 (Forge: the gunmetal-and-light language) and §B3 (Pipelines in light) are approved**, with the look questions as proposed: the light level defaults to Lively (Q5), the light theme becomes Steel (Q6), and Ember stays the main accent with Signal for focus and links (Q7).

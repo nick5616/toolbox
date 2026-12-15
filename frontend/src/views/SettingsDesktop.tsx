@@ -7,12 +7,12 @@ import styles from "./SettingsDesktop.module.css";
 
 const AUTO_HIDE: { value: AutoHide; label: string; tip: string }[] = [
   { value: "never", label: "Never", tip: "The taskbar is always showing" },
-  { value: "short", label: "Short windows", tip: "Hides when the focused window is maximised and the window is short" },
+  { value: "short", label: "Short windows", tip: "Hides while an app is open and Toolbox's window is short" },
   { value: "always", label: "Always", tip: "Hides until you move the pointer to the bottom edge" },
 ];
 
 const LIGHT_LEVELS: { value: LightLevel; label: string; tip: string }[] = [
-  { value: "lively", label: "Lively", tip: "Glows, a sheen that follows the pointer, a light around the focused window, flowing pipeline wires" },
+  { value: "lively", label: "Lively", tip: "Glows, a sheen that follows the pointer, flowing pipeline wires" },
   { value: "calm", label: "Calm", tip: "Glows and progress light, but nothing that moves for its own sake" },
   { value: "off", label: "Off", tip: "Flat gunmetal: no glow and no light animation" },
 ];
@@ -38,9 +38,9 @@ export function SettingsDesktop() {
   const set = usePrefs.getState();
 
   return (
-    <Section label="Desktop" tip="How the desktop, its windows and its taskbar behave">
+    <Section label="Desktop" tip="How Home, the open apps and the taskbar behave">
       <div className={styles.stack}>
-        <Switch checked={restore} onChange={(v) => set.setRestore(v)} label="Reopen my windows at start" tip="Bring back the windows you had open, where you left them. They start asleep, except the one you were using" />
+        <Switch checked={restore} onChange={(v) => set.setRestore(v)} label="Reopen my apps at start" tip="Bring back the apps you had open. They start asleep, except the one you were using" />
 
         <div className={styles.row}>
           <span id="desk-light" data-tip="How much Toolbox glows and moves. The light always means something: ember is working, blue is flow and focus, white pulsing needs you">
@@ -57,7 +57,7 @@ export function SettingsDesktop() {
         </div>
 
         <div className={styles.row}>
-          <span id="desk-wallpaper" data-tip="The picture or colour behind your windows">
+          <span id="desk-wallpaper" data-tip="The picture or colour behind Home">
             Wallpaper
           </span>
           <div className={styles.inline}>
@@ -103,13 +103,13 @@ export function SettingsDesktop() {
         </fieldset>
 
         <div className={styles.row}>
-          <span id="desk-sleep" data-tip="A minimised window unloads after this long to save memory. It keeps its place and wakes when you click it">
-            Sleep minimised windows after
+          <span id="desk-sleep" data-tip="An app in the background unloads after this long to save memory. It wakes when you open it again">
+            Sleep background apps after
           </span>
           <Stepper aria-labelledby="desk-sleep" min={5} max={120} step={5} unit="min" value={sleepMinutes} onChange={(n) => set.setSleepMinutes(n)} />
         </div>
 
-        <Switch checked={reduceMotion} onChange={(v) => set.setReduceMotion(v)} label="Reduce motion" tip="Windows and menus appear without animation, on top of your system setting" />
+        <Switch checked={reduceMotion} onChange={(v) => set.setReduceMotion(v)} label="Reduce motion" tip="Apps and menus appear without animation, on top of your system setting" />
       </div>
     </Section>
   );

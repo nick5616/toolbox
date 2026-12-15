@@ -561,8 +561,8 @@ A tool may have **its own design language** when its spec says so. **Paint+ and 
 
 ## The Desktop (Phase 28)
 
-The main window is a **desktop** (`frontend/src/desktop/`): every tool, the Library and Settings open as **windows**; a taskbar, Start and widgets replace the sidebar and the one-view router. The old `shell/Shell.tsx` and sidebar are deleted (`App.tsx` mounts `DesktopShell`); OS pop-outs (`ToolWindowShell`, `PartWindowShell`) are unchanged.
-- **Window manager:** `desktop/store.ts` (`useDesktop`; types frozen in `desktop/types.ts`). Select narrowly (`useWindow(id)`, `useOrder()`, `useFocused()`); never subscribe to the whole store. A drag writes styles directly and commits on release. Frames use `left/top`, never `transform` (fixed-position popovers inside tools keep their viewport maths).
+The main window is a **desktop** (`frontend/src/desktop/`): **Home** (every app in groups, Shortcuts, widgets) and a taskbar; an app opens **alone**, filling everything above the taskbar (SPEC §24, 2026-12-14: no free windows, nothing drags or resizes). The old `shell/Shell.tsx` and sidebar are deleted (`App.tsx` mounts `DesktopShell`); OS pop-outs (`ToolWindowShell`, `PartWindowShell`) are unchanged.
+- **App manager:** `desktop/store.ts` (`useDesktop`; types frozen in `desktop/types.ts`, still called windows). One app on screen: focusing one minimises (hides) the rest; Home is `focused === null`; closing or sleeping the app on screen goes Home. Modes are `maximized` (a page with its app bar) or `fullscreen` (a tool's Studio mode / lease); `toggleMaximize`, `snap` and `snapStep` are no-ops. Select narrowly (`useWindow(id)`, `useOrder()`, `useFocused()`); never subscribe to the whole store. Frames use `left/top`, never `transform` (fixed-position popovers inside tools keep their viewport maths).
 - **One window per shared-store family** (`familyRoot`: Video Editor + Edit Studio); variants with their own store get their own window.
 - **`useUI` is the compatibility layer:** `navigate(view)` and `handOff(h)` open or focus the window (`setNavigator`); `useUI.view` is the focused window's app, or `"desktop"`.
 - **The window contract** (SPEC §11), for every tool:
@@ -572,7 +572,7 @@ The main window is a **desktop** (`frontend/src/desktop/`): every tool, the Libr
   - **Commands are scoped** to their window (`Command.scope`); `currentCommand(id)` finds the focused window's.
   - `useBeforePopOut` (alias `useBeforeLeave`) also runs before a window sleeps or closes; `useWindowDocument(name, dirty)` and `useKeepAwake(reason)` tell the desktop about the tool's document and anything that must not sleep.
 - **Sleep:** windows out of the way unmount (their jobs keep running) and wake on click; the camera and microphone stop when Flipbook's window is minimised, asleep, closed or covered by a full-screen window.
-- **Studio mode is full screen:** `setMode(id, "fullscreen")`; `leaseStudio(id)` leases it.
+- **Studio mode is full screen:** `setMode(id, "fullscreen")`; `leaseStudio(id)` leases it. The app bar (Home, app menu, title, header slot, Close) is hidden then.
 - **Window shortcuts** (`desktop/shortcuts.ts`) are never bound by tools.
 
 ## Forge: gunmetal and light (Phase 28 Part B §B1)

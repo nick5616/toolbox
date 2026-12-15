@@ -42,13 +42,13 @@ describe("parseSession", () => {
     d.open("downloader");
     d.open("paint");
     d.commitFrame("paint", { x: 100, y: 80, w: 1000, h: 700 });
-    d.snap("downloader", "left");
-    d.minimize("downloader");
+    d.minimize("paint");
+    d.focus("paint");
     const saved = snapshotSession();
     const back = parseSession(JSON.parse(JSON.stringify(saved)), known);
     expect(back).toEqual(saved);
     expect(back?.open.map((w) => w.id)).toEqual(["downloader", "paint"]);
-    expect(back?.open[0]).toMatchObject({ snap: "left", minimized: true });
+    expect(back?.open[0]).toMatchObject({ snap: null, minimized: true }); // §24: only the app on screen isn't
     expect(back?.focused).toBe("paint");
     expect(back?.frames.paint).toEqual({ x: 100, y: 80, w: 1000, h: 700 });
     expect(back?.area).toEqual({ w: 1600, h: 900 });
@@ -171,7 +171,8 @@ describe("restoring", () => {
     ]);
     expect(s.windows.downloader?.frame).toEqual({ x: 100, y: 60, w: 1000, h: 700 });
     expect(s.windows.paint?.mode).toBe("maximized");
-    expect(s.windows.library).toMatchObject({ snap: "left", minimized: true });
+    expect(s.windows.library).toMatchObject({ snap: null, minimized: true, mode: "maximized" }); // §24: no snaps, one app on screen
+    expect(s.windows.downloader?.minimized).toBe(true);
     expect(s.lastFrames.downloader).toEqual({ x: 100, y: 60, w: 1000, h: 700 });
   });
 
@@ -201,8 +202,8 @@ describe("restoring", () => {
     useDesktop.getState().open("paint");
     useDesktop.getState().open("downloader");
     expect(useDesktop.getState().windows.paint?.mode).toBe("fullscreen");
-    // Only Paint+ and Foundry do; any other app opens normally.
-    expect(useDesktop.getState().windows.downloader?.mode).toBe("normal");
+    // Only Paint+ and Foundry do; any other app opens as a page (§24).
+    expect(useDesktop.getState().windows.downloader?.mode).toBe("maximized");
   });
 });
 

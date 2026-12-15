@@ -25,7 +25,7 @@ export function PreviewCard({ item, rect, onEnter, onLeave }: { item: TaskbarIte
   const jobs = useWindowActiveJobs(item.id);
   const last = useWindowResults(item.id, 1)[0];
   const left = Math.max(8, Math.min(window.innerWidth - CARD_W - 8, rect.left + rect.width / 2 - CARD_W / 2));
-  const status = item.popped ? "In its own window" : w && !w.awake ? "Asleep" : w?.minimized ? "Minimised" : !w ? "Not open" : "";
+  const status = item.popped ? "In its own window" : w && !w.awake ? "Asleep" : w?.minimized ? "Open" : !w ? "Not open" : "";
   return (
     <div
       className={styles.preview}
