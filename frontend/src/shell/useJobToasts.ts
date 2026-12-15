@@ -16,7 +16,7 @@ function isActiveStatus(s: string | undefined): boolean {
 }
 
 /**
- * Whether the tool's window is focused and visible (Phase 28 ง7), so it shows its own results. Without any
+ * Whether the tool's window is focused and visible (Phase 28 ยง7), so it shows its own results. Without any
  * desktop window (a tool window, tests) it falls back to "the tool is the view".
  */
 export function toolOnScreen(moduleId: string): boolean {

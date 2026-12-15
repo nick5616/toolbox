@@ -29,7 +29,7 @@ interface ToastState {
 
 export const useToastStore = create<ToastState>(() => ({ toasts: [] }));
 
-/** One toast kept for the Activity flyout's Notifications (Phase 28 ง9). */
+/** One toast kept for the Activity flyout's Notifications (Phase 28 ยง9). */
 export interface ToastRecord extends ToastOptions {
   id: string;
   /** Unix ms. */
