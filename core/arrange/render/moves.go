@@ -187,7 +187,7 @@ func (b *builder) savedMoves(bl *arrange.Block) savedResult {
 				continue
 			}
 			f, t := (bl.Bar+start)*b.barSec, (bl.Bar+math.Min(to, start+c.Bars*k))*b.barSec
-			id := bl.ID + ":" + m.ID + ":" + c.Control
+			id := bl.ID + ":" + m.ID + ":" + strings.ReplaceAll(c.Control, ".", "-")
 			sec := func(at float64) float64 { return f + at*b.barSec }
 			control := c.Control
 			if control == "filter" {
