@@ -198,7 +198,7 @@ func Alignment(stems []Audio, tempoBPM float64) (medianMs, p95Ms float64, window
 		return 0, 0, 0
 	}
 	sixteenth := 15 / tempoBPM
-	span := 960 / tempoBPM // four bars
+	span := 960 / tempoBPM       // four bars
 	dev := map[int][][]float64{} // window → stem → deviations
 	for i, s := range stems {
 		for _, t := range Onsets(s) {
