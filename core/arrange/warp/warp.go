@@ -1,0 +1,284 @@
+package warp
+
+import (
+	"context"
+	"crypto/sha1"
+	"encoding/hex"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"math"
+	"os"
+	"path/filepath"
+	"regexp"
+	"strconv"
+	"strings"
+
+	"toolbox/core"
+	"toolbox/core/arrange"
+	"toolbox/core/arrange/export/wav"
+	"toolbox/core/arrange/tracks"
+	"toolbox/core/proc"
+)
+
+// version changes whenever the same request would give different sound.
+const version = 1
+
+const sampleRate = 44100
+
+// Spec is one warped copy of a file.
+type Spec struct {
+	Path string       `json:"path"`
+	Grid arrange.Grid `json:"grid"` // the file's own, folded or not
+	// Tempo is the piece's; Shift is semitones.
+	Tempo float64 `json:"tempo"`
+	Shift float64 `json:"shift"`
+	// Formant keeps a voice sounding like itself when it is shifted.
+	Formant bool `json:"formant"`
+}
+
+// Result is a warped file: steady at Spec.Tempo, bar 0 exactly at Grid.FirstMs.
+type Result struct {
+	Path string       `json:"path"`
+	Grid arrange.Grid `json:"grid"`
+	Sec  float64      `json:"sec"`
+}
+
+// Needed reports whether the file has to be rewritten at all: a steady song
+// already at the tempo (or half or double it) and in its own key plays as is.
+func Needed(s Spec) bool {
+	if s.Grid.BPM <= 0 || s.Tempo <= 0 {
+		return false
+	}
+	if math.Abs(s.Shift) > 1e-6 {
+		return true
+	}
+	if !s.Grid.Steady && len(s.Grid.BarsMs) > 1 {
+		return true
+	}
+	return Stretch(s.Grid.BPM, s.Tempo) > 0.0005
+}
+
+// Name is the cache name of a request: everything that changes the sound.
+func Name(s Spec) string {
+	g, _ := Fold(s.Grid, s.Tempo)
+	h := sha1.New()
+	fmt.Fprintf(h, "%d|%.4f|%.3f|%t|%t|%.4f|%.3f", version, s.Tempo, s.Shift, s.Formant && s.Shift != 0, g.Steady, g.BPM, g.FirstMs)
+	if !g.Steady {
+		for _, b := range g.BarsMs {
+			fmt.Fprintf(h, "|%.2f", b)
+		}
+	}
+	return hex.EncodeToString(h.Sum(nil)[:10])
+}
+
+// Dir is where a file key's warped copies are kept.
+func Dir(cacheDir, key string) string { return filepath.Join(cacheDir, key, "warp") }
+
+// Lookup returns the cached copy, if there is one.
+func Lookup(cacheDir, key string, s Spec) (Result, bool) {
+	base := filepath.Join(Dir(cacheDir, key), Name(s))
+	b, err := os.ReadFile(base + ".json")
+	if err != nil {
+		return Result{}, false
+	}
+	var r Result
+	if json.Unmarshal(b, &r) != nil {
+		return Result{}, false
+	}
+	r.Path = base + ".wav" // the cache may have moved with the support folder
+	if _, err := os.Stat(r.Path); err != nil {
+		return Result{}, false
+	}
+	return r, true
+}
+
+// Anchor pins a source frame to an output frame.
+type Anchor struct{ Src, Out int64 }
+
+// Plan is the time map of a warp. Pure.
+type Plan struct {
+	// Pad is silence put before the source when its first downbeat is before
+	// the file starts.
+	Pad int64
+	// Lead is the output frame of bar 0.
+	Lead int64
+	// Frames is the output length asked for.
+	Frames  int64
+	Ratio   float64 // overall time ratio (output ÷ padded source)
+	Anchors []Anchor
+}
+
+// TimeMap pins every bar line of the source (frames long at 44.1 kHz) to its
+// place in the piece, so error never adds up over a song.
+func TimeMap(grid arrange.Grid, tempo float64, frames int64) (Plan, error) {
+	g, _ := Fold(grid, tempo)
+	if g.BPM <= 0 || tempo <= 0 || frames <= 0 {
+		return Plan{}, core.ValidationError("This sound has no beat to stretch to", nil)
+	}
+	toFrame := func(ms float64) int64 { return int64(math.Round(ms * sampleRate / 1000)) }
+	barOut := 240 / tempo * sampleRate
+	var p Plan
+	first := tracks.BarMs(g, 0)
+	if f := toFrame(first); f < 0 {
+		p.Pad = -f
+	}
+	n := frames + p.Pad
+	firstSrc := toFrame(first) + p.Pad
+	p.Lead = int64(math.Round(float64(firstSrc) * g.BPM / tempo))
+	durMs := float64(frames) * 1000 / sampleRate
+	end := tracks.MsBar(g, durMs)
+	p.Frames = p.Lead + int64(math.Round(end*barOut))
+	p.Ratio = float64(p.Frames) / float64(n)
+	if firstSrc > 0 && p.Lead > 0 {
+		p.Anchors = append(p.Anchors, Anchor{firstSrc, p.Lead})
+	}
+	last := Anchor{firstSrc, p.Lead}
+	for k := 1; float64(k) < end; k++ {
+		a := Anchor{toFrame(tracks.BarMs(g, float64(k))) + p.Pad, p.Lead + int64(math.Round(float64(k)*barOut))}
+		if a.Src <= last.Src || a.Out <= last.Out || a.Src >= n-1 || a.Out >= p.Frames-1 {
+			continue
+		}
+		p.Anchors = append(p.Anchors, a)
+		last = a
+	}
+	return p, nil
+}
+
+// Tools are the two programs a warp runs.
+type Tools struct{ FFmpeg, RubberBand string }
+
+var percent = regexp.MustCompile(`(\d{1,3})%`)
+
+// Run makes (or finds) the warped copy of the file with cache key `key`.
+func Run(ctx context.Context, t Tools, cacheDir, key string, s Spec, progress func(float64)) (Result, error) {
+	if r, ok := Lookup(cacheDir, key, s); ok {
+		return r, nil
+	}
+	if t.RubberBand == "" {
+		return Result{}, core.ErrDependencyMissing("rubberband", "Install it with the Music pack")
+	}
+	if t.FFmpeg == "" {
+		return Result{}, core.ErrDependencyMissing("ffmpeg", "Install it in Settings → Tool packs")
+	}
+	if progress == nil {
+		progress = func(float64) {}
+	}
+	dir := Dir(cacheDir, key)
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		return Result{}, fmt.Errorf("warp cache: %w", err)
+	}
+	work, err := os.MkdirTemp(dir, ".work-*")
+	if err != nil {
+		return Result{}, fmt.Errorf("warp cache: %w", err)
+	}
+	defer os.RemoveAll(work)
+
+	in, out := filepath.Join(work, "in.wav"), filepath.Join(work, "out.wav")
+	decode := func(pad int64) (int64, error) {
+		args := []string{"-v", "error", "-nostdin", "-y", "-i", s.Path, "-map", "a:0", "-ac", "2", "-ar", strconv.Itoa(sampleRate)}
+		if pad > 0 {
+			args = append(args, "-af", fmt.Sprintf("adelay=%dS:all=1", pad))
+		}
+		args = append(args, "-c:a", "pcm_f32le", "-f", "wav", in)
+		if err := run(ctx, t.FFmpeg, args, nil); err != nil {
+			return 0, core.Errorf(core.CodeToolFailed, "Couldn't read %s", filepath.Base(s.Path)).WithCause(err)
+		}
+		r, err := wav.Open(in)
+		if err != nil {
+			return 0, err
+		}
+		defer r.Close()
+		return int64(r.Frames), nil
+	}
+	frames, err := decode(0)
+	if err != nil {
+		return Result{}, err
+	}
+	p, err := TimeMap(s.Grid, s.Tempo, frames)
+	if err != nil {
+		return Result{}, err
+	}
+	if p.Pad > 0 {
+		if _, err := decode(p.Pad); err != nil {
+			return Result{}, err
+		}
+	}
+	var m strings.Builder
+	for _, a := range p.Anchors {
+		fmt.Fprintf(&m, "%d %d\n", a.Src, a.Out)
+	}
+	args := []string{"-3", "--ignore-clipping", "-t", strconv.FormatFloat(p.Ratio, 'f', 12, 64)}
+	if len(p.Anchors) > 0 {
+		mp := filepath.Join(work, "map.txt")
+		if err := os.WriteFile(mp, []byte(m.String()), 0o644); err != nil {
+			return Result{}, fmt.Errorf("warp map: %w", err)
+		}
+		args = append(args, "-M", mp)
+	}
+	if math.Abs(s.Shift) > 1e-6 {
+		args = append(args, "-p", strconv.FormatFloat(s.Shift, 'f', 4, 64))
+		if s.Formant {
+			args = append(args, "-F")
+		}
+	}
+	args = append(args, in, out)
+	progress(0.1)
+	if err := run(ctx, t.RubberBand, args, func(line string) {
+		if m := percent.FindStringSubmatch(line); m != nil {
+			if v, err := strconv.Atoi(m[1]); err == nil {
+				progress(0.1 + 0.9*float64(min(v, 100))/100)
+			}
+		}
+	}); err != nil {
+		if ctx.Err() != nil {
+			return Result{}, core.Errorf(core.CodeCancelled, "Cancelled").WithCause(ctx.Err())
+		}
+		return Result{}, core.Errorf(core.CodeToolFailed, "Rubber Band couldn't stretch %s", filepath.Base(s.Path)).WithCause(err)
+	}
+	r, err := wav.Open(out)
+	if err != nil {
+		return Result{}, core.Errorf(core.CodeToolFailed, "Rubber Band couldn't stretch %s", filepath.Base(s.Path)).WithCause(err)
+	}
+	got, rate := r.Frames, r.Rate
+	_ = r.Close()
+	if got == 0 {
+		return Result{}, core.Errorf(core.CodeToolFailed, "Rubber Band wrote nothing for %s", filepath.Base(s.Path))
+	}
+	res := Result{
+		Path: filepath.Join(dir, Name(s)+".wav"),
+		Grid: arrange.Grid{BPM: s.Tempo, FirstMs: float64(p.Lead) * 1000 / float64(rate), Steady: true, Confirmed: true, Confidence: 1},
+		Sec:  float64(got) / float64(rate),
+	}
+	meta, err := json.Marshal(res)
+	if err != nil {
+		return Result{}, fmt.Errorf("warp record: %w", err)
+	}
+	if err := os.Rename(out, res.Path); err != nil {
+		return Result{}, fmt.Errorf("save the warped sound: %w", err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, Name(s)+".json"), meta, 0o644); err != nil {
+		return Result{}, fmt.Errorf("warp record: %w", err)
+	}
+	progress(1)
+	return res, nil
+}
+
+func run(ctx context.Context, path string, args []string, onLine func(string)) error {
+	var tail []string
+	collect := func(line string) {
+		if onLine != nil {
+			onLine(line)
+		}
+		tail = append(tail, line)
+		if len(tail) > 8 {
+			tail = tail[1:]
+		}
+	}
+	res, err := proc.Run(ctx, proc.Spec{Path: path, Args: args, OnStderr: collect})
+	_ = res
+	if err != nil {
+		return errors.Join(err, errors.New(strings.Join(tail, " / ")))
+	}
+	return nil
+}
