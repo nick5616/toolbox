@@ -75,6 +75,7 @@ export function SceneCanvas({ controller, className, label, onCaption, onTouch }
     // a canvas of its own each time: a disposed WebGL context can't come back
     const canvas = document.createElement("canvas");
     canvas.tabIndex = 0;
+    canvas.dataset.tipOff = ""; // its label is for screen readers, not a tooltip
     canvas.setAttribute("role", "application");
     canvas.setAttribute("aria-label", label);
     canvas.style.cssText = "position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none;outline:none";
