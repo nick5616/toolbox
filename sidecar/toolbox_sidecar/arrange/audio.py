@@ -67,25 +67,37 @@ def _biquad_hp(sr: int) -> tuple[list[float], list[float]]:
 
 
 def lufs(y: np.ndarray, sr: int) -> float:
-    """BS.1770 integrated loudness of (channels, frames); -70 for silence."""
+    """BS.1770 integrated loudness of (channels, frames); -70 for silence.
+
+    Filtered a few seconds at a time and kept as 100 ms sums, so ten minutes
+    cost little memory. The faint offset keeps the filters out of denormals in
+    long silences, which would make them many times slower.
+    """
     from scipy.signal import lfilter
 
-    power = None
-    for ch in y[:2]:
-        x = lfilter(*_biquad_shelf(sr), ch.astype(np.float64))
-        x = lfilter(*_biquad_hp(sr), x)
-        power = x * x if power is None else power + x * x
-    if power is None or power.size == 0:
+    chans = y[:2]
+    n = chans.shape[1]
+    if n == 0:
         return -70.0
-    if y.shape[0] == 1:
-        power = power * 1.0
-    block, hop = int(0.4 * sr), int(0.1 * sr)
-    if len(power) <= block:
-        means = np.array([power.mean()])
+    hop = max(1, int(0.1 * sr))
+    chunk = hop * 50
+    sums = np.zeros((n + hop - 1) // hop)
+    for ch in chans:
+        shelf, hp = _biquad_shelf(sr), _biquad_hp(sr)
+        z1, z2 = np.zeros(2), np.zeros(2)
+        for a in range(0, n, chunk):
+            x = ch[a : a + chunk].astype(np.float64) + 1e-18
+            x[::2] += 1e-18
+            x, z1 = lfilter(*shelf, x, zi=z1)
+            x, z2 = lfilter(*hp, x, zi=z2)
+            starts = np.arange(0, len(x), hop)
+            part = np.add.reduceat(x * x, starts)
+            sums[a // hop : a // hop + len(part)] += part
+    if n <= 4 * hop:
+        means = np.array([sums.sum() / n])
     else:
-        cum = np.concatenate([[0.0], np.cumsum(power)])
-        starts = np.arange(0, len(power) - block + 1, hop)
-        means = (cum[starts + block] - cum[starts]) / block
+        full = sums[: n // hop]
+        means = np.convolve(full, np.ones(4), mode="valid") / (4 * hop)
     loud = -0.691 + 10 * np.log10(np.maximum(means, 1e-12))
     keep = loud > -70
     if not keep.any():
@@ -100,7 +112,7 @@ def load(path: str) -> Audio:
     if y.shape[1] == 0:
         return Audio(np.zeros(1, dtype=np.float32), 0.0, -120.0, -70.0, True)
     y = np.nan_to_num(y, copy=False)
-    peak = float(np.max(np.abs(y)))
+    peak = float(max(y.max(), -y.min()))
     peak_db = 20 * np.log10(peak) if peak > 1e-6 else -120.0
     mono = y.mean(axis=0).astype(np.float32)
     duration = y.shape[1] / sr
