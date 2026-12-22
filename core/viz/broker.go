@@ -80,6 +80,7 @@ type render struct {
 	tempDir string
 	plan    RenderPlan
 	planned int
+	sound   *soundJob // nil unless this renders sound (sound.go)
 
 	events chan renderEvent // control events for the Render loop
 	touch  chan struct{}    // "a message arrived" (resets the idle timer)
@@ -130,6 +131,10 @@ func (r *render) closeWriter() {
 	if r.writeCh != nil && !r.closed {
 		r.closed = true
 		close(r.writeCh)
+	}
+	if r.sound != nil && r.sound.chunks != nil && !r.closed {
+		r.closed = true
+		close(r.sound.chunks)
 	}
 	wg := r.writerWG
 	r.mu.Unlock()
@@ -407,6 +412,9 @@ func (b *RenderBroker) handleRender(body string) {
 	select {
 	case r.touch <- struct{}{}:
 	default:
+	}
+	if r.sound != nil && b.handleSound(r, kind, args) {
+		return
 	}
 	switch kind {
 	case "start":

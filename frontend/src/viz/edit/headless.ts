@@ -9,6 +9,9 @@
  *   as the filled project's JSON. Go then exports it with the normal edit
  *   render plan (viz/edit/worker.ts).
  *
+ * - "sound" (Phase 29): a SoundPlan rendered with the live mixer and streamed
+ *   back as float frames (soundHost.ts).
+ *
  * The reply uses the render protocol (`vz1|<token>|…`), so the broker's token
  * and origin rules apply unchanged.
  */
@@ -21,11 +24,13 @@ import { SingleReply } from "./hostReply";
 import type { GlamPlanJson } from "@/glam/plan";
 import type { GlamFacesRequest } from "@/glam/host/faces";
 import type { GlamMixRequest } from "@/glam/host/mix";
+import type { SoundPlan } from "@/blocks/live-audio/types";
+import type { SoundDeps, SoundRun } from "./soundHost";
 
 /** The plan Go writes for a headless request (core/viz.PlanForWorker). */
 export interface SinglePlan {
   /** "edit" + still: one frame of an edit (Phase 21 §E3.5). */
-  kind: "composition" | "recipe" | "edit" | "glam-faces" | "glam-mix";
+  kind: "composition" | "recipe" | "edit" | "glam-faces" | "glam-mix" | "sound";
   width: number;
   height: number;
   analysis: { audioJsonUrl: string; featuresUrl: string; textJsonUrl: string };
@@ -39,6 +44,8 @@ export interface SinglePlan {
   glam?: GlamPlanJson;
   glamFaces?: GlamFacesRequest;
   glamMix?: GlamMixRequest;
+  /** Phase 29: with kind "sound"; buffer paths are /media URLs. */
+  sound?: SoundPlan;
 }
 
 /** What a request needs from the outside (replaced in tests). */
@@ -46,6 +53,7 @@ export interface SingleDeps {
   fetchPlan(url: string): Promise<SinglePlan>;
   renderComposition(doc: Composition, scale: number, opts: { format: "png" | "jpg"; signal: AbortSignal; onProgress: (f: number) => void }): Promise<RenderedComposition>;
   loadAnalysis(urls: AnalysisUrls): Promise<Analysis>;
+  sound?: SoundDeps;
 }
 
 export const defaultSingleDeps: SingleDeps = {
@@ -59,10 +67,7 @@ export const defaultSingleDeps: SingleDeps = {
 };
 
 /** One headless request in flight. */
-export interface SingleRun {
-  token: string;
-  abort: AbortController;
-}
+export type SingleRun = SoundRun;
 
 const isAbort = (e: unknown): boolean => e instanceof DOMException && e.name === "AbortError";
 
@@ -80,6 +85,12 @@ export async function runSingle(run: SingleRun, planUrl: string, invoke: (msg: s
   try {
     const plan = await deps.fetchPlan(planUrl);
     if (signal.aborted) return reply.cancelled();
+    if (plan.kind === "sound" && plan.sound) {
+      fallback = "The sound couldn't be rendered";
+      const { answerSound } = await import("./soundHost");
+      await answerSound(run, plan.sound, invoke, deps.sound);
+      return;
+    }
     if (plan.kind === "composition" && plan.composition) {
       fallback = "The picture couldn't be drawn";
       const c = plan.composition;
