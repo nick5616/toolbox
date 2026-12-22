@@ -1,3 +1,4 @@
+// Plain JS: it needs Node modules, and the app has no Node types.
 /**
  * How much of real time the mixer takes, measured on the bundled code (vitest's
  * own transform makes every cross-module call several times slower). Prints the
@@ -23,8 +24,8 @@ describe("bench", () => {
       });
       const script = `import(${JSON.stringify(join(dir, "bench.mjs"))}).then((m) => console.log(JSON.stringify(m.run())))`;
       const { stdout } = await promisify(execFile)(process.execPath, ["--input-type=module", "-e", script]);
-      const r = JSON.parse(stdout) as { plain: number; strips: number; heavy: number; varispeed: number };
-      const pc = (v: number) => `${(v * 100).toFixed(1)}%`;
+      const r = JSON.parse(stdout);
+      const pc = (v) => `${(v * 100).toFixed(1)}%`;
       console.log(`share of real time: 8 lanes plain ${pc(r.plain)}, +eq+filter ${pc(r.strips)}, +8 heavy devices ${pc(r.heavy)}, varispeed +eq+filter ${pc(r.varispeed)}`);
       expect(r.heavy).toBeLessThan(0.8);
     } finally {

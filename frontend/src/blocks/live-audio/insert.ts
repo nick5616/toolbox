@@ -120,7 +120,7 @@ export class Insert {
     p.glide = frames;
   }
 
-  /** After a seek: curves take over again. */
+  /** After a stop: curves take over from live touches. */
   release(): void {
     for (const p of this.params) p.live = null;
     this.liveOff = null;

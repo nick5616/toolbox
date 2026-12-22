@@ -57,10 +57,8 @@ class Transport {
     return this.rate0 + (this.dRate * (n + 1)) / 2;
   }
   jump(to: number, xf: number, audible: boolean): void {
-    if (audible) {
-      this.ghostPos = this.pos;
-      this.ghostLeft = xf;
-    }
+    if (audible) this.ghostPos = this.pos;
+    this.ghostLeft = audible ? xf : 0;
     this.pos = to;
   }
 }
@@ -339,7 +337,7 @@ export class BoardCore {
     this.queueNow("master", "play", 0, DEFAULT_GLIDE, true);
   }
 
-  /** Playing: a jump (logged). Stopped: just moves, and forgets all sound. */
+  /** Playing: a jump (logged). Stopped: just moves (the next play logs it). */
   seek(sec: number): void {
     if (this.playing) {
       this.queueNow("master", "jump", sec, XFADE_SEC, true);
@@ -347,13 +345,8 @@ export class BoardCore {
     }
     const at = Math.max(0, sec);
     for (const t of [this.master, this.sides.a, this.sides.b]) {
-      t.pos = at;
-      t.ghostLeft = 0;
-      t.loopLen = 0;
-    }
-    for (const i of this.allInserts()) {
-      i.release();
-      i.reset();
+      t.jump(at, 0, false);
+      if (t.loopLen > 0) t.loopStart = at;
     }
   }
 
@@ -693,7 +686,11 @@ export class BoardCore {
       this.playing = false;
       this.restAt = this.master.pos;
       this.fade.jump(1);
-      for (const i of this.allInserts()) i.reset();
+      // Curves take over again from here.
+      for (const i of this.allInserts()) {
+        i.release();
+        i.reset();
+      }
       for (const l of this.lanes) for (const d of l.duck) d.env.reset();
     }
     if (this.started) this.frame += n;

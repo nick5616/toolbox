@@ -10,6 +10,20 @@ import { flush } from "./math";
 const BASE_MS = [31.71, 37.11, 41.13, 43.73, 53.03, 59.3, 66.07, 73.1];
 const DIFF_MS = [4.77, 3.59, 12.73, 9.31];
 
+/** Measured wet level (dB, noise in) by log10(decay / size): what `norm` makes up for. */
+const WET_X = [-1, -0.7, -0.3, 0, 0.38, 0.78, 1.3, 1.83];
+const WET_DB = [-37, -25, -16.5, -12.7, -9.2, -6.6, -4.2, -3];
+
+function levelFor(ratio: number, brightness: number): number {
+  const x = Math.log10(Math.max(0.1, ratio));
+  let i = 0;
+  while (i < WET_X.length - 2 && x > WET_X[i + 1]!) i++;
+  const t = Math.min(1, (x - WET_X[i]!) / (WET_X[i + 1]! - WET_X[i]!));
+  const db = WET_DB[i]! + (WET_DB[i + 1]! - WET_DB[i]!) * t;
+  // A dark room has less to hear, but not all of what noise says it loses.
+  return Math.pow(10, Math.min(24, Math.max(0, -2 - db + (1 - brightness) * 4)) / 20);
+}
+
 class Allpass {
   private line: DelayLine;
   constructor(
@@ -36,13 +50,13 @@ export interface FdnSettings {
   decay: number;
   /** 0..1: how much top survives each pass. */
   brightness: number;
-  /** 0..1: low cut in the loop, keeps long tails from booming. */
+  /** 0..1: low cut in the loop (20 to 300 Hz, it compounds on every pass), keeps long tails from booming. */
   lowCut: number;
   freeze?: boolean;
 }
 
 export class Fdn {
-  /** Outputs of the last tick. */
+  /** Outputs of the last tick, levelled so long and short tails are about as loud. */
   left = 0;
   right = 0;
   private lines: DelayLine[];
@@ -61,6 +75,7 @@ export class Fdn {
   private modDepth: number;
   private size = 0;
   private snap = true;
+  private norm = 1;
   private decay = 0;
 
   constructor(private readonly sampleRate: number) {
@@ -84,8 +99,9 @@ export class Fdn {
     for (let i = 0; i < 8; i++) this.gain[i] = freeze ? 1 : Math.min(0.9995, Math.pow(10, (-3 * this.target(i)) / (this.decay * this.sampleRate)));
     const f = 1200 * Math.pow(15, Math.min(1, Math.max(0, s.brightness)));
     this.damp = freeze ? 1 : 1 - Math.exp((-2 * Math.PI * Math.min(f, this.sampleRate * 0.45)) / this.sampleRate);
-    this.cut = freeze ? 0 : 1 - Math.exp((-2 * Math.PI * (20 + 280 * Math.min(1, Math.max(0, s.lowCut)))) / this.sampleRate);
+    this.cut = freeze ? 0 : 1 - Math.exp((-2 * Math.PI * (20 + 280 * Math.min(1, Math.max(0, s.lowCut)) ** 2)) / this.sampleRate);
     this.inGain = freeze ? 0 : 1;
+    if (!freeze) this.norm = levelFor(this.decay / this.size, s.brightness);
   }
 
   tick(l: number, r: number): void {
@@ -111,8 +127,8 @@ export class Fdn {
       this.hp[i] = flush(this.hp[i]! + (this.lp[i]! - this.hp[i]!) * this.cut);
       v[i] = (this.cut ? this.lp[i]! - this.hp[i]! : this.lp[i]!) * this.gain[i]!;
     }
-    this.left = 0.35 * (v[0]! - v[2]! + v[4]! - v[6]!);
-    this.right = 0.35 * (v[1]! - v[3]! + v[5]! - v[7]!);
+    this.left = 0.35 * this.norm * (v[0]! - v[2]! + v[4]! - v[6]!);
+    this.right = 0.35 * this.norm * (v[1]! - v[3]! + v[5]! - v[7]!);
     // Fast Walsh-Hadamard, normalised.
     for (let h = 1; h < 8; h *= 2) {
       for (let i = 0; i < 8; i += h * 2) {
