@@ -5,6 +5,8 @@ from __future__ import annotations
 
 import io
 import json
+import shutil
+import subprocess
 from pathlib import Path
 
 import numpy as np
@@ -218,3 +220,14 @@ def test_one_shot_grows() -> None:
     for stage in bloom.STAGES:
         t = bloom.grow(src, stage, 0, 1)
         assert t.body.shape == x.shape and np.abs(t.body).max() > 0.01, stage
+
+
+def test_reads_m4a_through_ffmpeg(tmp_path: Path) -> None:
+    ffmpeg = shutil.which("ffmpeg")
+    if not ffmpeg:
+        pytest.skip("no ffmpeg")
+    wav, m4a = tmp_path / "d.wav", tmp_path / "d.m4a"
+    sf.write(wav, drums(1), SR)
+    subprocess.run([ffmpeg, "-v", "error", "-i", str(wav), str(m4a)], check=True)
+    res = arrange_bloom(_ctx(), {"input": str(m4a), "outputDir": str(tmp_path / "o"), "ffmpeg": ffmpeg, "stages": ["bud"], "variants": 1})
+    assert abs(res["durationMs"] - 2000) < 120

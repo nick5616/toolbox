@@ -18,8 +18,6 @@ const (
 	SilenceBars    = 2.0
 	silenceFloorDB = -60.0
 	LoudnessSlack  = 1.5 // LU against the neighbour
-	// alignWindow: onsets further apart than this are different hits.
-	alignWindow = 0.05
 )
 
 // Audio is a render in memory.
@@ -189,39 +187,50 @@ func Onsets(a Audio) []float64 {
 	return out
 }
 
-// Alignment is how close the hits of layered stems land: the median and 95th
-// percentile offset in ms, and how many pairs were compared.
-func Alignment(stems []Audio) (medianMs, p95Ms float64, pairs int) {
-	onsets := make([][]float64, len(stems))
-	for i, s := range stems {
-		onsets[i] = Onsets(s)
-	}
-	var off []float64
-	for i := range onsets {
-		for j := i + 1; j < len(onsets); j++ {
-			a, b := onsets[i], onsets[j]
-			if len(b) < len(a) {
-				a, b = b, a
-			}
-			for _, t := range a {
-				k := sort.SearchFloat64s(b, t)
-				best := math.Inf(1)
-				for _, c := range []int{k - 1, k} {
-					if c >= 0 && c < len(b) {
-						best = math.Min(best, math.Abs(b[c]-t))
-					}
-				}
-				if best <= alignWindow {
-					off = append(off, best*1000)
-				}
-			}
-		}
-	}
-	if len(off) == 0 {
+// Alignment is how close the layers land, in ms: the median and 95th
+// percentile, over four-bar stretches, of how far apart two stems sit against
+// the grid. Each stem's offset is the typical distance of its hits from the
+// nearest 16th, so different rhythms (a bass between the kicks, a swung hat)
+// don't count, and a wrong or drifting grid does. windows is how many
+// stretches had two stems to compare.
+func Alignment(stems []Audio, tempoBPM float64) (medianMs, p95Ms float64, windows int) {
+	if tempoBPM <= 0 {
 		return 0, 0, 0
 	}
-	sort.Float64s(off)
-	return off[len(off)/2], off[min(len(off)-1, len(off)*95/100)], len(off)
+	sixteenth := 15 / tempoBPM
+	span := 960 / tempoBPM // four bars
+	dev := map[int][][]float64{} // window → stem → deviations
+	for i, s := range stems {
+		for _, t := range Onsets(s) {
+			x := t / sixteenth
+			d := (x - math.Round(x)) * sixteenth
+			w := int(t / span)
+			if dev[w] == nil {
+				dev[w] = make([][]float64, len(stems))
+			}
+			dev[w][i] = append(dev[w][i], d*1000)
+		}
+	}
+	var apart []float64
+	for _, w := range dev {
+		lo, hi, n := math.Inf(1), math.Inf(-1), 0
+		for _, d := range w {
+			if len(d) < 4 {
+				continue
+			}
+			sort.Float64s(d)
+			m := d[len(d)/2]
+			lo, hi, n = math.Min(lo, m), math.Max(hi, m), n+1
+		}
+		if n > 1 {
+			apart = append(apart, hi-lo)
+		}
+	}
+	if len(apart) == 0 {
+		return 0, 0, 0
+	}
+	sort.Float64s(apart)
+	return apart[len(apart)/2], apart[min(len(apart)-1, len(apart)*95/100)], len(apart)
 }
 
 // Clicks finds steps at the given times (the edits). A click is one or two
@@ -345,9 +354,9 @@ func Measure(r Render) Report {
 	}
 	if len(r.Stems) > 1 {
 		var n int
-		rep.MedianMs, rep.P95Ms, n = Alignment(r.Stems)
-		if n >= 8 && (rep.MedianMs > MedianAlignMs || rep.P95Ms > P95AlignMs) {
-			add(arrange.PromiseTime, 0, "The layers don't land together: hits are %.0f ms apart. Check the beat grids.", rep.MedianMs)
+		rep.MedianMs, rep.P95Ms, n = Alignment(r.Stems, r.Plan.TempoBPM)
+		if n > 0 && (rep.MedianMs > MedianAlignMs || rep.P95Ms > P95AlignMs) {
+			add(arrange.PromiseTime, 0, "The layers don't land together: they sit %.0f ms apart. Check the beat grids.", math.Max(rep.MedianMs, rep.P95Ms))
 		}
 	}
 	if rep.TruePeakDB > TruePeakCeiling+0.05 {

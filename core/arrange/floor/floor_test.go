@@ -269,10 +269,10 @@ func TestAlignment(t *testing.T) {
 		late = append(late, 0.5+float64(i)*0.5+0.024)
 	}
 	a := clicksAt(44100, 9, hits...)
-	if med, p95, n := Alignment([]Audio{a, clicksAt(44100, 9, hits...)}); n < 14 || med > 1.5 || p95 > 2 {
+	if med, p95, n := Alignment([]Audio{a, clicksAt(44100, 9, hits...)}, 120); n < 1 || med > 1.5 || p95 > 2 {
 		t.Fatalf("together: %v %v %d", med, p95, n)
 	}
-	if med, _, n := Alignment([]Audio{a, clicksAt(44100, 9, late...)}); n < 14 || math.Abs(med-24) > 3 {
+	if med, _, n := Alignment([]Audio{a, clicksAt(44100, 9, late...)}, 120); n < 1 || math.Abs(med-24) > 3 {
 		t.Fatalf("24 ms late: %v %d", med, n)
 	}
 }
