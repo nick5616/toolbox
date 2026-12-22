@@ -10,10 +10,18 @@ import (
 // Colouring moves and Cabinet effects become inserts on the block's lane, open
 // only for their stretch. Their tails ring past it.
 
-// The filter device is one knob each way: a low-pass and a high-pass cutoff.
-func (b *builder) lowCut(id string, fromSec, toSec float64) arrange.SoundInsert {
-	in, _ := b.insert(id, "filter", fromSec, toSec, map[string]float64{"type": filterHighPass, "cutoff": lowCutHz, "res": 0.0}, nil)
-	return in
+// The filter device is one knob (-1..1): left of the middle a low-pass closes,
+// right of it a high-pass rises. filterDead is its still centre.
+const filterDead = 0.02
+
+// highPassAt is the knob position that high-passes at hz (the device sweeps
+// 20 Hz to 8 kHz).
+func highPassAt(hz float64) float64 {
+	return filterDead + (1-filterDead)*math.Log(hz/20)/math.Log(8000.0/20)
+}
+
+func (b *builder) lowCut(id string, fromSec, toSec float64) (arrange.SoundInsert, bool) {
+	return b.insert(id, "filter", fromSec, toSec, map[string]float64{"amount": highPassAt(lowCutHz), "res": 0}, nil)
 }
 
 func (b *builder) moveInserts(bl *arrange.Block) []arrange.SoundInsert {
@@ -42,7 +50,7 @@ func (b *builder) moveInserts(bl *arrange.Block) []arrange.SoundInsert {
 		case arrange.MoveEchoOut:
 			beat := b.barSec / 4
 			at := math.Max(f, t-beat)
-			add(b.insert(id, "echo", at, t, map[string]float64{"time": beat * 0.75 * 1000, "feedback": 0.35 + 0.4*amount, "mix": 0.3 + 0.4*amount}, nil))
+			add(b.insert(id, "echo", at, t, map[string]float64{"time": echoThreeSixteenths, "feedback": 0.35 + 0.4*amount, "mix": 0.3 + 0.4*amount}, nil))
 		case arrange.MoveWiden:
 			add(b.insert(id, "width", f, t, map[string]float64{"width": 1 + amount}, nil))
 		case arrange.MoveFog:
@@ -53,29 +61,15 @@ func (b *builder) moveInserts(bl *arrange.Block) []arrange.SoundInsert {
 	return out
 }
 
-// filterSweep maps the one-knob position (0 = closed low-pass, 0.5 = open,
-// 1 = high-pass) over time.
+// echoThreeSixteenths is the echo's 3/16 choice (blocks/dsp/lib/sync.ts).
+const echoThreeSixteenths = 4
+
+// filterSweep moves the one-knob position (0 = closed low-pass, 0.5 = open,
+// 1 = closed high-pass) from a towards z.
 func (b *builder) filterSweep(id string, fromSec, toSec, a, z, amount float64) (arrange.SoundInsert, bool) {
 	z = a + (z-a)*amount
-	high := math.Max(a, z) > 0.5+1e-9
-	kind := filterLowPass
-	cut := func(x float64) float64 {
-		// 80 Hz closed .. 18 kHz open.
-		return 80 * math.Pow(18000.0/80, math.Max(0, math.Min(1, x*2)))
-	}
-	if high {
-		kind = filterHighPass
-		cut = func(x float64) float64 { // 20 Hz open .. 6 kHz closed
-			return 20 * math.Pow(6000.0/20, math.Max(0, math.Min(1, (x-0.5)*2)))
-		}
-	}
-	const steps = 16
-	curve := make([]arrange.SoundPoint, steps+1)
-	for i := range curve {
-		x := float64(i) / steps
-		curve[i] = arrange.SoundPoint{Sec: fromSec + (toSec-fromSec)*x, V: cut(a + (z-a)*x)}
-	}
-	return b.insert(id, "filter", fromSec, toSec, map[string]float64{"type": float64(kind), "res": 0.25}, map[string][]arrange.SoundPoint{"cutoff": curve})
+	curve := []arrange.SoundPoint{{Sec: fromSec, V: 2*a - 1}, {Sec: toSec, V: 2*z - 1}}
+	return b.insert(id, "filter", fromSec, toSec, map[string]float64{"res": 0.25}, map[string][]arrange.SoundPoint{"amount": curve})
 }
 
 // effectInserts lays Cabinet effects: knobs are 0..1 of their range.
@@ -195,21 +189,11 @@ func (b *builder) savedMoves(bl *arrange.Block) savedResult {
 			f, t := (bl.Bar+start)*b.barSec, (bl.Bar+math.Min(to, start+c.Bars*k))*b.barSec
 			id := bl.ID + ":" + m.ID + ":" + c.Control
 			sec := func(at float64) float64 { return f + at*b.barSec }
-			if c.Control == "filter" {
-				def, ok := Device("filter")
-				if !ok {
-					continue
-				}
-				_ = def
-				// The sweep follows the drawn path point by point.
-				for i := 0; i+1 < len(pts); i++ {
-					if in, ok := b.filterSweep(id+":"+strings.Repeat("i", i+1), sec(pts[i].At), sec(pts[i+1].At), pts[i].V, pts[i+1].V, 1); ok {
-						out.inserts = append(out.inserts, in)
-					}
-				}
-				continue
+			control := c.Control
+			if control == "filter" {
+				control = "filter.amount"
 			}
-			dev, name, found := strings.Cut(c.Control, ".")
+			dev, name, found := strings.Cut(control, ".")
 			def, ok := Device(dev)
 			p, has := def.param(name)
 			if !found || !ok || !has {

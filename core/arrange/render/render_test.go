@@ -363,10 +363,10 @@ func TestEffectsAndSublanes(t *testing.T) {
 		t.Fatalf("overlapping blocks with devices share a lane: %d", len(r.Plan.Lanes))
 	}
 	in := r.Plan.Lanes[0].Inserts[0]
-	if in.FromSec != 2 || in.ToSec != 6 || in.Params["mix"] != 0.5 || math.Abs(in.Params["time"]-math.Sqrt(10*2000)) > 1e-6 {
+	if in.FromSec != 2 || in.ToSec != 6 || in.Params["mix"] != 0.5 || in.Params["time"] != 5 {
 		t.Fatalf("%+v", in)
 	}
-	if c := in.Curves["feedback"]; len(c) != 2 || c[1].Sec != 6 || c[1].V != 0.95 {
+	if c := in.Curves["feedback"]; len(c) != 2 || c[1].Sec != 6 || c[1].V != 1.1 {
 		t.Fatalf("%+v", c)
 	}
 }
@@ -408,7 +408,7 @@ func mustJSON(v any) string {
 	return string(b)
 }
 
-// testDevices stands in a small device table.
+// testDevices stands in the device table (the real one comes from blocks/dsp).
 func testDevices(t *testing.T) {
 	old := devices
 	t.Cleanup(func() { devices = old })
@@ -416,10 +416,10 @@ func testDevices(t *testing.T) {
 		return ParamDef{ID: id, Min: lo, Max: hi, Scale: scale}
 	}
 	table := deviceTable{Devices: map[string]DeviceDef{
-		"filter": {Params: []ParamDef{p("type", 0, 2, "choice"), p("cutoff", 20, 20000, "log"), p("res", 0, 1, "")}},
-		"echo":   {Params: []ParamDef{p("time", 10, 2000, "log"), p("feedback", 0, .95, ""), p("mix", 0, 1, "")}},
-		"width":  {Params: []ParamDef{p("width", 0, 2, "")}},
-		"reverb": {Params: []ParamDef{p("size", 0, 1, ""), p("decay", .1, 20, "log"), p("mix", 0, 1, "")}},
+		"filter": {Params: []ParamDef{p("amount", -1, 1, "lin"), p("res", 0, 1, "lin")}},
+		"echo":   {Params: []ParamDef{p("time", 0, 10, "choice"), p("feedback", 0, 1.1, "lin"), p("mix", 0, 1, "lin")}},
+		"width":  {Params: []ParamDef{p("width", 0, 2, "lin")}},
+		"reverb": {Params: []ParamDef{p("size", 0.3, 2, "lin"), p("decay", 0.2, 20, "log"), p("mix", 0, 1, "lin")}},
 	}}
 	devices = func() deviceTable { return table }
 }

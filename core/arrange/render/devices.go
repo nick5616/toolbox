@@ -102,9 +102,3 @@ func (b *builder) insert(id, device string, fromSec, toSec float64, params map[s
 	}
 	return in, true
 }
-
-// The filter device's "type" choices.
-const (
-	filterLowPass  = 0
-	filterHighPass = 1
-)

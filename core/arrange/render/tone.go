@@ -108,7 +108,9 @@ func (b *builder) tone() {
 	}
 	for _, l := range sorted {
 		for i, s := range merge(cuts[l]) {
-			l.ins = append(l.ins, b.lowCut(fmt.Sprintf("%s:low:%d", l.info.ID, i), s.from*b.barSec, s.to*b.barSec))
+			if in, ok := b.lowCut(fmt.Sprintf("%s:low:%d", l.info.ID, i), s.from*b.barSec, s.to*b.barSec); ok {
+				l.ins = append(l.ins, in)
+			}
 		}
 	}
 }
