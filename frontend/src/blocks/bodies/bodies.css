@@ -1,0 +1,48 @@
+.sound-body {
+  position: relative;
+  display: inline-block;
+  flex: none;
+  border-radius: 50%;
+  line-height: 0;
+  outline: none;
+}
+
+.sound-body > canvas {
+  display: block;
+  transition: transform var(--dur-panel, 180ms) var(--ease-panel, ease-out);
+}
+
+.sound-body:hover > canvas,
+.sound-body:focus-visible > canvas {
+  transform: translateY(-2%) scale(1.04);
+}
+
+.sound-body:focus-visible {
+  box-shadow: var(--focus-ring);
+}
+
+.sound-body[role="button"] {
+  cursor: pointer;
+}
+
+.sound-body[data-selected]::after {
+  content: "";
+  position: absolute;
+  left: 30%;
+  right: 30%;
+  bottom: -3px;
+  height: 2px;
+  border-radius: 1px;
+  background: currentColor;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sound-body > canvas {
+    transition: none;
+  }
+
+  .sound-body:hover > canvas,
+  .sound-body:focus-visible > canvas {
+    transform: none;
+  }
+}

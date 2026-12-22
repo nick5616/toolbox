@@ -22,9 +22,15 @@ def _segments(n_items: int, n: int) -> list[tuple[int, int]]:
 
 
 def envelope(y: np.ndarray, n: int = 512) -> np.ndarray:
+    """Loudness, not the waveform: each point listens for at least 25 ms (one turn of a
+    40 Hz wave), forwards, so an attack stays where it is."""
     out = np.zeros(n)
+    least = int(0.025 * SR)
+    cum = np.concatenate([[0.0], np.cumsum(np.square(y, dtype=np.float64))])
     for i, (a, b) in enumerate(_segments(len(y), n)):
-        out[i] = np.sqrt(np.mean(np.square(y[a:b], dtype=np.float64)))
+        b = min(len(y), max(b, a + least))
+        a = max(0, min(a, b - least))
+        out[i] = np.sqrt(max(0.0, cum[b] - cum[a]) / max(1, b - a))
     top = out.max()
     if top <= 1e-6:
         return np.zeros(n)
@@ -51,7 +57,7 @@ def pitch_of(window: np.ndarray) -> float:
     best = float(ac[peaks].max())
     if best < 0.55:
         return -1.0
-    lag = int(peaks[np.argmax(ac[peaks] > 0.9 * best)])  # the shortest good period
+    lag = int(peaks[np.argmax(ac[peaks] > 0.75 * best)])  # the shortest good period: chords hear their notes
     y0, y1, y2 = ac[lag - 1], ac[lag], ac[lag + 1]
     d = y0 - 2 * y1 + y2
     frac = lag + (0.5 * (y0 - y2) / d if abs(d) > 1e-12 else 0.0)
