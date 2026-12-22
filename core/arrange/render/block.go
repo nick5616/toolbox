@@ -78,6 +78,9 @@ func (b *builder) reading(bl *arrange.Block, src *arrange.Source) reading {
 	}
 	r.barSec = 240 / bpm
 	r.first = audio.Grid.FirstMs / 1000
+	if off := b.score.TempoBPM/bpm - 1; !r.oneShot && math.Abs(off) > 0.005 {
+		b.note("%s plays at %+.0f%% speed, pitch and all: there's no warped copy of it yet.", src.Name, off*100)
+	}
 	if !r.oneShot && bl.Loop {
 		r.loopFrom = bl.Offset
 		r.loopBars = bl.LoopBars

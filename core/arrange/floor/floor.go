@@ -492,8 +492,12 @@ func (c *Checker) two(blocks []arrange.Block, i, j int, f *found) {
 	}
 
 	if !(c.allowed(a, arrange.PromiseLowEnd) || c.allowed(b, arrange.PromiseLowEnd)) {
-		bass := func(r arrange.Role) bool { return r == arrange.RoleBass || r == arrange.RoleFullMix || r == arrange.RoleInstrumental }
-		kick := func(r arrange.Role) bool { return r == arrange.RoleDrums || r == arrange.RoleFullMix || r == arrange.RoleInstrumental }
+		bass := func(r arrange.Role) bool {
+			return r == arrange.RoleBass || r == arrange.RoleFullMix || r == arrange.RoleInstrumental
+		}
+		kick := func(r arrange.Role) bool {
+			return r == arrange.RoleDrums || r == arrange.RoleFullMix || r == arrange.RoleInstrumental
+		}
 		// A group's own parts were made to sit together.
 		sameSong := x.group != "" && x.group == y.group
 		what := ""
