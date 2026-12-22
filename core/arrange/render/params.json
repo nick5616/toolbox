@@ -1,0 +1,318 @@
+{
+ "source": "47d0ba19047cfee6d2f7d66247bab9fcfa4a1ae0f613d54ca3275726c8bd120a",
+ "devices": {
+  "echo": {
+   "params": [
+    {
+     "id": "time",
+     "min": 0,
+     "max": 10,
+     "def": 5,
+     "scale": "choice",
+     "choices": [
+      "1/16",
+      "1/12",
+      "1/8",
+      "1/6",
+      "3/16",
+      "1/4",
+      "1/3",
+      "3/8",
+      "1/2",
+      "3/4",
+      "1/1"
+     ]
+    },
+    {
+     "id": "feedback",
+     "min": 0,
+     "max": 1.1,
+     "def": 0.45,
+     "scale": "lin"
+    },
+    {
+     "id": "mix",
+     "min": 0,
+     "max": 1,
+     "def": 0.35,
+     "scale": "lin"
+    },
+    {
+     "id": "pingpong",
+     "min": 0,
+     "max": 1,
+     "def": 0,
+     "scale": "toggle"
+    },
+    {
+     "id": "tone",
+     "min": -1,
+     "max": 1,
+     "def": -0.2,
+     "scale": "lin"
+    },
+    {
+     "id": "send",
+     "min": 0,
+     "max": 1,
+     "def": 1,
+     "scale": "lin"
+    }
+   ]
+  },
+  "eq3": {
+   "params": [
+    {
+     "id": "low",
+     "min": -36,
+     "max": 9,
+     "def": 0,
+     "scale": "lin"
+    },
+    {
+     "id": "mid",
+     "min": -36,
+     "max": 9,
+     "def": 0,
+     "scale": "lin"
+    },
+    {
+     "id": "high",
+     "min": -36,
+     "max": 9,
+     "def": 0,
+     "scale": "lin"
+    }
+   ]
+  },
+  "filter": {
+   "params": [
+    {
+     "id": "amount",
+     "min": -1,
+     "max": 1,
+     "def": 0,
+     "scale": "lin"
+    },
+    {
+     "id": "res",
+     "min": 0,
+     "max": 1,
+     "def": 0.25,
+     "scale": "lin"
+    }
+   ]
+  },
+  "gate": {
+   "params": [
+    {
+     "id": "rate",
+     "min": 0,
+     "max": 10,
+     "def": 2,
+     "scale": "choice",
+     "choices": [
+      "1/16",
+      "1/12",
+      "1/8",
+      "1/6",
+      "3/16",
+      "1/4",
+      "1/3",
+      "3/8",
+      "1/2",
+      "3/4",
+      "1/1"
+     ]
+    },
+    {
+     "id": "depth",
+     "min": 0,
+     "max": 1,
+     "def": 1,
+     "scale": "lin"
+    },
+    {
+     "id": "width",
+     "min": 0.05,
+     "max": 0.95,
+     "def": 0.5,
+     "scale": "lin"
+    },
+    {
+     "id": "smooth",
+     "min": 0.001,
+     "max": 0.05,
+     "def": 0.004,
+     "scale": "log"
+    }
+   ]
+  },
+  "limiter": {
+   "params": [
+    {
+     "id": "drive",
+     "min": 0,
+     "max": 24,
+     "def": 0,
+     "scale": "lin"
+    },
+    {
+     "id": "ceiling",
+     "min": -12,
+     "max": 0,
+     "def": -1,
+     "scale": "lin"
+    },
+    {
+     "id": "release",
+     "min": 0.02,
+     "max": 1,
+     "def": 0.12,
+     "scale": "log"
+    }
+   ]
+  },
+  "reverb": {
+   "params": [
+    {
+     "id": "mix",
+     "min": 0,
+     "max": 1,
+     "def": 0.25,
+     "scale": "lin"
+    },
+    {
+     "id": "size",
+     "min": 0.3,
+     "max": 2,
+     "def": 1,
+     "scale": "lin"
+    },
+    {
+     "id": "decay",
+     "min": 0.2,
+     "max": 20,
+     "def": 2.4,
+     "scale": "log"
+    },
+    {
+     "id": "tone",
+     "min": 0,
+     "max": 1,
+     "def": 0.55,
+     "scale": "lin"
+    },
+    {
+     "id": "predelay",
+     "min": 0,
+     "max": 0.25,
+     "def": 0.012,
+     "scale": "lin"
+    },
+    {
+     "id": "send",
+     "min": 0,
+     "max": 1,
+     "def": 1,
+     "scale": "lin"
+    }
+   ]
+  },
+  "stutter": {
+   "params": [
+    {
+     "id": "on",
+     "min": 0,
+     "max": 1,
+     "def": 0,
+     "scale": "toggle"
+    },
+    {
+     "id": "size",
+     "min": 0,
+     "max": 10,
+     "def": 2,
+     "scale": "choice",
+     "choices": [
+      "1/16",
+      "1/12",
+      "1/8",
+      "1/6",
+      "3/16",
+      "1/4",
+      "1/3",
+      "3/8",
+      "1/2",
+      "3/4",
+      "1/1"
+     ]
+    },
+    {
+     "id": "decay",
+     "min": 0,
+     "max": 0.5,
+     "def": 0,
+     "scale": "lin"
+    },
+    {
+     "id": "gap",
+     "min": 0,
+     "max": 0.9,
+     "def": 0,
+     "scale": "lin"
+    }
+   ]
+  },
+  "tape": {
+   "params": [
+    {
+     "id": "stop",
+     "min": 0,
+     "max": 1,
+     "def": 0,
+     "scale": "toggle"
+    },
+    {
+     "id": "down",
+     "min": 0.05,
+     "max": 4,
+     "def": 0.7,
+     "scale": "log"
+    },
+    {
+     "id": "up",
+     "min": 0.02,
+     "max": 2,
+     "def": 0.25,
+     "scale": "log"
+    }
+   ]
+  },
+  "width": {
+   "params": [
+    {
+     "id": "width",
+     "min": 0,
+     "max": 2,
+     "def": 1,
+     "scale": "lin"
+    },
+    {
+     "id": "bass",
+     "min": 20,
+     "max": 400,
+     "def": 120,
+     "scale": "log"
+    },
+    {
+     "id": "spread",
+     "min": 0,
+     "max": 1,
+     "def": 0,
+     "scale": "lin"
+    }
+   ]
+  }
+ }
+}
