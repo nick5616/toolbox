@@ -2,7 +2,7 @@ package overprint
 
 // Options are the module's job options, also the "Pull a print" step's.
 type Options struct {
-	// Action is "print" (the pipeline step) or an internal job of the tool.
+	// Action is "print" (the pipeline step) or "export" (the tool's own job).
 	Action   string  `json:"action"`
 	Project  string  `json:"project"`
 	Angle    string  `json:"angle"`
@@ -12,6 +12,22 @@ type Options struct {
 	Seed     int64   `json:"seed"`
 	Stems    bool    `json:"stems"`
 	Name     string  `json:"name"`
+	// Doc, Print and Export describe what the "export" action writes.
+	Doc    *Document      `json:"doc,omitempty"`
+	Print  string         `json:"print,omitempty"`
+	Export *ExportChoices `json:"export,omitempty"`
+}
+
+// ExportChoices are the export sheet's ticks.
+type ExportChoices struct {
+	Mix         []string `json:"mix"` // wav, flac, mp3
+	Stems       bool     `json:"stems"`
+	SourceStems bool     `json:"sourceStems"`
+	DryStems    bool     `json:"dryStems"`
+	StemFormat  string   `json:"stemFormat"`
+	MIDI        bool     `json:"midi"`
+	// Pictures are PNGs the window drew, to go beside the sound.
+	Pictures []string `json:"pictures"`
 }
 
 // DefaultOptions are what a new step starts with.
