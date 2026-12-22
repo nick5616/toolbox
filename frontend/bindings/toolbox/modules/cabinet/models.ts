@@ -24,4 +24,36 @@ export interface Options {
      */
     "tail": number;
     "name": string;
+
+    /**
+     * Rack runs a whole stack, in order, instead of the one effect above.
+     */
+    "rack"?: Slot[] | null;
+}
+
+/**
+ * Rack is a stack of effects in order, as the tool remembers it
+ * (<support>/arrange/racks.json). Frozen.
+ */
+export interface Rack {
+    "id": string;
+    "name": string;
+    "slots": Slot[] | null;
+    "savedAt": number;
+}
+
+/**
+ * Slot is one effect in a rack.
+ */
+export interface Slot {
+    "id": string;
+    "effect": string;
+    "preset": string;
+
+    /**
+     * real values
+     */
+    "params": { [_ in string]?: number } | null;
+    "seed": number;
+    "off": boolean;
 }

@@ -1,6 +1,45 @@
 {
- "source": "47d0ba19047cfee6d2f7d66247bab9fcfa4a1ae0f613d54ca3275726c8bd120a",
+ "source": "f21d906bc2157407a823b367049cf9f316fd3b06c8ee441c4808fa7e559c2135",
  "devices": {
+  "black-hole": {
+   "params": [
+    {
+     "id": "pull",
+     "min": 0,
+     "max": 1,
+     "def": 0,
+     "scale": "lin"
+    },
+    {
+     "id": "mass",
+     "min": 0,
+     "max": 1,
+     "def": 0.5,
+     "scale": "lin"
+    },
+    {
+     "id": "smear",
+     "min": 0,
+     "max": 1,
+     "def": 0.4,
+     "scale": "lin"
+    },
+    {
+     "id": "swirl",
+     "min": 0,
+     "max": 1,
+     "def": 0.4,
+     "scale": "lin"
+    },
+    {
+     "id": "rebound",
+     "min": 0,
+     "max": 1,
+     "def": 0.55,
+     "scale": "lin"
+    }
+   ]
+  },
   "echo": {
    "params": [
     {
@@ -145,6 +184,117 @@
      "max": 0.05,
      "def": 0.004,
      "scale": "log"
+    }
+   ]
+  },
+  "geode": {
+   "params": [
+    {
+     "id": "crack",
+     "min": 0,
+     "max": 1,
+     "def": 0.62,
+     "scale": "lin"
+    },
+    {
+     "id": "facets",
+     "min": 1,
+     "max": 6,
+     "def": 4,
+     "scale": "lin"
+    },
+    {
+     "id": "bend",
+     "min": 0,
+     "max": 1,
+     "def": 0.12,
+     "scale": "lin"
+    },
+    {
+     "id": "ring",
+     "min": 0,
+     "max": 1,
+     "def": 0.55,
+     "scale": "lin"
+    },
+    {
+     "id": "shine",
+     "min": 0,
+     "max": 1,
+     "def": 0.55,
+     "scale": "lin"
+    },
+    {
+     "id": "glint",
+     "min": 0,
+     "max": 2,
+     "def": 0,
+     "scale": "choice",
+     "choices": [
+      "Off",
+      "In order",
+      "At random"
+     ]
+    },
+    {
+     "id": "sync",
+     "min": 0,
+     "max": 1,
+     "def": 1,
+     "scale": "toggle"
+    },
+    {
+     "id": "cutLo",
+     "min": 20,
+     "max": 2000,
+     "def": 90,
+     "scale": "log"
+    },
+    {
+     "id": "cutHi",
+     "min": 500,
+     "max": 18000,
+     "def": 12000,
+     "scale": "log"
+    },
+    {
+     "id": "chord",
+     "min": 0,
+     "max": 12,
+     "def": 0,
+     "scale": "choice",
+     "choices": [
+      "Follow the song",
+      "C",
+      "C♯",
+      "D",
+      "D♯",
+      "E",
+      "F",
+      "F♯",
+      "G",
+      "G♯",
+      "A",
+      "A♯",
+      "B"
+     ]
+    },
+    {
+     "id": "kind",
+     "min": 0,
+     "max": 7,
+     "def": 3,
+     "scale": "choice",
+     "choices": [
+      "Major",
+      "Minor",
+      "Major 7",
+      "Minor 9",
+      "Sus 4",
+      "Add 9",
+      "Whole tone",
+      "Fifths"
+     ]
     }
    ]
   },

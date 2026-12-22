@@ -7,5 +7,7 @@ export {
 };
 
 export type {
-    Options
+    Options,
+    Rack,
+    Slot
 } from "./models.js";

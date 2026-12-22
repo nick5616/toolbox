@@ -5,3 +5,11 @@ import * as Service from "./service.js";
 export {
     Service
 };
+
+export type {
+    BloomItem,
+    PlanResult,
+    PrepareFile,
+    PrepareOptions,
+    SoundBody
+} from "./models.js";

@@ -11,9 +11,78 @@
 // @ts-ignore: Unused imports
 import { Call as $Call, CancellablePromise as $CancellablePromise } from "@wailsio/runtime";
 
+// eslint-disable-next-line @typescript-eslint/ban-ts-comment
+// @ts-ignore: Unused imports
+import * as core$0 from "../../core/models.js";
+// eslint-disable-next-line @typescript-eslint/ban-ts-comment
+// @ts-ignore: Unused imports
+import * as arrange$0 from "../../core/arrange/models.js";
+// eslint-disable-next-line @typescript-eslint/ban-ts-comment
+// @ts-ignore: Unused imports
+import * as bloom$0 from "../../core/arrange/bloom/models.js";
+
+// eslint-disable-next-line @typescript-eslint/ban-ts-comment
+// @ts-ignore: Unused imports
+import * as $models from "./models.js";
+
+/**
+ * Bloom queues the growing of each file's stages (one job; cached files finish
+ * at once).
+ */
+export function Bloom(items: $models.BloomItem[] | null): $CancellablePromise<core$0.Job[] | null> {
+    return $Call.ByID(2009548316, items);
+}
+
+/**
+ * Bodies returns the body of each path, keyed by path.
+ */
+export function Bodies(paths: string[] | null): $CancellablePromise<{ [_ in string]?: $models.SoundBody } | null> {
+    return $Call.ByID(3640674089, paths);
+}
+
 /**
  * CacheDir is where prepared sounds are kept.
  */
 export function CacheDir(): $CancellablePromise<string> {
     return $Call.ByID(2407748564);
+}
+
+/**
+ * Groups suggests which files should be prepared together: the stems or loops
+ * in one folder whose lengths say they were made to play together (equal, or
+ * one a 2, 4 or 8 times repeat of another). Files that aren't prepared are
+ * matched by name (stems of one title) only.
+ */
+export function Groups(paths: string[] | null): $CancellablePromise<(string[] | null)[] | null> {
+    return $Call.ByID(4038598573, paths);
+}
+
+/**
+ * Plan turns a score into the sound plan the live engine plays.
+ */
+export function Plan(score: arrange$0.Score, dry: boolean): $CancellablePromise<$models.PlanResult> {
+    return $Call.ByID(1483082322, score, dry);
+}
+
+/**
+ * Prepare queues listening to files: one job for a group (they share a beat
+ * grid), otherwise one per file. Each job's result is a PrepareResult; when it
+ * finishes, Track and Bodies have the answers.
+ */
+export function Prepare(files: $models.PrepareFile[] | null, opts: $models.PrepareOptions): $CancellablePromise<core$0.Job[] | null> {
+    return $Call.ByID(1285770780, files, opts);
+}
+
+/**
+ * Stages returns a file's grown stages, or null when it has none yet.
+ */
+export function Stages(path: string): $CancellablePromise<bloom$0.Set | null> {
+    return $Call.ByID(1957089338, path);
+}
+
+/**
+ * Track is everything heard in a prepared file, or null when it isn't prepared.
+ */
+export function Track(path: string): $CancellablePromise<arrange$0.Track | null> {
+    return $Call.ByID(3830438012, path);
 }

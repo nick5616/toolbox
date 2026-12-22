@@ -80,6 +80,80 @@ export interface Block {
 }
 
 /**
+ * Body is the values that draw a sound (SPEC "Every sound has a body"). Every
+ * array covers the whole file evenly; values are 0..1 unless said otherwise.
+ */
+export interface Body {
+    "version": number;
+    "durationMs": number;
+
+    /**
+     * loudness (512 points)
+     */
+    "envelope": number[] | null;
+
+    /**
+     * spectral centroid (128)
+     */
+    "brightness": number[] | null;
+
+    /**
+     * flatness (128)
+     */
+    "noise": number[] | null;
+
+    /**
+     * 0 = low, 1 = high; -1 = unpitched (128)
+     */
+    "pitch": number[] | null;
+
+    /**
+     * energy under 200 Hz (128)
+     */
+    "low": number[] | null;
+
+    /**
+     * energy over 4 kHz (128)
+     */
+    "high": number[] | null;
+
+    /**
+     * ms
+     */
+    "onsets": number[] | null;
+
+    /**
+     * 0..1, one per onset
+     */
+    "strengths": number[] | null;
+
+    /**
+     * hit weight per 16th of a bar (16)
+     */
+    "gait": number[] | null;
+
+    /**
+     * 0..1, from its mean brightness and pitch
+     */
+    "hue": number;
+
+    /**
+     * where its best second starts
+     */
+    "bestMs": number;
+
+    /**
+     * LUFS
+     */
+    "loudness": number;
+
+    /**
+     * from the file's content: its fixed irregularities
+     */
+    "seed": number;
+}
+
+/**
  * CurvePoint is one point of a value drawn across a block: linear between
  * points, held before the first and after the last. At is in bars from the
  * block's start.
@@ -247,6 +321,38 @@ export enum MoveKind {
 };
 
 /**
+ * Note is a melody note.
+ */
+export interface Note {
+    "atMs": number;
+    "ms": number;
+
+    /**
+     * MIDI note number, fractional
+     */
+    "pitch": number;
+    "amt": number;
+}
+
+/**
+ * Phrase is a sung line, with its pickup and the breath after it.
+ */
+export interface Phrase {
+    "startMs": number;
+    "endMs": number;
+
+    /**
+     * the bar it belongs to (its first stressed note)
+     */
+    "bar": number;
+
+    /**
+     * silence after it
+     */
+    "gapMs": number;
+}
+
+/**
  * Point is one point of a horizon stroke.
  */
 export interface Point {
@@ -344,6 +450,30 @@ export enum Role {
 };
 
 /**
+ * Score is a piece ready to be planned, checked or rendered: what every
+ * document turns itself into.
+ */
+export interface Score {
+    "tempoBpm": number;
+    "bars": number;
+    "key": string;
+    "sources": Source[] | null;
+    "blocks": Block[] | null;
+    "sections": Section[] | null;
+
+    /**
+     * OnPurpose switches promises off for the whole piece.
+     */
+    "onPurpose": Promise[] | null;
+
+    /**
+     * Finish is the master's character: "clean", "club", "hyperpop" ("" = clean).
+     */
+    "finish": string;
+    "seed": number;
+}
+
+/**
  * Section names a stretch of the song for display, session sheets and forks.
  */
 export interface Section {
@@ -355,11 +485,266 @@ export interface Section {
 }
 
 /**
+ * SoundBuffer is an audio file the plan reads (WAV/FLAC/MP3/OGG…).
+ */
+export interface SoundBuffer {
+    "id": string;
+
+    /**
+     * a path in Go; a /media URL in the window
+     */
+    "path": string;
+}
+
+/**
  * SoundChord is the harmony from Sec on.
  */
 export interface SoundChord {
     "sec": number;
     "notes": number[] | null;
+}
+
+/**
+ * SoundClip plays part of a buffer. Overlapping clips on a lane add up.
+ */
+export interface SoundClip {
+    "id": string;
+    "buffer": string;
+
+    /**
+     * on the timeline
+     */
+    "atSec": number;
+
+    /**
+     * length on the timeline
+     */
+    "sec": number;
+
+    /**
+     * where reading starts
+     */
+    "inSec": number;
+
+    /**
+     * LoopSec > 0 repeats [InSec, InSec+LoopSec).
+     */
+    "loopSec": number;
+
+    /**
+     * varispeed; 1 = as is
+     */
+    "rate": number;
+    "reverse": boolean;
+
+    /**
+     * Env is linear gain over the clip (sec from its start); empty = 1.
+     */
+    "env": SoundPoint[] | null;
+
+    /**
+     * Fades are equal-power, seconds.
+     */
+    "fadeIn": number;
+    "fadeOut": number;
+}
+
+/**
+ * SoundDuck: when lane Key is loud, dip DB between LoHz and HiHz (0,0 = everything).
+ */
+export interface SoundDuck {
+    "key": string;
+    "db": number;
+    "loHz": number;
+    "hiHz": number;
+}
+
+/**
+ * SoundEvent is a control change at an exact time (Jam's raw log).
+ */
+export interface SoundEvent {
+    "sec": number;
+
+    /**
+     * lane ID, "a", "b", "master"
+     */
+    "target": string;
+
+    /**
+     * Control is "<insertId>.<param>", "<insertId>!<trigger>", "<insertId>.off",
+     * "gain" (dB), "pan", "mute" (0/1), "solo" (0/1), "xfade" (-1..1), "tempo"
+     * (ratio of the plan's tempo, varispeed), or transport: "jump" (seconds),
+     * "loop" (length in seconds, 0 = off), all on master or a side.
+     */
+    "control": string;
+    "value": number;
+
+    /**
+     * seconds; 0.010 = the default de-click
+     */
+    "glide": number;
+}
+
+/**
+ * SoundInsert is a DSP device from frontend/src/blocks/dsp/<device>/dsp.ts.
+ */
+export interface SoundInsert {
+    "id": string;
+
+    /**
+     * "eq3", "filter", "geode", "limiter", …
+     */
+    "device": string;
+
+    /**
+     * Off bypasses it (de-clicked).
+     */
+    "off": boolean;
+
+    /**
+     * Params are real values by parameter ID (missing = default); Curves are
+     * real values over timeline seconds.
+     */
+    "params": { [_ in string]?: number } | null;
+    "curves": { [_ in string]?: SoundPoint[] | null } | null;
+
+    /**
+     * FromSec/ToSec limit it to a stretch (0,0 = always); it crossfades in and out over 10 ms and lets its tail ring.
+     * Aux are lane IDs the device also hears (Skin Swap's skin, Trade's other side).
+     */
+    "aux": string[] | null;
+    "fromSec": number;
+    "toSec": number;
+    "seed": number;
+}
+
+/**
+ * SoundLane is one stem: clips through a strip.
+ */
+export interface SoundLane {
+    "id": string;
+    "name": string;
+
+    /**
+     * Jam: "a" | "b" | ""
+     */
+    "side": string;
+    "gainDb": number;
+
+    /**
+     * -1..1
+     */
+    "pan": number;
+    "clips": SoundClip[] | null;
+    "inserts": SoundInsert[] | null;
+
+    /**
+     * Duck dips this lane while another lane sounds.
+     */
+    "duck": SoundDuck[] | null;
+}
+
+/**
+ * SoundPlan is a complete, deterministic description of a render. It is the
+ * JSON twin of frontend/src/blocks/live-audio/types.ts SoundPlan: change both.
+ */
+export interface SoundPlan {
+    /**
+     * SoundPlanVersion
+     */
+    "version": number;
+    "sampleRate": number;
+
+    /**
+     * without tails; tails are never cut
+     */
+    "seconds": number;
+    "tempoBpm": number;
+    "buffers": SoundBuffer[] | null;
+    "lanes": SoundLane[] | null;
+
+    /**
+     * mastered mix only, never the stems
+     */
+    "master": SoundInsert[] | null;
+
+    /**
+     * control changes, by time
+     */
+    "events": SoundEvent[] | null;
+    "seed": number;
+
+    /**
+     * Stems asks for one file per lane; Mix for the exact sum of the lanes.
+     */
+    "stems": boolean;
+    "mix": boolean;
+
+    /**
+     * Dry leaves out inserts, moves that colour, sends and ducking.
+     */
+    "dry": boolean;
+
+    /**
+     * Chords is a chord per bar for effects that follow the harmony:
+     * [{"bar":0,"notes":[50,57,60,64]}] (MIDI). "" = none.
+     */
+    "chords": SoundChord[] | null;
+}
+
+/**
+ * SoundPoint is a value at a time.
+ */
+export interface SoundPoint {
+    "sec": number;
+    "v": number;
+}
+
+/**
+ * Source is a sound the renderer can place: a Horizon part, an Overprint
+ * track or loose sound, a Jam channel.
+ */
+export interface Source {
+    "id": string;
+    "path": string;
+    "name": string;
+
+    /**
+     * the song it belongs to ("" = the piece itself)
+     */
+    "group": string;
+    "role": Role;
+
+    /**
+     * stem lane in exports: "lead-vocal", "drums", …
+     */
+    "lane": string;
+
+    /**
+     * length in bars at its own tempo; 0 = one-shot
+     */
+    "bars": number;
+
+    /**
+     * its own beat grid (one-shots: zero)
+     */
+    "grid": Grid;
+
+    /**
+     * "D minor", "" = unpitched or unknown
+     */
+    "key": string;
+    "shift": number;
+
+    /**
+     * LeaveAs allows only fades and level.
+     */
+    "leaveAs": boolean;
+
+    /**
+     * Friends are source IDs that already work together (exempt from clash).
+     */
+    "friends": string[] | null;
 }
 
 /**
@@ -413,6 +798,81 @@ export enum Stage {
 };
 
 /**
+ * Track is what the engine's arrange.prepare returns for one file, cached by
+ * file key in cache/arrange/ (SPEC "Analysis"). Bars and beats follow Grid.
+ */
+export interface Track {
+    "version": number;
+    "fileKey": string;
+    "durationMs": number;
+    "grid": Grid;
+
+    /**
+     * "D minor" ("" = unpitched)
+     */
+    "key": string;
+
+    /**
+     * 0..1
+     */
+    "keyConf": number;
+
+    /**
+     * LUFS
+     */
+    "loudness": number;
+    "peakDb": number;
+    "silent": boolean;
+
+    /**
+     * Chroma is 12 pitch-class energies per beat (C first), beats × 12.
+     */
+    "chroma": (number[] | null)[] | null;
+
+    /**
+     * Chords is one label per beat ("Dm", "Bb", "" = none).
+     */
+    "chords": string[] | null;
+
+    /**
+     * Bands is energy per bar in five bands (sub, low, mid, high-mid, high).
+     */
+    "bands": (number[] | null)[] | null;
+
+    /**
+     * Energy is loudness per bar, 0..1 within the file.
+     */
+    "energy": number[] | null;
+
+    /**
+     * melody (pYIN), voices and leads only
+     */
+    "notes": Note[] | null;
+
+    /**
+     * vocal phrases
+     */
+    "phrases": Phrase[] | null;
+
+    /**
+     * when a transcript exists
+     */
+    "words": Word[] | null;
+
+    /**
+     * HitsMs are onsets at audio rate with strengths 0..1.
+     */
+    "hitsMs": number[] | null;
+    "hitsAmt": number[] | null;
+
+    /**
+     * Turns are bars where the song clearly changes (ghosts).
+     */
+    "turns": Turn[] | null;
+    "body": Body;
+}
+
+/**
  * Turn is a place a song changes.
  */
 export interface Turn {
@@ -427,4 +887,13 @@ export interface Turn {
      * "enter" | "leave" | "transform"
      */
     "kind": string;
+}
+
+/**
+ * Word is a transcribed word.
+ */
+export interface Word {
+    "text": string;
+    "startMs": number;
+    "endMs": number;
 }

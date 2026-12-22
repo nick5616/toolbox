@@ -1312,3 +1312,16 @@ Collected from the seven builders' commits and code comments, plus the integrati
 - **Packs:** Horizon and Overprint are in the Music pack; Jam and Cabinet are built in (they need no download).
 - **Bindings were generated** with the generator from wails v3.0.0 itself (its CLI doesn't build from the packages available in the cloud workspace); it reproduced the committed bindings byte for byte before any change.
 - **Linux baseline before any change:** Go tests fail in core, core/deps, core/focus, core/mediaindex, core/pipeline (`TestRetryFromJobTrayResumesItem`, timing), desktop (test build), modules eraser, foundry, paint and trimmer. All are platform differences.
+
+## Phase 29 wave A (2026-12-22)
+
+- **Looks chosen** (reasons in `docs/specs/phase-29-looks.md`): Horizon is the handscroll, Overprint is the wall of nine prints, Jam is the creature. The other six studies stay in the lab (`/?window=musiclab`).
+- **Event time:** `SoundPlan.events[].sec` is output time; clips, curves and windows use timeline time. Stop and play are logged as `master` `play` 0/1.
+- **Master inserts** apply only to a mix rendered without stems; with stems, the mix is the exact sum of the lanes. The live safety limiter (−0.5 dBFS) is on the live output only.
+- **Fair loudness** holds an effect between −24 and +3 dB of its dry input, and holds still on silence.
+- **Files are keyed by content** (`tracks.FileKey`: size and samples of the file), so moving or copying a sound keeps its analysis, Bloom stages and warps. Everything made from a file lives in `cache/arrange/<key>/`.
+- **Bar 0 of a Track is its first downbeat.** Anything before it isn't in the per-beat and per-bar arrays. Stems of a song share one grid.
+- **Low end:** one bass and one drum kit own the range below 120 Hz; cutting the kick whenever a bass plays would wreck drum loops.
+- **Finish loudness:** clean −14, club −10, hyperpop −8 LUFS, true peak at or below −1 dBTP.
+- **Alignment is measured per stem** (its typical offset from the 16th grid in four-bar windows), because matching single hits between two different rhythms flags good music.
+- **Beat This! wasn't compared:** its weights can't be downloaded from the cloud workspace, and the ten hand-checked songs aren't there. The finer grid is exact on generated songs (≤ 0.3 ms); real songs are measured by onset fit only (`docs/specs/phase-29-grid.md`).

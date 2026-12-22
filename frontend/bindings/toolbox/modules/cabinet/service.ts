@@ -27,8 +27,71 @@ export function Defaults(): $CancellablePromise<$models.Options> {
 }
 
 /**
+ * DeleteRack forgets one.
+ */
+export function DeleteRack(id: string): $CancellablePromise<void> {
+    return $Call.ByID(2021506602, id);
+}
+
+/**
  * Enqueue runs files through an effect.
  */
 export function Enqueue(inputs: string[] | null, opts: $models.Options): $CancellablePromise<core$0.Job[] | null> {
     return $Call.ByID(2195168332, inputs, opts);
+}
+
+/**
+ * LoadState is the window's JSON from last time ("" the first time).
+ */
+export function LoadState(): $CancellablePromise<string> {
+    return $Call.ByID(995927295);
+}
+
+/**
+ * Racks are the saved racks, newest first.
+ */
+export function Racks(): $CancellablePromise<$models.Rack[] | null> {
+    return $Call.ByID(2067218134);
+}
+
+/**
+ * RecordCancel throws a take away.
+ */
+export function RecordCancel(id: string): $CancellablePromise<void> {
+    return $Call.ByID(2748121457, id);
+}
+
+/**
+ * RecordChunk appends base64 of interleaved stereo float32 frames.
+ */
+export function RecordChunk(id: string, frames: string): $CancellablePromise<void> {
+    return $Call.ByID(3707231964, id, frames);
+}
+
+/**
+ * RecordStart opens a take at this sample rate and returns its ID.
+ */
+export function RecordStart(sampleRate: number): $CancellablePromise<string> {
+    return $Call.ByID(2955148605, sampleRate);
+}
+
+/**
+ * RecordStop files the take in <library>/Cabinet/.
+ */
+export function RecordStop(id: string, name: string): $CancellablePromise<core$0.Output> {
+    return $Call.ByID(490076847, id, name);
+}
+
+/**
+ * SaveRack adds or replaces a rack.
+ */
+export function SaveRack(r: $models.Rack): $CancellablePromise<$models.Rack> {
+    return $Call.ByID(2036115496, r);
+}
+
+/**
+ * SaveState remembers the window's JSON.
+ */
+export function SaveState(state: string): $CancellablePromise<void> {
+    return $Call.ByID(2493788176, state);
 }

@@ -10,12 +10,27 @@ export {
 
 export type {
     Block,
+    Body,
     CurvePoint,
     EffectUse,
     Grid,
     Move,
+    Note,
+    Phrase,
     Point,
+    Score,
     Section,
+    SoundBuffer,
     SoundChord,
-    Turn
+    SoundClip,
+    SoundDuck,
+    SoundEvent,
+    SoundInsert,
+    SoundLane,
+    SoundPlan,
+    SoundPoint,
+    Source,
+    Track,
+    Turn,
+    Word
 } from "./models.js";

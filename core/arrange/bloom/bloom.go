@@ -16,8 +16,8 @@ import (
 
 	"toolbox/core"
 	"toolbox/core/arrange"
+	"toolbox/core/arrange/tracks"
 	"toolbox/core/sidecar"
-	"toolbox/core/viz"
 )
 
 // Version is the stage format; older caches are grown again.
@@ -88,7 +88,7 @@ func FromTrack(t *arrange.Track, role arrange.Role) Options {
 // PreparedTrack reads what arrange.prepare cached for a file
 // (<cacheDir>/<file key>/track.json); nil when there is none.
 func PreparedTrack(cacheDir, path string) *arrange.Track {
-	key, err := viz.FileKey(path)
+	key, err := tracks.FileKey(path)
 	if err != nil {
 		return nil
 	}
@@ -105,7 +105,7 @@ func PreparedTrack(cacheDir, path string) *arrange.Track {
 
 // Dir is where a file's stages are cached: <cacheDir>/<file key>/bloom.
 func Dir(cacheDir, path string) (string, error) {
-	key, err := viz.FileKey(path)
+	key, err := tracks.FileKey(path)
 	if err != nil {
 		return "", err
 	}

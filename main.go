@@ -541,7 +541,8 @@ func run() error {
 		return err
 	}
 	// The music tools (Phase 29): each wires itself too (wiring_music_*.go).
-	musicServices, err := wireMusic(&musicDeps{mindDeps: mindD, Host: vizBroker})
+	musicD := &musicDeps{mindDeps: mindD, Host: vizBroker}
+	musicServices, err := wireMusic(musicD)
 	if err != nil {
 		return err
 	}
@@ -659,11 +660,12 @@ func run() error {
 			visualizerMod.PrunePreviews,
 			heicDec.Prune,
 			imaging.PruneCache,
-			composerMod.PruneCache, // cache/composer (30 days, 2 GB)
-			editMod.PruneCache,     // cache/editstudio (30 days, 10 GB)
-			paintMod.PruneTmp,      // tmp/paint (Lab crops and results)
-			gradeMod.PruneCache,    // cache/grade (30 days, 5 GB)
-			glamMod.PruneCache,     // cache/glam (60 days, 2 GB)
+			composerMod.PruneCache,              // cache/composer (30 days, 2 GB)
+			editMod.PruneCache,                  // cache/editstudio (30 days, 10 GB)
+			paintMod.PruneTmp,                   // tmp/paint (Lab crops and results)
+			gradeMod.PruneCache,                 // cache/grade (30 days, 5 GB)
+			glamMod.PruneCache,                  // cache/glam (60 days, 2 GB)
+			func() { musicD.Work.PruneCache() }, // cache/arrange (30 days, 10 GB)
 			func() { // Notebook history (30 days)
 				if mindPruneNotesHistory != nil {
 					mindPruneNotesHistory()
