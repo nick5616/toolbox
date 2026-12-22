@@ -1,0 +1,245 @@
+/**
+ * One device in a chain: smoothed parameters and curves, a de-clicked bypass
+ * and from/to window that let tails ring, aux inputs, and the "fair loudness"
+ * trim that keeps an effect near its dry level.
+ */
+import { device as findDevice } from "../dsp/registry";
+import { Ramp, smoothCoef } from "../dsp/lib/math";
+import { KWeight } from "../dsp/lib/loudness";
+import { curveAt } from "./sources";
+import type { DspBlock, DspDef, DspDevice, ParamDef, SoundInsert, SoundPoint, StereoBlock } from "./types";
+
+export const BLOCK = 128;
+
+export const stereo = (n = BLOCK): StereoBlock => ({ L: new Float32Array(n), R: new Float32Array(n) });
+
+const FAIR_MIN = Math.pow(10, -24 / 20);
+const FAIR_MAX = Math.pow(10, 3 / 20);
+const METER_SLOTS = 64;
+
+interface Param {
+  def: ParamDef;
+  stepped: boolean;
+  ramp: Ramp;
+  /** The plan's fixed value (or the default). */
+  base: number;
+  curve: SoundPoint[] | null;
+  /** A live touch; it wins over the curve until a seek. */
+  live: number | null;
+  glide: number;
+}
+
+export class Insert {
+  readonly def: DspDef;
+  readonly dev: DspDevice;
+  readonly block: DspBlock;
+  private params: Param[];
+  /** The plan's id for this insert (controls and meters use it). */
+  blockId = "";
+  aux: string[] = [];
+  fromSec = 0;
+  toSec = 0;
+  private planOff = false;
+  private liveOff: boolean | null = null;
+  private offGlide = 0;
+  private on = new Ramp(1);
+  private fresh = true;
+  private idle = 0;
+  readonly meter: Float32Array;
+  private readonly fair: boolean;
+  private inMs = 0;
+  private outMs = 0;
+  private gain = 1;
+  private kw: KWeight[];
+
+  static create(spec: SoundInsert, sampleRate: number, planSeed: number): Insert | null {
+    const def = findDevice(spec.device);
+    return def ? new Insert(spec, def, sampleRate, planSeed) : null;
+  }
+
+  private constructor(
+    spec: SoundInsert,
+    def: DspDef,
+    private readonly sampleRate: number,
+    planSeed: number,
+  ) {
+    this.def = def;
+    this.dev = def.create({ sampleRate, seed: spec.seed || planSeed || 1 });
+    this.params = def.params.map((p) => ({
+      def: p,
+      stepped: p.scale === "int" || p.scale === "toggle" || p.scale === "choice",
+      ramp: new Ramp(p.def),
+      base: p.def,
+      curve: null,
+      live: null,
+      glide: 0,
+    }));
+    this.block = { n: BLOCK, in: stereo(), out: stereo(), aux: [], p: new Float32Array(def.params.length), sec: 0, beat: 0, bpm: 120, playing: false, chord: [] };
+    this.meter = new Float32Array(def.meters?.length ?? METER_SLOTS);
+    this.fair = def.fair !== false;
+    this.kw = [new KWeight(sampleRate), new KWeight(sampleRate), new KWeight(sampleRate), new KWeight(sampleRate)];
+    this.configure(spec);
+  }
+
+  /** Takes a (new) plan entry. Live touches survive unless the plan's value changed. */
+  configure(spec: SoundInsert): void {
+    for (const p of this.params) {
+      const v = spec.params?.[p.def.id];
+      const base = v === undefined || !Number.isFinite(v) ? p.def.def : Math.min(p.def.max, Math.max(p.def.min, v));
+      const curve = spec.curves?.[p.def.id];
+      const next = curve && curve.length ? [...curve].sort((a, b) => a.sec - b.sec) : null;
+      if (!this.fresh && (base !== p.base || JSON.stringify(next) !== JSON.stringify(p.curve))) p.live = null;
+      p.base = base;
+      p.curve = next;
+    }
+    if (!this.fresh && !!spec.off !== this.planOff) this.liveOff = null;
+    this.planOff = !!spec.off;
+    this.fromSec = spec.fromSec || 0;
+    this.toSec = spec.toSec || 0;
+    const aux = spec.aux ?? [];
+    if (this.fresh || aux.join("|") !== this.aux.join("|")) {
+      this.aux = [...aux];
+      this.block.aux = this.aux.map(() => stereo());
+    }
+  }
+
+  /** A live control: "<param>", "off" or "!<trigger>". */
+  control(name: string, value: number, frames: number): void {
+    if (name === "off") {
+      this.liveOff = value >= 0.5;
+      this.offGlide = frames;
+      return;
+    }
+    if (name.startsWith("!")) {
+      this.dev.trigger?.(name.slice(1), value);
+      return;
+    }
+    const p = this.params.find((q) => q.def.id === name);
+    if (!p || !Number.isFinite(value)) return;
+    p.live = Math.min(p.def.max, Math.max(p.def.min, value));
+    p.glide = frames;
+  }
+
+  /** After a seek: curves take over again. */
+  release(): void {
+    for (const p of this.params) p.live = null;
+    this.liveOff = null;
+  }
+
+  /** Forget all sound and start from the current values. */
+  reset(): void {
+    this.fresh = true;
+    this.idle = 0;
+    this.dev.reset();
+    for (const k of this.kw) k.reset();
+    this.inMs = this.outMs = 0;
+    this.gain = 1;
+  }
+
+  value(id: string): number {
+    const i = this.def.params.findIndex((p) => p.id === id);
+    return i < 0 ? 0 : this.block.p[i]!;
+  }
+
+  private window(sec: number): boolean {
+    if (this.fromSec === 0 && this.toSec === 0) return true;
+    return sec >= this.fromSec - 1e-9 && (this.toSec <= this.fromSec || sec < this.toSec - 1e-9);
+  }
+
+  /**
+   * Processes io in place. `sec`/`endSec` are the timeline position at the
+   * first and after the last frame.
+   */
+  process(io: StereoBlock, n: number, sec: number, endSec: number, defaultGlide: number): void {
+    const off = this.liveOff ?? this.planOff;
+    const want = !off && this.window(sec) ? 1 : 0;
+    if (this.fresh) this.on.jump(want);
+    else this.on.to(want, this.offGlide || defaultGlide);
+    this.offGlide = 0;
+
+    const b = this.block;
+    for (let k = 0; k < this.params.length; k++) {
+      const p = this.params[k]!;
+      let target = p.base;
+      if (p.live !== null) target = p.live;
+      else if (p.curve) target = curveAt(p.curve, endSec);
+      if (this.fresh || p.stepped) p.ramp.jump(p.stepped ? Math.round(target) : target);
+      else if (target !== p.ramp.end) {
+        // A curve moving smoothly is followed exactly; jumps glide.
+        const small = p.live === null && Math.abs(target - p.ramp.value) < (p.def.max - p.def.min) * 0.03;
+        if (small) p.ramp.jump(target);
+        else p.ramp.to(target, p.glide || defaultGlide);
+        p.glide = 0;
+      }
+      b.p[k] = p.ramp.skip(n);
+    }
+    this.fresh = false;
+
+    const g0 = this.on.value;
+    const g1 = this.on.skip(n);
+    if (g0 === 0 && g1 === 0) {
+      this.idle += n;
+      if (this.idle > (this.def.tailSec + 0.05) * this.sampleRate) return; // rung out: dry passes
+    } else {
+      this.idle = 0;
+    }
+
+    const inL = b.in.L;
+    const inR = b.in.R;
+    const dg = (g1 - g0) / n;
+    for (let i = 0; i < n; i++) {
+      const g = g0 + dg * (i + 1);
+      inL[i] = io.L[i]! * g;
+      inR[i] = io.R[i]! * g;
+    }
+    b.n = n;
+    this.dev.process(b);
+    const outL = b.out.L;
+    const outR = b.out.R;
+
+    let sum = 0;
+    for (let i = 0; i < n; i++) sum += outL[i]! + outR[i]!;
+    if (!Number.isFinite(sum)) {
+      // A device that blew up is silenced and started over.
+      this.reset();
+      return;
+    }
+
+    const prev = this.gain;
+    if (this.fair) this.trim(n);
+    const d = (this.gain - prev) / n;
+    for (let i = 0; i < n; i++) {
+      const g = g0 + dg * (i + 1);
+      const trim = prev + d * (i + 1);
+      io.L[i] = io.L[i]! * (1 - g) + outL[i]! * trim;
+      io.R[i] = io.R[i]! * (1 - g) + outR[i]! * trim;
+    }
+  }
+
+  private trim(n: number): void {
+    const b = this.block;
+    const [a, c, d, e] = this.kw as [KWeight, KWeight, KWeight, KWeight];
+    let si = 0;
+    let so = 0;
+    for (let i = 0; i < n; i++) {
+      const il = a.tick(b.in.L[i]!);
+      const ir = c.tick(b.in.R[i]!);
+      const ol = d.tick(b.out.L[i]!);
+      const or = e.tick(b.out.R[i]!);
+      si += il * il + ir * ir;
+      so += ol * ol + or * or;
+    }
+    si /= n;
+    so /= n;
+    // Silence in: hold, so tails keep their level and nothing pumps.
+    if (si < 2e-6) return;
+    const k = 1 - Math.pow(1 - smoothCoef(0.8, this.sampleRate), n);
+    this.inMs += (si - this.inMs) * k;
+    this.outMs += (so - this.outMs) * k;
+    if (this.inMs < 1e-9) return;
+    const target = Math.min(FAIR_MAX, Math.max(FAIR_MIN, Math.sqrt(this.inMs / (this.outMs + 1e-20))));
+    const tau = target < this.gain ? 0.2 : 1.2;
+    this.gain += (target - this.gain) * (1 - Math.pow(1 - smoothCoef(tau, this.sampleRate), n));
+    if (Math.abs(this.gain - 1) < 1e-6 && target === 1) this.gain = 1;
+  }
+}
