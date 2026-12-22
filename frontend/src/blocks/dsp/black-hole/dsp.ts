@@ -8,6 +8,7 @@
  * Every jump is a 24 ms equal-power crossfade between two heads.
  */
 import type { DspBlock, DspDef, DspDevice } from "../../live-audio/types";
+import { KWeight } from "../lib/loudness";
 import { Bands, softClip } from "../geode/bands";
 
 /** Closeness at which time stops. */
@@ -50,6 +51,7 @@ function create({ sampleRate: sr }: { sampleRate: number; seed: number }): DspDe
   let latched = -1; // after a landing, pull has to move before it swallows again
   let flash = 0;
   let trimGain = 1;
+  const weigh = [new KWeight(sr), new KWeight(sr), new KWeight(sr), new KWeight(sr)] as const;
   let dryPow = 0;
   let wetPow = 0;
   let outPow = 0;
@@ -113,6 +115,7 @@ function create({ sampleRate: sr }: { sampleRate: number; seed: number }): DspDe
     latched = -1;
     flash = 0;
     trimGain = 1;
+    weigh.forEach((q) => q.reset());
     dryPow = wetPow = outPow = 0;
     meterN = 0;
     near = 0;
@@ -187,7 +190,8 @@ function create({ sampleRate: sr }: { sampleRate: number; seed: number }): DspDe
       if (mode === Mode.Backwards) {
         const speed = -(0.6 + 0.4 * Math.min(1, depth * 1.6));
         const seg = Math.floor(beat / 8);
-        if (segment !== seg || a < Math.max(0, w - len + sr)) {
+        // run out of past (it has only just started): go round again
+        if (segment !== seg || a <= Math.max(0, w - len + sr) + fadeLen) {
           segment = seg;
           jump(w, speed);
         }
@@ -230,7 +234,7 @@ function create({ sampleRate: sr }: { sampleRate: number; seed: number }): DspDe
     const cutoff = 18000 * (700 / 18000) ** (dark ** 1.3);
     const aLp = dark <= 0.001 ? 1 : 1 - Math.exp((-2 * Math.PI * cutoff) / sr);
     const send = mode === Mode.Rushing ? smear * 0.45 : smear * Math.min(1, c * 1.3) * 0.55;
-    const feedback = 0.5 + 0.34 * smear * Math.max(c, mode === Mode.Rushing ? 0.6 : 0);
+    const feedback = 0.5 + 0.3 * smear * Math.max(c, mode === Mode.Rushing ? 0.6 : 0);
     const pan = Math.sin(((beat * Math.PI) / 2) % (Math.PI * 2)) * swirl * Math.min(1, c * 1.2) * 0.6;
     const at = ((pan + 1) * Math.PI) / 4;
     const gl = Math.cos(at) * Math.SQRT2;
@@ -291,13 +295,18 @@ function create({ sampleRate: sr }: { sampleRate: number; seed: number }): DspDe
         line[k]![lineAt[k]!] = v;
         lineAt[k] = (lineAt[k]! + 1) % lineLen[k]!;
       }
-      yl += (taps[0]! + taps[2]!) * 0.6;
-      yr += (taps[1]! + taps[3]!) * 0.6;
+      yl += (taps[0]! + taps[2]!) * 0.5;
+      yr += (taps[1]! + taps[3]!) * 0.5;
 
-      bd += l * l + r * r;
-      bw += yl * yl + yr * yr;
-      const ol = softClip(yl * trimGain * gl);
-      const or = softClip(yr * trimGain * gr);
+      const dl = weigh[0].tick(l);
+      const dr = weigh[1].tick(r);
+      const ml = weigh[2].tick(yl);
+      const mr = weigh[3].tick(yr);
+      bd += dl * dl + dr * dr;
+      bw += ml * ml + mr * mr;
+      const clean = mode === Mode.Live && fade === 0 && send === 0 && trimGain < 1.001 && pan === 0;
+      const ol = clean ? yl : softClip(yl * trimGain * gl);
+      const or = clean ? yr : softClip(yr * trimGain * gr);
       oL[i] = ol;
       oR[i] = or;
       outPow += ol * ol + or * or;
@@ -306,9 +315,12 @@ function create({ sampleRate: sr }: { sampleRate: number; seed: number }): DspDe
     }
     // hold what comes out near what goes in (reverse and slow speeds lose level)
     const k = 1 - Math.exp(-n / (sr * 0.7));
-    dryPow += (bd / (2 * n) - dryPow) * k;
-    wetPow += (bw / (2 * n) - wetPow) * k;
-    const want = mode === Mode.Live || wetPow < 1e-7 || dryPow < 1e-7 ? 1 : Math.min(2.4, Math.max(0.55, Math.sqrt(dryPow / wetPow)));
+    // a stopped tape says nothing about how loud it should be
+    if (mode !== Mode.Stopped) {
+      dryPow += (bd / (2 * n) - dryPow) * k;
+      wetPow += (bw / (2 * n) - wetPow) * k;
+    }
+    const want = mode === Mode.Live || wetPow < 1e-7 || dryPow < 1e-7 ? 1 : Math.min(5, Math.max(0.5, Math.sqrt(dryPow / wetPow)));
     trimGain += (want - trimGain) * (1 - Math.exp(-n / (sr * (mode === Mode.Live ? 0.03 : 0.25))));
     flash *= Math.exp(-n / (sr * 0.5));
   }

@@ -7,7 +7,8 @@
  * a strike never fools the level match.
  */
 import type { DspBlock, DspDef, DspDevice } from "../../live-audio/types";
-import { Bands, rng, softClip } from "./bands";
+import { KWeight } from "../lib/loudness";
+import { Bands, CEILING, rng, softClip } from "./bands";
 import { CHORD_KINDS, CRYSTALS, heldChord, NOTE_NAMES, voice } from "./chords";
 import { ChordEar } from "./listen";
 
@@ -62,9 +63,11 @@ function create({ sampleRate: sr, seed }: { sampleRate: number; seed: number }):
   let lpL2 = 0;
   let lpR2 = 0;
 
+  // loudness is weighed the way the mixer weighs it
+  const weigh = [new KWeight(sr), new KWeight(sr), new KWeight(sr), new KWeight(sr)] as const;
   let inPow = 0;
   let wetPow = 0;
-  let match = 1;
+  let match = 0.6;
   let struck = 0; // energy left in the strike bank
   let tuned = false;
   let glintStep = -1;
@@ -93,8 +96,9 @@ function create({ sampleRate: sr, seed }: { sampleRate: number; seed: number }):
     boost.fill(0);
     energy.fill(0);
     hpL = hpR = hpL2 = hpR2 = lpL = lpR = lpL2 = lpR2 = 0;
+    weigh.forEach((w) => w.reset());
     inPow = wetPow = 0;
-    match = 1;
+    match = 0.6;
     struck = 0;
     tuned = false;
     glintStep = -1;
@@ -117,7 +121,8 @@ function create({ sampleRate: sr, seed }: { sampleRate: number; seed: number }):
     const glint = Math.round(p[5]!);
     const sync = p[6]! > 0.5;
     const cutLo = p[7]!;
-    const cutHi = p[8]!;
+    // the band never closes completely
+    const cutHi = Math.max(p[8]!, cutLo * 2.5);
     const root = Math.round(p[9]!);
     const kind = Math.round(p[10]!);
 
@@ -249,24 +254,34 @@ function create({ sampleRate: sr, seed }: { sampleRate: number; seed: number }):
         const a = Math.abs(kL) + Math.abs(kR);
         if (a > strikePeak) strikePeak = a;
       }
-      blockIn += l * l + r * r;
-      blockWet += sumL * sumL + sumR * sumR;
-      oL[i] = softClip(l * dry + sumL * match * wet + kL * 0.55);
-      oR[i] = softClip(r * dry + sumR * match * wet + kR * 0.55);
+      const wl = weigh[0].tick(l);
+      const wr = weigh[1].tick(r);
+      const ml = weigh[2].tick(sumL);
+      const mr = weigh[3].tick(sumR);
+      blockIn += wl * wl + wr * wr;
+      blockWet += ml * ml + mr * mr;
+      // untouched sound stays untouched; anything added stays under the ceiling
+      const top = active || wet > 0 ? 1 - (1 - CEILING) * Math.min(1, wet * 4 + (active ? 1 : 0)) : 1;
+      const yl = l * dry + sumL * match * wet + kL * 0.55;
+      const yr = r * dry + sumR * match * wet + kR * 0.55;
+      oL[i] = top >= 1 ? yl : softClip(yl, top);
+      oR[i] = top >= 1 ? yr : softClip(yr, top);
     }
     if (active) struck = strikePeak;
 
     // ---- level match: hold the ringing near what goes in ----
     const bi = blockIn / (2 * n);
     const bw = blockWet / (2 * n);
-    const k = 1 - Math.exp(-n / (sr * 0.5));
+    const k = 1 - Math.exp(-n / (sr * 0.2));
     if (bi > 2e-6) {
-      inPow = inPow === 0 ? bi : inPow + (bi - inPow) * k;
-      wetPow = wetPow === 0 ? bw : wetPow + (bw - wetPow) * k;
+      inPow += (bi - inPow) * k;
+      wetPow += (bw - wetPow) * k;
       if (wetPow > 1e-12) {
-        const want = Math.min(10, Math.max(0.02, Math.sqrt(inPow / wetPow)));
-        const speed = 1 - Math.exp(-n / (sr * (want < match ? 0.06 : 0.6)));
+        const want = Math.min(240, Math.max(0.02, Math.sqrt(inPow / wetPow)));
+        const speed = 1 - Math.exp(-n / (sr * (want < match ? 0.07 : 0.09)));
         match += (want - match) * speed;
+        // a sudden chord of resonance is turned down at once, not after the fact
+        if (bw * match * match > bi * 6 && bw * match * match > inPow * 8) match = Math.sqrt(Math.max(bi * 6, inPow * 8) / bw);
       }
     }
 

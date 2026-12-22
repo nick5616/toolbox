@@ -52,10 +52,17 @@ export function rng(seed: number): () => number {
   };
 }
 
-/** Keeps a sample inside ±1 without a corner: linear to 0.7, then curving in. */
-export function softClip(v: number): number {
+/**
+ * Keeps a sample inside ±`top` without a corner: untouched to 70% of it, then
+ * curving in. Devices stop at 0.7 so the mixer's fair-loudness stage (up to
+ * +3 dB) can't carry them past full scale.
+ */
+export function softClip(v: number, top = CEILING): number {
   const a = v < 0 ? -v : v;
-  if (a <= 0.7) return v;
-  const y = 0.7 + 0.29 * Math.tanh((a - 0.7) / 0.29);
+  const knee = top * 0.7;
+  if (a <= knee) return v;
+  const room = top - knee;
+  const y = knee + room * Math.tanh((a - knee) / room);
   return v < 0 ? -y : y;
 }
+export const CEILING = 0.7;
