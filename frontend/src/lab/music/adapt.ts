@@ -1,5 +1,6 @@
 /** A loaded song as each renderer wants it. */
 import type { InkPart, InkScene } from "@/blocks/looks/ink";
+import type { PressGroup } from "@/blocks/looks/press";
 import type { Song, Stem, StemKind } from "./song";
 
 const PIGMENT: Record<StemKind, number> = { other: 0, bass: 2, drums: 5, vocals: 4 };
@@ -39,4 +40,26 @@ export function inkScene(song: Song): InkScene {
     }
   }
   return { bars: song.bars, parts, blocks: [], pin: { bar: pin }, seed: song.seed };
+}
+
+/** A song as one ink. The print's time is the whole song (or bars [from, to)). */
+export function pressGroup(song: Song, ink: number, from = 0, to = song.bars): PressGroup {
+  return {
+    id: song.name,
+    name: song.name.replace(/-/g, " "),
+    ink,
+    lanes: song.stems.map((s) => {
+      const cut = s.energy.slice(Math.floor(from * s.perBar), Math.floor(to * s.perBar));
+      // about 160 values round a sheet: enough shape to read, coarse enough to print
+      const n = Math.min(cut.length, 160);
+      const energy = Float32Array.from({ length: n }, (_, i) => {
+        const a = Math.floor((i * cut.length) / n);
+        const z = Math.max(a + 1, Math.floor(((i + 1) * cut.length) / n));
+        let v = 0;
+        for (let k = a; k < z; k++) v += cut[k]!;
+        return v / (z - a);
+      });
+      return { kind: s.kind === "other" ? "music" : s.kind, energy };
+    }),
+  };
 }
