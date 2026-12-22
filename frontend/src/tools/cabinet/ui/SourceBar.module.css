@@ -1,0 +1,220 @@
+.bench {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 14px;
+  padding: 10px 14px;
+  background: var(--cab-bench-raise);
+  border: 1px solid var(--cab-bench-line);
+  border-radius: 10px;
+  color: var(--cab-bench-ink);
+}
+
+.play {
+  display: grid;
+  place-items: center;
+  width: 58px;
+  height: 58px;
+  border-radius: 50%;
+  border: 3px solid var(--cab-brass-lo);
+  background: radial-gradient(circle at 38% 30%, var(--cab-brass-hi), var(--cab-brass) 45%, var(--cab-brass-lo));
+  color: #2c1b0c;
+  box-shadow:
+    0 3px 0 var(--cab-key-lip),
+    0 5px 10px rgba(0, 0, 0, 0.3);
+  cursor: pointer;
+}
+.play:active {
+  transform: translateY(2px);
+  box-shadow: 0 1px 0 var(--cab-key-lip);
+}
+.play[data-on="true"] {
+  box-shadow:
+    0 3px 0 var(--cab-key-lip),
+    0 0 14px rgba(242, 214, 149, 0.55);
+}
+
+.source {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+.row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+.loop {
+  height: 26px;
+  padding: 0 11px;
+  border: 1px solid var(--cab-bench-line);
+  border-radius: 13px;
+  background: transparent;
+  color: var(--cab-bench-dim);
+  font: 13px var(--cab-serif);
+  cursor: pointer;
+}
+.loop[aria-pressed="true"] {
+  background: var(--cab-bench-ink);
+  border-color: var(--cab-bench-ink);
+  color: var(--cab-bench);
+}
+.or {
+  font: italic 12px var(--cab-serif);
+  color: var(--cab-bench-dim);
+}
+.file {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  height: 26px;
+  padding: 0 4px 0 10px;
+  border-radius: 13px;
+  background: var(--cab-bench-ink);
+  color: var(--cab-bench);
+  font-size: 12px;
+}
+.fileName {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.meta {
+  white-space: nowrap;
+  opacity: 0.65;
+}
+.file button {
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  color: inherit;
+  cursor: pointer;
+}
+.busy {
+  font-size: 12px;
+  color: var(--cab-bench-dim);
+  white-space: nowrap;
+}
+
+.pads {
+  display: grid;
+  grid-template-columns: repeat(8, minmax(0, 1fr));
+  gap: 5px;
+  max-width: 460px;
+}
+.pad {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  height: 30px;
+  padding: 0 7px;
+  border: 1px solid var(--cab-bench-line);
+  border-radius: 6px;
+  background: var(--cab-key);
+  color: var(--cab-bench-ink);
+  font: 13px var(--cab-serif);
+  box-shadow: 0 3px 0 var(--cab-key-lip);
+  cursor: pointer;
+  touch-action: none;
+}
+.pad kbd {
+  font: 10px var(--font-mono, monospace);
+  color: var(--cab-bench-dim);
+}
+.pad[data-lit="true"] {
+  transform: translateY(2px);
+  box-shadow: 0 1px 0 var(--cab-key-lip);
+  background: var(--cab-brass-hi);
+  color: #2c1b0c;
+}
+
+.out {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 8px;
+}
+.rec {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  height: 30px;
+  border: 1px solid var(--cab-bench-line);
+  border-radius: 15px;
+  background: var(--cab-key);
+  color: var(--cab-bench-ink);
+  font: 600 13px var(--cab-serif);
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+}
+.rec i {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: var(--cab-hot);
+}
+.rec[data-on="true"] {
+  border-color: var(--cab-hot);
+}
+.rec[data-on="true"] i {
+  border-radius: 2px;
+  animation: blink 1s steps(2) infinite;
+}
+.tail {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  font-size: 12px;
+  color: var(--cab-bench-dim);
+}
+.tail input {
+  width: 38px;
+  height: 24px;
+  border: 1px solid var(--cab-bench-line);
+  border-radius: 4px;
+  background: var(--cab-key);
+  color: var(--cab-bench-ink);
+  font-size: 12px;
+  text-align: right;
+}
+.play:focus-visible,
+.loop:focus-visible,
+.pad:focus-visible,
+.rec:focus-visible,
+.file button:focus-visible {
+  outline: 2px solid var(--cab-focus);
+  outline-offset: 2px;
+}
+
+@keyframes blink {
+  50% {
+    opacity: 0.25;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .rec i {
+    animation: none !important;
+  }
+}
+
+@container cabinet (max-width: 1040px) {
+  .bench {
+    gap: 10px;
+    padding: 8px 10px;
+  }
+  .meta {
+    display: none;
+  }
+  .play {
+    width: 50px;
+    height: 50px;
+  }
+}
