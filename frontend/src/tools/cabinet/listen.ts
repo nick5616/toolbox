@@ -73,6 +73,11 @@ export function tempoOf(env: Envelope): number {
     }
     // a gentle lean towards the middle settles octave doubts
     s *= Math.exp(-(Math.log2(bpm / 115) ** 2) * 0.9);
+    // a short file is usually a loop cut on the bar: favour tempos that fit it
+    if (env.seconds > 3 && env.seconds <= 40) {
+      const bars = (env.seconds * bpm) / 240;
+      if (bars >= 0.9) s *= 1 + 0.8 * Math.exp(-(((bars - Math.round(bars)) * 4) ** 2) / 0.02);
+    }
     if (s > score) {
       score = s;
       best = bpm;

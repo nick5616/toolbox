@@ -146,7 +146,7 @@ export default function CabinetView(_: ToolViewProps) {
 
       {state.results.length > 0 && (
         <div className={s.results}>
-          {state.results.slice(0, 2).map((r) => (
+          {state.results.slice(0, 1).map((r) => (
             <LastExport key={r.path} path={r.path} outputId={r.outputId} moduleId="cabinet" label={r.label} onDismiss={() => session?.dismiss(r.path)} />
           ))}
         </div>

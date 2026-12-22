@@ -125,19 +125,22 @@ export function createHoleScene(canvas: HTMLCanvasElement, host: SceneHost): Cap
       for (let j = 0; j < LINES; j++) {
         const u = (j - (LINES - 1) / 2) / (LINES / 2);
         const env = Math.exp(-u * u * 1.9);
-        const y0 = baseY + u * H * 0.052;
+        const y0 = baseY + u * H * 0.058;
         const freq = 2.1 + k * 0.55 + Math.sin(j * 2.7) * 0.18;
         for (let image = 0; image < 2; image++) {
           let count = 0;
           for (let x = x0; x <= x1 && count < 1023; x += step) {
             const age = Math.max(0, (1 - x / W) * span);
             const raw = (f.ago(rib.band, age) + f.ago(rib.band, age + 0.05) + f.ago(rib.band, Math.max(0, age - 0.05))) / 3;
-            const s = Math.min(1, raw) ** 1.35;
+            const s = Math.min(1, raw * 2.1) ** 1.15;
             // the wave is printed on the sound, so it rides with it
             const w = f.t - age;
-            const wave = Math.sin(w * freq * 6.283 + j * 0.42 + k * 2) * 0.72 + Math.sin(w * freq * 15.7 + j * 1.3) * 0.28;
+            const phase = w * freq * 6.283 + j * 0.42 + k * 2;
+            const wave = Math.sin(phase) * 0.76 + Math.sin(w * freq * 15.7 + j * 1.3) * 0.24;
+            // the rising face of each wave catches the light
+            const crest = Math.max(0, Math.cos(phase)) ** 3 * s;
             const X = x;
-            const Y = y0 - wave * (s * H * 0.066 * env + H * 0.0022) - Math.sin(x * 0.006 + j * 0.2 + k) * H * 0.006;
+            const Y = y0 - wave * (s * H * 0.062 * (0.35 + 0.65 * env) + H * 0.0038) - Math.sin(x * 0.006 + j * 0.2 + k) * H * 0.006;
             let dx = X - hx;
             let dy = Y - hy;
             const r = Math.hypot(dx, dy) || 1;
@@ -171,11 +174,11 @@ export function createHoleScene(canvas: HTMLCanvasElement, host: SceneHost): Cap
             cr += (0.9 - cr) * red;
             cg += (0.1 - cg) * red;
             cb += (0.09 - cb) * red;
-            const h = heat * 0.8 + head * 0.55 * (0.25 + headLevel);
+            const h = heat * 0.8 + head * 0.55 * (0.25 + headLevel) + crest * 0.2;
             cr += (1 - cr) * Math.min(1, h);
             cg += (0.9 - cg) * Math.min(1, h);
             cb += (0.74 - cb) * Math.min(1, h);
-            let a = (0.1 + 0.8 * s + 0.1 * env) * (1 + 0.7 * heat) * mag;
+            let a = (0.13 + 0.34 * s + 0.55 * crest + 0.1 * env) * (1 + 0.55 * heat) * mag;
             a *= 1 - unheard * 0.3;
             a += (head * (0.55 + headLevel) + wake * 0.14 * headLevel) * (lag > 0.05 ? 1 : 0.35) * mag;
             if (image === 1 && mag < 0.04) {
@@ -194,7 +197,7 @@ export function createHoleScene(canvas: HTMLCanvasElement, host: SceneHost): Cap
             pc[count * 4 + 1] = cg;
             pc[count * 4 + 2] = cb;
             pc[count * 4 + 3] = Math.min(1.25, a * (rush > 0 ? 1.25 : 1));
-            pw[count] = 1.7 + s * 2.6 + head * 2.5 * (lag > 0.05 ? 1 : 0.3) + heat * 1.3;
+            pw[count] = 1.5 + s * 1.5 + head * 2.5 * (lag > 0.05 ? 1 : 0.3) + heat * 1.3;
             count++;
           }
           if (count > 1) emit(count);

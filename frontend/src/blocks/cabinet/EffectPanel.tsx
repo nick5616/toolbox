@@ -42,6 +42,7 @@ export function EffectPanel({ controller, knobs = "shown", plain, onPlainChange,
   useEffect(() => setOpen(knobs === "shown"), [knobs]);
   const [typing, setTyping] = useState<string | null>(null);
   const held = useRef(false);
+  const root = useRef<HTMLElement>(null);
   const Knob = effect.Knob ?? PlainKnob;
   const [dials, others] = useMemo(() => {
     const d: ParamDef[] = [];
@@ -80,11 +81,15 @@ export function EffectPanel({ controller, knobs = "shown", plain, onPlainChange,
       e.preventDefault();
       e.stopPropagation();
       togglePlain();
+      // the control that had focus is about to go; keep it in the panel so B comes back
+      root.current?.focus({ preventScroll: true });
     }
   };
 
   return (
     <section
+      ref={root}
+      tabIndex={-1}
       className={cx(styles.panel, className)}
       data-effect={effect.id}
       data-off={values.off || undefined}

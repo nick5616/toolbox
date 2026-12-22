@@ -15,6 +15,20 @@ const HZ = 60;
 const KEEP = 20 * HZ;
 const BANDS = { rms: 0, low: 1, mid: 2, high: 3 } as const;
 
+/** Each effect's last twenty seconds of input, kept while its picture is away. */
+interface Past {
+  ring: [Float32Array, Float32Array, Float32Array, Float32Array];
+  head: number;
+  carry: number;
+  t: number;
+}
+const pasts = new WeakMap<EffectController, Past>();
+function pastOf(c: EffectController): Past {
+  let p = pasts.get(c);
+  if (!p) pasts.set(c, (p = { ring: [new Float32Array(KEEP), new Float32Array(KEEP), new Float32Array(KEEP), new Float32Array(KEEP)], head: 0, carry: 0, t: -1 }));
+  return p;
+}
+
 export function useReducedMotion(): boolean {
   const q = typeof window !== "undefined" && typeof window.matchMedia === "function" ? window.matchMedia("(prefers-reduced-motion: reduce)") : null;
   const [on, setOn] = useState(q?.matches ?? false);
@@ -73,11 +87,9 @@ export function SceneCanvas({ controller, className, label, onCaption, onTouch }
     let last = 0;
     let onScreen = true;
     let said = "";
-    const ring = [new Float32Array(KEEP), new Float32Array(KEEP), new Float32Array(KEEP), new Float32Array(KEEP)] as const;
-    let head = 0;
-    let carry = 0;
+    const past = pastOf(controller);
+    const ring = past.ring;
     const empty = new Float32Array(128);
-    let lastT = -1;
 
     const size = () => {
       const r = box.getBoundingClientRect();
@@ -93,15 +105,17 @@ export function SceneCanvas({ controller, className, label, onCaption, onTouch }
       const clock = controller.clock();
       const levels = controller.levels();
       // remember the input so the picture can look back 20 s
-      carry += clock.playing && clock.t !== lastT ? dt * HZ : 0;
-      lastT = clock.t;
-      while (carry >= 1) {
-        carry -= 1;
-        head = (head + 1) % KEEP;
-        ring[0][head] = levels.in.rms;
-        ring[1][head] = levels.in.low;
-        ring[2][head] = levels.in.mid;
-        ring[3][head] = levels.in.high;
+      // by sound time, so a slow picture still keeps a true history
+      const passed = clock.t - past.t;
+      if (clock.playing) past.carry += passed > 0 && passed < 2 ? passed * HZ : passed ? dt * HZ : 0;
+      past.t = clock.t;
+      while (past.carry >= 1) {
+        past.carry -= 1;
+        past.head = (past.head + 1) % KEEP;
+        ring[0][past.head] = levels.in.rms;
+        ring[1][past.head] = levels.in.low;
+        ring[2][past.head] = levels.in.mid;
+        ring[3][past.head] = levels.in.high;
       }
       scene.frame({
         t: clock.t,
@@ -117,7 +131,7 @@ export function SceneCanvas({ controller, className, label, onCaption, onTouch }
           const i = Math.floor(back);
           const f = back - i;
           const a = ring[BANDS[band]];
-          return a[(head - i + KEEP) % KEEP]! * (1 - f) + a[(head - i - 1 + KEEP * 2) % KEEP]! * f;
+          return a[(past.head - i + KEEP) % KEEP]! * (1 - f) + a[(past.head - i - 1 + KEEP * 2) % KEEP]! * f;
         },
       });
       const c = scene.caption?.() ?? "";

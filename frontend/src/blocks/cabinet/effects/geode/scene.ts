@@ -196,7 +196,7 @@ export function createGeodeScene(canvas: HTMLCanvasElement, host: SceneHost): Ca
       // ---- where everything is ----
       const aspect = W / H;
       // fit the cluster's width and height, whichever is tighter
-      const half = Math.atan(Math.max(2.02 / 7.2, 3.42 / 7.2 / aspect));
+      const half = Math.atan(Math.max(1.62 / 7.2, 3.3 / 7.2 / aspect));
       const eye = [0, 0.34, 7.2];
       const viewProj = mul(perspective(half * 2, aspect, 1, 30), lookAt(eye, [0, -0.04, 0]));
       const cy = Math.cos(yaw);
