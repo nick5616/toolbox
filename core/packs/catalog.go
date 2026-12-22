@@ -4,6 +4,9 @@
 package packs
 
 import (
+	"runtime"
+	"slices"
+
 	"toolbox/core"
 	"toolbox/core/deps"
 	"toolbox/core/sidecar"
@@ -121,6 +124,12 @@ func Components() []ComponentSpec {
 				Windows: {Download: 5_539_328, Disk: 5_539_328},
 				MacARM:  {Download: 6_227_984, Disk: 6_227_984},
 			},
+		},
+		{
+			// Phase 29: Overprint's time-stretcher. Disk is an estimate.
+			ID: "rubberband", Name: "Rubber Band", Href: "https://breakfastquay.com/rubberband/", License: "GPL-2.0-or-later",
+			Kind: core.ComponentDep, DepID: deps.RubberBand, Version: deps.RubberBandVersion,
+			Sizes: same(Size{Download: 1_800_000, Disk: 5 * mb}),
 		},
 		{
 			ID: "engine", Name: "AI engine", Href: "https://github.com/astral-sh/uv", License: "BSD/MIT/Apache",
@@ -260,7 +269,7 @@ func Components() []ComponentSpec {
 
 // Catalog returns every pack in display order.
 func Catalog() []PackSpec {
-	return []PackSpec{
+	out := []PackSpec{
 		{
 			ID: "media", Name: "Media", Icon: "film",
 			Description: "Download, convert and trim audio and video",
@@ -280,7 +289,7 @@ func Catalog() []PackSpec {
 		{
 			ID: "music", Name: "Music", Icon: "audio-lines",
 			Description: "Split songs into stems, find tempo and key, turn melodies into MIDI, make lyric videos and reactive visuals",
-			Components:  []string{"engine", "ffmpeg", "stems-default", "stems-vocals", "whisper-default", "mood-reader"},
+			Components:  []string{"engine", "ffmpeg", "stems-default", "stems-vocals", "whisper-default", "mood-reader", "rubberband"},
 			Unlocks: []Unlock{
 				{Module: "stems", Needs: []string{"engine", "ffmpeg", "stems-default"}},
 				{Module: "bpm-key", Needs: []string{"engine"}},
@@ -288,7 +297,7 @@ func Catalog() []PackSpec {
 				{Module: "lyric-video", Needs: []string{"engine", "ffmpeg", "whisper-default", "stems-vocals"}},
 				{Module: "visualizer", Needs: []string{"engine", "ffmpeg"}},
 				{Module: "horizon", Needs: []string{"engine", "ffmpeg"}},
-				{Module: "overprint", Needs: []string{"engine", "ffmpeg", "stems-default"}},
+				{Module: "overprint", Needs: []string{"engine", "ffmpeg", "stems-default", "rubberband"}},
 			},
 		},
 		{
@@ -372,4 +381,16 @@ func Catalog() []PackSpec {
 			Unlocks:     []Unlock{{Module: "captions", Needs: []string{"chat-engine", "vision-default"}}},
 		},
 	}
+	// Where Rubber Band has no pinned download (the Mac, until it is pinned)
+	// the Music pack leaves it out rather than failing: a copy on the PATH
+	// still works, and Overprint's own banner says so.
+	if runtime.GOOS == "darwin" && !deps.RubberBandManaged(runtime.GOOS) {
+		for i := range out {
+			out[i].Components = slices.DeleteFunc(out[i].Components, func(id string) bool { return id == "rubberband" })
+			for k := range out[i].Unlocks {
+				out[i].Unlocks[k].Needs = slices.DeleteFunc(out[i].Unlocks[k].Needs, func(id string) bool { return id == "rubberband" })
+			}
+		}
+	}
+	return out
 }

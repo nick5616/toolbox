@@ -368,6 +368,7 @@ func run() error {
 		func() error { return deps.RegisterDenoInstaller(reg, depSvc) },
 		func() error { return deps.RegisterPandocInstaller(reg, depSvc) },
 		func() error { return deps.RegisterTypstInstaller(reg, depSvc) },
+		func() error { return deps.RegisterRubberBandInstaller(reg, depSvc) },
 		func() error { return deps.RegisterMonolithInstaller(reg, depSvc) },
 		func() error { return deps.RegisterUpdater(reg, depSvc) },
 		func() error { return deps.RegisterUVUpdater(reg, depSvc) },

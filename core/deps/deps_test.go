@@ -109,7 +109,7 @@ func TestVersionRegexes(t *testing.T) {
 
 func TestCatalogShape(t *testing.T) {
 	c := Catalog()
-	if len(c) != 14 {
+	if len(c) != 15 {
 		t.Fatalf("len=%d", len(c))
 	}
 	for _, sp := range c {

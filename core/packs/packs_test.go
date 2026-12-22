@@ -132,7 +132,7 @@ func newFixture(t *testing.T, goos, goarch string) *fixture {
 	w := &world{dep: map[string]core.DepStatus{}, models: map[string]bool{}, fail: map[string]error{}}
 	svc := deps.New(paths.BinDir, nil, reg, core.NopEmitter{})
 	w.svc = svc
-	for _, id := range []string{deps.YtDlp, deps.FFmpeg, deps.Deno, sidecar.DepID, deps.Upscayl, deps.ExifTool, deps.Llama} {
+	for _, id := range []string{deps.YtDlp, deps.FFmpeg, deps.Deno, sidecar.DepID, deps.Upscayl, deps.ExifTool, deps.Llama, deps.RubberBand} {
 		svc.RegisterVirtual(deps.Spec{ID: id, Name: id, Managed: true}, w.detect(id))
 	}
 	for dep, mod := range installerModules {
@@ -396,7 +396,7 @@ func TestInstallSkipsPresentAndSharesComponents(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if want := []string{sidecar.DepID, "stems/four-fast", "stems/vocals-fast", "transcribe/small", "visualizer/mood"}; !sameSet(f.w.log, want) || f.w.log[0] != sidecar.DepID {
+	if want := []string{sidecar.DepID, deps.RubberBand, "stems/four-fast", "stems/vocals-fast", "transcribe/small", "visualizer/mood"}; !sameSet(f.w.log, want) || f.w.log[0] != sidecar.DepID {
 		t.Fatalf("installed %v, want %v with the engine first (ffmpeg skipped)", f.w.log, want)
 	}
 	if p.title != "Install Music pack" {
@@ -579,7 +579,7 @@ func waitFor(t *testing.T, cond func() bool) {
 
 func TestRemovePreviewKeepsSharedAndSkipsSystem(t *testing.T) {
 	f := newFixture(t, win, "amd64")
-	for _, id := range []string{sidecar.DepID, deps.FFmpeg, deps.Upscayl, deps.ExifTool} {
+	for _, id := range []string{sidecar.DepID, deps.FFmpeg, deps.Upscayl, deps.ExifTool, deps.RubberBand} {
 		f.w.set(id, core.DepOK, core.SourceManaged)
 	}
 	for _, m := range []string{"stems/four-fast", "stems/vocals-fast", "transcribe/small", "bg-remover/balanced", "redact/faces", "redact/plates", "object-eraser/best", "visualizer/mood"} {
