@@ -85,8 +85,8 @@ export async function renderPlan(plan: SoundPlan, buffers: ReadonlyMap<string, P
     opts.onProgress?.(Math.min(1, done / (limit + latency)));
     const written = done - latency;
     if (written >= total && written - Math.max(loud, total) >= quiet) break;
-    // Let a worker hear "cancel".
-    await new Promise<void>((r) => setTimeout(r, 0));
+    // Now and then, let a worker hear "cancel" (timers are slow to fire, so not every chunk).
+    if ((done / CHUNK) % 16 === 0) await new Promise<void>((r) => setTimeout(r, 0));
   }
   return { frames: Math.min(limit, Math.max(total, loud)), peak };
 }
