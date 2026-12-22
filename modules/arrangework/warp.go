@@ -1,0 +1,202 @@
+package arrangework
+
+import (
+	"context"
+	"encoding/json"
+	"fmt"
+	"math"
+	"path/filepath"
+
+	"toolbox/core"
+	"toolbox/core/arrange"
+	"toolbox/core/arrange/render"
+	"toolbox/core/arrange/warp"
+	"toolbox/core/deps"
+)
+
+// ActionWarp stretches and shifts files to a piece's tempo and key.
+const ActionWarp = "warp"
+
+type warpData struct {
+	Items []warp.Spec `json:"items"`
+}
+
+// WarpSpecs lists the warped copies a score plays: one per source and shift a
+// block uses, unless the file can be played as it is.
+func WarpSpecs(score arrange.Score) []warp.Spec {
+	byID := map[string]arrange.Source{}
+	for _, s := range score.Sources {
+		byID[s.ID] = s
+	}
+	seen := map[string]bool{}
+	out := []warp.Spec{}
+	for _, b := range score.Blocks {
+		s, ok := byID[b.Source]
+		if !ok || b.Muted || s.Bars <= 0 {
+			continue
+		}
+		spec := warpSpec(s, shiftOf(s, b), score.TempoBPM)
+		if !warp.Needed(spec) {
+			continue
+		}
+		key := spec.Path + "|" + warp.Name(spec)
+		if !seen[key] {
+			seen[key] = true
+			out = append(out, spec)
+		}
+	}
+	return out
+}
+
+// shiftOf is the shift render.Build will ask for: drums are never shifted.
+func shiftOf(s arrange.Source, b arrange.Block) float64 {
+	if s.Role == arrange.RoleDrums {
+		return 0
+	}
+	if s.Key == "" {
+		return s.Shift
+	}
+	if s.LeaveAs {
+		return s.Shift
+	}
+	return s.Shift + b.Shift
+}
+
+func warpSpec(s arrange.Source, shift, tempo float64) warp.Spec {
+	return warp.Spec{
+		Path: s.Path, Grid: s.Grid, Tempo: tempo, Shift: math.Round(shift*1000) / 1000,
+		Formant: s.Role == arrange.RoleLeadVocal || s.Role == arrange.RoleBackingVocal,
+	}
+}
+
+// warped is the hook export.Input takes: the cached warped copy of a source,
+// or false to fall back (varispeed) until it is made.
+func (m *Module) warped(score arrange.Score) func(string, float64) (render.Audio, bool) {
+	byID := map[string]arrange.Source{}
+	for _, s := range score.Sources {
+		byID[s.ID] = s
+	}
+	return func(id string, shift float64) (render.Audio, bool) {
+		s, ok := byID[id]
+		if !ok || s.Bars <= 0 {
+			return render.Audio{}, false
+		}
+		spec := warpSpec(s, shift, score.TempoBPM)
+		if !warp.Needed(spec) {
+			return render.Audio{}, false
+		}
+		key, err := m.Tracks().Key(s.Path)
+		if err != nil {
+			return render.Audio{}, false
+		}
+		r, ok := warp.Lookup(m.Cfg.CacheDir, key, spec)
+		if !ok {
+			return render.Audio{}, false
+		}
+		return render.Audio{Path: r.Path, Grid: r.Grid, Sec: r.Sec}, true
+	}
+}
+
+// WarpMissing are the warps a score still waits for.
+func (m *Module) WarpMissing(score arrange.Score) []warp.Spec {
+	out := []warp.Spec{}
+	for _, s := range WarpSpecs(score) {
+		key, err := m.Tracks().Key(s.Path)
+		if err != nil {
+			continue // a missing file is reported by the plan
+		}
+		if _, ok := warp.Lookup(m.Cfg.CacheDir, key, s); !ok {
+			out = append(out, s)
+		}
+	}
+	return out
+}
+
+func (m *Module) warpTools(ctx context.Context) (warp.Tools, error) {
+	var t warp.Tools
+	if m.Cfg.Resolve == nil {
+		return t, core.ErrDependencyMissing(deps.RubberBand, "Install it with the Music pack")
+	}
+	var err error
+	if t.RubberBand, err = m.Cfg.Resolve(ctx, deps.RubberBand); err != nil {
+		return t, err
+	}
+	t.FFmpeg, err = m.Cfg.Resolve(ctx, deps.FFmpeg)
+	return t, err
+}
+
+// Warp makes every copy that isn't cached, one at a time, reporting progress
+// over the whole lot. It is used by the warp job and by exports.
+func (m *Module) Warp(ctx context.Context, job *core.JobContext, items []warp.Spec) error {
+	var tools warp.Tools
+	for i, s := range items {
+		if err := ctx.Err(); err != nil {
+			return core.Errorf(core.CodeCancelled, "Cancelled").WithCause(err)
+		}
+		key, err := m.Tracks().Key(s.Path)
+		if err != nil {
+			return core.Errorf(core.CodeNotFound, "%s has moved or been deleted", filepath.Base(s.Path)).WithCause(err)
+		}
+		if _, ok := warp.Lookup(m.Cfg.CacheDir, key, s); ok {
+			continue
+		}
+		if tools.RubberBand == "" {
+			if tools, err = m.warpTools(ctx); err != nil {
+				return err
+			}
+		}
+		unlock, err := m.state().locks.lock(ctx, []string{"warp:" + key + warp.Name(s)})
+		if err != nil {
+			return err
+		}
+		lo, n := float64(i), float64(len(items))
+		msg := fmt.Sprintf("Stretching %s", filepath.Base(s.Path))
+		_, err = warp.Run(ctx, tools, m.Cfg.CacheDir, key, s, func(p float64) { job.Progress((lo+p)/n, msg) })
+		unlock()
+		if err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func init() {
+	registerAction(ActionWarp, Action{
+		Title: "Stretching to time",
+		Validate: func(_ *Module, inputs []string, data json.RawMessage) error {
+			d, err := core.DecodeOptionsJSON[warpData](data)
+			if err != nil {
+				return err
+			}
+			if len(d.Items) == 0 || len(d.Items) != len(inputs) {
+				return core.ValidationError("Nothing to stretch", nil)
+			}
+			for i, s := range d.Items {
+				if s.Path != inputs[i] || s.Tempo < 20 || s.Tempo > 400 || math.Abs(s.Shift) > 24 || s.Grid.BPM <= 0 {
+					return core.ValidationError("Invalid options", nil)
+				}
+			}
+			return nil
+		},
+		Run: func(ctx context.Context, m *Module, job *core.JobContext, data json.RawMessage) error {
+			d, err := core.DecodeOptionsJSON[warpData](data)
+			if err != nil {
+				return err
+			}
+			if err := m.Warp(ctx, job, d.Items); err != nil {
+				return err
+			}
+			return job.SetResult(map[string]any{"warped": len(d.Items)})
+		},
+	})
+}
+
+// EnsurePrepared listens to files inside another job (a pipeline step), writing
+// the same cache the Prepare job does.
+func (m *Module) EnsurePrepared(ctx context.Context, job *core.JobContext, d PrepareData) error {
+	raw, err := json.Marshal(d)
+	if err != nil {
+		return fmt.Errorf("encode prepare: %w", err)
+	}
+	return runPrepare(ctx, m, job, raw)
+}
