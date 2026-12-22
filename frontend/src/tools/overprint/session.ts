@@ -1,0 +1,726 @@
+/**
+ * The running Overprint: the sheet and its history, saving, listening to songs,
+ * planning the open print for the live engine, warps, the click track and
+ * export. The window reads the store; everything that does something is here.
+ */
+import type { Break } from "@bindings/core/arrange/models";
+import type { Document, TrackStudy } from "@bindings/modules/overprint/models";
+import { create } from "zustand";
+import { createLiveEngine, type Engine } from "@/blocks/live-audio";
+import { SOUND_PLAN_VERSION, type SoundClip, type SoundPlan as LivePlan } from "@/blocks/live-audio/types";
+import { toast } from "@/components";
+import { JobStatus, MediaService, OverprintService, StemsService, type ProjectInfo } from "@/lib/api";
+import { toAppError } from "@/lib/errors";
+import { newHistory, pushHistory, redo, undo, type History } from "@/lib/history";
+import { muteWhenDone, useJobs, type JobView } from "@/state/jobs";
+import { CLICK, CLICK_DOWN, clickUrl } from "./click";
+import { barMs, baseName, beatsBetween, lay, moveBlock, normalize, removeBlock, resizeBlock, setMuted, toggleKeepsake, trackIndex, type Doc, type Fragment, type Grid, type Print, type Sound, type Study } from "./model";
+
+export type Room = "songs" | "register" | "press" | "wall";
+
+export interface PressInfo {
+  notes: string[];
+  breaks: Break[];
+  missing: string[];
+  waiting: number;
+  seconds: number;
+  /** lane id -> source (track) id */
+  lanes: { id: string; source: string }[];
+}
+
+export interface Exported {
+  path: string;
+  outputId: string;
+  label: string;
+}
+
+export interface Selection {
+  trackId: string;
+  /** The song's own bars. */
+  from: number;
+  bars: number;
+}
+
+export interface OverprintState {
+  history: History<Doc>;
+  projectId: string;
+  name: string;
+  projects: ProjectInfo[];
+  room: Room;
+  studies: Map<string, Study>;
+  unheard: string[];
+  missing: string[];
+  listening: string[];
+  warping: string[];
+  splitting: { job: string; group: string }[];
+  exporting: string[];
+  press: PressInfo | null;
+  playing: boolean;
+  needsTouch: boolean;
+  solo: string[];
+  selection: Selection | null;
+  group: string;
+  blueprint: boolean;
+  click: boolean;
+  result: Exported | null;
+  problem: string;
+  ready: boolean;
+}
+
+const first = (): OverprintState => ({
+  history: newHistory(emptyDoc()),
+  projectId: "",
+  name: "",
+  projects: [],
+  room: "songs",
+  studies: new Map(),
+  unheard: [],
+  missing: [],
+  listening: [],
+  warping: [],
+  splitting: [],
+  exporting: [],
+  press: null,
+  playing: false,
+  needsTouch: false,
+  solo: [],
+  selection: null,
+  group: "",
+  blueprint: false,
+  click: true,
+  result: null,
+  problem: "",
+  ready: false,
+});
+
+export function emptyDoc(): Doc {
+  return { version: 1, groups: [], sounds: [], keepsakes: [], keep: 0.15, angle: "", finish: "clean", mutation: 35, hostId: "", prints: [], openId: "", handshakes: [], onPurpose: [], askUsed: false, seed: 1 };
+}
+
+export const useOverprint = create<OverprintState>(() => first());
+
+export const openPrint = (doc: Doc): Print | null => doc.prints.find((p) => p.id === doc.openId) ?? null;
+
+const SAVE_MS = 700;
+const PLAN_MS = 90;
+
+const say = (e: unknown, what: string) => toast({ title: `${what}: ${toAppError(e).message}`, description: toAppError(e).hint, tone: "danger" });
+const toStudy = (t: TrackStudy): Study => ({ ...t, energy: t.energy ?? [], sung: (t.sung ?? []).map((x) => [...x]) });
+const wire = (d: Doc): Document => d as unknown as Document;
+const usable = (d: Doc) => d.groups.some((g) => !g.hitsOnly && g.grid.bpm > 0);
+
+export async function urlFor(path: string): Promise<string> {
+  return clickUrl(path) ?? (await MediaService.URLFor(path));
+}
+
+export class Session {
+  private engine: Engine | null = null;
+  private loaded = false;
+  private gone = false;
+  private saveTimer = 0;
+  private planTimer = 0;
+  private planSeq = 0;
+  private offs: Array<() => void> = [];
+  private starting: Promise<void> | null = null;
+  private saving: Promise<void> = Promise.resolve();
+  private dirty = false;
+  /** Set while the register room owns the engine. */
+  private clicking = "";
+  /** A print should be pulled as soon as the songs are heard. */
+  private pullWhenHeard = false;
+
+  private get s(): OverprintState {
+    return useOverprint.getState();
+  }
+  private put(p: Partial<OverprintState>): void {
+    useOverprint.setState(p);
+  }
+  get doc(): Doc {
+    return this.s.history.present;
+  }
+
+  start(): Promise<void> {
+    this.starting ??= this.boot().catch((e: unknown) => this.put({ problem: toAppError(e).message, ready: true }));
+    return this.starting;
+  }
+
+  private async boot(): Promise<void> {
+    useOverprint.setState(first());
+    this.offs.push(useJobs.subscribe(() => this.follow()));
+    const projects = (await OverprintService.List()) ?? [];
+    this.put({ projects });
+    if (projects[0]) await this.open(projects[0].id);
+    this.put({ ready: true });
+  }
+
+  // ---------- the document ----------
+
+  /** An edit you can undo. Edits with the same key in quick succession are one step. */
+  commit(next: Doc, key = ""): void {
+    if (next === this.doc) return;
+    this.put({ history: pushHistory(this.s.history, next, key) });
+    this.changed();
+  }
+
+  /** A change that isn't yours to undo (what listening found). */
+  private settle(next: Doc): void {
+    this.put({ history: { ...this.s.history, present: next } });
+    this.changed();
+  }
+
+  private changed(): void {
+    this.dirty = true;
+    window.clearTimeout(this.saveTimer);
+    this.saveTimer = window.setTimeout(() => void this.save(), SAVE_MS);
+    this.replan();
+  }
+
+  undo(back = true): void {
+    const h = back ? undo(this.s.history) : redo(this.s.history);
+    if (h === this.s.history) return;
+    this.put({ history: h });
+    this.changed();
+    void this.refresh();
+  }
+
+  save(): Promise<void> {
+    window.clearTimeout(this.saveTimer);
+    if (!this.dirty) return this.saving;
+    this.dirty = false;
+    this.saving = this.saving.then(async () => {
+      const doc = this.doc;
+      let { projectId, name } = this.s;
+      if (!projectId && !doc.groups.length && !doc.sounds.length) return;
+      name ||= doc.groups.map((g) => g.name).slice(0, 2).join(" + ") || "New sheet";
+      try {
+        if (!projectId) {
+          const info = await OverprintService.Create(name, wire(doc));
+          projectId = info.id;
+          this.put({ projectId, name });
+        } else await OverprintService.Save(projectId, name, wire(doc));
+        this.put({ projects: (await OverprintService.List()) ?? [] });
+      } catch (e) {
+        this.dirty = true;
+        say(e, "Couldn't save the sheet");
+      }
+    });
+    return this.saving;
+  }
+
+  rename(name: string): void {
+    this.put({ name });
+    this.dirty = true;
+    void this.save();
+  }
+
+  async open(id: string): Promise<void> {
+    await this.save();
+    this.stop();
+    try {
+      const doc = normalize(await OverprintService.Get(id));
+      const info = this.s.projects.find((p) => p.id === id);
+      this.put({ history: newHistory(doc), projectId: id, name: info?.name ?? "", studies: new Map(), press: null, solo: [], selection: null, group: doc.groups[0]?.id ?? "", result: null, room: doc.openId ? "press" : doc.prints.length ? "wall" : "songs" });
+      await this.refresh();
+      this.replan();
+    } catch (e) {
+      say(e, "Couldn't open the sheet");
+    }
+  }
+
+  async fresh(): Promise<void> {
+    await this.save();
+    this.stop();
+    this.put({ history: newHistory(emptyDoc()), projectId: "", name: "", studies: new Map(), unheard: [], missing: [], press: null, solo: [], selection: null, group: "", result: null, room: "songs" });
+  }
+
+  async remove(id: string): Promise<void> {
+    try {
+      if (id === this.s.projectId) {
+        this.dirty = false;
+        window.clearTimeout(this.saveTimer);
+        await this.saving;
+      }
+      await OverprintService.Delete(id);
+      this.put({ projects: (await OverprintService.List()) ?? [] });
+      if (id === this.s.projectId) {
+        this.put({ projectId: "" });
+        this.dirty = false;
+        await this.fresh();
+      }
+    } catch (e) {
+      say(e, "Couldn't delete the sheet");
+    }
+  }
+
+  async duplicate(): Promise<void> {
+    await this.save();
+    if (!this.s.projectId) return;
+    try {
+      const info = await OverprintService.Duplicate(this.s.projectId);
+      this.put({ projects: (await OverprintService.List()) ?? [] });
+      await this.open(info.id);
+    } catch (e) {
+      say(e, "Couldn't copy the sheet");
+    }
+  }
+
+  // ---------- songs ----------
+
+  async addSongs(paths: string[]): Promise<void> {
+    if (!paths.length) return;
+    await this.start();
+    try {
+      const got = await OverprintService.AddSongs(wire(this.doc), paths);
+      const doc = normalize(got.doc);
+      this.pullWhenHeard ||= !this.doc.prints.length;
+      this.commit(doc);
+      this.put({ group: this.s.group || (doc.groups[0]?.id ?? "") });
+      for (const n of got.notes ?? []) toast({ title: n, tone: "warn" });
+      const changed = got.groups ?? [];
+      if (changed.length) await this.listen(changed);
+    } catch (e) {
+      say(e, "Couldn't add those files");
+    }
+  }
+
+  async addSounds(paths: string[]): Promise<void> {
+    if (!paths.length) return;
+    await this.start();
+    try {
+      this.commit(normalize(await OverprintService.AddSounds(wire(this.doc), paths)));
+      await this.listen([]);
+    } catch (e) {
+      say(e, "Couldn't add those sounds");
+    }
+  }
+
+  /** Queues listening to songs (only what's new is heard; the rest is cached). */
+  async listen(groups: string[]): Promise<void> {
+    try {
+      const jobs = (await OverprintService.Listen(wire(this.doc), groups)) ?? [];
+      for (const j of jobs) muteWhenDone(j.id);
+      this.put({ listening: [...this.s.listening, ...jobs.map((j) => j.id)] });
+      await this.refresh();
+      if (!jobs.length) await this.pullIfAsked();
+    } catch (e) {
+      say(e, "Couldn't start listening");
+    }
+  }
+
+  /** Reads what has been heard: grids, keys, lengths and the pictures of each file. */
+  async refresh(): Promise<void> {
+    if (!this.doc.groups.length && !this.doc.sounds.length) return this.put({ studies: new Map(), unheard: [], missing: [] });
+    try {
+      const sheet = await OverprintService.Read(wire(this.doc));
+      const found = normalize(sheet.doc);
+      const by = new Map(found.groups.map((g) => [g.id, g]));
+      let touched = false;
+      const groups = this.doc.groups.map((g) => {
+        const f = by.get(g.id);
+        if (!f || g.grid.confirmed) return g;
+        if (JSON.stringify([f.grid, f.key, f.bars, f.hitsOnly]) === JSON.stringify([g.grid, g.key, g.bars, g.hitsOnly])) return g;
+        touched = true;
+        return { ...g, grid: f.grid, key: f.key, bars: f.bars, hitsOnly: f.hitsOnly };
+      });
+      this.put({ studies: new Map((sheet.tracks ?? []).map((t) => [t.id, toStudy(t)])), unheard: sheet.unheard ?? [], missing: sheet.missing ?? [] });
+      if (touched) this.settle({ ...this.doc, groups });
+    } catch (e) {
+      say(e, "Couldn't read the songs");
+    }
+  }
+
+  private async pullIfAsked(): Promise<void> {
+    if (!this.pullWhenHeard || this.s.listening.length || this.s.unheard.length || !usable(this.doc)) return;
+    this.pullWhenHeard = false;
+    await this.pull();
+  }
+
+  /** Pulls a new print from the sheet and puts it on the bed. */
+  async pull(): Promise<void> {
+    if (!usable(this.doc)) return void toast({ title: "Add a song with a beat first", tone: "warn" });
+    try {
+      const seed = 1 + Math.floor(Math.random() * 100000);
+      const got = await OverprintService.FirstPrint(wire(this.doc), this.doc.prints.length ? seed : 1);
+      this.stop();
+      this.commit(normalize(got.doc));
+      this.put({ room: "press", solo: [], selection: null });
+    } catch (e) {
+      say(e, "Couldn't pull a print");
+    }
+  }
+
+  editGroup(id: string, p: Partial<Doc["groups"][number]>, key = ""): void {
+    this.commit({ ...this.doc, groups: this.doc.groups.map((g) => (g.id === id ? { ...g, ...p } : g)) }, key);
+  }
+
+  editTrack(id: string, p: { role?: string; gainDb?: number; offsetMs?: number }, key = ""): void {
+    this.commit({ ...this.doc, groups: this.doc.groups.map((g) => ({ ...g, tracks: g.tracks.map((t) => (t.id === id ? { ...t, ...p, role: (p.role ?? t.role) as typeof t.role } : t)) })) }, key);
+    if (p.role) void this.refresh();
+  }
+
+  /** Drags a file into another song (or out into a song of its own). */
+  moveTrack(id: string, to: string): void {
+    const from = this.doc.groups.find((g) => g.tracks.some((t) => t.id === id));
+    const track = from?.tracks.find((t) => t.id === id);
+    if (!from || !track || from.id === to) return;
+    let groups = this.doc.groups.map((g) => (g.id === from.id ? { ...g, tracks: g.tracks.filter((t) => t.id !== id) } : g));
+    if (to === "new") {
+      const free = ["pink", "teal", "blue", "red", "sun", "green", "orange", "violet"].find((i) => !groups.some((g) => g.ink === i)) ?? "pink";
+      groups = [...groups, { ...from, id: `g${Date.now().toString(36)}`, name: baseName(track.path).replace(/\.[^.]+$/, ""), ink: free, tracks: [track], grid: { ...from.grid, confirmed: false }, gridFrom: "" }];
+    } else groups = groups.map((g) => (g.id === to ? { ...g, tracks: [...g.tracks, track] } : g));
+    this.commit({ ...this.doc, groups: groups.filter((g) => g.tracks.length) });
+    void this.listen([to === "new" ? groups[groups.length - 1]!.id : to]);
+  }
+
+  removeTrack(id: string): void {
+    const groups = this.doc.groups.map((g) => ({ ...g, tracks: g.tracks.filter((t) => t.id !== id) })).filter((g) => g.tracks.length);
+    this.commit({ ...this.doc, groups, prints: this.doc.prints.map((p) => ({ ...p, blocks: p.blocks.filter((b) => b.source !== id) })) });
+    void this.refresh();
+  }
+
+  removeGroup(id: string): void {
+    const gone = new Set(this.doc.groups.find((g) => g.id === id)?.tracks.map((t) => t.id));
+    this.commit({ ...this.doc, groups: this.doc.groups.filter((g) => g.id !== id), prints: this.doc.prints.map((p) => ({ ...p, blocks: p.blocks.filter((b) => !gone.has(b.source)) })) });
+    void this.refresh();
+  }
+
+  editSound(id: string, p: Partial<Sound>): void {
+    this.commit({ ...this.doc, sounds: this.doc.sounds.map((s) => (s.id === id ? { ...s, ...p } : s)) });
+  }
+
+  removeSound(id: string): void {
+    this.commit({ ...this.doc, sounds: this.doc.sounds.filter((s) => s.id !== id) });
+  }
+
+  async split(groupId: string): Promise<void> {
+    const mix = this.doc.groups.find((g) => g.id === groupId)?.tracks.find((t) => t.role === "full-mix");
+    if (!mix) return;
+    try {
+      const jobs = (await StemsService.Enqueue([mix.path], { preset: "four-fast" as never, format: "flac" as never })) ?? [];
+      for (const j of jobs) muteWhenDone(j.id);
+      this.put({ splitting: [...this.s.splitting, ...jobs.map((j) => ({ job: j.id, group: groupId }))] });
+    } catch (e) {
+      say(e, "Couldn't split the song");
+    }
+  }
+
+  async relink(from: string, to: string): Promise<void> {
+    try {
+      this.commit(normalize(await OverprintService.Relink(wire(this.doc), from, to)));
+      await this.listen([]);
+    } catch (e) {
+      say(e, "Couldn't relink");
+    }
+  }
+
+  // ---------- jobs ----------
+
+  private follow(): void {
+    const byId = useJobs.getState().byId;
+    const done = (id: string): JobView | null => {
+      const j = byId[id];
+      return j && j.status !== JobStatus.JobQueued && j.status !== JobStatus.JobRunning ? j : null;
+    };
+    const { listening, warping, splitting, exporting } = this.s;
+    const heard = listening.filter((id) => done(id));
+    if (heard.length) {
+      this.put({ listening: listening.filter((id) => !heard.includes(id)) });
+      for (const id of heard) {
+        const j = done(id)!;
+        if (j.status === JobStatus.JobFailed) toast({ title: `Couldn't listen: ${j.error || "something went wrong"}`, tone: "danger" });
+      }
+      void this.refresh().then(async () => {
+        await this.pullIfAsked();
+        this.replan();
+      });
+    }
+    const warped = warping.filter((id) => done(id));
+    if (warped.length) {
+      this.put({ warping: warping.filter((id) => !warped.includes(id)) });
+      const bad = warped.map((id) => done(id)!).find((j) => j.status === JobStatus.JobFailed);
+      if (bad) this.put({ problem: `Stretching failed: ${bad.error ?? ""} It plays at tape speed until then.` });
+      else this.replan();
+    }
+    const split = splitting.filter((x) => done(x.job));
+    if (split.length) {
+      this.put({ splitting: splitting.filter((x) => !split.includes(x)) });
+      for (const x of split) void this.takeStems(x.group, done(x.job)!);
+    }
+    const out = exporting.filter((id) => done(id));
+    if (out.length) {
+      this.put({ exporting: exporting.filter((id) => !out.includes(id)) });
+      for (const id of out) {
+        const j = done(id)!;
+        const o = j.outputs.find((x) => x.path.toLowerCase().endsWith(".wav")) ?? j.outputs[0];
+        if (j.status === JobStatus.JobDone && o) this.put({ result: { path: o.path, outputId: o.id, label: "Last pull" } });
+      }
+    }
+  }
+
+  private async takeStems(group: string, job: JobView): Promise<void> {
+    if (job.status !== JobStatus.JobDone) return void toast({ title: `The split didn't finish: ${job.error || "stopped"}`, tone: "warn" });
+    try {
+      this.commit(normalize(await OverprintService.SwapStems(wire(this.doc), group, job.outputs.map((o) => o.path))));
+      await this.listen([group]);
+    } catch (e) {
+      say(e, "Couldn't use the stems");
+    }
+  }
+
+  // ---------- the live engine ----------
+
+  private async ensureEngine(): Promise<Engine | null> {
+    if (this.engine) return this.engine;
+    const engine = await createLiveEngine();
+    if (this.gone) {
+      await engine.dispose();
+      return null;
+    }
+    if (this.engine) {
+      await engine.dispose();
+      return this.engine;
+    }
+    this.engine = engine;
+    this.offs.push(engine.onError((m) => this.put({ problem: m })));
+    return engine;
+  }
+
+  private async give(plan: LivePlan): Promise<void> {
+    const e = await this.ensureEngine();
+    if (!e) return;
+    if (this.loaded) await e.update(plan);
+    else {
+      await e.load(plan, urlFor);
+      this.loaded = true;
+    }
+  }
+
+  private replan(): void {
+    window.clearTimeout(this.planTimer);
+    this.planTimer = window.setTimeout(() => void this.plan(), PLAN_MS);
+  }
+
+  private async plan(): Promise<void> {
+    if (this.clicking) return this.clickPlan(this.clicking);
+    const doc = this.doc;
+    const print = openPrint(doc);
+    if (!print) {
+      this.put({ press: null });
+      return;
+    }
+    const seq = ++this.planSeq;
+    try {
+      const got = await OverprintService.Plan(wire(doc), print.id);
+      if (seq !== this.planSeq || this.gone || this.clicking) return;
+      const lanes = (got.lanes ?? []).map((l) => ({ id: l.id, source: l.source }));
+      this.put({ press: { notes: got.notes ?? [], breaks: got.breaks ?? [], missing: got.missing ?? [], waiting: got.waiting, seconds: got.plan.seconds, lanes } });
+      await this.give(got.plan as unknown as LivePlan);
+      this.applySolo();
+      if (got.waiting > 0 && !this.s.warping.length) await this.warp(print.id);
+    } catch (e) {
+      say(e, "Couldn't lay out the print");
+    }
+  }
+
+  private async warp(printId: string): Promise<void> {
+    try {
+      const jobs = (await OverprintService.Warp(wire(this.doc), printId)) ?? [];
+      for (const j of jobs) muteWhenDone(j.id);
+      if (jobs.length) this.put({ warping: jobs.map((j) => j.id) });
+    } catch (e) {
+      say(e, "Couldn't stretch the songs");
+    }
+  }
+
+  async play(fromSec?: number): Promise<void> {
+    const e = await this.ensureEngine();
+    if (!e) return;
+    if (!this.loaded) await this.plan();
+    if (e.context && e.context.state === "suspended") await e.context.resume();
+    const end = this.clicking ? 1e9 : (this.s.press?.seconds ?? 0);
+    const at = fromSec ?? (e.state().sec >= end - 0.2 ? 0 : e.state().sec);
+    await e.play(at);
+    this.put({ playing: true, needsTouch: e.context?.state !== "running" });
+  }
+
+  stop(): void {
+    this.engine?.stop();
+    this.put({ playing: false });
+  }
+
+  toggle(): void {
+    if (this.s.playing) this.stop();
+    else void this.play();
+  }
+
+  seek(sec: number): void {
+    this.engine?.seek(Math.max(0, sec));
+  }
+
+  /** Where the playhead is, in seconds (for drawing). */
+  now(): number {
+    const s = this.engine?.state();
+    if (!s) return 0;
+    if (s.playing && !this.clicking && this.s.press && s.sec >= this.s.press.seconds + 0.3) this.stop();
+    return s.sec;
+  }
+
+  private applySolo(): void {
+    const { press, solo } = this.s;
+    if (!this.engine || !press) return;
+    for (const l of press.lanes) this.engine.set(l.id, "solo", solo.includes(l.source) ? 1 : 0);
+  }
+
+  toggleSolo(trackId: string): void {
+    const { solo } = this.s;
+    this.put({ solo: solo.includes(trackId) ? solo.filter((x) => x !== trackId) : [...solo, trackId] });
+    this.applySolo();
+  }
+
+  // ---------- registration ----------
+
+  /** The register room: one song from its own start, with a click on the grid. */
+  async registerOn(groupId: string): Promise<void> {
+    this.stop();
+    this.clicking = groupId;
+    this.put({ group: groupId });
+    await this.clickPlan(groupId);
+  }
+
+  registerOff(): void {
+    if (!this.clicking) return;
+    this.stop();
+    this.clicking = "";
+    this.replan();
+  }
+
+  setClick(on: boolean): void {
+    this.put({ click: on });
+    if (this.clicking) void this.clickPlan(this.clicking);
+  }
+
+  private async clickPlan(groupId: string): Promise<void> {
+    const g = this.doc.groups.find((x) => x.id === groupId);
+    if (!g) return;
+    const studies = this.s.studies;
+    const order = ["drums", "full-mix", "instrumental", "music", "bass"];
+    const track = [...g.tracks].sort((a, b) => (order.indexOf(a.role) + 9) % 9 - ((order.indexOf(b.role) + 9) % 9)).find((t) => studies.get(t.id)?.heard);
+    if (!track) return;
+    const seconds = barMs(g.grid, studies.get(track.id)?.bars ?? 0) / 1000 + 2;
+    const clip = (id: string, buffer: string, atSec: number, sec: number, inSec = 0): SoundClip => ({ id, buffer, atSec, sec, inSec, loopSec: 0, rate: 1, reverse: false, env: [], fadeIn: 0, fadeOut: 0 });
+    const grid: Grid = { ...g.grid, firstMs: g.grid.firstMs + track.offsetMs };
+    const clicks = this.s.click ? beatsBetween(grid, 0, seconds * 1000).map((b, i) => clip(`k${i}`, b.down ? CLICK_DOWN : CLICK, b.ms / 1000, 0.03)) : [];
+    const lane = (id: string, clips: SoundClip[], gainDb: number) => ({ id, name: id, side: "", gainDb, pan: 0, clips, inserts: [], duck: [] });
+    const plan: LivePlan = {
+      version: SOUND_PLAN_VERSION,
+      sampleRate: 48000,
+      seconds,
+      tempoBpm: g.grid.bpm || 120,
+      buffers: [track.path, CLICK, CLICK_DOWN].map((p) => ({ id: p, path: p })),
+      lanes: [lane("song", [clip("song", track.path, 0, seconds)], track.gainDb - 4), lane("click", clicks, -6)],
+      master: [],
+      events: [],
+      seed: 1,
+      stems: false,
+      mix: true,
+      dry: false,
+      chords: [],
+    };
+    try {
+      await this.give(plan);
+    } catch (e) {
+      say(e, "Couldn't play the song");
+    }
+  }
+
+  /** The grid as you set it by hand. */
+  setGrid(groupId: string, grid: Grid, key = "grid"): void {
+    const g = this.doc.groups.find((x) => x.id === groupId);
+    if (!g) return;
+    this.editGroup(groupId, { grid, hitsOnly: false }, `${key}:${groupId}`);
+  }
+
+  confirmGrid(groupId: string, confirmed = true): void {
+    const g = this.doc.groups.find((x) => x.id === groupId);
+    if (!g) return;
+    this.editGroup(groupId, { grid: { ...g.grid, confirmed, problem: confirmed ? "" : g.grid.problem }, hitsOnly: confirmed ? false : g.hitsOnly });
+    if (confirmed) toast({ title: `${g.name} is in register`, tone: "success" });
+  }
+
+  // ---------- the bed ----------
+
+  private editPrint(fn: (p: Print) => Print, key = ""): void {
+    const print = openPrint(this.doc);
+    if (!print) return;
+    const next = fn(print);
+    if (next !== print) this.commit({ ...this.doc, prints: this.doc.prints.map((p) => (p.id === print.id ? next : p)) }, key);
+  }
+
+  layStretch(at: number): void {
+    const sel = this.s.selection;
+    const placed = sel && trackIndex(this.doc).get(sel.trackId);
+    if (!sel || !placed) return;
+    this.editPrint((p) => lay(p, placed, at, sel.from, sel.bars, `${p.id}-h${Date.now().toString(36)}`));
+  }
+  moveBlock(id: string, to: number, key = ""): void {
+    this.editPrint((p) => moveBlock(p, id, to), key);
+  }
+  resizeBlock(id: string, bars: number, key = ""): void {
+    this.editPrint((p) => resizeBlock(p, id, bars), key);
+  }
+  removeBlock(id: string): void {
+    this.editPrint((p) => removeBlock(p, id));
+  }
+  mute(trackId: string, muted: boolean): void {
+    this.editPrint((p) => setMuted(p, trackId, muted));
+  }
+  replacePrint(print: Print): void {
+    this.editPrint(() => print);
+  }
+
+  keep(f: Fragment): void {
+    this.commit(toggleKeepsake(this.doc, f));
+  }
+
+  hang(id: string): void {
+    this.stop();
+    this.put({ solo: [], selection: null, press: null, room: id ? "press" : "wall" });
+    this.commit({ ...this.doc, openId: id });
+  }
+
+  tear(id: string): void {
+    this.commit({ ...this.doc, prints: this.doc.prints.filter((p) => p.id !== id), openId: this.doc.openId === id ? "" : this.doc.openId });
+    toast({ title: "Torn off the wall", action: { label: "Undo", onClick: () => this.undo() } });
+  }
+
+  async exportPrint(name: string, choices: { mix: string[]; stems: boolean; sourceStems: boolean; dryStems: boolean; midi: boolean }, pictures: { kind: "print" | "cover"; data: string }[]): Promise<void> {
+    const print = openPrint(this.doc);
+    if (!print) return;
+    try {
+      const paths: string[] = [];
+      for (const p of pictures) paths.push(await OverprintService.StagePicture(p.kind, p.data));
+      const jobs = (await OverprintService.Export(wire(this.doc), print.id, name, { ...choices, stemFormat: "wav", pictures: paths })) ?? [];
+      this.put({ exporting: [...this.s.exporting, ...jobs.map((j) => j.id)] });
+    } catch (e) {
+      say(e, "Couldn't export");
+    }
+  }
+
+  dismissResult(): void {
+    this.put({ result: null });
+  }
+
+  async dispose(): Promise<void> {
+    await this.save();
+    this.gone = true;
+    window.clearTimeout(this.planTimer);
+    this.offs.forEach((f) => f());
+    await this.engine?.dispose();
+    this.engine = null;
+  }
+
+  /** For checks. */
+  peek() {
+    return { state: this.engine?.state() ?? null, levels: this.engine?.levels("master") ?? null, context: this.engine?.context?.state ?? "none" };
+  }
+}

@@ -1,0 +1,40 @@
+/*
+ * Overprint's design language: a print shop. Cream paper and spot inks on a
+ * press bench, type set heavy like wood type, registration marks, a drying
+ * line. Scoped to <div data-design="overprint">. Paper stays paper in both
+ * themes (a print is a print); the shop around it follows the light or dark.
+ */
+[data-design="overprint"] {
+  --op-paper: #f6f2e7;
+  --op-paper-shade: #ebe5d4;
+  --op-on-paper: #221e2a;
+  --op-on-paper-dim: #5d5668;
+  --op-pencil: rgba(34, 30, 42, 0.22);
+
+  /* the shop at night */
+  --op-bench: #1d1b22;
+  --op-bench-2: #282530;
+  --op-line: #46414f;
+  --op-ink: #efeae0;
+  --op-dim: #aaa3b3;
+  --op-key: #f6f2e7;
+  --op-on-key: #221e2a;
+  --op-warn: #ffbe1a;
+  --op-focus: #ff77b2;
+
+  --op-type: "Geist Variable", "Arial Narrow", system-ui, sans-serif;
+  /* paper tooth and ink mottle, computed (never a picture) */
+  --op-tooth: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='180' height='180'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' seed='3' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 0.25  0 0 0 0 0.2  0 0 0 0 0.15  0 0 0 0.11 0'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>");
+}
+
+:root[data-theme="light"] [data-design="overprint"] {
+  --op-bench: #d8cfbb;
+  --op-bench-2: #e6dfcd;
+  --op-line: #b3a78e;
+  --op-ink: #221e2a;
+  --op-dim: #544c5c;
+  --op-key: #221e2a;
+  --op-on-key: #f6f2e7;
+  --op-warn: #8a5a00;
+  --op-focus: #b4125c;
+}
