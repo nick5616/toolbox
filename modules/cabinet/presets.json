@@ -1,0 +1,566 @@
+[
+ {
+  "id": "geode",
+  "name": "Geode",
+  "params": [
+   {
+    "id": "crack",
+    "label": "Crack",
+    "min": 0,
+    "max": 1,
+    "def": 0.62,
+    "scale": "lin"
+   },
+   {
+    "id": "facets",
+    "label": "Facets",
+    "min": 1,
+    "max": 6,
+    "def": 4,
+    "scale": "lin"
+   },
+   {
+    "id": "bend",
+    "label": "Bend",
+    "min": 0,
+    "max": 1,
+    "def": 0.12,
+    "scale": "lin"
+   },
+   {
+    "id": "ring",
+    "label": "Ring",
+    "min": 0,
+    "max": 1,
+    "def": 0.55,
+    "scale": "lin"
+   },
+   {
+    "id": "shine",
+    "label": "Shine",
+    "min": 0,
+    "max": 1,
+    "def": 0.55,
+    "scale": "lin"
+   },
+   {
+    "id": "glint",
+    "label": "Glint",
+    "min": 0,
+    "max": 2,
+    "def": 0,
+    "scale": "choice"
+   },
+   {
+    "id": "sync",
+    "label": "On the beat",
+    "min": 0,
+    "max": 1,
+    "def": 1,
+    "scale": "toggle"
+   },
+   {
+    "id": "cutLo",
+    "label": "Cut low",
+    "min": 20,
+    "max": 2000,
+    "def": 90,
+    "scale": "log"
+   },
+   {
+    "id": "cutHi",
+    "label": "Cut high",
+    "min": 500,
+    "max": 18000,
+    "def": 12000,
+    "scale": "log"
+   },
+   {
+    "id": "chord",
+    "label": "Chord",
+    "min": 0,
+    "max": 12,
+    "def": 0,
+    "scale": "choice"
+   },
+   {
+    "id": "kind",
+    "label": "Kind",
+    "min": 0,
+    "max": 7,
+    "def": 3,
+    "scale": "choice"
+   }
+  ],
+  "presets": [
+   {
+    "id": "cathedral",
+    "name": "Cathedral of quartz",
+    "params": {
+     "crack": 0.62,
+     "facets": 4,
+     "bend": 0.12,
+     "ring": 0.55,
+     "shine": 0.55,
+     "glint": 0,
+     "sync": 1,
+     "cutLo": 90,
+     "cutHi": 12000,
+     "chord": 0,
+     "kind": 3
+    },
+    "seed": 1
+   },
+   {
+    "id": "struck-glass",
+    "name": "Struck glass",
+    "params": {
+     "crack": 0.85,
+     "facets": 5,
+     "bend": 0.55,
+     "ring": 0.28,
+     "shine": 0.82,
+     "glint": 0,
+     "sync": 1,
+     "cutLo": 180,
+     "cutHi": 16000,
+     "chord": 0,
+     "kind": 3
+    },
+    "seed": 1
+   },
+   {
+    "id": "slow-bloom",
+    "name": "Slow bloom at dawn",
+    "params": {
+     "crack": 0.9,
+     "facets": 3,
+     "bend": 0,
+     "ring": 0.93,
+     "shine": 0.35,
+     "glint": 0,
+     "sync": 1,
+     "cutLo": 60,
+     "cutHi": 7000,
+     "chord": 0,
+     "kind": 3
+    },
+    "seed": 1
+   },
+   {
+    "id": "bell-foundry",
+    "name": "The bell foundry",
+    "params": {
+     "crack": 0.8,
+     "facets": 6,
+     "bend": 0.95,
+     "ring": 0.66,
+     "shine": 0.6,
+     "glint": 0,
+     "sync": 1,
+     "cutLo": 80,
+     "cutHi": 14000,
+     "chord": 0,
+     "kind": 3
+    },
+    "seed": 1
+   },
+   {
+    "id": "frozen-harbour",
+    "name": "Frozen harbour",
+    "params": {
+     "crack": 0.95,
+     "facets": 4,
+     "bend": 0.36,
+     "ring": 0.84,
+     "shine": 0.72,
+     "glint": 2,
+     "sync": 0,
+     "cutLo": 250,
+     "cutHi": 15000,
+     "chord": 0,
+     "kind": 3
+    },
+    "seed": 1
+   },
+   {
+    "id": "salt-mine",
+    "name": "Salt mine, level three",
+    "params": {
+     "crack": 0.55,
+     "facets": 2,
+     "bend": 0.05,
+     "ring": 0.4,
+     "shine": 0.2,
+     "glint": 0,
+     "sync": 1,
+     "cutLo": 40,
+     "cutHi": 3500,
+     "chord": 0,
+     "kind": 3
+    },
+    "seed": 1
+   },
+   {
+    "id": "chandelier",
+    "name": "The chandelier falls",
+    "params": {
+     "crack": 0.88,
+     "facets": 6,
+     "bend": 0.48,
+     "ring": 0.5,
+     "shine": 0.9,
+     "glint": 2,
+     "sync": 0,
+     "cutLo": 400,
+     "cutHi": 18000,
+     "chord": 0,
+     "kind": 3
+    },
+    "seed": 1
+   },
+   {
+    "id": "music-box",
+    "name": "Music box in the attic",
+    "params": {
+     "crack": 0.78,
+     "facets": 3,
+     "bend": 0.24,
+     "ring": 0.42,
+     "shine": 0.75,
+     "glint": 1,
+     "sync": 1,
+     "cutLo": 220,
+     "cutHi": 11000,
+     "chord": 0,
+     "kind": 3
+    },
+    "seed": 1
+   },
+   {
+    "id": "tin-roof",
+    "name": "Rain on a tin roof",
+    "params": {
+     "crack": 0.7,
+     "facets": 5,
+     "bend": 0.86,
+     "ring": 0.16,
+     "shine": 0.68,
+     "glint": 2,
+     "sync": 0,
+     "cutLo": 500,
+     "cutHi": 17000,
+     "chord": 0,
+     "kind": 3
+    },
+    "seed": 1
+   },
+   {
+    "id": "opal-cave",
+    "name": "Opal cave",
+    "params": {
+     "crack": 0.72,
+     "facets": 4,
+     "bend": 0.18,
+     "ring": 0.72,
+     "shine": 0.5,
+     "glint": 1,
+     "sync": 1,
+     "cutLo": 120,
+     "cutHi": 9000,
+     "chord": 0,
+     "kind": 3
+    },
+    "seed": 1
+   },
+   {
+    "id": "organ-pipes",
+    "name": "Organ pipes under water",
+    "params": {
+     "crack": 1,
+     "facets": 6,
+     "bend": 0,
+     "ring": 0.78,
+     "shine": 0.25,
+     "glint": 0,
+     "sync": 1,
+     "cutLo": 40,
+     "cutHi": 2600,
+     "chord": 0,
+     "kind": 3
+    },
+    "seed": 1
+   },
+   {
+    "id": "gamelan",
+    "name": "Night market gamelan",
+    "params": {
+     "crack": 0.82,
+     "facets": 4,
+     "bend": 0.66,
+     "ring": 0.46,
+     "shine": 0.62,
+     "glint": 1,
+     "sync": 1,
+     "cutLo": 100,
+     "cutHi": 13000,
+     "chord": 0,
+     "kind": 3
+    },
+    "seed": 1
+   },
+   {
+    "id": "whole-tone",
+    "name": "A dream about stairs",
+    "params": {
+     "crack": 0.9,
+     "facets": 4,
+     "bend": 0.2,
+     "ring": 0.7,
+     "shine": 0.58,
+     "glint": 1,
+     "sync": 1,
+     "cutLo": 100,
+     "cutHi": 12000,
+     "chord": 3,
+     "kind": 6
+    },
+    "seed": 1
+   },
+   {
+    "id": "pebble",
+    "name": "One pebble",
+    "params": {
+     "crack": 0.45,
+     "facets": 1,
+     "bend": 0.3,
+     "ring": 0.2,
+     "shine": 0.5,
+     "glint": 0,
+     "sync": 1,
+     "cutLo": 90,
+     "cutHi": 8000,
+     "chord": 0,
+     "kind": 3
+    },
+    "seed": 1
+   }
+  ]
+ },
+ {
+  "id": "black-hole",
+  "name": "Black Hole",
+  "params": [
+   {
+    "id": "pull",
+    "label": "Pull",
+    "min": 0,
+    "max": 1,
+    "def": 0,
+    "scale": "lin"
+   },
+   {
+    "id": "mass",
+    "label": "Mass",
+    "min": 0,
+    "max": 1,
+    "def": 0.5,
+    "scale": "lin"
+   },
+   {
+    "id": "smear",
+    "label": "Smear",
+    "min": 0,
+    "max": 1,
+    "def": 0.4,
+    "scale": "lin"
+   },
+   {
+    "id": "swirl",
+    "label": "Swirl",
+    "min": 0,
+    "max": 1,
+    "def": 0.4,
+    "scale": "lin"
+   },
+   {
+    "id": "rebound",
+    "label": "Rebound",
+    "min": 0,
+    "max": 1,
+    "def": 0.55,
+    "scale": "lin"
+   }
+  ],
+  "presets": [
+   {
+    "id": "far-away",
+    "name": "A long way off",
+    "params": {
+     "pull": 0,
+     "mass": 0.5,
+     "smear": 0.4,
+     "swirl": 0.4,
+     "rebound": 0.55
+    },
+    "seed": 1
+   },
+   {
+    "id": "slow-orbit",
+    "name": "Slow orbit",
+    "params": {
+     "pull": 0.22,
+     "mass": 0.45,
+     "smear": 0.35,
+     "swirl": 0.4,
+     "rebound": 0.5
+    },
+    "seed": 1
+   },
+   {
+    "id": "tidal-flats",
+    "name": "Tidal flats",
+    "params": {
+     "pull": 0.34,
+     "mass": 0.5,
+     "smear": 0.6,
+     "swirl": 0.75,
+     "rebound": 0.3
+    },
+    "seed": 1
+   },
+   {
+    "id": "accretion",
+    "name": "The accretion disc",
+    "params": {
+     "pull": 0.46,
+     "mass": 0.55,
+     "smear": 0.45,
+     "swirl": 0.9,
+     "rebound": 0.6
+    },
+    "seed": 1
+   },
+   {
+    "id": "last-train",
+    "name": "Last train out",
+    "params": {
+     "pull": 0.55,
+     "mass": 0.62,
+     "smear": 0.3,
+     "swirl": 0.2,
+     "rebound": 0.8
+    },
+    "seed": 1
+   },
+   {
+    "id": "syrup",
+    "name": "Syrup afternoon",
+    "params": {
+     "pull": 0.4,
+     "mass": 0.9,
+     "smear": 0.65,
+     "swirl": 0.3,
+     "rebound": 0.15
+    },
+    "seed": 1
+   },
+   {
+    "id": "event-horizon",
+    "name": "Event horizon",
+    "params": {
+     "pull": 0.74,
+     "mass": 0.65,
+     "smear": 0.6,
+     "swirl": 0.5,
+     "rebound": 0.7
+    },
+    "seed": 1
+   },
+   {
+    "id": "other-side",
+    "name": "The other side",
+    "params": {
+     "pull": 1,
+     "mass": 0.85,
+     "smear": 0.35,
+     "swirl": 0.7,
+     "rebound": 0.9
+    },
+    "seed": 1
+   },
+   {
+    "id": "drowned-station",
+    "name": "The drowned station",
+    "params": {
+     "pull": 0.6,
+     "mass": 0.7,
+     "smear": 0.95,
+     "swirl": 0.35,
+     "rebound": 0.4
+    },
+    "seed": 1
+   },
+   {
+    "id": "wrong-turn",
+    "name": "Wrong turn at Cygnus",
+    "params": {
+     "pull": 0.86,
+     "mass": 0.5,
+     "smear": 0.2,
+     "swirl": 0.85,
+     "rebound": 1
+    },
+    "seed": 1
+   },
+   {
+    "id": "small-hole",
+    "name": "A very small hole",
+    "params": {
+     "pull": 0.62,
+     "mass": 0.12,
+     "smear": 0.15,
+     "swirl": 0.6,
+     "rebound": 0.75
+    },
+    "seed": 1
+   },
+   {
+    "id": "heavy-sleeper",
+    "name": "The heavy sleeper",
+    "params": {
+     "pull": 0.5,
+     "mass": 1,
+     "smear": 0.5,
+     "swirl": 0.1,
+     "rebound": 0.05
+    },
+    "seed": 1
+   },
+   {
+    "id": "lighthouse",
+    "name": "Lighthouse at the edge",
+    "params": {
+     "pull": 0.18,
+     "mass": 0.3,
+     "smear": 0.55,
+     "swirl": 1,
+     "rebound": 0.5
+    },
+    "seed": 1
+   },
+   {
+    "id": "long-fall",
+    "name": "The long fall",
+    "params": {
+     "pull": 0.68,
+     "mass": 0.55,
+     "smear": 0.8,
+     "swirl": 0.45,
+     "rebound": 0.65
+    },
+    "seed": 1
+   }
+  ]
+ }
+]

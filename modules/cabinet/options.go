@@ -11,6 +11,8 @@ type Options struct {
 	Seed       int64   `json:"seed"`
 	Tail       float64 `json:"tail"` // seconds kept after the end
 	Name       string  `json:"name"`
+	// Rack runs a whole stack, in order, instead of the one effect above.
+	Rack []Slot `json:"rack,omitempty"`
 }
 
 // DefaultOptions are what a new step starts with.

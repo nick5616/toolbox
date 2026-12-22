@@ -34,6 +34,7 @@ type Config struct {
 // Module implements core.Module and core.Chainable.
 type Module struct {
 	cfg Config
+	rec recorder
 }
 
 // New builds the module.

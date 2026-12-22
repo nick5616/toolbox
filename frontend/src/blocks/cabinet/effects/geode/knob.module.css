@@ -1,0 +1,55 @@
+.knob {
+  display: grid;
+  justify-items: center;
+  gap: 2px;
+  padding: 3px 4px;
+  border-radius: 10px;
+  cursor: ns-resize;
+  touch-action: none;
+  user-select: none;
+  font-size: 12px;
+}
+
+.gem {
+  --turn: calc(-135deg + var(--v) * 270deg);
+  position: relative;
+  width: 44px;
+  height: 44px;
+  clip-path: polygon(30% 0, 70% 0, 100% 30%, 100% 70%, 70% 100%, 30% 100%, 0 70%, 0 30%);
+  background: conic-gradient(from var(--turn), #f2c35a, #f07a6a, #e264b6, #9a7cf0, #58b6ee, #5fd6bd, #b6de72, #f2c35a);
+  filter: brightness(calc(0.7 + var(--v) * 0.45));
+}
+
+/* the facets: two stepped squares inside, like the crystals themselves */
+.table {
+  position: absolute;
+  inset: 7px;
+  transform: rotate(var(--turn));
+  background: rgb(20 17 32 / 0.82);
+  clip-path: polygon(30% 0, 70% 0, 100% 30%, 100% 70%, 70% 100%, 30% 100%, 0 70%, 0 30%);
+}
+
+.table::after {
+  content: "";
+  position: absolute;
+  left: calc(50% - 2px);
+  top: -1px;
+  width: 4px;
+  height: 14px;
+  background: #fff6ff;
+  clip-path: polygon(50% 0, 100% 100%, 0 100%);
+}
+
+.label {
+  line-height: 1.2;
+}
+
+.text {
+  font-size: 11px;
+  line-height: 1.3;
+  color: var(--fx-soft);
+  font-variant-numeric: tabular-nums;
+  cursor: text;
+  min-width: 4ch;
+  text-align: center;
+}
