@@ -34,8 +34,10 @@ type Config struct {
 
 // Module implements core.Module and core.Chainable.
 type Module struct {
-	cfg  Config
-	docs *projectdocs.Docs
+	cfg     Config
+	docs    *projectdocs.Docs
+	rec     recorder
+	exports uploads
 }
 
 // New builds the module.
