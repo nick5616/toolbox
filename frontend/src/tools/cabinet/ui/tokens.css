@@ -1,0 +1,45 @@
+/*
+ * Cabinet's design language: a collector's cabinet at night. Dark walnut and
+ * aged brass, ivory labels, each strange thing lit in its own niche. Scoped to
+ * <div data-design="cabinet">. The furniture stays wood in both themes; the
+ * bench around it (the sound bar, results) follows the app's light or dark.
+ */
+[data-design="cabinet"] {
+  --cab-wood-1: #2b1a12;
+  --cab-wood-2: #46291a;
+  --cab-wood-3: #6b4128;
+  --cab-wood-edge: #8d5a36;
+  --cab-niche: #140d0a;
+  --cab-brass: #c99b52;
+  --cab-brass-hi: #f2d695;
+  --cab-brass-lo: #7a5a2a;
+  --cab-ivory: #f1e6cd;
+  --cab-ivory-dim: #b7a98c;
+  --cab-lamp: rgba(255, 206, 130, 0.5);
+
+  /* the bench: follows the theme */
+  --cab-bench: #17120f;
+  --cab-bench-raise: #221a15;
+  --cab-bench-line: #3a2c22;
+  --cab-bench-ink: #efe4cf;
+  --cab-bench-dim: #a89983;
+  --cab-key: #2e241d;
+  --cab-key-lip: #0c0907;
+  --cab-hot: #e2573f;
+  --cab-focus: #f2d695;
+  --cab-serif: "Iowan Old Style", "Palatino Linotype", Palatino, "Book Antiqua", Georgia, serif;
+  /* wood grain, computed (never a picture) */
+  --cab-grain: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='420' height='420'><filter id='g'><feTurbulence type='fractalNoise' baseFrequency='0.006 0.22' numOctaves='3' seed='7' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 0.06  0 0 0 0 0.03  0 0 0 0 0.01  1.6 0 0 0 -0.55'/></filter><rect width='100%' height='100%' filter='url(%23g)'/></svg>");
+}
+
+:root[data-theme="light"] [data-design="cabinet"] {
+  --cab-bench: #e9e0d0;
+  --cab-bench-raise: #f7f1e4;
+  --cab-bench-line: #c9b99b;
+  --cab-bench-ink: #2c2018;
+  --cab-bench-dim: #6d5c49;
+  --cab-key: #fffaf0;
+  --cab-key-lip: #b9a585;
+  --cab-hot: #b73a24;
+  --cab-focus: #7a4a12;
+}

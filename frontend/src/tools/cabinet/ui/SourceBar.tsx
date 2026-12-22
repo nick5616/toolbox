@@ -1,0 +1,135 @@
+/** The bench under the cabinet: what goes in (loops, a file, note pads), and what comes out (record, run a file through). */
+import { useEffect, useRef, useState } from "react";
+import { FromLibraryButton } from "@/blocks/library-picker";
+import { Button, Icon } from "@/components";
+import { AUDIO_EXTS } from "../files";
+import { LOOPS, PAD_NOTES, type LoopId } from "../loops";
+import type { Source } from "../plan";
+import s from "./SourceBar.module.css";
+
+export const PAD_KEYS = ["a", "s", "d", "f", "g", "h", "j", "k"];
+const NOTE = ["C", "C♯", "D", "E♭", "E", "F", "F♯", "G", "A♭", "A", "B♭", "B"];
+const clock = (sec: number) => `${Math.floor(sec / 60)}:${String(Math.floor(sec % 60)).padStart(2, "0")}`;
+
+export interface SourceBarProps {
+  source: Source;
+  playing: boolean;
+  busy: string;
+  recording: number | null;
+  rendering: boolean;
+  tail: number;
+  /** The last pad struck from the keys, and when (to light it). */
+  struck: { note: number; at: number };
+  onToggle(): void;
+  onLoops(loops: LoopId[]): void;
+  onChoose(): void;
+  onFile(path: string): void;
+  onNoFile(): void;
+  onPad(note: number): void;
+  onRecord(): void;
+  onRender(): void;
+  onTail(sec: number): void;
+}
+
+export function SourceBar(p: SourceBarProps) {
+  const file = p.source.kind === "file" ? p.source.file : null;
+  const [lit, setLit] = useState(0);
+  const timer = useRef(0);
+  const flash = (note: number) => {
+    setLit(note);
+    window.clearTimeout(timer.current);
+    timer.current = window.setTimeout(() => setLit(0), 220);
+  };
+  useEffect(() => {
+    if (p.struck.at) flash(p.struck.note);
+  }, [p.struck]);
+  useEffect(() => () => window.clearTimeout(timer.current), []);
+
+  return (
+    <div className={s.bench}>
+      <button type="button" className={s.play} data-on={p.playing} aria-label={p.playing ? "Stop" : "Play"} data-tip={p.playing ? "Stop (Space)" : "Play (Space)"} onClick={p.onToggle}>
+        <Icon name={p.playing ? "square" : "play"} size={20} />
+      </button>
+
+      <div className={s.source}>
+        <div className={s.row} role="group" aria-label="What goes in">
+          {LOOPS.map((l) => {
+            const on = !file && p.source.loops.includes(l.id);
+            return (
+              <button
+                key={l.id}
+                type="button"
+                className={s.loop}
+                aria-pressed={on}
+                data-tip={l.tip}
+                onClick={() => p.onLoops(file ? [l.id] : on ? p.source.loops.filter((x) => x !== l.id) : [...p.source.loops, l.id])}
+              >
+                {l.label}
+              </button>
+            );
+          })}
+          <span className={s.or}>or</span>
+          {file ? (
+            <span className={s.file} data-tip={file.path}>
+              <Icon name="audio-lines" size={14} />
+              <span className={s.fileName}>{file.name}</span>
+              <span className={s.meta}>
+                {clock(file.seconds)} · about {file.bpm} BPM
+              </span>
+              <button type="button" aria-label="Back to the loops" data-tip="Back to the loops" onClick={p.onNoFile}>
+                <Icon name="x" size={12} />
+              </button>
+            </span>
+          ) : null}
+          <Button size="sm" variant="secondary" icon="folder-open" data-tip="A sound or video file of your own. Dropping one on the window works too" onClick={p.onChoose}>
+            {file ? "Another…" : "Your file…"}
+          </Button>
+          <FromLibraryButton exts={AUDIO_EXTS} multiple={false} iconOnly onPick={(paths) => p.onFile(paths[0]!)} />
+          {p.busy && <span className={s.busy}>{p.busy}…</span>}
+        </div>
+        <div className={s.pads} role="group" aria-label="Note pads">
+          {PAD_NOTES.map((n, i) => (
+            <button
+              key={n}
+              type="button"
+              className={s.pad}
+              data-lit={lit === n}
+              aria-label={`Note ${NOTE[n % 12]}, key ${PAD_KEYS[i]!.toUpperCase()}`}
+              onPointerDown={(e) => {
+                if (e.button !== 0) return;
+                flash(n);
+                p.onPad(n);
+              }}
+              onClick={(e) => {
+                // keyboard activation only: a pointer already struck on the way down
+                if (e.detail === 0) {
+                  flash(n);
+                  p.onPad(n);
+                }
+              }}
+            >
+              <b>{NOTE[n % 12]}</b>
+              <kbd>{PAD_KEYS[i]!.toUpperCase()}</kbd>
+            </button>
+          ))}
+        </div>
+      </div>
+
+      <div className={s.out}>
+        <button type="button" className={s.rec} data-on={p.recording !== null} aria-pressed={p.recording !== null} data-tip="Record what you hear into your library (R)" onClick={p.onRecord}>
+          <i aria-hidden="true" />
+          {p.recording === null ? "Record" : `Stop ${clock(p.recording)}`}
+        </button>
+        <div className={s.row}>
+          <Button size="sm" variant="secondary" icon="wand-sparkles" loading={p.rendering} disabled={!file || p.rendering} data-tip={file ? "Put the whole file through these effects, at full quality" : "Choose a file first: the loops never end"} onClick={p.onRender}>
+            Run file through
+          </Button>
+          <label className={s.tail} data-tip="Seconds of echo and ring kept after the file ends">
+            +
+            <input type="number" min={0} max={30} step={1} value={p.tail} aria-label="Seconds of tail" disabled={!file} onChange={(e) => p.onTail(Math.max(0, Math.min(30, Number(e.target.value) || 0)))} />s
+          </label>
+        </div>
+      </div>
+    </div>
+  );
+}
