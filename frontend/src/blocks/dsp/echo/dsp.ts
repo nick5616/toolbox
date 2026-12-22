@@ -42,8 +42,17 @@ const def: DspDef = {
     return {
       process(b) {
         const want = Math.round(Math.min(MAX_SEC, divisionSec(b.p[0]!, b.bpm)) * sampleRate);
-        const controls = [b.p[1]!, b.p[2]!, b.p[5]!, b.p[3]!];
-        [fb, mix, send, pp].forEach((r, k) => (fresh ? r.jump(controls[k]!) : r.to(controls[k]!, b.n)));
+        if (fresh) {
+          fb.jump(b.p[1]!);
+          mix.jump(b.p[2]!);
+          send.jump(b.p[5]!);
+          pp.jump(b.p[3]!);
+        } else {
+          fb.to(b.p[1]!, b.n);
+          mix.to(b.p[2]!, b.n);
+          send.to(b.p[5]!, b.n);
+          pp.to(b.p[3]!, b.n);
+        }
         if (fresh) {
           now = old = want;
           fresh = false;

@@ -32,7 +32,9 @@ const def: DspDef = {
           else g[k]!.to(gainOf(b.p[k]!), b.n);
         }
         fresh = false;
-        const [lo, mi, hi] = g as [Ramp, Ramp, Ramp];
+        const lo = g[0]!;
+        const mi = g[1]!;
+        const hi = g[2]!;
         const L = chans[0]!;
         const R = chans[1]!;
         for (let i = 0; i < b.n; i++) {

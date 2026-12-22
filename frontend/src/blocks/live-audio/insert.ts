@@ -218,7 +218,10 @@ export class Insert {
 
   private trim(n: number): void {
     const b = this.block;
-    const [a, c, d, e] = this.kw as [KWeight, KWeight, KWeight, KWeight];
+    const a = this.kw[0]!;
+    const c = this.kw[1]!;
+    const d = this.kw[2]!;
+    const e = this.kw[3]!;
     let si = 0;
     let so = 0;
     for (let i = 0; i < n; i++) {
