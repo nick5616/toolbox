@@ -167,6 +167,20 @@ export function createBody(canvas: HTMLCanvasElement, opts: { flat?: boolean; ma
     const d = m.data;
     for (let i = 0; i < m.count; i += 3) {
       const o = i * STRIDE;
+      if (d[o + 7]) {
+        // a soft dot: six vertices, corners first and third
+        const x = (d[o]! + d[o + 2 * STRIDE]!) / 2;
+        const y = (d[o + 1]! + d[o + 2 * STRIDE + 1]!) / 2;
+        const r = (d[o + 2 * STRIDE]! - d[o]!) / 2;
+        const rgb = `${(d[o + 2]! * 255) | 0},${(d[o + 3]! * 255) | 0},${(d[o + 4]! * 255) | 0}`;
+        const q = g.createRadialGradient(x, y, 0, x, y, Math.max(0.5, r));
+        q.addColorStop(0, `rgba(${rgb},${d[o + 5]!.toFixed(3)})`);
+        q.addColorStop(1, `rgba(${rgb},0)`);
+        g.fillStyle = q;
+        g.fillRect(x - r, y - r, r * 2, r * 2);
+        i += 3;
+        continue;
+      }
       const alpha = ((d[o + 5]! + d[o + STRIDE + 5]! + d[o + 2 * STRIDE + 5]!) / 3) * (d[o + 7] || d[o + 8] ? 0.5 : 1);
       if (alpha < 0.01) continue;
       g.fillStyle = `rgba(${(d[o + 2]! * 255) | 0},${(d[o + 3]! * 255) | 0},${(d[o + 4]! * 255) | 0},${alpha.toFixed(3)})`;

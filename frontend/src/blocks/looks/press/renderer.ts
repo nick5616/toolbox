@@ -38,7 +38,7 @@ out vec4 o;
 uniform sampler2D uField;
 uniform vec2 uRes, uOff[4];
 uniform vec3 uInk[4], uPaper;
-uniform float uAng[4], uProgress, uSeed, uTorn, uCurl, uPlay, uPitch;
+uniform float uAng[4], uProgress, uSeed, uTorn, uCurl, uPlay, uPitch, uLinear;
 uniform int uCount;
 float h21(vec2 p){ uvec2 q=uvec2(ivec2(p)+ivec2(8192)); uint h=q.x*1597334677u ^ q.y*3812015801u ^ uint(uSeed)*2246822519u; h*=2654435761u; return float(h>>8)/16777216.; }
 float vn(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.-2.*f);
@@ -84,7 +84,9 @@ void main(){
     vec2 c=vec2(.5, H*.47); vec2 d=p-c; float r=length(d);
     float ang=fract(atan(d.y,d.x)/6.2831853+.25-uPlay+.5)-.5;
     float line=1.-smoothstep(aa, aa*2.5, abs(ang)*6.2831853*r);
-    col=mix(col, vec3(.09,.08,.13), line*.75*step(.02,r)*step(r,.47));
+    float on=step(.02,r)*step(r,.47);
+    if(uLinear>.5){ line=1.-smoothstep(aa, aa*2.5, abs(p.x-mix(.08,.92,uPlay))); on=step(.06,p.y)*step(p.y,H-.08); }
+    col=mix(col, vec3(.09,.08,.13), line*.75*on);
   }
   float alpha=1.;
   if(uTorn>.5){
@@ -192,7 +194,8 @@ function glBack(): Back | null {
         .f1("uProgress", state.progress ?? 1)
         .f1("uTorn", state.torn ? 1 : 0)
         .f1("uCurl", state.curl ?? 0)
-        .f1("uPlay", state.playhead ?? -1);
+        .f1("uPlay", state.playhead ?? -1)
+        .f1("uLinear", print.layout === "bands" || print.layout === "mirror" || print.layout === "weave" ? 1 : 0);
       gl.clearColor(0, 0, 0, 0);
       gl.clear(gl.COLOR_BUFFER_BIT);
       quad.draw();
@@ -208,8 +211,16 @@ function glBack(): Back | null {
 }
 
 /** The reduced path: the same screens, drawn dot by dot. */
-export function flatPrint(print: PressPrint, grid: Fields, W: number, H: number): HTMLCanvasElement {
+export function flatPrint(print: PressPrint, grid: Fields, W: number, H: number, state: PressState = {}): HTMLCanvasElement {
   const { canvas, g } = canvas2d(W, H);
+  if (state.torn) {
+    const s = seedOf(print.id, print.seed);
+    g.beginPath();
+    g.moveTo(0, 0);
+    g.lineTo(W, 0);
+    for (let x = W; x >= 0; x -= W / 60) g.lineTo(x, H * (0.72 + 0.07 * noise1((x / W) * 9, s) + 0.02 * hash(Math.round(x), 3, s)));
+    g.clip();
+  }
   g.fillStyle = rgba(PAPER, 1);
   g.fillRect(0, 0, W, H);
   g.globalCompositeOperation = "multiply";
@@ -219,6 +230,12 @@ export function flatPrint(print: PressPrint, grid: Fields, W: number, H: number)
     const ca = Math.cos(a);
     const sa = Math.sin(a);
     const [ox, oy] = offsetOf(print, i);
+    g.save();
+    if (i && state.progress !== undefined) {
+      g.beginPath();
+      g.rect(0, 0, W * state.progress, H);
+      g.clip();
+    }
     const reach = Math.ceil(Math.hypot(W, H) / pitch);
     g.fillStyle = rgba(inkAt(group.ink).rgb, 0.92);
     g.beginPath();
@@ -235,6 +252,7 @@ export function flatPrint(print: PressPrint, grid: Fields, W: number, H: number)
       }
     }
     g.fill();
+    g.restore();
   });
   return canvas;
 }
@@ -335,7 +353,7 @@ export function createPress(opts: PressOptions = {}) {
         c.g.drawImage(drawn, 0, 0);
         out = c.canvas;
       } else {
-        out = flatPrint(print, grid, W, H);
+        out = flatPrint(print, grid, W, H, state);
       }
       marks(out.getContext("2d") as CanvasRenderingContext2D, print, W, state);
       sheets.set(key, out);
