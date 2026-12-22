@@ -7,8 +7,18 @@ import (
 )
 
 // run dispatches the module's jobs.
-//
-// CONTRACT STUB (Phase 29 foundation): a later package implements it.
 func (m *Module) run(ctx context.Context, job *core.JobContext) error {
-	return core.Errorf(core.CodeInternal, "Horizon can't do this yet")
+	o, err := core.DecodeOptions[Options](job)
+	if err != nil {
+		return err
+	}
+	switch o.Action {
+	case "export":
+		return m.runExport(ctx, job, o)
+	case "video":
+		return m.runVideo(ctx, job, o)
+	case "grow", "":
+		return m.runGrow(ctx, job, o)
+	}
+	return core.ValidationError("Horizon doesn't know that job", nil)
 }

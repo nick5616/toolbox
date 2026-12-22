@@ -7,6 +7,7 @@ import (
 	"toolbox/core"
 	"toolbox/core/arrange"
 	"toolbox/core/projectdocs"
+	"toolbox/core/sidecar"
 	"toolbox/modules/arrangework"
 )
 
@@ -57,6 +58,7 @@ func (m *Module) Descriptor() core.Descriptor {
 		Description:  "Arrange your own sounds into a song you can see all at once. Pin the moment you love, draw the horizon, choose what happens next, and let each part grow from one lonely note to completely overgrown.",
 		Status:       core.StatusReady,
 		Accepts:      core.Accepts{Extensions: core.AudioExtensions},
+		Requires:     []string{sidecar.DepID, "ffmpeg"},
 		OutputSubdir: OutputSubdir, Order: 101, MaxConcurrent: 1,
 	}
 }
