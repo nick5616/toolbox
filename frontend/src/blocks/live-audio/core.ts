@@ -57,10 +57,8 @@ class Transport {
     return this.rate0 + (this.dRate * (n + 1)) / 2;
   }
   jump(to: number, xf: number, audible: boolean): void {
-    if (audible) {
-      this.ghostPos = this.pos;
-      this.ghostLeft = xf;
-    }
+    if (audible) this.ghostPos = this.pos;
+    this.ghostLeft = audible ? xf : 0;
     this.pos = to;
   }
 }
@@ -135,6 +133,9 @@ export class BoardCore {
   private master = new Transport();
   private sides = { a: new Transport(), b: new Transport() };
   private strips = { a: new Strip(), b: new Strip(), master: new Strip() };
+  private transports = [this.master, this.sides.a, this.sides.b] as const;
+  /** Every insert, lanes' then master's (rebuilt with the plan). */
+  private inserts: Insert[] = [];
   private xfade = new Ramp(0);
   private meterA: Meter;
   private meterB: Meter;
@@ -298,6 +299,7 @@ export class BoardCore {
     this.byId = new Map(this.lanes.map((l) => [l.id, l]));
     this.masterInserts = chain(plan.master, this.masterInserts);
     this.sortLanes();
+    this.inserts = [...this.lanes.flatMap((l) => l.inserts), ...this.masterInserts];
 
     this.levelIds = [...this.lanes.map((l) => l.id), "a", "b", "master"];
     this.levelData = new Float32Array(this.levelIds.length * LEVEL_FIELDS);
@@ -339,21 +341,16 @@ export class BoardCore {
     this.queueNow("master", "play", 0, DEFAULT_GLIDE, true);
   }
 
-  /** Playing: a jump (logged). Stopped: just moves, and forgets all sound. */
+  /** Playing: a jump (logged). Stopped: just moves (the next play logs it). */
   seek(sec: number): void {
     if (this.playing) {
       this.queueNow("master", "jump", sec, XFADE_SEC, true);
       return;
     }
     const at = Math.max(0, sec);
-    for (const t of [this.master, this.sides.a, this.sides.b]) {
-      t.pos = at;
-      t.ghostLeft = 0;
-      t.loopLen = 0;
-    }
-    for (const i of this.allInserts()) {
-      i.release();
-      i.reset();
+    for (const t of this.transports) {
+      t.jump(at, 0, false);
+      if (t.loopLen > 0) t.loopStart = at;
     }
   }
 
@@ -374,11 +371,6 @@ export class BoardCore {
     let i = list.length;
     while (i > 0 && list[i - 1]!.at > e.at) i--;
     list.splice(i, 0, e);
-  }
-
-  private *allInserts(): IterableIterator<Insert> {
-    for (const l of this.lanes) yield* l.inserts;
-    yield* this.masterInserts;
   }
 
   private masterTempo = 1;
@@ -460,7 +452,7 @@ export class BoardCore {
         if (value >= 0.5) {
           // Whatever idled before the first play is forgotten, so a re-render (which starts here) matches.
           if (this.frame === 0) {
-            for (const i of this.allInserts()) i.reset();
+            for (const i of this.inserts) i.reset();
             this.limiter?.reset();
           }
           this.playing = true;
@@ -486,7 +478,7 @@ export class BoardCore {
     ins?.control(name, value, glide);
   }
   private find(id: string): Insert | undefined {
-    for (const i of this.allInserts()) if (i.blockId === id) return i;
+    for (const i of this.inserts) if (i.blockId === id) return i;
     return undefined;
   }
 
@@ -544,7 +536,7 @@ export class BoardCore {
 
     let n = BLOCK - (this.frame % BLOCK);
     if (this.timed.length) n = Math.min(n, this.timed[0]!.at - this.frame);
-    const transports = [this.master, this.sides.a, this.sides.b];
+    const transports = this.transports;
     if (this.playing) {
       const xf = Math.round(XFADE_SEC * sr);
       for (const t of transports) {
@@ -559,7 +551,7 @@ export class BoardCore {
         if (t.ghostLeft > 0) n = Math.min(n, t.ghostLeft);
       }
       if (this.marks.length) n = Math.min(n, Math.max(1, this.framesTo(this.master, this.marks[0]!.at)));
-      for (const ins of this.allInserts()) {
+      for (const ins of this.inserts) {
         for (const edge of [ins.fromSec, ins.toSec]) {
           if (edge > 0) {
             const k = this.framesTo(this.master, edge);
@@ -581,7 +573,8 @@ export class BoardCore {
     const glide = Math.round(DEFAULT_GLIDE * sr);
 
     // Strips.
-    const anySolo = this.strips.a.solo || this.strips.b.solo || this.lanes.some((l) => l.strip.solo);
+    let anySolo = this.strips.a.solo || this.strips.b.solo;
+    for (const l of this.lanes) anySolo ||= l.strip.solo;
     const x = this.xfade.skip(n);
     this.strips.a.advance(n);
     this.strips.b.advance(n);
@@ -693,7 +686,11 @@ export class BoardCore {
       this.playing = false;
       this.restAt = this.master.pos;
       this.fade.jump(1);
-      for (const i of this.allInserts()) i.reset();
+      // Curves take over again from here.
+      for (const i of this.inserts) {
+        i.release();
+        i.reset();
+      }
       for (const l of this.lanes) for (const d of l.duck) d.env.reset();
     }
     if (this.started) this.frame += n;
@@ -711,26 +708,26 @@ export class BoardCore {
     const sr = this.sr;
     const xf = Math.round(XFADE_SEC * sr);
     const dt = t.speed(n) / sr;
-    const { L, R } = lane.work;
-    const add = (clips: Clip[], pos: number, w: number, dw: number) => {
-      for (const c of clips) addClip(c, L, R, 0, n, pos, dt, w, dw);
-    };
     const swapping = lane.swap > 0;
     if (t.ghostLeft > 0) {
       const w0 = 1 - t.ghostLeft / xf;
-      add(lane.clips, t.pos, w0, 1 / xf);
-      add(swapping ? lane.oldClips : lane.clips, t.ghostPos, 1 - w0, -1 / xf);
+      this.addAll(lane.clips, lane.work, n, t.pos, dt, w0, 1 / xf);
+      this.addAll(swapping ? lane.oldClips : lane.clips, lane.work, n, t.ghostPos, dt, 1 - w0, -1 / xf);
     } else if (swapping) {
       const w0 = 1 - lane.swap / xf;
-      add(lane.clips, t.pos, w0, 1 / xf);
-      add(lane.oldClips, t.pos, 1 - w0, -1 / xf);
+      this.addAll(lane.clips, lane.work, n, t.pos, dt, w0, 1 / xf);
+      this.addAll(lane.oldClips, lane.work, n, t.pos, dt, 1 - w0, -1 / xf);
     } else {
-      add(lane.clips, t.pos, 1, 0);
+      this.addAll(lane.clips, lane.work, n, t.pos, dt, 1, 0);
     }
     if (swapping) {
       lane.swap = Math.max(0, lane.swap - n);
       if (lane.swap === 0) lane.oldClips = [];
     }
+  }
+
+  private addAll(clips: Clip[], into: StereoBlock, n: number, pos: number, dt: number, w: number, dw: number): void {
+    for (const c of clips) addClip(c, into.L, into.R, 0, n, pos, dt, w, dw);
   }
 
   private feedAux(into: StereoBlock, id: string, self: Lane | null, n: number): void {
@@ -813,7 +810,7 @@ export class BoardCore {
       if (!h) this.histories.set(id, (h = new History()));
       h.push(d[i * LEVEL_FIELDS + 1]!);
     });
-    for (const ins of this.allInserts()) ins.dev.meter?.(ins.meter);
+    for (const ins of this.inserts) ins.dev.meter?.(ins.meter);
     this.ticks++;
   }
 
@@ -829,7 +826,7 @@ export class BoardCore {
 
   /** Every insert's id and meter array, for the worklet's reports. */
   meterList(): Array<{ id: string; data: Float32Array }> {
-    return [...this.allInserts()].map((i) => ({ id: i.blockId, data: i.meter }));
+    return this.inserts.map((i) => ({ id: i.blockId, data: i.meter }));
   }
 
   history(id: string, seconds: number): Float32Array {
