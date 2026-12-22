@@ -182,7 +182,7 @@ def seed(src: Source, rng: np.random.Generator, v: int) -> np.ndarray:
     seg = _segment(src, a, b, max_len, in_ms, out_ms)
     off = _lead(src, a, in_ms)
     # Where it sits: at its own place in the bar, so it lands with the other stages.
-    period = src.bar * (2 if v % 3 != 2 else 4)
+    period = src.bar * 2
     if src.n < period:
         period = max(src.bar, src.n)
     pos = a % period

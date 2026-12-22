@@ -7,6 +7,7 @@ package mixfake
 import (
 	"context"
 	"math"
+	"os"
 	"path/filepath"
 	"strconv"
 
@@ -40,7 +41,7 @@ func (h *Host) RenderSound(_ context.Context, job *core.JobContext, plan arrange
 	n := int(math.Round(plan.Seconds * sr))
 	res := arrange.SoundResult{Stems: map[string]string{}, Seconds: plan.Seconds}
 	mixL, mixR := make([]float64, n), make([]float64, n)
-	dir, err := filepath.Abs(job.TempDir)
+	dir, err := os.MkdirTemp(job.TempDir, "mixfake-*")
 	if err != nil {
 		return res, err
 	}

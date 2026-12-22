@@ -224,13 +224,15 @@ func Alignment(stems []Audio) (medianMs, p95Ms float64, pairs int) {
 	return off[len(off)/2], off[min(len(off)-1, len(off)*95/100)], len(off)
 }
 
-// Clicks finds jumps at the given times (the edits) that are far rougher than
-// the sound around them.
+// Clicks finds steps at the given times (the edits). A click is one or two
+// samples that jump while everything around them is smooth; a drum's attack is
+// rough for milliseconds and like its neighbours, so it passes.
 func Clicks(a Audio, edges []float64) []float64 {
 	var out []float64
-	near := a.Rate * 2 / 1000
-	wide := a.Rate * 50 / 1000
-	var diffs []float64
+	near := a.Rate * 6 / 1000
+	wide := a.Rate * 260 / 1000
+	ring := a.Rate * 3 / 1000
+	var far, close []float64
 	last := -1.0
 	for _, t := range edges {
 		if t-last < 0.002 {
@@ -238,25 +240,36 @@ func Clicks(a Audio, edges []float64) []float64 {
 		}
 		last = t
 		at := int(t * float64(a.Rate))
-		if at <= wide || at >= len(a.L)-wide {
+		if at <= near+ring || at >= len(a.L)-near-ring {
 			continue
 		}
-		jump := 0.0
-		diffs = diffs[:0]
 		for _, ch := range [2][]float64{a.L, a.R} {
-			for i := at - wide; i < at+wide; i++ {
-				d := math.Abs(ch[i] - ch[i-1])
-				if i >= at-near && i <= at+near {
-					jump = math.Max(jump, d)
-				} else {
-					diffs = append(diffs, d)
+			jump, where := 0.0, at
+			for i := at - near; i < at+near; i++ {
+				if d := math.Abs(ch[i] - ch[i-1]); d > jump {
+					jump, where = d, i
 				}
 			}
-		}
-		sort.Float64s(diffs)
-		usual := diffs[len(diffs)*995/1000]
-		if jump > 0.08 && jump > 4*usual {
-			out = append(out, t)
+			if jump <= 0.08 {
+				continue
+			}
+			close, far = close[:0], far[:0]
+			for i := max(1, where-ring); i < min(len(ch), where+ring); i++ {
+				if i < where-2 || i > where+2 {
+					close = append(close, math.Abs(ch[i]-ch[i-1]))
+				}
+			}
+			for i := max(1, at-wide); i < min(len(ch), at+wide); i++ {
+				if i < at-near || i > at+near {
+					far = append(far, math.Abs(ch[i]-ch[i-1]))
+				}
+			}
+			sort.Float64s(close)
+			sort.Float64s(far)
+			if len(close) > 0 && len(far) > 0 && jump > 4*close[len(close)*9/10] && jump > 2*far[len(far)*999/1000] {
+				out = append(out, t)
+				break
+			}
 		}
 	}
 	return out

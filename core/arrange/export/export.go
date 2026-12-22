@@ -412,7 +412,12 @@ func Run(ctx context.Context, job *core.JobContext, in render.Input, host arrang
 		return res, fmt.Errorf("create export folder: %w", err)
 	}
 	defer os.RemoveAll(tmp)
-	w := &writer{ctx: ctx, job: job, ffmpeg: ffmpeg, dir: tmp, work: job.TempDir, base: SafeName(o.Name) + " " + Tempo(score.TempoBPM), rate: plan.Plan.SampleRate, used: map[string]bool{}}
+	work, err := os.MkdirTemp(job.TempDir, "export-*")
+	if err != nil {
+		return res, fmt.Errorf("create scratch folder: %w", err)
+	}
+	defer os.RemoveAll(work)
+	w := &writer{ctx: ctx, job: job, ffmpeg: ffmpeg, dir: tmp, work: work, base: SafeName(o.Name) + " " + Tempo(score.TempoBPM), rate: plan.Plan.SampleRate, used: map[string]bool{}}
 
 	job.Progress(0.65, "Writing stems")
 	unmastered := filepath.Join(tmp, w.base+" unmastered.wav")
