@@ -532,10 +532,16 @@ func run() error {
 		return err
 	}
 	// The second brain (Phase 28 §B2): each tool wires itself (wiring_mind_*.go).
-	mindServices, err := wireMind(&mindDeps{
+	mindD := &mindDeps{
 		Reg: reg, Jobs: jobs, DB: db, Paths: paths, Settings: settings, Emitter: emitter, Deps: depSvc, Engine: engine,
 		Library: libraryDir, Text: chatSvc, Vision: chatSvc, Search: searchIdx, Opts: api.Options(),
-	})
+	}
+	mindServices, err := wireMind(mindD)
+	if err != nil {
+		return err
+	}
+	// The music tools (Phase 29): each wires itself too (wiring_music_*.go).
+	musicServices, err := wireMusic(&musicDeps{mindDeps: mindD, Host: vizBroker})
 	if err != nil {
 		return err
 	}
@@ -755,7 +761,7 @@ func run() error {
 			application.NewServiceWithOptions(posts.NewService(jobs, postsMod), opts),
 			application.NewServiceWithOptions(editstudio.NewService(jobs, editMod), opts),
 			application.NewServiceWithOptions(paint.NewService(jobs, paintMod), opts),
-		}, mindServices...),
+		}, append(mindServices, musicServices...)...),
 		Assets: application.AssetOptions{
 			Handler: application.AssetFileServerFS(assets),
 			// Local media for the players, in-process: no socket (SPEC.md §3.2).

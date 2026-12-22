@@ -374,7 +374,7 @@ How: use the kit's `FileActions` (inside `ResultRow` / `ResultTable` / `ResultCa
 
 ## Bespoke tools (approved 2026-11-06)
 
-A tool may have **its own design language** when its spec says so. **Paint+ and Flipbook are the only ones so far** (Flipbook approved 2026-11-28: the "sketchbook on a desk" look, `tools/flipbook/ui/tokens.css`).
+A tool may have **its own design language** when its spec says so. **Paint+, Flipbook, Glam, Foundry, Horizon, Overprint, Jam and Cabinet** (Flipbook approved 2026-11-28: the "sketchbook on a desk" look, `tools/flipbook/ui/tokens.css`; the four music tools approved 2026-12-22).
 - **What it may do:**
   - own tokens scoped to its root (`[data-design="<id>"]`, e.g. `tools/paint/ui/tokens.css`, `tools/flipbook/ui/tokens.css`);
   - own components (`tools/<id>/ui/**`);
@@ -594,6 +594,21 @@ The main window is a **desktop** (`frontend/src/desktop/`): **Home** (every app 
 - **Atlas** (`frontend/src/atlas/` engine, `tools/atlas/` UI): the engine never imports React, bindings or a tool (`src/atlas/architecture.test.ts`; `/^atlas\//` is in `SHARED` of `src/architecture.test.ts`). The layout is deterministic: a seeded PRNG (mulberry32) and a Barnes-Hut force simulation in a worker, so the same graph and seed give the same positions. The renderer draws only while `active` (its window is visible) and pauses otherwise; no `Math.random`, `Date` or `performance.now` in layout. Graph building is Go (`modules/atlas`), over the notes tables, outputs and projects; it reads no files outside the library.
 - **Desktop:** the widgets Inbox (Pulse while items wait), Next actions, Continue (id `later`, Later's item in progress; `continue` is "Pick up again") and Resurface (one note or board older than 30 days, picked by the date, dismissible for the day) say nothing when empty (`desktop/widgets/MindWidgets.tsx`). A handoff with `project.id` opens a board, a Workbench project, or (for `notes`) a note by its path.
 - **Templates** (schedules off): Inbox zero, Voice memo to note, Archive what I read, Weekly review, Progress timelapse (`modules/pipelines/templates_mind.go`).
+
+## The music tools: Horizon, Overprint, Jam, Cabinet (Phase 29)
+
+- **Spec and contracts:** `SPEC.md`; package ownership, conventions and frozen interfaces in `docs/specs/phase-29-build.md`. Frozen: `core/arrange/{types,analysis,sound}.go`, `modules/{horizon,overprint,jam,cabinet}/document.go`, `frontend/src/blocks/live-audio/types.ts`, `frontend/src/blocks/cabinet/types.ts`.
+- **Bars, never milliseconds.** Horizon and Overprint store positions in bars. Jam stores moves in session time, because its tempo can be played.
+- **One mixer.** `blocks/live-audio` BoardCore is plain TypeScript: it plays live in an AudioWorklet and renders in a Worker (`SoundPlan`, twin of `core/arrange/sound.go`), so an export is what was heard. Go builds plans (`core/arrange/render`) and renders through `arrange.AudioHost` (the viz broker and the main window's RenderHost, no socket). No `Math.random`, `Date` or `performance.now` in the core or in any device.
+- **How to add a DSP device:** `blocks/dsp/<id>/dsp.ts` with a default-exported `DspDef`. That's all: the worklet, the render worker and the page find it by glob. `blocks/dsp/devices.test.ts` checks every device.
+- **How to add a Cabinet effect:** its DSP device plus `blocks/cabinet/effects/<id>/index.ts` with a default-exported `EffectDef` (scene, knobs, ≥ 12 presets, one big button, `surprise(seed)`). A scene draws only from `SceneFrame`: nothing loops on its own. The Thing in the Well is realistic and frightening, never a cartoon.
+- **Background work** is the hidden quiet module `arrange-work` (`modules/arrangework`): one file per action (`registerAction`), typed service methods in `service_<action>.go`. Caches live in `cache/arrange/` by file key.
+- **Bloom stages are files.** `arrange.bloom` renders a part's stages from the part alone; a Bloom curve is a crossfade between neighbouring stages in the mixer. Dial 3 is the original, bit for bit. **Leave as is** allows only fades and level.
+- **The craft floor** (`core/arrange/floor`) is the only judge, and it never judges shape: no check for a build, a drop, a chorus or a climax, ever. `OnPurpose` switches a promise off. Never treat the user's own exports as models of structure.
+- **Everything is seeded.** Same document and seed, same print.
+- **No generated audio**, except a drum pattern computed and played with supplied one-shots. Ask (the local model) is optional and may only suggest edits.
+- **Real songs never enter the repo**, a fixture, a screenshot or a test: tests use `core/arrange/fixture` (`go run ./core/arrange/fixture/gen .dev/music-fixtures`).
+- **Wiring:** `wiring_music.go` + one `wiring_music_<tool>.go` each.
 
 ## Polish rules (every screen)
 

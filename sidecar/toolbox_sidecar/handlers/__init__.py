@@ -2,6 +2,8 @@
 
 from . import (  # noqa: F401
     analysis,
+    arrange,
+    arrange_bloom,
     bgremove,
     denoise,
     depth,

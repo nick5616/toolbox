@@ -25,12 +25,16 @@ func registerMindForTest(t *testing.T, reg *core.Registry) {
 	t.Cleanup(func() { _ = db.Close() })
 	lib := filepath.Join(dir, "Library")
 	jobs := core.NewJobs(db, db, reg, core.NopEmitter{}, nil, func() core.Settings { return core.Settings{} }, filepath.Join(dir, "tmp"))
-	_, err = wireMind(&mindDeps{
+	d := &mindDeps{
 		Reg: reg, Jobs: jobs, DB: db, Paths: core.NewPaths(filepath.Join(dir, "support")),
 		Emitter: core.NopEmitter{}, Library: func() string { return lib },
 		Opts: application.ServiceOptions{},
-	})
-	if err != nil {
+	}
+	if _, err = wireMind(d); err != nil {
+		t.Fatal(err)
+	}
+	// The music tools (Phase 29) wire themselves the same way.
+	if _, err = wireMusic(&musicDeps{mindDeps: d}); err != nil {
 		t.Fatal(err)
 	}
 }

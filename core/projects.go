@@ -18,6 +18,9 @@ const (
 	ProjectFlipbook    ProjectKind = "flipbook"  // Flipbook (Phase 22)
 	ProjectWorkbench   ProjectKind = "workbench" // Workbench hobby projects (Phase 28 §B2.3)
 	ProjectBoard       ProjectKind = "board"     // Boards (Phase 28 §B2.4)
+	ProjectHorizon     ProjectKind = "horizon"   // Horizon (Phase 29)
+	ProjectOverprint   ProjectKind = "overprint" // Overprint (Phase 29)
+	ProjectJam         ProjectKind = "jam"       // Jam (Phase 29)
 )
 
 // MaxProjectBytes caps a project document's JSON.

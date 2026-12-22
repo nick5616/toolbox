@@ -1300,3 +1300,15 @@ Collected from the seven builders' commits and code comments, plus the integrati
 - 2026-12-14 — Sleeping or closing the app on screen goes Home (not to the next app). — Matches "click an app, use it, go back Home"; the taskbar and Mod+` bring back another.
 - 2026-12-14 — `resetDesktop()` (desktop/testing.ts) clears the saved session. — A mounted DesktopShell restored an earlier test's session over the current test's windows.
 
+
+## Phase 29 foundation (2026-12-22)
+
+- **Approved** by Nicole on 2026-12-22, all four tools as bespoke tools. SPEC.md is the approved spec; `docs/specs/phase-29-build.md` holds the interfaces and package ownership.
+- **One mixer, in TypeScript** (`blocks/live-audio` BoardCore), instead of a Python `arrange.render` beside a Web Audio live graph. The spec asks for a render that matches the live take to −60 dBFS, and for Cabinet's effects in every tool and in pipelines. Two mixers would have to be kept identical by hand; one can't disagree with itself. It runs in an AudioWorklet live and in a Worker offline, so renders need Toolbox's window open (as Edit Studio's do) but not the AI engine. The Python engine still does analysis and Bloom.
+- **Stems live in the worklet as 16-bit PCM**: eight five-minute stereo stems are 420 MB that way and 850 MB as float.
+- **`arrange-work`** is one hidden quiet module for all background work, so the three tools share caches and results.
+- **Four `ProjectKind`s became three**: Cabinet's racks are small JSON in `<support>/arrange/racks.json`.
+- **Migration 0017** adds the kinds `horizon`, `overprint` and `jam`.
+- **Packs:** Horizon and Overprint are in the Music pack; Jam and Cabinet are built in (they need no download).
+- **Bindings were generated** with the generator from wails v3.0.0 itself (its CLI doesn't build from the packages available in the cloud workspace); it reproduced the committed bindings byte for byte before any change.
+- **Linux baseline before any change:** Go tests fail in core, core/deps, core/focus, core/mediaindex, core/pipeline (`TestRetryFromJobTrayResumesItem`, timing), desktop (test build), modules eraser, foundry, paint and trimmer. All are platform differences.

@@ -66,6 +66,10 @@ const loaders: Record<string, ToolLoader> = {
   notes: () => import("./notes/NotesView"),
   atlas: () => import("./atlas/AtlasView"),
   recall: () => import("./recall/RecallView"),
+  horizon: () => import("./horizon/HorizonView"),
+  overprint: () => import("./overprint/OverprintView"),
+  jam: () => import("./jam/JamView"),
+  cabinet: () => import("./cabinet/CabinetView"),
 };
 
 /** Module id → its lazy view component (React.lazy over the loader above). */

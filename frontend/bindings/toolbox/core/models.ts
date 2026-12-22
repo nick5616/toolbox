@@ -1923,6 +1923,21 @@ export enum ProjectKind {
      * Boards (Phase 28 §B2.4)
      */
     ProjectBoard = "board",
+
+    /**
+     * Horizon (Phase 29)
+     */
+    ProjectHorizon = "horizon",
+
+    /**
+     * Overprint (Phase 29)
+     */
+    ProjectOverprint = "overprint",
+
+    /**
+     * Jam (Phase 29)
+     */
+    ProjectJam = "jam",
 };
 
 export interface RunBrief {

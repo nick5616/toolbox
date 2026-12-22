@@ -56,6 +56,10 @@ export const HEAVY_APPS: ReadonlySet<AppId> = new Set([
   "lyric-video",
   "atlas",
   "boards",
+  "horizon",
+  "overprint",
+  "jam",
+  "cabinet",
 ]);
 
 /** The window an app opens in: its shared-store family's root, else itself. */

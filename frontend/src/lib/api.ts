@@ -336,6 +336,18 @@ export type { StepOptions as RedactStepOptions } from "@bindings/modules/redact/
 export type { StepOptions as PdfStepOptions } from "@bindings/modules/pdf/models";
 export type { StepOptions as VaultStepOptions } from "@bindings/modules/vault/models";
 
+// --- Phase 29: the music tools. Types are namespaced (Horizon.Document, Arrange.Block). ---
+export * as Arrange from "@bindings/core/arrange/models";
+export * as ArrangeService from "@bindings/modules/arrangework/service";
+export * as HorizonService from "@bindings/modules/horizon/service";
+export * as Horizon from "@bindings/modules/horizon/models";
+export * as OverprintService from "@bindings/modules/overprint/service";
+export * as Overprint from "@bindings/modules/overprint/models";
+export * as JamService from "@bindings/modules/jam/service";
+export * as Jam from "@bindings/modules/jam/models";
+export * as CabinetService from "@bindings/modules/cabinet/service";
+export * as Cabinet from "@bindings/modules/cabinet/models";
+
 // --- Phase 28 Part B: Boards ---
 export * as BoardsService from "@bindings/modules/boards/service";
 export type {

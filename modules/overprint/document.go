@@ -1,0 +1,130 @@
+// Package overprint is Overprint (Phase 29): remix or mash up any number of
+// songs, each one an ink printed over the others. SPEC.md "Overprint".
+package overprint
+
+import "toolbox/core/arrange"
+
+// DocumentVersion is the current document format.
+const DocumentVersion = 1
+
+// Document is an Overprint sheet (projectdocs kind "overprint"). Frozen.
+type Document struct {
+	Version    int               `json:"version"`
+	Groups     []SongGroup       `json:"groups"`
+	Sounds     []Sound           `json:"sounds"`
+	Keepsakes  []Fragment        `json:"keepsakes"`
+	Keep       float64           `json:"keep"` // 0.05..1
+	Angle      string            `json:"angle"`
+	Finish     string            `json:"finish"`   // clean | club | hyperpop
+	Mutation   int               `json:"mutation"` // 0..100
+	HostID     string            `json:"hostId"`   // a group that lends its structure ("" = none)
+	Prints     []Print           `json:"prints"`
+	OpenID     string            `json:"openId"` // the print being edited ("" = the wall)
+	Handshakes []Handshake       `json:"handshakes"`
+	OnPurpose  []arrange.Promise `json:"onPurpose"`
+	AskUsed    bool              `json:"askUsed"`
+	Seed       int64             `json:"seed"`
+}
+
+// SongGroup is one song with whatever parts of it exist.
+type SongGroup struct {
+	ID     string       `json:"id"`
+	Name   string       `json:"name"`
+	Ink    string       `json:"ink"` // an ink ID: "pink", "teal", …
+	Tracks []Track      `json:"tracks"`
+	Grid   arrange.Grid `json:"grid"`
+	Key    string       `json:"key"`
+	Bars   float64      `json:"bars"`
+	// GridFrom is the group whose grid this one borrows ("" = its own).
+	GridFrom string `json:"gridFrom"`
+	// HitsOnly: not in 4/4 or drifting; usable for one-shots and textures only.
+	HitsOnly bool `json:"hitsOnly"`
+}
+
+// Track is one file of a song.
+type Track struct {
+	ID       string       `json:"id"`
+	Path     string       `json:"path"`
+	Role     arrange.Role `json:"role"`
+	OffsetMs float64      `json:"offsetMs"` // against the group's grid
+	GainDB   float64      `json:"gainDb"`
+	LeaveAs  bool         `json:"leaveAs"`
+}
+
+// Sound is a loose sound.
+type Sound struct {
+	ID     string       `json:"id"`
+	Path   string       `json:"path"`
+	Kind   string       `json:"kind"` // one-shot | loop | riser | texture | vocal-tag
+	Hit    string       `json:"hit"`  // one-shots: kick | snare | hat | clap | perc | ""
+	Use    string       `json:"use"`  // must | can | hand
+	Bars   float64      `json:"bars"`
+	Key    string       `json:"key"`
+	Grid   arrange.Grid `json:"grid"`
+	GainDB float64      `json:"gainDb"`
+}
+
+// Fragment is a keepsake: a piece of a song worth saving.
+type Fragment struct {
+	ID    string  `json:"id"`
+	Group string  `json:"group"`
+	Track string  `json:"track"` // "" = every track
+	Bar   float64 `json:"bar"`   // in the group's own bars
+	Bars  float64 `json:"bars"`
+	Name  string  `json:"name"`
+}
+
+// Print is one version.
+type Print struct {
+	ID        string            `json:"id"`
+	Name      string            `json:"name"`
+	Parents   []string          `json:"parents"`
+	Seed      int64             `json:"seed"`
+	BPM       float64           `json:"bpm"`
+	Bars      float64           `json:"bars"`
+	Key       string            `json:"key"`
+	Shifts    []Shift           `json:"shifts"`
+	Handshake string            `json:"handshake"`
+	Angle     string            `json:"angle"`
+	Finish    string            `json:"finish"`
+	Blocks    []arrange.Block   `json:"blocks"`
+	Sections  []arrange.Section `json:"sections"`
+	Locked    []string          `json:"locked"`  // lanes or block IDs
+	State     string            `json:"state"`   // hung | kept | torn
+	BestBar   float64           `json:"bestBar"` // where its best eight seconds start
+	Reason    string            `json:"reason"`
+	Outside   bool              `json:"outside"` // from outside your taste
+	FromAsk   bool              `json:"fromAsk"`
+}
+
+// Shift is semitones for one group.
+type Shift struct {
+	Group     string  `json:"group"`
+	Semitones float64 `json:"semitones"`
+}
+
+// Handshake is a place two songs already know each other.
+type Handshake struct {
+	ID     string  `json:"id"`
+	Kind   string  `json:"kind"` // same-word | same-tune | same-walk | answer | same-feet | lock-and-key | same-breath
+	A      string  `json:"a"`    // group IDs
+	B      string  `json:"b"`
+	ABar   float64 `json:"aBar"`
+	BBar   float64 `json:"bBar"`
+	Bars   float64 `json:"bars"`
+	Rarity float64 `json:"rarity"` // 0..1; rare ones rank higher
+	Shift  float64 `json:"shift"`  // semitones on B that make it fit
+	Why    string  `json:"why"`    // "Both land on “home”"
+}
+
+// DefaultKeep is how much of an original survives.
+const DefaultKeep = 0.15
+
+// NewDocument is an empty sheet.
+func NewDocument() Document {
+	return Document{
+		Version: DocumentVersion, Groups: []SongGroup{}, Sounds: []Sound{}, Keepsakes: []Fragment{},
+		Keep: DefaultKeep, Finish: "clean", Mutation: 35, Prints: []Print{}, Handshakes: []Handshake{},
+		OnPurpose: []arrange.Promise{}, Seed: 1,
+	}
+}

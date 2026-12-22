@@ -1,1090 +1,906 @@
-# Toolbox — Phase 28 Spec: The Desktop (tools as programs in windows)
+<!-- Toolbox Phase 29. Approved by Nicole on 2026-12-22. Phase 28 (The Desktop) is archived in docs/specs/phase-28.md; every earlier rule still holds. The frozen contracts and package ownership are in docs/specs/phase-29-build.md. -->
 
-Status: **Approved** (2026-12-13; Q1–Q7 as proposed). Phase 27 (Picks Rounds) is archived in `docs/specs/phase-27.md`. Every earlier rule still holds unless §0 changes it. That includes:
-- every tool standing on its own, and every sidebar tool being a pipeline step;
-- the file contract (`ResultRow`, Reveal/Open/Save a copy);
-- accessibility, light/dark, the performance rules and workspace isolation;
-- the camera/microphone, Focus, Foundry and privacy rules.
+# Horizon, Overprint and Jam: Toolbox spec
 
-**What you asked for:** "rewrite the whole UI to be like a desktop OS with programs you are running in windows (the tools). It doesnt have to mirror a desktop exactly, like make sure the info displayed is actually useful. but the design pattern is desktop OS now. You can reference nickeltools repo for how to do this in a web stack, but remember there is always room to improve or optimize or customize further"
+Dec 22, 2026 · @Nicole
 
-**The answer in one paragraph:** Toolbox's main window becomes a **desktop**. The sidebar and the single tool view go away. Every tool, and the Library and Settings, is an **app** that opens in its own **window** on the desktop. You can move, resize, snap, maximise, minimise and close windows, and several can be open side by side, so you can drag a result from one straight into another. A **taskbar** at the bottom has **Start** (search plus every tool), your pinned apps and the running ones. Each button shows the work that app is doing: job progress fills the button, a badge counts what is waiting for you, and a dot means something failed. The right end of the taskbar has the live status that used to be scattered around: Focus, receiving files, clipboard recording, jobs and the workspace. The **desktop surface** itself is only there to be useful. It has **shortcuts** (tools and pipelines) that you can drop files on, and a column of **widgets** with real data: what's running, what needs you, your latest results, the projects you can pick up again, and what's scheduled next. Windows that are out of the way **sleep**, which frees memory and GPU, and wake up when you click them. Your layout comes back the next time you start. The tools themselves barely change: they get a small window contract (keys only reach the focused window, layout follows the window's size not the screen's), and their header moves from the old top bar into their window's title bar.
+## The idea
 
-I studied nickel-tools' `components/desktop` (zustand window store, react-rnd frames, framer-motion dock). This spec keeps its good ideas: snapping with a preview, animations from the launching icon's real position, animating only programmatic frame changes, and focus taken in the capture phase. It fixes its limits: whole-store subscriptions, z-index that grows forever, no saved layout, nothing refitted when the screen resizes, minimise as a toggle, no keyboard window control, and every minimised app kept running. It also adds no new dependencies: no react-rnd, no framer-motion. Pointer capture, direct style writes and the Web Animations API do the job in a few hundred lines.
+Three instruments, and a cabinet of strange effects, that turn finishing a song into something you look at, play with and don’t want to close. They make songs, and every song also leaves behind a picture made only from its own sound.
 
----
+- **Horizon** is where you arrange your own sounds into a whole song by painting it as one long landscape.
+- **Overprint** is where you remix or mash up any number of songs, each one an ink printed over the others.
+- **Jam** is a live stage where you play with stems by hand and keep every move you make.
+- **Cabinet** is a set of playable effects the other three can use, each one a small strange world you touch to change a sound.
 
-## 0. Rule amendments (need your OK)
+|  | Horizon | Overprint | Jam |
+| --- | --- | --- | --- |
+| What you do | Paint a song you can see all at once | Print two songs on top of each other and breed the results | Put your hands on the sound |
+| Starts from | Sounds and parts you made | Songs, stems, loose sounds | Any stems |
+| What it’s for | Knowing what happens next | Finding the one collision you’d never have tried | Making something that only happens once, then keeping it |
+| Made of | Mineral pigment and ink on a long scroll | Two spot inks and paper | Metal, glass, and things that shouldn’t exist |
+| Leaves behind | Stems, and a scroll | Stems, and a print | A recording, and an editable map of every move |
 
-**0.1 The shell is a desktop.** CLAUDE.md's "Desktop shell", "Composable tools and pop-outs", "Every tool composes → Shell" and "Polish rules" sections are rewritten for windows:
-- **One header row** is now the **window's title bar**: `<ToolHeader>` portals into the title bar of the tool's window, not into a shell top bar. "Never repeat a title" means the window title appears once, in its title bar.
-- **The sidebar is gone.** Its groups, Pinned and Recent move to Start and the taskbar. Mod+1…9 open or focus the taskbar's apps.
-- **Studio mode becomes full screen.** A window can go **full screen**: it covers the whole desktop and the taskbar hides. Bespoke tools (Paint+, Flipbook, Glam, Foundry) may start full screen, as Studio mode did. `leaseStudio` (Picks Rounds) now means "this window is full screen while leased". The job tray, toasts and palette stay reachable as before.
+Proposed as Phase 29, module IDs `horizon`, `overprint`, `jam` and `cabinet`, category Audio. Written against the Toolbox repo at commit `a6dcc44e` (2026-12-14). They share an engine in `core/arrange` and pieces in `frontend/src/blocks/arrangement`, because Toolbox tools never import each other.
 
-**0.2 Size rule.** "Every view must work at 960 × 600" becomes:
-- every app works in a window at its declared minimum content size (§4.3; the default is 900 × 540, the old tool area at 960 × 600);
-- every app works **maximised** in a 960 × 600 main window.
+**Three ideas run through all of it**
 
-**0.3 Drags cross desktop windows.** "Drags don't cross windows" still holds for OS windows (pop-outs). Desktop windows share one page, so a file dragged from one desktop window drops into another, exactly like dropping it on a sidebar tool did.
+1. **Every sound has a body.** Each file is drawn from its own audio, the same way everywhere. Its outline is its envelope, its grain is its noise, its color is its brightness, its height is its pitch and its gait is its rhythm. After a day you know your sounds by sight, and you can arrange with your eyes.
+2. **Bloom.** Every part has a life, from one lonely note to completely overgrown. One good loop then holds a whole song’s worth of change.
+3. **Nothing is lost.** Every path, print and take stays. Undo rewinds. Being reckless costs nothing.
 
-**0.4 Camera and microphone: one more automatic stop.** "When the window is hidden or minimised" now also covers Flipbook's **desktop window** being minimised, put to sleep, closed or covered by a full-screen window. It still covers the main OS window being hidden or minimised. Nothing else changes: Flipbook is in the main OS window, which holds the permission.
+## What finished songs do
 
----
+There is no formula, and the numbers show it. This comes from measuring 25 finished tracks: split stems from Toolbox and Ableton, plus a few downloads. Twelve had four separate stems. The measures are simple and the sample is small, so read this as evidence against rules, not as a recipe.
 
-## 1. Goals and non-goals
+| Question | What the songs show | What the tools do about it |
+| --- | --- | --- |
+| Does a song need a big build? | Loudness range runs from 2.0 to 13.4 dB. “Misery Business” is the flattest of all | Never require a rise |
+| Where does the loudest point go? | Anywhere from 16% to 96% of the way through | Ask which moment you love, not where the climax is |
+| How does change happen? | Of 157 clear turns, 84 came within 2 seconds of a part entering or leaving. The other 73 (46%) came while the same parts kept playing | Give each part a life of its own: Bloom |
+| When does everything play at once? | First between 4% and 62% of the way in, then for 19% to 89% of the song | Starting full and holding back are both right |
+| How long can an idea hold? | The longest stretch with no clear turn has a median of 53 seconds | Offer to stay longer: Linger |
+| Is there one right shape for a song? | “Creep” by Radiohead has 12 clear turns. “Creep” by Frost Children, a different song with the same name, has 2, and one stretch of 164 seconds | Show many shapes and rank none |
 
-**Goals**
-1. **Several tools at once.** Open, arrange and switch between tools like programs. Results move between them by drag and drop.
-2. **The pattern of a desktop OS, built for this app.** Windows, a taskbar, Start, a desktop and widgets, each one showing something you'd act on. There is no decoration for its own sake: no clock (your OS has one), no fake file manager, no fake system settings.
-3. **Status where you look.** Every app's progress, waiting work and failures are visible on its taskbar button without opening it.
-4. **Fast.** Dragging and resizing run at 60 fps with several windows open. Start-up stays light: only the focused window loads at launch. Windows out of the way sleep.
-5. **Keyboard complete.** Every window operation has a shortcut, and keys only reach the window you're in.
-6. **Tools barely change.** The window contract is a handful of hooks, enforced by tests, plus a mechanical sweep.
+**Unfinished tracks weren’t short of ideas.** Seven unfinished exports from the same folders had a median longest stretch of 24 seconds, against 53 for the finished songs. New things arrive often. What’s rarer is staying with one and letting it grow. Those exports are also shorter, so treat this as a hunch worth testing.
 
-**Non-goals**
-- Several windows of the same tool (two Paint+ documents side by side). Tools have one store each today; this is a candidate for a later phase (§20).
-- A frameless native main window. The OS title bar stays on Windows; macOS keeps its hidden-inset title bar.
-- Desktop parts (a tool's preview as its own *desktop* window). `PartFrame` pop-outs stay OS windows, for second screens.
-- A file manager. The Library is the file app.
-- Virtual desktops. Workspaces already separate your worlds.
-- New backend features, apart from §12.
+## Beauty and joy are requirements
 
----
+These are acceptance criteria. A tool that works and fails these isn’t finished.
 
-## 2. The picture
+- **The wallpaper test.** Stop at any random moment. If the frame isn’t worth keeping as a wallpaper, the visual work isn’t done.
+- **Every picture is true.** Nothing is decoration. Everything on screen comes from the audio, so muting a part removes it from the picture.
+- **Ten seconds to sound.** From opening a tool to hearing a sound of your own change takes ten seconds or less. No setup form and no empty screen. It opens with the last piece playing, or three sounds from the Library already moving.
+- **Touch answers.** Everything you grab moves with weight, makes a sound and settles. Hovering over a sound plays its best second, quietly.
+- **Waiting is a show.** Pigment dries, the second ink goes down, the crystal grows. A render is never a spinner.
+- **Funny, briefly.** Labels are short, dry and sometimes strange. Error messages are plain.
+- **No points, streaks, badges or confetti.** The reward is the sound and the picture.
+- **Blueprint, always one key away.** B switches any view to plain lanes, bars and numbers. Beauty never costs precision.
+- **For everyone.** Color is never the only signal, everything works from the keyboard, and reduced motion keeps the pictures but stills them.
 
-**1920 × 1080 (dark)**
-```
-┌────────────────────────────────────────────────────────────────────────────────────────────────┐
-│  ▣ Downloader   ⠿ Video URL  [ Download ]                       ⤢ ─ □ ✕ │  ┌─ Working on it ──┐│
-│ ┌───────────────────────────────────────────────────────────────┐        │  │ yt-dlp  ▓▓▓░ 62% ││
-│ │                                                               │        │  │ Stems   queued   ││
-│ │   (tool content)              ┌─────────────────────────────────────┐ │  ├─ Needs you ──────┤│
-│ │                               │ ✎ Paint+ — Fox sketch •   ⤢ ─ □ ✕ │ │  │ Pipeline: 2 checks│
-│ └───────────────────────────────│                                     │─┘  ├─ Latest results ─┤│
-│  ⧉ Proofs to picks   ⬚ Stems    │      (tool content)                 │    │ ▢ ▢ ▢ ▢          ││
-│  ⧉ Upscale             ✂ Trim   │                                     │    │ ▢ ▢ ▢ ▢          ││
-│  (desktop shortcuts: drop files └─────────────────────────────────────┘    ├─ Pick up again ──┤│
-│   on them)                                                                  │ Fox sketch · 2 m  ││
-│                                                                             ├─ Next up ────────┤│
-│                                                                             │ Morning work 7:00 ││
-├────────────────────────────────────────────────────────────────────────────────────────────────┤
-│ ⊞ │ ▤Library │ ⤓Downloader▓▓▓ │ ✎Paint+• │ ⧉Pipelines ② │ ◎Picks │ …      ◉Focus 24m  ⇣  ▣3  ☰ ▌│
-└────────────────────────────────────────────────────────────────────────────────────────────────┘
-  Start   pinned + running (progress fill, badges, dots)          status area (Focus, receiving,
-                                                                  clipboard, jobs, workspace) + show desktop
-```
+**Looks come first.** Before any feature work, build three small playable studies for each tool, running on real stems. They must differ in layout and in how you touch them, not in color scheme. One is chosen for each tool, and features are then built inside it. The first four pictures in this spec (ink mountains, two-ink prints, Black Hole and Geode) are the chosen direction, so every study starts from their materials and tries to beat them.
 
-**960 × 600:** new windows open maximised and the widgets fold into the taskbar's **Today** flyout. When the focused window is maximised and the main window is shorter than 760 px, the taskbar auto-hides: a 2 px edge brings it back, and so do Mod+K and hovering with a drag.
+The GPU engine in `frontend/src/viz` already does ink, light and particles. Aim for 60 frames a second on the desktop with audio running. All four tools need approval as **bespoke tools** in CLAUDE.md.
 
----
+## Non-goals
 
-## 3. Words
+- Generating audio with a model. Every sound comes from the files supplied. The one exception is a drum pattern, which is computed and played with supplied one-shots.
+- Replacing Ableton. There is no plugin hosting, recording or piano roll.
+- Making plugins for other software. Cabinet is built for Toolbox only.
+- Being a full DJ app. ShmeeJay covers two-deck mixing, a track library and shared rooms. Jam plays with the stems of one session.
+- Songs in 3/4 or with real tempo changes, in this phase. The tool detects them, says so and doesn’t guess.
 
-| Word | Meaning |
-|---|---|
-| **App** | Something that opens in a window. Every visible module, plus the Library and Settings. `AppId` is the module id, or `"library"`/`"settings"`. |
-| **Family** | Tools that share one store (`registerSharedStoreFamily`: today only Video Editor + Edit Studio). A family is **one window** that shows one member at a time. Variants with their own store (Subtitles on Transcribe, Selective Color on Color Grader) get their own windows, as their pop-outs already do. |
-| **Window** | One open family or app on the desktop. `WindowId` is the family's first registered `AppId` (`familyRoot`), else the app id. |
-| **Awake / asleep** | An awake window's React tree is mounted. An asleep window keeps its frame on the desktop and its button on the taskbar, but its tree is unmounted (§4.7). |
-| **Desktop area** | The main OS window minus the taskbar. That is where windows live. |
-| **Pop out** | Moving a window into its own **OS** window (the existing tool windows). It leaves the desktop until you bring it back. |
+## Horizon
 
----
+Horizon is where you arrange your own sounds into a whole song by painting it as one long landscape. It’s for someone who makes great sounds and stalls on what happens next. The song is a scroll, read left to right like time and seen all at once like a picture.
 
-## 4. Window manager (`frontend/src/desktop/`)
+*Image: Blue and green ink mountains with a red thread above them and a gold disc, drawn from the stems of Creep by Radiohead*
 
-### 4.1 State (frozen in W0: `desktop/types.ts`)
+“Creep” by Radiohead, drawn by code from its four stems, with some ink texture added. Blue is how bright the guitars are, green is how loud they are, ochre is the bass, the reeds are drums and the red thread is the voice. The choruses are the high ground. The gold disc marks where a pinned moment could sit.
 
-```ts
-export type AppId = string;             // module id | "library" | "settings"
-export type WindowId = AppId;           // the family's base app id
-export interface Frame { x: number; y: number; w: number; h: number }   // CSS px, desktop-area coordinates
-export type SnapZone =
-  | "left" | "right" | "top-left" | "top-right" | "bottom-left" | "bottom-right"
-  | "left-third" | "center-third" | "right-third" | "left-two-thirds" | "right-two-thirds";
-export type WindowMode = "normal" | "maximized" | "fullscreen";
+A painting and an arrangement have the same problems: where the eye goes, how much to leave empty, how to repeat something without boring anyone. Horizon lets a visual eye solve the musical version. It can be played with the sound off until the picture is right.
 
-export interface WindowState {
-  id: WindowId;
-  app: AppId;              // the family member shown
-  frame: Frame;            // the normal frame (kept while maximised/snapped/full screen)
-  mode: WindowMode;
-  snap: SnapZone | null;   // a normal-mode window placed by a snap; its rect comes from the zone
-  minimized: boolean;
-  awake: boolean;
-  /** Full screen only because the tool leased it (Picks Rounds); ends when the lease does. */
-  leased: boolean;
-  /** Monotonic counter of the last focus (not a time); orders the switcher and the sleep policy. */
-  focusSeq: number;
-  /** Set by the tool (§11.4): shown in the title bar, taskbar preview and the switcher. */
-  doc: { name: string; dirty: boolean } | null;
-  openedAt: number;        // ms, for "opened 2 h ago" on a sleeping card
+### Starting
+
+Horizon opens on sounds.
+
+1. **Drop them in.** They arrive as bodies, already playing together in time.
+2. **Pin the moment.** Push parts together until eight seconds make you feel something, then pin it. It becomes a gold disc, and the rest of the song exists to earn it.
+3. **Draw the horizon.** One brush stroke across the scroll. Its length is the song’s length, its height is intensity and its pressure is density. The land rises to meet it.
+4. **Walk.** Press play and travel through it.
+
+Any step can be skipped. Sketching a horizon with no sounds at all is a fine way to plan a song.
+
+### Forks
+
+Wherever the song ends, the path splits into three possible next stretches of 8 to 16 bars. Each plays from four bars before the split, so it’s heard in context. Walk into one and it becomes the song.
+
+- **Stay:** the same idea, changing slowly.
+- **Turn:** something enters, leaves or transforms.
+- **Leap:** the thing you wouldn’t have done.
+
+The paths you didn’t take stay as faint trails, and any of them can be rejoined later. Arrangement becomes a chain of small choices about what happens next, which is a question anyone with ears can answer.
+
+### Bloom
+
+Each part can appear at any stage of its life. All stages are made from the original sound.
+
+| Stage | What you hear |
+| --- | --- |
+| Seed | One note or hit, alone, with space around it |
+| Sprout | Only its strongest notes |
+| Bud | The whole part, close, narrow and dark |
+| Bloom | Exactly as it was made |
+| Overgrown | Wide, doubled, extra hits, starting to distort |
+| Gone to seed | Scattered fragments and reversed tails |
+| Pressed | Flat and small, like a memory of the part |
+| Roots | Only its shadow: low end and room, no direct sound |
+
+The first five are one continuous dial that can be drawn across the scroll. Parts can also be marked **Leave as is**, which allows only fades and level.
+
+### Ghosts
+
+Lay the shape of any finished song under yours like tracing paper. A ghost shows where that song turns, how long it holds, and when everything plays. It carries no audio. Trace it, lean on it, or press **Betray** to do the opposite from that point on.
+
+Ghosts come from any song in the Library or the stems folder. Several can be laid down at once, which makes it obvious that great songs disagree.
+
+### Linger
+
+Linger holds the current idea for twice as long while Bloom slowly changes it. Horizon offers it, once, when a piece turns much more often than its ghosts do. Long flat ground can be beautiful.
+
+### Dares
+
+A dare is a card for when you’re stuck. It’s written for the piece in front of you, and it can do itself so you hear it right away. One key undoes it. Examples:
+
+- Take the drums out of the best part.
+- Say goodbye to a sound halfway through and never bring it back.
+- Let the quietest thing be the loudest for four bars.
+- Swap the jobs of the bass and the lead.
+- Start at the ending.
+- Stop everything except the sound you like least. Now make it earn that.
+
+Ship at least 40, all original. Dares that get kept are dealt more often.
+
+### Crossings
+
+When two neighbors don’t belong together, Horizon offers ways across. They are made only from your own sounds.
+
+| Crossing | What happens | Good for |
+| --- | --- | --- |
+| Bridge | A note both sides share is held | A key change |
+| River | One texture runs underneath both | Two moods |
+| Fog | The end of one echoes over the start of the next | A cut that feels too sudden |
+| Gait change | One bar at half or double speed | A tempo change |
+| Cliff | A beat of nothing | A payoff that needs weight |
+
+If nothing fits, Horizon leaves an empty plot with a note about the sound that would live there: “4 bars, D minor, sparse, nothing below 200 Hz, falling.” Drop a new sound on it and it grows in place.
+
+### Getting around
+
+- **Scroll:** the whole song as one picture. **Scene:** 8 to 32 bars, for composing. **Blueprint:** lanes and blocks, for exact edits. Zooming moves smoothly between them.
+- **Sound off** disables playback until you turn it back on.
+- **Three from here** grows three complete endings from any point.
+- **Read an Ableton set:** drop an `.als` file to get its tempo, tracks and clip positions as land. A trial script read all 82 sets in one real Live 12 project folder. Export with “All Individual Tracks” and the sounds match their tracks by name.
+
+### The scroll itself
+
+Finishing a song also finishes a picture. The scroll exports as a long print, a square cover and a slow looping video. No image model is involved. The song drew it.
+
+### Horizon data model
+
+```go
+// modules/horizon/document.go
+type Document struct {
+    Version   int            `json:"version"`
+    TempoBPM  float64        `json:"tempoBpm"`
+    Key       string         `json:"key"`
+    Horizon   []arrange.Point `json:"horizon"` // bar, height, density
+    Pin       *Pin           `json:"pin"`     // the loved moment
+    Parts     []Part         `json:"parts"`
+    Paths     []Path         `json:"paths"`   // a tree: taken and not taken
+    ActiveID  string         `json:"activeId"`
+    Ghosts    []GhostRef     `json:"ghosts"`
+    Plots     []Plot         `json:"plots"`   // sounds still to make
 }
 
-export interface DesktopState {
-  windows: Record<WindowId, WindowState>;
-  order: WindowId[];        // back → front; z-index = base + index (never grows)
-  focused: WindowId | null; // null = the desktop itself
-  seq: number;
-  showingDesktop: { restore: WindowId[] } | null;
+type Part struct {
+    ID       string  `json:"id"`
+    Path     string  `json:"path"`
+    Role     Role    `json:"role"`
+    Bars     float64 `json:"bars"` // 0 = one-shot
+    Key      string  `json:"key"`
+    LeaveAs  bool    `json:"leaveAs"`
+    Friends  []string `json:"friends"` // parts that already work together
 }
-```
 
-The store is a zustand store, `useDesktop`. Every consumer selects narrowly: `useWindow(id)`, `useOrder()`, `useFocused()` with stable references. No component subscribes to the whole state. A frame being dragged or resized is **not** in the store (§4.4).
-
-### 4.2 Actions (`desktop/store.ts`)
-
-| Action | Behaviour |
-|---|---|
-| `open(app, o?: {handoff?, from?: DOMRect, mode?, focus?=true})` | Finds the window of `app`'s family. If none, creates it at the placement (§4.3) and awake. Sets `app` (the member to show), un-minimises, wakes and focuses. A handoff is stored with `useUI.handOff` semantics, keyed by module id as today. `from` is the launcher's rect, for the open animation. Returns the `WindowId`. |
-| `focus(id)` | Moves it to the front of `order`, bumps `focusSeq`, wakes it and un-minimises it. It is a no-op when the window is already focused, so it does no store write (this is checked first, in the capture-phase pointerdown). |
-| `minimize(id)` / `restore(id)` | Explicit, never a toggle. Minimising focuses the next window in `order` that isn't minimised, or the desktop. |
-| `toggleMaximize(id)`, `setMode(id, mode, {leased?})` | Full screen hides the taskbar for that window. `leased` full screen ends when the tool calls `leaseStudio(null)`. |
-| `snap(id, zone \| null)` | Places the window in a zone's rect; `null` restores the normal frame. |
-| `commitFrame(id, frame)` | Called at the end of a drag or resize. Clears `snap` and sets mode `normal`. |
-| `close(id)` | Runs the window's before-close flush (§11.6, `useBeforePopOut`'s registry), then removes it. A flush failure keeps it open and toasts why. |
-| `sleep(id)` / `wake(id)` | §4.7. |
-| `showDesktop()` | Toggles: minimises every window and remembers them, then a second call restores them. |
-| `cycle(dir)` | The switcher (§10): most recently focused first. |
-| `popOut(id)` | Flushes, closes the desktop window and calls `popOutTool(app)`. While the OS window is open (`useToolPoppedOut`), the taskbar shows the app with an "in its own window" mark, and clicking it focuses the OS window. "Bring back" in that OS window closes it and calls `open(app)`. |
-
-`useUI` stays as the compatibility layer, so most call sites don't change:
-- `navigate(view)` → `open(view)`;
-- `handOff(h)` → stores the handoff and calls `open(h.moduleId)`;
-- `view` is kept equal to the focused window's `app`, or `"desktop"` when nothing is focused. Only the shell and the few readers listed in §11 read it, and none of them depends on it being the only tool on screen.
-
-### 4.3 Placement and sizes
-
-- **App sizes** come from `desktop/apps.ts`: `appSize(app) → {w, h, minW, minH}`.
-  - The default is 1180 × 760, with a minimum of 900 × 540 (content size, excluding the title bar).
-  - Small tools declare less. Clipboard, Dev Utilities, Local Chat, Text to Speech, BPM & Key, Compress, Exif and Hash use 720 × 560 with a minimum of 480 × 360.
-  - Settings is 980 × 720. The Library is 1280 × 820.
-  - W4 checks each tool at its minimum and adjusts the table.
-- **First open:** the last frame used for that app (persisted per app, §13), clamped to the desktop area. Otherwise the window is centred, then cascaded 28 px down and right per window already open, cycling every 6.
-- **Small desktops:** when the desktop area is under 1280 × 760, new windows open **maximised**. Their normal frame is still computed, so un-maximising gives a sensible window.
-- **Constraints:** a window keeps at least 120 px of its title bar inside the desktop area, never goes above the top (or above the 32 px macOS strip, §5.6), and never shrinks below its minimum. When the desktop area resizes, maximised, snapped and full-screen windows refit, and normal windows are re-clamped (nickel-tools refit nothing).
-
-### 4.4 Drag, resize and snap
-
-- **Our own code, no library:**
-  - `pointerdown` on the title bar (not on a control) → `setPointerCapture`;
-  - moves are coalesced to one `requestAnimationFrame` and written straight to the frame element's `style.left/top/width/height`, with no React render;
-  - `pointerup` → `commitFrame`.
-- **Frames use `left/top`, never `transform`**, so the containing block of `position: fixed` elements inside tools doesn't change. Those elements' viewport maths keep working (§11.3).
-- **Handles:** 8 resize handles, 6 px wide (10 px at the corners), outside the content. Resizing respects the minimum size.
-- **Edge snapping while dragging:** the pointer within 8 px of an edge of the desktop area shows a translucent preview of the target zone, under the window.
-  - Left or right edge → that half; the top or bottom 22 % of that edge → the quarter.
-  - Top edge → maximise.
-  - The preview animates in (120 ms; none with reduced motion). The zone is only computed when the pointer changes region, not on every move.
-- **Magnet:** while dragging or resizing, a window edge within 8 px of another visible window's edge, or of the desktop's edge, snaps to it. Hold Alt to turn it off.
-- **Dragging a maximised or snapped window** restores its normal size under the pointer, keeping the grab point proportional, as desktop OSes do.
-- **Double-click the title bar** toggles maximise.
-- **Snap layouts:** hovering the maximise button for 400 ms opens a small flyout with the zone layouts (halves, quarters, thirds, two thirds + one third). It also opens with Mod+Alt+Z. A click places the window.
-- **Shields during a drag or resize:** `body[data-wm-interacting]` turns off pointer events on all window content (`iframe`, `canvas`, `video` included), so content never steals the pointer mid-drag. The cursor is set on `body`.
-- **Live resize:** content re-lays out live. `useAppWindow().resizing` is true during the gesture, so heavy tools (Paint+, the editor preview, the Visualizer) may wait for the end to reallocate GL buffers; they keep the old buffer scaled until then.
-
-### 4.5 Focus and stacking
-
-- Each window's frame takes focus in `onPointerDownCapture`, so the click still goes through to the content. Clicking an unfocused window both focuses it and does what you clicked (Windows' behaviour). The capture handler returns early when the window is already focused.
-- **z-index:** windows sit in the window layer, at `100 + index in order`. The taskbar, flyouts, the palette, toasts, the tooltip layer and the drop overlay are layers above it with fixed z-indexes (`desktop/layers.ts`).
-- Each window frame has `isolation: isolate`. A tool's internal z-indexes can't climb over the taskbar or other windows, and a tool's modal paints at its own window's depth.
-- **DOM focus:** focusing a window from the taskbar, the switcher or a shortcut restores the element that last had focus in it (remembered on `focusout`). Otherwise it focuses the window's content root (`tabIndex=-1`).
-- **Inactive windows:** a flatter shadow and a dimmed title bar (text `--text-2`, controls at 0.7). Their content looks the same, so you can read and compare.
-
-### 4.6 Animations (Web Animations API, `desktop/motion.ts`)
-
-- **Open:** from the launching element's rect (`from`) to the frame, scale + fade, 180 ms `--ease-panel`. With no `from` (a shortcut, a handoff), it scales from 0.96.
-- **Minimise:** to the taskbar button's rect (`[data-taskbar-app="<id>"]`), 160 ms. Restore runs it in reverse.
-- **Close:** fade + 0.97 scale, 120 ms. The tree unmounts after the animation.
-- **Maximise, snap and refit glide** (180 ms on left/top/width/height) only when the window manager moves the frame. A drag is always 1:1. This is nickel-tools' `frameAnimating` idea.
-- `prefers-reduced-motion: reduce`, or Settings → Appearance → Reduce motion, turns all of these into instant changes.
-
-### 4.7 Sleep
-
-The aim is that nobody has to think about memory. A window that is out of the way gives back its memory and GPU and comes back when you need it.
-
-- **When a window sleeps:**
-  - At start-up, restored windows other than the focused one start **asleep** (§13).
-  - A window that has been **minimised for 20 minutes** sleeps.
-  - When more than **6 windows are awake** (heavy apps count 2: Paint+, Flipbook, Glam, Color Grader, Video Editor/Edit Studio, Visualizer, Photo Composer, Lyric Video), the least recently focused one that is minimised or fully covered sleeps. If none is, the least recently focused one that isn't the focused window sleeps.
-  - The policy never sleeps the focused window or a window holding a **keep-awake** (§11.6).
-- **Going to sleep:** the window runs its `useBeforePopOut` flushers. The pop-out path already proved that every tool with unsaved work can hand it over this way. If a flush fails, it stays awake. Then its React tree unmounts. Jobs it started keep running in Go and still show on its taskbar button.
-- **The sleeping card** fills the window with:
-  - the app icon and name;
-  - `doc.name` ("Fox sketch") when the tool had set one;
-  - the app's live jobs (progress) and anything waiting for you;
-  - "Asleep since 14:02 · Click to wake".
-  
-  Any click on it, `focus`, `open` or a handoff wakes it: the tree remounts and the tool restores itself from its saved state, exactly as it does in a fresh pop-out window.
-- Sleeping is visible: the taskbar button shows a faint "z" in its tooltip and preview. The window's menu has Sleep / Wake.
-
-### 4.8 Visibility
-
-`useAppWindow().visible` is false when the window is minimised, asleep, or behind a maximised or full-screen window that is above it in `order`. It is also false when the main OS window is hidden (`document.hidden`).
-
-Tools use it to stop **drawing**: preview rAF loops, wall thumbnail work and animated widgets stop. Playback is never stopped by visibility, since an OS app keeps playing music when minimised. The **camera and microphone** are the exception (§0.4).
-
----
-
-## 5. The window frame (`desktop/window/`)
-
-### 5.1 Title bar (36 px, one row, never wraps)
-
-```
-[app icon ▾] [Title — doc name •] [ToolHeader slot ……………………] [composition chips] [⤢] [─] [□] [✕]
-```
-- **App icon menu (▾):**
-  - Family members (switch between Video Editor and Edit Studio). The current one is checked.
-  - Pin to taskbar / Unpin, and Add to desktop.
-  - Show in Library (this app's results).
-  - Pop out into its own window.
-  - Full screen (F11 style, Mod+Shift+F).
-  - Sleep.
-  - Close.
-- **Title:** the app name, plus `— <doc name>` when the tool set one, plus `•` when it's dirty. Truncated with the full text in the tooltip. On a narrow title bar, the app name drops first when a doc name exists.
-- **ToolHeader slot:** the tool's own header (`<ToolHeader>` portals here). The existing `toolbar-compact` behaviour applies; ToolHeader already sets it when the window is narrow.
-- **Composition chips:** CompositionBar in its condensed icon form.
-- **Controls:**
-  - ⤢ pop out;
-  - ─ minimise;
-  - □ maximise/restore, which also opens the snap layouts on hover;
-  - ✕ close.
-  
-  They are on the right on both OSes. The macOS traffic lights belong to the OS window, not to these.
-- The title bar's empty space is the drag handle. Controls stop propagation so they never start a drag.
-
-### 5.2 Content
-
-The window's content root provides, per window:
-- `AppWindowContext` (§11.1);
-- `HeaderSlotProvider` (the title bar's slot) and `HeaderPresenceContext`;
-- `ClickInHost` and the `ConstituentDrawer` (click-ins open inside their window);
-- the tool's `PipelineBanner` (a pipeline waiting on this tool shows inside it);
-- an `ErrorBoundary` with a reset that remounts the tool;
-- `data-file-drop-target` with `data-window="<id>"` (§11.7);
-- `container: app / size` (§11.3);
-- `--win-inset` (§11.3), kept up to date during drags.
-
-### 5.3 Full screen
-
-The window covers the whole main OS window and the taskbar hides. A 2 px bottom edge brings the taskbar up as an overlay, and so do Mod+K and a drag over the edge. Esc does **not** leave full screen, because tools own Esc. Leaving goes through Mod+Shift+F, the app icon menu, or the tool's own control (bespoke tools keep their strips' existing "leave Studio" control, now wired to `setMode(id, "normal")`).
-
-### 5.4 OS pop-outs
-
-`ToolWindowShell` (OS tool windows) and `PartWindowShell` are unchanged, except for one addition: the OS tool window's title bar gets **Bring back to desktop**. `PoppedOutPlaceholder` is no longer used in the main window, because the desktop window closes on pop-out.
-
-### 5.5 Dialogs and overlays inside a window
-
-Modals belong to their window (window-modal). A tool's full-cover overlay covers its window, not the desktop (§11.3). App-wide dialogs (the setup overlay, Focus friction, quit) stay desktop-wide.
-
-### 5.6 macOS
-
-The hidden-inset OS title bar stays.
-- The desktop area's top 32 px is an OS drag strip (`--wails-draggable: drag`) that holds the traffic lights.
-- Normal windows can't go above it.
-- A **maximised** window's title bar takes that strip: 78 px of left padding for the traffic lights, and its empty parts drag the OS window.
-- `InvisibleTitleBarHeight` in `main.go` goes from 44 to 32.
-
-On Windows the native title bar stays. W5 sets its text to `"<focused app> — Toolbox"` (`DesktopService.SetMainTitle`, §12), so Alt+Tab names what you're doing.
-
----
-
-## 6. Taskbar (`desktop/taskbar/`, 44 px, bottom)
-
-```
-[⊞ Start] [pinned + running apps ………………… overflow ⋯] [status area] [▌show desktop]
-```
-
-### 6.1 App buttons
-
-- **Order:** pinned apps first, in your order (drag to reorder), then the running apps that aren't pinned, in open order. The default pins are Library, Pipelines, plus your old sidebar pins (§13).
-- **Content:** icon, plus the label when there is room (running apps first, ≤ 140 px). The bar never wraps: `useElementSize` measures it, labels drop first, and then the extra buttons go into a `⋯` overflow menu. Pinned apps that aren't running show only their icon.
-- **States:**
-
-| State | Look |
-|---|---|
-| Not running | icon only, no underline |
-| Running | short underline |
-| Focused | long accent underline + raised background |
-| Minimised | underline at 50 % opacity |
-| Asleep | underline dotted |
-| Popped out | small ↗ corner mark; click focuses the OS window |
-| Jobs running | the button's background fills left → right with the app's aggregate progress (`--accent` at 18 %); an indeterminate job animates a slow stripe (static with reduced motion) |
-| Waiting for you | numeric badge: pipeline cells (`useNeedsYou`), Foundry items (`useFoundryNeedsYou`), and any app's failed jobs not yet seen |
-| Failed job unseen | red dot; cleared when the window is focused |
-| Focus session / receiving | the existing indicators of Focus Lock and Local File Transfer move onto their buttons |
-
-- **Click** (Windows' taskbar semantics, which fix nickel's toggle): not running → open; running and not focused → focus; focused → minimise.
-- **Middle-click / Shift+click:** the same as a click (a second window of one app isn't possible yet, §1).
-- **Hover (500 ms) → preview card:**
-  - title and doc;
-  - live jobs, up to 3, with progress and Cancel;
-  - the last result, with Reveal/Open;
-  - "Asleep" or "In its own window".
-  
-  It is not a screenshot (that isn't possible cheaply in a webview), but it is more useful than one.
-- **Right-click → jump list:**
-  - recent results of this app (5, draggable, double-click opens);
-  - recent projects of this app (from `LibraryService.Places`);
-  - Pin/Unpin, Add to desktop, Pop out, Close.
-- **Drop target:** dragging files over a button for 600 ms brings its window up (opening it if needed), so you can drop into it. Dropping on the button itself hands the files to the app, as a sidebar drop did.
-
-### 6.2 Start (`desktop/start/`, Mod+K or the ⊞ button)
-
-A panel rising from the bottom left: 640 × min(720, desktop height − 16).
-- **Search box first**, focused. It is the existing palette engine: tools, commands, settings, recent files, pipelines. Typing filters everything below. Enter runs the top hit. Mod+K opens Start with the search focused; "Search" in the palette sense isn't a separate thing any more.
-- **Pinned:** a grid of your pinned apps; drag to reorder.
-- **All tools:** grouped by category, exactly the old sidebar groups (`useNavGroups`), with variants nested under their base and "Coming soon" collapsed at the end. Each tool shows its icon, name and tagline on one line.
-- **Recent:** the last 5 apps used and the last 5 results. Results are draggable.
-- **Footer:** the workspace chip (switch workspace), Settings, Setup (re-run the first-run setup), and Keyboard shortcuts.
-- Every tool item is draggable to the taskbar (pin), to the desktop (shortcut) and onto files. It is also a drop target: drop files on a tool in Start to open it with them.
-
-### 6.3 Status area
-
-From left to right, each item shows only when it has something to say, except Jobs and Notifications:
-1. **Focus** (`FocusPill`, unchanged behaviour): the time left, the profile, and the friction to end.
-2. **Receiving files** (Local File Transfer is listening): a pulsing ⇣. Click → that app.
-3. **Clipboard recording:** a dot while recording. Click → Clipboard. This rule already exists; the status area is now where it shows in the main window.
-4. **Jobs:** the count of running and queued jobs, with a ring for overall progress. Click or Mod+J → the **Activity** flyout (§9).
-5. **Today:** a flyout with the widgets (§8.2). It is shown only when the desktop's widget column is hidden or covered.
-6. **Workspace** name, when it isn't Personal (the `WorkspaceChip`).
-7. **▌Show desktop:** a 6 px sliver at the far right. Click or Mod+Backslash. Hovering it for 600 ms while dragging files shows the desktop, so you can drop on a shortcut.
-
-### 6.4 Auto-hide
-
-Setting `desktop.taskbar.autoHide`: `never` | `short` (default) | `always`. With `short`, the taskbar hides while the focused window is maximised and the main window is shorter than 760 px. A hidden taskbar comes back for a 2 px edge, Mod+K/Mod+J, a drag over the bottom edge, or a toast that needs a click.
-
----
-
-## 7. Banners and toasts
-
-- **Toasts** sit bottom-right, above the taskbar. Completion toasts are skipped when the job's app window is focused and visible. That replaces "when the tool is on screen", and `announceWhenDone` is unchanged.
-- **ToolsFolderBanner** (the tools folder is missing): a desktop-wide strip at the top of the desktop area. It is the only desktop-wide banner.
-- **PipelineBanner** moves inside the window of the tool it concerns (§5.2).
-
----
-
-## 8. The desktop surface (`desktop/surface/`)
-
-### 8.1 Wallpaper and shortcuts
-
-- **Wallpaper:** a calm gradient from tokens (`--desk-bg-1/2`, light and dark), or a **picture from your Library** (Settings → Desktop → Wallpaper → "Choose from Library"), dimmed 20 % in dark mode for legibility. The picture is read with `wholeImageUrl`.
-- **Shortcuts:** icons on a grid (88 × 84 cells, flowing down columns from the top left). A shortcut is a tool **or a pipeline**:
-  - **Double-click or Enter** → open (a pipeline opens Pipelines on it).
-  - **Drop files on one** → the tool opens with them, or the pipeline **runs** on them (`Runner.Start` with those inputs, the same as dropping on the pipeline's card today). A run toast confirms it.
-  - **Drag** to rearrange. Positions snap to the grid and are persisted.
-  - **Right-click:** Open, Run on files… (pipelines), Rename label, Remove from desktop.
-  - **Selection:** click selects, Ctrl/Shift extend, a rubber-band selects on empty desktop, Delete removes the shortcuts (never anything else). Arrow keys move the selection, as on a real desktop.
-- **Default shortcuts:** your old sidebar pins, the 4 most-used tools from `recentTools`, and the template pipeline you used last, if any.
-- **Right-click on the empty desktop:** New shortcut… (opens Start in pick mode), Arrange by name, Show widgets / Hide widgets, Change wallpaper…, Desktop settings.
-- **Dropping files on empty desktop** opens the existing "Where should these go?" chooser (`DropOverlay`).
-
-### 8.2 Widgets
-
-The widgets are a right-hand column, 320 px wide, shown when the desktop area is at least 1280 px wide. Otherwise they live in the taskbar's Today flyout. Windows cover them like any desktop; Show desktop reveals them. Each widget can be turned on or off and reordered (Settings → Desktop, or the widget's ⋯). Every widget is a list of things you can act on, and is empty-state silent: a widget with nothing to show collapses to its header.
-
-| Widget | Shows | Actions | Data |
-|---|---|---|---|
-| **Working on it** | running and queued jobs: app icon, title, progress, ETA when the job reports one; then the last 3 finished | Cancel; click → the app's window; finished rows have Reveal/Open | `useJobs` (narrow selectors) |
-| **Needs you** | pipeline cells waiting (grouped by pipeline), Foundry items waiting for review, Picks sessions mid-round, failed jobs you haven't seen | click → the right window and place (Pipelines → Needs you, Foundry item, Picks session) | `useNeedsYou`, `useFoundryNeedsYou`, jobs, `LibraryService.Places` (Picks) |
-| **Latest results** | the last 12 outputs as thumbnails (4 × 3) | drag out (a file drag), double-click opens, right-click = `FileActions` (Send to, Reveal, Open, Save a copy) | `LibraryService.Recent`, `lib/thumbs.ts` |
-| **Pick up again** | the 5 most recent projects (thumb, name, app, "2 h ago") | click → open that project in its tool (§12 `Handoff.project`) | `LibraryService.Places().projects` |
-| **Next up** | the next 3 scheduled pipeline fires, watch folders (how many, last seen), the Focus session if one is on | click → Pipelines / Focus | `usePipelines` (schedules, watch state), `useFocus` |
-
-Widgets refresh on the events their stores already get, not by polling. Latest results and Pick up again reload on `outputs:changed`/`projects:saved` (existing events), at most once a second.
-
----
-
-## 9. Activity (Mod+J)
-
-The job tray becomes a flyout from the taskbar's Jobs item: 440 × up to 70 % of the desktop height, anchored bottom-right.
-- It contains `JobTray`'s content unchanged: jobs, logs, batch results, failed-seen behaviour.
-- Above it, **Notifications:** the last 30 toasts of this session, so a toast you missed can be found again, with their actions (Reveal etc.).
-- The flyout never covers a modal.
-
----
-
-## 10. Keyboard
-
-Global shortcuts work everywhere, unless a text field has focus where noted. Window shortcuts act on the focused window. Everything else goes to the focused window only (§11.2).
-
-| Keys | Does | Note |
-|---|---|---|
-| Mod+K | Start, search focused | existing |
-| Mod+1…9 | taskbar app n: open / focus / minimise if focused | was: sidebar tool n |
-| Mod+\` / Mod+Shift+\` | switcher: hold Mod, tap \` to move, release to focus (most recent first; cards show icon, title, doc, live job) | new |
-| Mod+Shift+W | close the focused window | new (Mod+W is left to the OS and to Wails' macOS menu) |
-| Mod+M | minimise the focused window | new |
-| Mod+Shift+M | restore the last minimised window | new |
-| Mod+Alt+↑ / ↓ | maximise / restore (from maximised) or minimise (from normal) | new |
-| Mod+Alt+← / → | snap left / right half; repeat to cycle the thirds | new |
-| Mod+Alt+Z | snap layouts for the focused window | new |
-| Mod+Shift+F | full screen on/off | new |
-| Mod+Backslash | show desktop / bring windows back | was: toggle sidebar |
-| Mod+J | Activity | existing |
-| Mod+L, Mod+, | Library, Settings (open / focus) | existing; the Downloader still owns Mod+L while it is focused |
-| Mod+O | the focused window's "add files" | existing, now scoped |
-| ? | shortcuts overlay (now with a Windows section) | existing |
-| F6 / Shift+F6 | move keyboard focus between the taskbar, the desktop and the focused window | new, for accessibility |
-
-W0 adds `desktop/keys.test.ts`, which collects every combo bound under `src/` and fails on a collision between a global shortcut and a tool's. Mod+D stays with Paint+ and the editor; nothing new uses it.
-
----
-
-## 11. The tool contract (what changes for tools)
-
-### 11.1 `useAppWindow()` (`desktop/window/context.ts`, frozen in W0)
-
-```ts
-export interface AppWindowInfo {
-  id: WindowId; app: AppId;
-  focused: boolean; visible: boolean; resizing: boolean;
-  mode: WindowMode; minimized: boolean;
-  /** Content box size (CSS px); updates once per frame at most. */
-  size: { w: number; h: number };
-  /** The content root (for container-relative positioning). */
-  root: HTMLElement | null;
-}
-export function useAppWindow(): AppWindowInfo | null;   // null outside any window (e.g. desktop widgets)
-export function isWindowFocused(id: WindowId): boolean; // non-React code (paint canvasInput, sourceDrag)
-```
-
-OS tool and part windows provide the same context: `focused` comes from `document.hasFocus()`, `visible` is `!document.hidden`, and `size` is the viewport. Tools therefore use one API wherever they run.
-
-### 11.2 Keys reach only the focused window
-
-- `useShortcut` (`lib/shortcuts.ts`) scopes itself: inside a window, it fires only while that window is focused and awake. A new option, `global: true`, is for shell shortcuts only.
-- **New** `useWindowKey(type: "keydown" | "keyup", handler, {capture?})` in `lib/shortcuts.ts`. It binds on `window` exactly as the tool does today, but drops events unless the calling window is focused.
-- **Sweep:** the 35 raw `addEventListener("keydown"/"keyup")` sites (the W0 allow-list; W4a and W4b empty it, §20) move to `useWindowKey`. Non-React sites take an `isWindowFocused(id)` guard. Popover and dialog Esc listeners that are only bound while their popover is open may stay, since an open popover belongs to the focused window, but they move too, for uniformity.
-- **Enforcement:** `src/architecture.test.ts` fails on `addEventListener("keydown"|"keyup"` outside `lib/`, `desktop/`, `shell/`, `components/TooltipLayer.tsx` and `views/setup/`.
-
-### 11.3 Layout follows the window, not the screen
-
-- **`useMediaQuery`** (`lib/media.ts`) becomes window-aware. Inside an `AppWindow`, width and height features (`max-width`, `min-width`, `max-height`, `min-height`, joined by `,` or `and`) are evaluated against the window's content size. Other features (`prefers-reduced-motion`, colour scheme) still go to `matchMedia`. The 12 call sites don't change.
-- **CSS:** the window content root is `container: app / size`.
-  - The 11 CSS files with width/height `@media` rules move to `@container app (…)`.
-  - The 51 `vh`/`vw` uses in tool CSS move to `cqh`/`cqw`.
-  - A CSS check in `npm run check` (`scripts/check-css-viewport.mjs`) fails on width/height `@media` or `vh`/`vw` outside `shell/`, `desktop/` and `styles/`.
-- **Full-cover overlays:**
-  - Each window frame sets `--win-inset: <top> <right> <bottom> <left>`: its content box's distances from the viewport edges, updated in the same rAF as a drag. Outside windows it is unset.
-  - The ~25 `position: fixed; inset: 0` overlays (modals, sheets, Picks' loupe, the editor's export dialog, …) change to `inset: var(--win-inset, 0)`, so they cover their window.
-  - `components/Modal` and `ConfirmDialog` do it once for everyone.
-  - Popovers placed with JS in viewport coordinates (MenuButton, ContextMenu, EffectPicker, CellPopover…) keep working unchanged, because frames use `left/top` (§4.4).
-  - The 12 files reading `window.innerWidth/innerHeight` for clamping clamp to the window's content rect instead (`useAppWindow().root.getBoundingClientRect()`), with a `lib/viewport.ts` helper `viewportRect(el)` that returns the window's rect inside a window and the viewport outside one.
-- **W0 spike:** confirm in WebView2 (and the mac WebKit) that `container-type: size` on the content root doesn't become the containing block of `position: fixed` descendants (Chromium dropped layout containment from `container-type`). If it does, the container moves to an inner wrapper with `position: absolute; inset: 0`, and the fixed elements are handled by `--win-inset` as above. Record the result in DECISIONS.
-
-### 11.4 Title, dirty state, keep-awake
-
-- `useWindowDocument(name: string | null, dirty = false)`: the window's `doc`. It is adopted by the project tools (Photo Composer, Video Editor/Edit Studio, Post Builder, Paint+, Flipbook, Picks, Glam, Color Grader, Lyric Video, Visualizer, Pipelines editor, Vault when unlocked shows "Unlocked").
-- `useKeepAwake(reason: string | null)`: holds the window awake and makes the close flow confirm with the reason. Used by:
-  - Flipbook while recording or in Shoot mode;
-  - any tool while a webview render it owns is running (editor export preview, Glam "Make it move");
-  - the Vault while unlocked. Closing locks it, so it confirms "Closing locks the Vault".
-
-### 11.5 Studio → full screen
-
-- `useUI.studio` and `STUDIO_TOOLS` go away. Paint+ and Foundry open full screen when your last session of them was full screen (a per-app `mode` in the persisted frames).
-- `leaseStudio(id)` → `setMode(windowOf(id), "fullscreen", {leased: true})`, and `leaseStudio(null)` restores the previous mode.
-- Bespoke tools' "Studio" toggles call `setMode`. The callers are the 10 files listed under `leaseStudio/studio` (W4).
-
-### 11.6 Handoffs, flushing, commands
-
-- `openTool`, `openToolItems`, `useToolHandoff` and `takeHandoff` are unchanged in signature. Opening a tool now opens or focuses its window. The `{ window }` option (an OS pop-out key) still targets OS windows.
-- `useBeforePopOut(moduleId, flush)` is unchanged and is now also run before sleep and close. It gets the alias `useBeforeLeave` for new code.
-- **Commands are scoped:**
-  - `useCommands` inside a window registers under that window. The registry key becomes `<scope>\u0000<id>`.
-  - The palette (Start) lists the focused window's commands first, under its app name, then global ones. Then come other windows' commands, labelled "Paint+: Export…", and running one focuses that window first.
-  - `runAddFiles` (Mod+O) uses the focused window's `tool.addFiles`.
-- **ToolHeader's Show in Library**, `PartFrame` and `CompositionBar` read `useAppWindow().app` instead of `useUI.view`.
-
-### 11.7 Drops
-
-- **OS file drops** (`files:dropped` with coordinates) route to whatever is under the pointer:
-  - a window's content → that app, through its existing `data-file-drop-target` handling;
-  - a taskbar button, a Start tool or a desktop shortcut → that app or pipeline;
-  - empty desktop → the chooser.
-  
-  `dropRouting.ts` gains the window lookup (`[data-window]`); its rules otherwise stay as they are.
-- **In-app drags** (`lib/fileDrag.ts`) work across desktop windows, the taskbar and shortcuts with the same rules. Hovering a background window's content for 600 ms during a drag brings it to the front.
-
----
-
-## 12. Go changes (small)
-
-1. **`Handoff.project`** (frontend type, `state/ui.ts`): `{ id: string }` opens that project. Photo Composer, Video Editor, Edit Studio, Post Builder, Paint+, Flipbook and Picks handle it with their existing "open project" code. `views/library/Places.openProject` uses it, which removes the "pick it from its projects" toast. This is frontend only.
-2. **`DesktopService.SetMainTitle(title string)`**: sets the main OS window's title (Windows, so Alt+Tab names the app). It is ignored on macOS and called at most every 250 ms.
-3. **`main.go`:** `InvisibleTitleBarHeight: 32`.
-4. **Bindings** regenerated by the architect after W0.
-
-Nothing else in Go changes. Jobs, events, pop-outs and the relay are as they are.
-
----
-
-## 13. Persistence and migration
-
-- **`localStorage["toolbox.desktop"]`** (per workspace, because WebView storage is per workspace). Only the main window writes it.
-
-```ts
-interface DesktopPersisted {
-  v: 1;
-  open: { id: WindowId; app: AppId; mode: WindowMode; snap: SnapZone | null; minimized: boolean }[];  // back → front
-  focused: WindowId | null;
-  frames: Record<AppId, Frame & { mode?: WindowMode }>;  // last normal frame (+ full-screen preference) per app, kept after close
-  area: { w: number; h: number };                        // desktop size when saved; frames are rescaled if it changed by > 20 %
-  pins: AppId[];
-  shortcuts: { kind: "tool" | "pipeline"; id: string; label?: string; col: number; row: number }[];
-  widgets: { id: "jobs" | "needs" | "results" | "continue" | "next"; on: boolean }[];
-  wallpaper: { kind: "gradient" } | { kind: "picture"; path: string };
-  autoHide: "never" | "short" | "always";
-  restore: boolean;   // reopen windows at start (default true)
+type Path struct {
+    ID       string          `json:"id"`
+    ParentID string          `json:"parentId"`
+    AtBar    float64         `json:"atBar"` // where it split off
+    Kind     string          `json:"kind"`  // stay | turn | leap | drawn
+    Seed     int64           `json:"seed"`
+    Blocks   []arrange.Block `json:"blocks"` // each carries a Bloom curve
+    Locked   []string        `json:"locked"`
 }
 ```
 
-- **Writes** are debounced to 500 ms and never happen during a drag.
-- **Reads** are validated field by field: unknown apps are dropped, frames are clamped, and anything malformed falls back to defaults. It never throws.
-- **Start-up:** with `restore` on, every saved window comes back with its frame. Only the focused window is awake; the others are asleep (§4.7) and load nothing. With `restore` off, or on the very first run of the desktop, the desktop opens with the old `toolbox.ui.view` tool open, if it was a tool.
-- **Migration from `toolbox.ui`**, once, when `toolbox.desktop` is absent:
-  - `pinned` → `pins` (after Library and Pipelines), and also desktop shortcuts;
-  - `recentTools` → Start's Recent and the extra default shortcuts;
-  - `view` → the first window;
-  - `collapsedGroups` → Start's collapsed groups.
-  
-  `toolbox.ui` keeps its `recentTools`, `trayHeight` and `collapsedGroups`; `sidebarCollapsed` and `comingSoonOpen` are dropped.
-- **Settings → Desktop** (a new section in `views/SettingsDesktop.tsx`):
-  - Reopen my windows at start;
-  - Taskbar auto-hide;
-  - Wallpaper;
-  - Widgets (on/off and order);
-  - Sleep windows minimised for N minutes (5–120, default 20);
-  - Reduce motion.
-  
-  These are UI preferences, stored in `toolbox.desktop`, not in Go settings.
-
----
-
-## 14. Errors and edge cases
-
-- **A tool crashes:** its window's ErrorBoundary shows the error with Reload app. Other windows are unaffected.
-- **A tool fails to load** (chunk error): the window shows "Couldn't load <app>" with Try again.
-- **An unknown app** in a handoff or a saved state is dropped. An outside tool (`ext-*`) that was removed closes its window with a toast.
-- **Module list changes** (`modules:changed`): windows of modules that disappeared close; new outside tools appear in Start.
-- **Close while a job runs:** allowed, and the job continues. The taskbar keeps the app as "running jobs" (a button with progress, no underline) until the jobs end, so the progress stays visible.
-- **Close while a flush fails:** the window stays open with a toast.
-- **Close with a keep-awake:** a confirmation names the reason.
-- **Pop-out while asleep:** wake, flush, then pop out.
-- **Desktop area smaller than a window's minimum:** the window is maximised and its content scrolls (form tools) or clips (workspace tools); nothing breaks.
-- **Main OS window resized:** refit (§4.3), debounced to one rAF.
-- **Several monitors:** the main OS window spans one screen; desktop windows live inside it. OS pop-outs remain the way to use a second screen.
-
----
-
-## 15. Performance budgets (Windows dev box)
-
-| What | Budget |
-|---|---|
-| Drag or resize a window with 6 awake windows (Library, Downloader, Picks wall with 400 photos, Video Editor idle, Paint+, Pipelines) | p95 frame ≤ 16.7 ms, zero React commits during the move |
-| Focus a window (click) | ≤ 1 commit touching only the 2 windows whose focus changed + the taskbar buttons |
-| Open an app (chunk cached) | first paint of the frame ≤ 50 ms, tool content as today |
-| Wake a sleeping window | as a fresh open of that tool |
-| Start-up JS (main window, restored session of 6 windows) | ≤ 0.45 MB (was ≈ 0.4); only the focused tool's chunk loads |
-| Taskbar progress | ≤ 1 render per animation frame for all buttons together (jobs progress is already batched per frame) |
-| Idle CPU with 6 windows, nothing running | no rAF loops in windows that aren't visible (§4.8) |
-
-The budget is measured with a CDP trace script, `.dev/p28-qa/perf.mjs`, using the existing sandbox DevTools port.
-
----
-
-## 16. Accessibility
-
-- **Windows:** each window is `role="dialog" aria-modal="false" aria-labelledby=<title id>`.
-- **Taskbar:** `role="toolbar"` with roving tabindex across the app buttons.
-- **Start:** a `role="dialog"` with the search input as a combobox, as the palette is today.
-- **Shortcuts:** a grid with arrow keys.
-- **Keyboard parity:** every pointer action has a keyboard path. F6 cycles the regions. Every window operation has a shortcut (§10). The switcher can also be opened from the taskbar's context menu.
-- **Focus:** visible focus rings everywhere. Focus is never lost on close: it goes to the next window, else to the taskbar.
-- **Reduced motion and reduced transparency:** the latter removes the blur behind the taskbar and flyouts.
-- **Contrast:** title bars, taskbar labels and widgets meet 4.5:1 in light and dark.
-
----
-
-## 17. Visual design
-
-- **No new design language.** The existing tokens, with new desktop tokens in `styles/tokens.css`:
-  - `--desk-bg-1/2`;
-  - `--win-shadow-active`, `--win-shadow-inactive`;
-  - `--win-radius` (8 px; 0 when maximised);
-  - `--taskbar-bg` (`--bg-elev` at 86 % + 16 px blur);
-  - `--taskbar-h` (44 px);
-  - `--titlebar-h` (36 px).
-- Windows are solid `--bg-app` with a 1 px `--line` border. There is no glass on windows, because blur over the editor's WebGL costs GPU. Only the taskbar and flyouts use blur.
-- The polish rules still apply *inside* windows: no frame inside a window, one divider between regions, dense lists.
-- Bespoke tools keep their designs inside their windows. Their title bars use the shared desktop style, so the desktop reads as one system.
-
----
-
-## 18. Tests and QA
-
-**Unit tests (vitest)**
-- `desktop/store.test.ts`:
-  - open, focus, minimise, restore, maximise, snap, full screen and lease;
-  - close with flush failure, and pop-out;
-  - `order` → z mapping;
-  - focus fallbacks;
-  - cycle order;
-  - showDesktop round trip.
-- `desktop/placement.test.ts`: cascade, clamping, small-desktop maximise, refit on resize, rescale on a changed area, magnet maths, snap-zone rects.
-- `desktop/sleep.test.ts`: the policy table (heavy weights, keep-awake, the focused one never sleeps), and flush before unmount.
-- `desktop/persist.test.ts`: round trip, malformed input → defaults, migration from `toolbox.ui`.
-- `lib/shortcuts.test.ts`: scoped `useShortcut` and `useWindowKey`.
-- `lib/media.test.ts`: window-aware `useMediaQuery`.
-- `lib/commands.test.ts`: scoped registry and palette order.
-- `desktop/keys.test.ts`: no collisions.
-- `architecture.test.ts`: the keydown rule.
-- `scripts/check-css-viewport.mjs`.
-- **Shell tests rewritten:** the Sidebar tests become Start/taskbar tests (groups, nesting, pins, Mod+digit, the focus dot, Foundry badge). `studio.test.tsx`, `phase14.test.tsx`, `pipelinesShell.test.tsx`, `toolHeader.test.tsx`, `embedShells.test.tsx` and `focusShell.test.tsx` are updated to the window equivalents.
-- **Flipbook camera:** a test that minimising, sleeping, closing or covering with full screen stops every track (fake `MediaDevices`).
-
-**QA in the sandbox** (`.dev/p28-qa/`, CDP scenarios with the visual QA harness), at 1920 × 1080, 1180 × 720 and 960 × 600, light and dark:
-- open 6 tools;
-- drag, snap and magnet;
-- maximise, full screen (Paint+, Picks Rounds lease);
-- the switcher;
-- minimise to sleep (shorten the timer with `TOOLBOX_DESKTOP_SLEEP_MIN=1`, sandbox only);
-- restart → layout restored and asleep;
-- drag a Latest result into Upscale's window;
-- an OS drop onto a background window;
-- drop files on a pipeline shortcut → run;
-- taskbar progress during a Downloader job;
-- Activity and Notifications;
-- Start search;
-- every tool opened maximised at 960 × 600 (the survey scripts, now opening windows);
-- each tool at its minimum size.
-
-Screenshots go in `.dev/p28-qa/shots/`.
-
----
-
-## 19. Acceptance criteria
-
-1. There is no sidebar and no single-view router. Every tool, the Library and Settings open in desktop windows, and several can be open at once.
-2. Windows move, resize (8 handles), snap (edges, layouts, keys), magnet, maximise, go full screen, minimise and close, with the animations of §4.6 and none under reduced motion.
-3. The taskbar shows pinned and running apps with focus, minimised, asleep and popped-out states, job progress fill, waiting badges and failure dots. Click semantics follow §6.1. Hover previews and jump lists work.
-4. Start finds every tool, command, setting, pipeline and recent file, and lists all tools grouped as the sidebar did.
-5. The status area shows Focus, receiving, clipboard recording, jobs and workspace. Activity (Mod+J) has jobs and this session's notifications.
-6. The desktop has shortcuts (tools and pipelines, drop to open/run), the five widgets with live data, a wallpaper, and a context menu.
-7. Keys reach only the focused window. Every §10 shortcut works. `keys.test.ts`, the keydown architecture rule and the CSS viewport check pass.
-8. Tools lay out by their window's size (`useMediaQuery`, `@container`, `cq*`); overlays cover their window; popovers sit where they should in a moved window.
-9. Sleep works per §4.7: the layout is restored at start with only the focused window awake, and waking restores each project tool's document.
-10. Flipbook's camera and microphone stop on minimise, sleep, close and full-screen cover (§0.4).
-11. Drag and drop between windows, onto taskbar buttons and onto shortcuts works for in-app drags and OS drops.
-12. The budgets of §15 are met.
-13. Every tool works maximised at 960 × 600 and at its minimum window size, light and dark. Each still passes the five "stands on its own" checks inside its window.
-14. `go build ./... && go vet ./... && go test ./...`, `gofmt -l .` and `npm run check` are clean. The production build runs.
-15. CLAUDE.md is updated (§0 amendments and a "Desktop (Phase 28)" section), and DECISIONS records the build choices.
+Positions are stored in bars, never milliseconds, so a tempo change can’t knock anything off the grid.
+
+## Overprint
+
+Overprint is where you remix or mash up any number of songs, each one an ink printed over the others. Printers pull a picture apart into single-color layers and call them separations. Stem splitting does the same to a song. Overprint takes that literally: each song gets one ink, a mashup is both inks on one sheet, and where they agree they make a third color.
+
+*Image: Six halftone prints in pink and teal ink on a wall, darkening to navy where the inks overlap*
 
----
+Six studies drawn from the real stems of “Misery Business” (pink) and “Love Field” (teal). In the round ones, a trip around the circle is the whole song and each ring is a stem. The gaps are real silences. These are pictures of the idea, not mashups that exist yet.
 
-## 20. Work packages
-
-| WP | Owner | Depends on | Files |
-|---|---|---|---|
-| **W0** foundation | architect | none | The §11.3 spike. `desktop/types.ts`, `store.ts` (actions with real logic for open/focus/min/max/close/order; sleep, snap and persistence stubbed), `layers.ts`, `apps.ts` (size table, family mapping from `Descriptor.Base`), `window/context.ts` (`useAppWindow`, `isWindowFocused`, the OS-window provider). `lib/shortcuts.ts` (scoping, `useWindowKey`), `lib/media.ts` (window-aware), `lib/viewport.ts`, `lib/commands.ts` (scopes), `state/ui.ts` compatibility layer + `Handoff.project` type, `lib/popout.ts` alias. A bare `desktop/DesktopShell.tsx` mounting windows as plain absolute boxes with a title bar slot (enough for W1–W4 to run tools), replacing `Shell` in `App.tsx`. `DesktopService.SetMainTitle` + bindings. `keys.test.ts`, the architecture rule (with the current offenders allow-listed, for W4 to empty), `check-css-viewport.mjs` (same). CLAUDE.md, DECISIONS. |
-| **W1** window frame | builder | W0 | `desktop/window/**` (frame, title bar, app menu, drag/resize/snap/magnet, snap layouts, sleeping card, motion, `--win-inset`, ErrorBoundary, per-window providers), `desktop/motion.ts`, `desktop/placement.ts`, `desktop/sleep.ts`, `desktop/switcher/**`, `desktop/persist.ts`; the store's stubbed actions; their tests. |
-| **W2** taskbar, Start, Activity | builder | W0 | `desktop/taskbar/**` (buttons, progress, badges, preview, jump list, overflow, auto-hide, status area: moves `FocusPill`, `WorkspaceChip`, the receiving and clipboard indicators), `desktop/start/**` (absorbs `shell/Sidebar.tsx`, `nav.ts` grouping and `CommandPalette.tsx`), `desktop/activity/**` (absorbs `JobTray`, adds Notifications: `components/Toaster` gains a session history), `shell/ShortcutsOverlay.tsx`, `shell/useShellShortcuts.ts`; the rewritten shell tests for these. |
-| **W3** desktop surface | builder | W0 | `desktop/surface/**` (wallpaper, shortcuts grid, selection, context menu), `desktop/widgets/**` (the five widgets, also rendered by Today), `views/SettingsDesktop.tsx` + its entry in `SettingsView.tsx`, `shell/DropOverlay.tsx` + `dropRouting.ts` (window/taskbar/shortcut routing); tests. |
-| **W4a** tool sweep: media & editor | builder | W0 | `editor/**`, `viz/**` (only the `useAppWindow().visible` pause), `blocks/**`, `workspace/**`, `tools/{video-studio,edit-studio,video-editor,visualizer,lyricvideo,photo-composer,post-builder,grade,selective-color,glam,trimmer,eraser,transcribe,subtitles}/**`: keys (§11.2), viewport (§11.3), `useWindowDocument`/`useKeepAwake`, `Handoff.project`, pausing draw loops. |
-| **W4b** tool sweep: everything else | builder | W0 | `components/**` (Modal, ConfirmDialog, MenuButton, ToolHeader, ClickIn, MediaPlayer), `parts/**`, `tools/{paint,flipbook,picks,foundry,pipelines,focus,vault,lan-share,_kit,…every remaining tool}/**`, `views/library/**`: the same sweep, plus studio → full screen (§11.5), the Flipbook camera stops (§0.4) and their tests, and Places using `Handoff.project`. |
-| **QA** | architect | all | Integration, `main.go` title height, removing `shell/Shell.tsx` and the dead shell pieces, the survey scripts at 960 × 600, the perf trace (§15), QA (§18), DECISIONS, summary. |
+This makes the hard parts visible. You can see at a glance who is carrying which moment. Two songs that are out of time look out of register, so fixing the beat grid means sliding one ink until the picture snaps sharp, with a click track to confirm it.
 
-W1, W2, W3, W4a and W4b run in parallel after W0. They don't share files. W2 and W3 both render inside `DesktopShell` through slots that W0 defines (`<Taskbar/>`, `<Surface/>`, `<Widgets/>`), so neither edits the shell. The architecture and CSS allow-lists are emptied by W4a and W4b, each for its own files.
+### Handshakes
+
+A good mashup has a reason to exist. Before mixing anything, Overprint looks for places where the songs already know each other and draws a thread between them. Pull a thread and the print is built around that moment.
+
+| Handshake | What it finds | Uses |
+| --- | --- | --- |
+| Same word | Both singers land on the same word | Transcripts with word timing |
+| Same tune | A melody in one follows the shape of a melody in the other | Vocal notes |
+| Same walk | The chords move the same way, in any key | Chord analysis |
+| Answer | A line in one song replies to a question in the other | Transcripts. Local Chat may rank them if it’s on |
+| Same feet | Drum patterns that lock together | Hits per bar |
+| Lock and key | One song is emptiest exactly where the other is fullest | Level per stem |
+| Same breath | Both stop at the same moment | Silence |
+
+Rare handshakes rank higher. Sharing four common chords is polite. Sharing a word on the same beat is a reason.
+
+### Angles
+
+A remix needs a point of view. The original timeline is never shown by default, and nothing defaults to the original’s length. First choose up to three **keepsakes**, the fragments worth saving. The **Keep** dial sets how much of the original survives, starting at 15%. Then choose an angle.
+
+| Angle | What it does |
+| --- | --- |
+| The bassline’s side of the story | The bass becomes the lead and everything else reacts to it |
+| Between the words | Built from breaths, tails and room noise. The voice itself appears once |
+| Twenty years later | Slower, fewer parts, most of them faded. One thing is still perfectly clear |
+| Never gets there | The chorus is always about to arrive |
+| One word | A single syllable becomes the whole band |
+| The other person | The second song’s voice is who the first one was singing to |
+| Next door | The whole song through a wall, until somebody opens the door |
+| Speedrun | Every good part, in sixty seconds |
+
+Each angle is a real recipe of moves with its own structure. Ship these eight and at least six more. A separate **finish** (Clean, Club or Hyperpop) sets how hard it’s processed.
+
+### The wall
+
+Nine prints hang on a wall. Hover to hear the best eight seconds. Hold to keep listening.
+
+- **Breed:** drag one print onto another. Four children appear, each taking sections, sounds and moves from both parents. **Mutation** sets how wild they get.
+- **Keep or tear:** kept prints stay up. Torn ones go to a drawer, because the drawer is where some good ideas end up.
+- **Family tree:** see where any print came from, and go back to an ancestor.
+- **Open** a print to lock layers, change any block and reprint the rest.
+
+A host song, which lends its structure to a mashup, is one option and not the default.
+
+### Song groups
+
+A group is one song with whatever parts of it exist. Only the vocals is fine, and so is a mix that was never split.
+
+- **Grouping is automatic** through Toolbox’s record of which stems came from which file, then by file name. Drag to fix it.
+- **Roles** are guessed and editable: lead vocal, backing vocal, drums, bass, music, instrumental, full mix.
+- **No doubles:** a full mix never plays over a stem it already contains.
+- **Vocal-only groups** borrow the original song’s beat grid if it can be found. Otherwise registration has to be confirmed by hand.
+- **Loose sounds** can be one-shots, loops, risers, textures or vocal tags. Each is Must use, Can use, or Only by hand. A pattern engine plays drum one-shots.
+
+### Overprint data model
+
+```go
+// modules/overprint/document.go
+type Document struct {
+    Version   int         `json:"version"`
+    Groups    []SongGroup `json:"groups"`
+    Sounds    []Sound     `json:"sounds"`
+    Keepsakes []Fragment  `json:"keepsakes"`
+    Keep      float64     `json:"keep"`     // 0.05..1, default 0.15
+    Angle     string      `json:"angle"`
+    Finish    string      `json:"finish"`   // clean | club | hyperpop
+    Mutation  int         `json:"mutation"` // 0..100
+    Prints    []Print     `json:"prints"`
+}
+
+type SongGroup struct {
+    ID     string  `json:"id"`
+    Name   string  `json:"name"`
+    Ink    string  `json:"ink"`
+    Tracks []Track `json:"tracks"` // path, role, offset
+    Grid   Grid    `json:"grid"`   // tempo, first downbeat, confirmed
+}
+
+type Print struct {
+    ID        string          `json:"id"`
+    Parents   []string        `json:"parents"`
+    Seed      int64           `json:"seed"`
+    BPM       float64         `json:"bpm"`
+    Shifts    []Shift         `json:"shifts"` // semitones per group
+    Handshake string          `json:"handshake"`
+    Blocks    []arrange.Block `json:"blocks"`
+    State     string          `json:"state"` // hung | kept | torn
+}
+```
 
----
+## Jam
 
-## 21. Questions for you (proposed answers in bold; edit if you disagree)
+Jam puts the sound on a stage and lets you put your hands on it. It records from the first touch, then turns the performance into a map of moves that can be edited and played again.
 
-- **Q1. Where the taskbar goes:** **bottom, on both OSes** (Windows is your main machine). macOS keeps a 32 px strip at the top for the traffic lights, which maximised windows use as their title bar.
-- **Q2. The sidebar:** **removed, with no "classic" mode.** A classic mode would double the shell to maintain. A maximised window plus Start gives the old one-tool feel when you want it.
-- **Q3. One window per tool:** **yes, for now.** Several documents of one tool side by side (two Paint+ canvases, two Picks sessions) needs per-instance stores, so it is proposed as the next phase.
-- **Q4. Restore windows at start:** **yes, asleep except the one you were in.** This keeps start-up light.
-- **Q5. Sleep threshold:** **minimised 20 minutes, or more than 6 awake** (heavy apps count 2). You can change the minutes in Settings.
-- **Q6. Widgets:** **Working on it, Needs you, Latest results, Pick up again, Next up.** Other candidates are AI engine status (memory, Stop), Library disk usage and clipboard recent items. Strike or add.
-- **Q7. No clock, no system-style chrome:** **agreed?** Everything on the taskbar and desktop either shows work in progress or gets you to something.
+*Diagram: Every move on the board becomes an editable block (Jam board and performance map · example controls)*
 
----
+1 Decks · familiar · Volume · EQ · Filter · Loop · Hot cues · Crossfader\
+2 Bend · unusual · Trade · Morph pad · Tension · Freeze · Groove steal · Geode\
+3 Deep End · far out · Black Hole · Gearbox · Skin Swap · Telephone · Weather · Wrong Door\
+recorded from the first touch\
+70 s\
+74 s\
+78 s\
+82 s\
+86 s\
+Music filter\
+Tension\
+Vocal Geode\
+50% to 100% over 2.1 s, from 74.08 s\
+lets go on the downbeat\
+cracked open
 
-## 22. Next phase (proposed)
+### Playing
 
-- **Multiple windows per tool:** per-instance stores for the project tools, so two documents can sit side by side and be snapped together.
-- **Desktop parts:** a tool's preview or panel as its own desktop window (the same store, no bridge), alongside OS pop-outs for second screens.
-- **Saved layouts:** named arrangements ("Edit session": Video Editor left two thirds, Library right third) that a pipeline or Focus profile can open.
+- **Sources:** an Overprint song group or print, a Horizon piece, or loose stems. Up to 8 channels, grouped into side A and side B.
+- **Always recording.** Recording starts at the first play or control touch. There is no arm button. Only Jam’s own output is recorded, never the microphone.
+- **Snap:** off, beat or bar. It applies to jumps, loops, mutes and releases. Knob moves are never snapped while playing.
+- **Panic** (Esc) brings every control back to neutral on the next beat. That move is recorded too.
+- **Limiter:** always on at the output, so no control can produce a dangerous peak.
+- **Rules don’t apply live.** The craft floor used by the other tools never blocks a move here.
 
----
+### The body on the stage
 
-## 23. Amendment (2026-12-13, after you used it): every tool on the desktop, in groups; one click is enough
+Above the trays is the sound itself, as one living thing made from every stem that’s playing. It can be handled directly.
 
-**What you said:** "put all the tools out onto the desktop but in groupings. minimize, and the other two actions require two clicks, one for focus. also drag is a little difficult. like buggy. sometimes they dont move. also the focus thing applies there too. it shouldnt."
+| Do this to it | And the sound |
+| --- | --- |
+| Squeeze | Gets denser and louder inside, then pushes back |
+| Stretch | Slows down and smears |
+| Lift | Loses its low end and floats |
+| Drop | Lands with everything on the next downbeat |
+| Pull apart | Splits into voice and band, one in each hand |
+| Shake | Sheds fragments that fall back in time |
 
-- **One click is enough (fixed).** Focusing a window reordered the window elements in the page, which detached the window under the pointer mid-click. So the first click on a background window's minimise, maximise or close was lost, and a drag started on a background window often didn't move. Windows now keep a stable page order and stack by z-index only. A click on any control of any window acts at once, and a drag moves the window on the first try.
-- **Every tool on the desktop, in groups.** The surface shows every ready tool, grouped by category (the old sidebar's groups, `CATEGORY_ORDER`, variants right after their base):
-  - Each group is a labelled panel of tool icons with a count and a collapse chevron. Collapsed groups are remembered (`DesktopPrefs.collapsedGroups`).
-  - The groups flow in columns beside the widget column, and the surface scrolls when they don't fit.
-  - **Your shortcuts stay first**, as the **Shortcuts** group (pipelines and tools you added; everything from §8.1 still works there: drop to run, rename, remove).
-  - **A tool icon:** a single click opens the tool (it's a launcher, not a file). Dropping files on it opens the tool with them. Dragging it to the taskbar pins it, and dragging it to Shortcuts adds it there. Its right-click menu has Open, Pin to taskbar, Add to Shortcuts and Show its results in the Library.
-  - **Keyboard:** Tab moves through the groups, arrows move within a group, and Enter opens.
-  - Coming-soon tools aren't shown; Start still lists them.
+The trays change the body, and the body shows what the trays are doing. A person watching without sound should be able to tell that something good just happened.
 
-## 24. Amendment (2026-12-14): Home and one app at a time; no windows
+### Tray 1: Decks
 
-**What you said:** "it's definitely something to do with the drag window mechanism. let's simplify the desktop model to be a screen with all the apps on it and you click and it brings you to one of the apps fullscreened. No windows or anything like that."
+Standard DJ controls, named as on the Pioneer DDJ-FLX4 so habits carry over to real hardware and to ShmeeJay.
 
-(Context: Picks' Flaws round stopped taking likes, dislikes and super likes in your app. It couldn't be reproduced in a sandbox, so the window frame's pointer handling is the suspect.)
+- Per channel: volume, 3-band EQ, one-knob filter, mute, solo.
+- Per side: hot cues, loop from 1/4 beat to 16 bars, beat jump, sync.
+- Shared: crossfader, tempo fader, echo out.
 
-- **Home** is the desktop surface: every app in its groups, your Shortcuts and the widgets, above the taskbar.
-- **Clicking an app shows it alone**, filling everything above the taskbar (the taskbar auto-hides on short screens as before, so the app gets the whole window). There is nothing to drag, resize, snap, maximise or minimise, and the frame never touches the pointer: clicks go straight to the tool.
-- **The app bar** (one row, as before): **Home** (⌂, Mod+Backslash), the app icon menu, the title, the tool's header slot, the composition chips and **Close**. Minimise, Maximise, Pop out and the snap layouts are gone from the bar; "Open in its own OS window" stays in the app menu.
-- **Other open apps stay open in the background** (their state and jobs are kept; they sleep after Settings → Desktop's minutes, as minimised windows did). The taskbar lists them; clicking one shows it, clicking the one on screen goes Home. Mod+` switches between them. Mod+M goes Home; Mod+Shift+M brings back the app you left.
-- **Closing** the app on screen goes Home. Tools that ask for full screen (Picks Rounds, Paint+ and Foundry Studio mode, Mod+Shift+F) still get the whole screen without the bar; leaving it gives the bar back.
-- **Kept for compatibility:** the window store and its types (`WindowState.frame`, `snap`, `mode`), so the window contract (§11), session restore, sleep, keys and Flipbook's camera rules keep working. A restored session shows only the app you were using; frames and snaps are ignored.
-- **Removed:** window drag and resize (`useGestures`), snap layouts and their flyout, the snap preview, Mod+Alt+arrows and Mod+Alt+Z.
+The tempo fader changes pitch with speed, like vinyl. Key lock while moving the fader is left out of the first version.
 
-## Part B status (2026-12-13)
+### Tray 2: Bend
 
-- **"do the new look too":** **§B1 (Forge: the gunmetal-and-light language) and §B3 (Pipelines in light) are approved**, with the look questions as proposed: the light level defaults to Lively (Q5), the light theme becomes Steel (Q6), and Ember stays the main accent with Signal for focus and links (Q7).
-- **§B2 (the second-brain tools) approved** ("do whatever makes the most sense and we can morph as needed subsequently"): Q1–Q4 as proposed, so plain `.md` notes, CodeMirror 6, voice memos in Inbox, and all seven tools. The B0 amendments hold.
-- **Build notes:** the migrations (0015 second brain tables, 0016 project kinds `workbench` and `board`), the Mind category and `wiring_mind.go` (each tool registers itself from `wiring_mind_<tool>.go`) are the foundation. Builders regenerate bindings in their worktree; the architect regenerates again at each merge. The new widgets (Inbox, Next actions, Continue, Resurface) and the five templates (§B2.9) are wired at integration, after the tools merge.
+Controls that are only possible because the song has already been split and understood. Geode, the crystal effect, lives here and has its own section below.
 
----
----
+| Control | What it does | What it uses |
+| --- | --- | --- |
+| Trade | Swaps A for B by frequency, so B’s highs arrive over A’s lows | Matched grids |
+| Morph pad | Glides between four saved states of the whole board | Board snapshots |
+| Tension | One lever for filter, reverb, width and drum roll. Letting go releases everything on the next downbeat | Beat grid |
+| Freeze | Holds the current instant as a playable pad | Spectral hold |
+| Groove steal | One stem opens and closes to another stem’s rhythm | Onsets per stem |
+| Density | Removes the weakest hits first, or doubles the strongest | Onset strength |
+| Section jump | Moves to any section, landing in phrase | Section map |
+| Memory | Brings back what was played 8 bars ago, underneath | The recording itself |
+| What next? | Lights up three moves that would fit now. Tap one or ignore them | The shared planner |
 
-# Part B — Second brain, gunmetal and light
-
-Status: **Draft for your review** (2026-12-13). Part A (§0–§22, the Desktop) is approved and being built. Part B builds on it. Nothing in Part B starts until you approve it.
-
-**What you asked for:** "expand on this by making toolbox partly a second brain OS for my technical and creative hobbies. create relevant tools that integrate well into the ecosystem of workflows and all that. also augment the design language to glow and be animated like that. light needs to be a big part of it, including a redesign to pipelines given this. and make the UI look like gunmetal shiny, with glowing and animated light."
-
-**The answer in one paragraph:** Toolbox gets a **memory**. You capture anything from anywhere with one hotkey: a thought, a link, a file, a clipboard item, a voice memo. It lands in an **Inbox**, and from there it becomes a note, part of a project, something to try later, or a tile on a board.
-- **Notebook** keeps your notes as plain Markdown files in your Library, with `[[links]]`, backlinks and daily notes. It can embed anything your tools have made.
-- **Workbench** tracks hobby projects: next actions, a build log, attached files, time spent, progress photos and numbers over time.
-- **Boards** are mood and reference boards.
-- **Later** is the queue of things to read, watch and try.
-- **Recall** answers questions from everything you've written, transcribed or scanned, using the local model, and cites its sources.
-- **Atlas** draws all of it as a constellation of how your notes, projects, files and tools connect.
-
-Every one of these is a pipeline step and a Send to target, so they join the workflows you already have.
-
-The look becomes **Forge**: machined gunmetal surfaces with a sheen that follows the pointer, lit by light that always means something. Ember means working, signal blue means flow and focus, green means done, red means trouble, violet means the local model is thinking, and an ice-white pulse means "this needs you".
-
-**Pipelines** become a circuit of lit conduits. When a run goes, you watch your files travel as light from step to step.
-
----
-
-## B0. Rule amendments (need your OK)
-
-**B0.1 Light replaces "calm visuals".** Phase 21's calm visuals rule becomes **meaningful light**:
-- Motion and glow are allowed and encouraged in the shell, the chrome and the Pipelines graph.
-- Every animated light carries a meaning from the vocabulary (§B1.3); nothing glows for decoration alone inside a tool's work area (canvases, photo walls, timelines).
-- Reduced motion keeps the light and stops the movement.
-- A **Light** setting (Off / Calm / Lively, default Lively) scales it.
-
-**B0.2 Notebook edits its own files.** "Never modify input files in place" still holds. The exception is Notebook, which edits the Markdown notes it owns, inside `<library>/Notes/` only. Edits are atomic writes, and the previous version is kept in `<support>/notes-history/` (30 days). Notebook never edits any other file.
-
-**B0.3 Voice memos (needs your yes, Q3).** The microphone rule ("Flipbook only") gains one more place: **recording a voice memo in Inbox**, in the main window only, never from the capture popup. Every Flipbook safeguard applies:
-- the red "Mic on" badge;
-- recording only while you hold or toggle Record;
-- an automatic stop when the window is minimised, asleep, hidden or after 5 minutes;
-- nothing kept unless you press Save;
-- the memo is a file in `<library>/Inbox/`, transcribed locally.
-
-**B0.4 A new global hotkey and popup.** **Capture** (`CmdOrCtrl+Alt+N`, rebindable) opens a small capture popup, the same kind of window as the clipboard popup. Like the clipboard popup, it never sends keystrokes anywhere.
-
-**B0.5 The local model only.** Recall, Inbox suggestions and Atlas's "related" use the Local Chat engine (`core.TextGenerator`) and the Smart search index. Nothing leaves the machine. Faces stay private (Glam's rule); the model never identifies people.
-
----
-
-## B1. Forge: the design language
-
-### B1.1 Material: gunmetal
-
-- **Surfaces** step through a blue-grey metal ramp (hue ≈ 215°, low chroma). Every `--bg-*` token is rebased on it, so every tool goes gunmetal at once:
-
-| Token | Dark (Forge) | Light (Steel) |
-|---|---|---|
-| `--metal-0` (deepest, desktop) | `#0c0e11` | `#c9ced6` |
-| `--metal-1` (window body, `--bg-app`) | `#14171c` | `#e4e7ec` |
-| `--metal-2` (panels, `--bg-panel`) | `#1a1e24` | `#eef0f3` |
-| `--metal-3` (raised, `--bg-raised`) | `#232831` | `#f8f9fb` |
-| `--metal-4` (hover/active) | `#2d333d` | `#dde1e7` |
-
-- **Shine:**
-  - Raised chrome (title bars, the taskbar, Start, widgets, cards, buttons) gets a **bevel**: a 1 px inner top highlight and a 1 px inner bottom shade.
-  - It also gets a faint **brushed** texture: a static CSS gradient at 3 % opacity, no images.
-  - Last comes a **sheen**, a soft specular highlight that follows the pointer. The desktop root holds `--light-x/--light-y`, written once per animation frame at most; panels draw a `radial-gradient` at that point. It is off under Light = Off or Calm, and with reduced motion.
-- **Light theme ("Steel")** is brushed aluminium. Glows become saturated rims plus tinted shadows, because glow on a light ground looks muddy.
-
-### B1.2 Light: the palette and what it means
-
-| Light | Token | Means |
-|---|---|---|
-| **Ember** (the current accent, refined) `#ff8c42` | `--light-ember` | working, progress, your primary action |
-| **Signal** `#4fd1ff` | `--light-signal` | flow, links, focus, selection |
-| **Phosphor** `#5cf2a0` | `--light-ok` | done, saved, arrived |
-| **Alarm** `#ff4d5e` | `--light-alarm` | failed, needs fixing |
-| **Aurora** `#b48cff` | `--light-ai` | the local model is working |
-| **Ice** `#e8f4ff` | `--light-you` | waiting for you |
-
-- Each light has a glow token, `--glow-<name>`: a 1 px rim, a 10 px inner bloom and a 28 px outer haze, with strengths scaled by `--light-level` (0 / 0.6 / 1).
-- **Value types** (`--type-*`, Phase 16) map onto the lights, so a pipeline wire glows in its type's colour. Files stay orange (ember).
-
-### B1.3 The light vocabulary (the only animations)
-
-| Name | Looks like | Means | Used by |
-|---|---|---|---|
-| **Pulse** | slow breathing glow, 2.4 s | waiting for you | taskbar badges, Needs-you nodes, Inbox count |
-| **Run** | a bright head travelling along a track, 1.6 s; determinate progress is a lit bar with a hot leading edge | working | job progress, taskbar progress fill, step LEDs |
-| **Flow** | comet dashes travelling along a path | something moving from A to B | pipeline wires, drag-and-drop trails, Send to |
-| **Flare** | a one-shot bloom, 600 ms | finished / arrived | job done, file received, capture saved |
-| **Rim** | a slow conic light around the border, 14 s | the focused window | the focused window only |
-| **Sheen** | specular highlight under the pointer | it's metal | raised chrome |
-
-**Performance rules:**
-- Animate `opacity`, `transform` and registered `@property` angles/offsets only, never layout or filters.
-- At most 12 animated lights outside the focused window.
-- Everything pauses when the window isn't visible (`useAppWindow().visible`) or `document.hidden`.
-- Reduced motion turns every animation into its static end state.
-
-### B1.4 Where it applies
-
-- **Desktop chrome:**
-  - title bars: gunmetal, Rim on the focused window, the ember dot for unsaved;
-  - taskbar: running apps have a lit underline, progress is a Run fill;
-  - Start;
-  - widgets: lit panels;
-  - flyouts and toasts: Flare in.
-- **Components:**
-  - Button: primary glows ember on hover/press;
-  - focus ring: a signal glow;
-  - Switch: lit when on;
-  - Meter / progress: a light bar;
-  - Badge: lit;
-  - Spinner: becomes a Run ring;
-  - JobRow.
-- **Pipelines** (§B3), **Atlas** (§B2.6).
-- **Bespoke tools** (Paint+, Flipbook, Glam, Foundry) keep their own design inside their windows. Their frames are Forge.
-
----
-
-## B2. The second brain: new tools
-
-All of these follow every app rule. Each one:
-- stands on its own;
-- is a pipeline step with a step editor;
-- works with Send to / Use;
-- appears in Start under a new **Mind** category;
-- works in a window at 900 × 540 (Inbox and Recall: 480 × 360).
-
-### B2.1 Inbox (`inbox`): capture first, sort later
-
-- **Capture popup** (`CmdOrCtrl+Alt+N`, B0.4): a one-line box that grows.
-  - **Text:** Enter saves a thought.
-  - **A link:** pick **Save link** / **Archive page** (Web Archiver) / **Download** (Downloader).
-  - **Files:** dropped or pasted files are copied into `<library>/Inbox/`.
-  - **Clipboard:** the current item.
-  - **"For" chip:** optional, to send it straight to a project.
-- **Inbox window:** a dense list, newest first: what it is, when, where it came from. Mass triage, per the "Mass-operate" rule:
-  - select many, then **To note** (new note or append to today's), **To project**, **Later**, **To board** or **Discard**;
-  - keys 1–5;
-  - the local model suggests a destination (violet chip), which you accept with Tab. Suggestions are optional.
-- **Voice memo** (B0.3): Record → a `.m4a` file in `Inbox/` → transcribed by the Transcribe engine → the text is the item.
-- **Storage:** `inbox_items` (migration 0015): id, kind (`text|link|file|clip|voice`), text, path, url, source, created, done.
-- **Step:** "Add to Inbox" (files or text in).
-- **Widget:** Inbox count (Pulse when > 0).
-
-### B2.2 Notebook (`notes`): plain Markdown, linked
-
-- **Files:** notes are `.md` files in `<library>/Notes/` (folders allowed). They are yours, readable by any editor, and synced by anything you like.
-- **Editor:** CodeMirror 6 (Q2), lazily loaded. Live preview for headings, lists, checkboxes, images and embeds.
-- **Links and tags:**
-  - `[[note]]` and `[[note#heading]]` links, with autocomplete;
-  - `#tags`;
-  - `![[any library file]]` embeds a thumbnail or player, with the file contract (Reveal/Open/Save a copy).
-- **Backlinks panel:** linked and unlinked mentions.
-- **Daily note:** `Notes/Daily/YYYY-MM-DD.md`, Mod+Shift+D.
-- **Templates:** Build log entry, Session recap, Patch / settings sheet, Recipe, Idea, Bug.
-- **Index:** `notes` + `note_links` + `note_tags` tables (migration 0015). Go parses links and tags on save and on an external change, with a folder watcher while Notebook or Atlas is open. Smart search already indexes `.md` text (`core/doctext`).
-- **Send to → Notebook** from any result row appends a link to today's note, plus the text for text results (transcripts, OCR, chat answers, tables).
-- **Steps:** "Append to note" (template with `{vars}`) and "Make a note from template".
-- History: B0.2.
-
-### B2.3 Workbench (`workbench`): hobby projects
-
-- **A project** ("Synth build", "Short film", "Garden bench") has:
-  - status (Idea · Active · Paused · Done);
-  - a goal line;
-  - a **Next actions** checklist;
-  - a **Log**: dated entries, each a section of the project's note `Notes/Projects/<name>.md`, so they're in Notebook too;
-  - **Files**: Library items by reference;
-  - **Sessions**: time, from a timer or a Focus session started for the project, which ties into Focus Lock;
-  - **Metrics**: numbers over time that you define (BPM reached, hours, prints, words), drawn as lit sparklines;
-  - **Progress wall**: pictures over time, with one-click "Make a timelapse" (GIF & Contact Sheet / Video Editor).
-- **Storage:** projectdocs kind `workbench` (migration 0016).
-- **Wall view:** all projects as lit cards; active ones glow ember, stalled ones (no log for 14 days) dim.
-- **Step:** "Log to project" (files and a note line).
-- **Widget:** Next actions (top 5 across active projects).
-
-### B2.4 Boards (`boards`): mood and reference
-
-- **An infinite canvas** of tiles:
-  - pictures, video stills, colour swatches (the palette is extracted when you drop a picture), text cards, links (with an archived preview), audio clips, note embeds;
-  - groups and arrows.
-- **Export:** as a picture (rendered in the webview, like Photo Composer), or **Open in Photo Composer**.
-- **Storage:** projectdocs kind `board`; tiles reference Library paths.
-- **Step:** "Add to board".
-
-### B2.5 Later (`later`): read, watch, try
-
-- **A queue** of links, videos, PDFs and tutorials, each with:
-  - a state (To do · Doing · Done);
-  - your note;
-  - the position you reached, from MediaPlayer;
-  - "Snooze until…", which reuses `ErrWaitingUntil`-style times.
-- **Adding:** from Inbox, Send to, or a link; links get archived (Web Archiver) or downloaded (Downloader) when you ask.
-- **Storage:** `later_items` (migration 0015).
-- **Step:** "Add to Later".
-- **Widget:** Continue (the item in progress).
-
-### B2.6 Atlas (`atlas`): how everything connects
-
-- **A constellation:** nodes are notes, Workbench projects, Library files, tools, pipelines and tags. Edges are note links, embeds, project files, **lineage** (`output_inputs`: which file came from which), "made by tool" and pipeline runs.
-- **Light:**
-  - brightness = recency;
-  - the selected node lights its neighbourhood (Signal);
-  - running work glows ember;
-  - a path between two nodes traces as Flow.
-- **Views:** All · Around this (a node and 2 hops; opened from any file's "Show in Atlas") · Timeline (a horizontal river of the week).
-- **Rendering:** WebGL2 points + lines with additive blending; layout by force simulation in a worker (deterministic seed); ≤ 20 000 nodes at 60 fps; paused when not visible.
-- **Step:** "Find related" (a file or note in → related files and notes out, by links, lineage and Smart search similarity).
-
-### B2.7 Recall (`recall`, a variant of Local Chat): ask your own stuff
-
-- **What it searches:** your notes, transcripts, OCR text, captions, PDF and document text and Inbox items. It uses Smart search's FTS5 chunks (BM25) and, for pictures, its vectors, then has the local model answer **with citations**. Each citation is a chip that opens the source at the passage.
-- **Scope chips:** All · Notes · a project · a folder · this week.
-- **Output:** answers can be saved to a note (Send to → Notebook).
-- While it thinks, the answer area glows Aurora.
-- **Step:** "Ask your notes" (text out, `{answer}` variable).
-- **Never:** it never browses the web, and it never sees the Vault, clipboard history or the support dir (Smart search's exclusions).
-
-### B2.8 Widgets and the desktop
-
-- **New widgets:** Inbox, Next actions, Continue (Later) and **Resurface**: one older note, board or idea each day, chosen with spaced repetition and dismissible.
-- **Desktop shortcuts** can be notes and boards too.
-- **Start's Mind category** lists the seven tools.
-
-### B2.9 Pipelines that come with it (templates, schedule off)
-
-| Template | What it does |
-|---|---|
-| **Inbox zero** | daily: Inbox items older than 7 days → "To note" |
-| **Voice memo to note** | Inbox voice memos → transcribe → append to today's note |
-| **Archive what I read** | Later items marked done → Web Archiver → link in the project note |
-| **Weekly review** | Sunday: Recall "what did I work on this week?" → a note in `Notes/Reviews/` |
-| **Progress timelapse** | a Workbench project's progress pictures → GIF → logged to the project |
-
----
-
-## B3. Pipelines in light (redesign)
-
-**The idea:** a pipeline is a circuit, and a run is light flowing through it.
-
-### B3.1 The editor
-
-- **Steps are machined modules:** gunmetal blocks with an engraved label, the tool's icon, a short summary, and an **LED strip** along the top edge showing state.
-- **Wires are light guides** coloured by value type (B1.2). Dragging a wire draws a Flow trail. Compatible ports light up; incompatible ones go dark.
-- **Triggers are light sources** at the left edge: watch folders, schedules, clipboard, "When Inbox gets…". Each is lit when armed and flares when it fires.
-- **Parameters** (Phase 16) are small dials and toggles on the module face. A bound parameter shows a thin wire into the dial.
-- **Shape:** the layout stays the existing graph model (no data change). The new look is a new renderer for the same `GraphEditor` data.
-
-### B3.2 Runs: watching light flow
-
-- **The graph is the run view.** Each file is a particle that travels along the wires as Flow. Counts ride on the wires ("12 →"), and a wire's brightness is its throughput.
-- **Step LEDs:**
-
-| LED | State |
-|---|---|
-| dim | idle |
-| faint ember | queued |
-| Run | running |
-| Pulse (ice) | waiting for you |
-| phosphor | done |
-| alarm + flare | failed |
-
-- **Needs you:** waiting steps beacon (Pulse). The Needs-you panel (Phase 8) lists them, and clicking one flies the camera to the module.
-- **Scrubbing:** a run's history replays as light (scrub the timeline below the graph).
-- **Lists:** the runs list and the cells table stay, for detail and accessibility (a screen reader reads the table; the graph is `aria-hidden` with a summary).
-- **Rendering:**
-  - SVG for modules and wires;
-  - particles with CSS `offset-path` motion, ≤ 200 visible (beyond that a wire shows a denser stream and a count);
-  - all driven by the existing run events, with no polling;
-  - paused when not visible.
-
-### B3.3 The template gallery
-
-The gallery becomes a cabinet of lit circuit previews. Hovering a template runs a short Flow through its wires.
-
----
-
-## B4. Architecture
-
-- **Go:**
-  - `modules/inbox`, `modules/notes` (+ `core/notes`: link/tag parser, index, watcher, history), `modules/workbench`, `modules/boards`, `modules/later`, `modules/atlas` (graph assembly from the DB: notes, projects, outputs, `output_inputs`, pipelines);
-  - `modules/recall` (retrieval over `core/mediaindex` chunks + `core.TextGenerator`);
-  - migrations 0015 (`inbox_items`, `notes`, `note_links`, `note_tags`, `later_items`) and 0016 (project kinds `workbench`, `board`);
-  - the capture hotkey and popup view (`desktop`, `HotkeyCapture`);
-  - each module is `core.Chainable`.
-- **Frontend:**
-  - `src/forge/` (light vocabulary primitives: `<Glow>`, `<RunBar>`, `<Flow path>`, `<Flare>`, the `useSheen` pointer light and `useLightLevel`; tokens in `styles/forge.css`);
-  - the tools under `tools/<id>/`;
-  - Atlas's renderer in `src/atlas/` (no React in the engine);
-  - the Pipelines renderer in `tools/pipelines/circuit/`.
-- **New dependency:** CodeMirror 6 (Q2) only.
-
----
-
-## B5. Performance budgets
-
-| What | Budget |
-|---|---|
-| Idle desktop, Lively, 4 windows | ≤ 3 % CPU on the dev box; no animation in hidden or covered windows |
-| Sheen | ≤ 1 style write per frame for the whole desktop |
-| Pipelines run, 200 particles | p95 frame ≤ 16.7 ms |
-| Atlas, 20 000 nodes | 60 fps pan/zoom; layout settles < 3 s in a worker |
-| Notebook, 5 000 notes | open < 150 ms; backlinks < 50 ms; save < 30 ms |
-| Recall | first tokens < 3 s with the default model on the dev box |
-
----
-
-## B6. Work packages (after Part A is merged)
-
-| WP | Depends on | Files |
-|---|---|---|
-| **B-W0** foundation (architect) | Part A | `styles/forge.css` tokens and the `--bg-*` rebase, `src/forge/` primitives' signatures, migrations 0015/0016, Go types for every module, bindings, Mind category, CLAUDE.md |
-| **B-W1** Forge chrome | B-W0 | `src/forge/**`, desktop chrome restyle (window, taskbar, Start, widgets, flyouts), `components/**` restyle |
-| **B-W2** Pipelines in light | B-W0 | `tools/pipelines/circuit/**`, `GraphEditor` renderer swap, run view, gallery |
-| **B-W3** Inbox + capture | B-W0 | `modules/inbox`, desktop capture hotkey/popup, `tools/inbox/**`, voice memo (if Q3) |
-| **B-W4** Notebook | B-W0 | `core/notes`, `modules/notes`, `tools/notes/**` (CodeMirror) |
-| **B-W5** Workbench + Later | B-W0 | `modules/workbench`, `modules/later`, `tools/workbench/**`, `tools/later/**` |
-| **B-W6** Boards | B-W0 | `modules/boards`, `tools/boards/**` |
-| **B-W7** Atlas + Recall | B-W0, B-W4 | `modules/atlas`, `modules/recall`, `src/atlas/**`, `tools/atlas/**`, `tools/recall/**` |
-| **QA** | all | widgets, templates, light budgets, sandbox QA, DECISIONS |
-
----
-
-## B7. Questions for you (proposed answers in bold)
-
-- **Q1. Notes as plain `.md` files** in `Library/Notes/` (yours, portable, readable anywhere): **yes.**
-- **Q2. CodeMirror 6** for the note editor (MIT, ~150 KB, loaded only by Notebook) instead of a hand-made editor: **yes.**
-- **Q3. Voice memos** in Inbox (the microphone outside Flipbook, with all its safeguards, main window only): **yes.**
-- **Q4. The seven tools** (Inbox, Notebook, Workbench, Boards, Later, Atlas, Recall): **all seven.** Strike any you don't want, or add one. For example, a practice log for music/drawing could be a Workbench template rather than a tool.
-- **Q5. The light level** default: **Lively.** Calm keeps static glows and only Run/Pulse/Flare; Off is flat gunmetal.
-- **Q6. The light theme becomes "Steel"** (brushed aluminium, rim lights): **yes.** Dark stays the default.
-- **Q7. Ember stays the main accent** and Signal blue takes focus and links: **yes.**
+### Tray 3: The Deep End
+
+Ten instruments that look like a mistake and solve a real problem. None of them has a knob.
+
+*Image: Four bands of glowing lines bending around a black hole*
+
+Black Hole, with the four stems of “Love Field” being pulled in: voice in red, music in gold, drums in white, bass in blue. The drums really are silent for the first half of that song.
+
+| Instrument | What you do | What it really does | Reach for it when |
+| --- | --- | --- | --- |
+| Black Hole | Drop it on the stage. Nearby sounds slow, sink and stretch until it swallows them. Then turn it inside out | Slowdown, pitch fall and smear that grow with closeness. Everything swallowed comes back out reversed, landing on a downbeat | A breakdown needs somewhere to go |
+| Couples Therapy | Sit two stems on a couch. Decide who gets to talk | Each one makes room for the other only in the frequencies and moments where they fight. They can also be told to take turns | Two parts are muddy together |
+| Skin Swap | Peel the skin off one sound and dress another in it | Rebuilds one stem from tiny pieces of another, keeping the rhythm and pitch of the first. Drums made of a voice, bass made of a door | A part is right but its sound is boring |
+| Telephone | Whisper a loop down a line of eight strangers. Each one mishears it a little | Eight generations of musical mutation, each starting from the last. Keep any of them, or play them in order | A loop is good and you’re sick of it |
+| The Familiar | A small creature sits on the stage and listens | Answers in the gaps with pieces of your own stems, in time and in key. Feed it for more, shush it for less | Something is missing and you don’t know what |
+| Weather | Drag in a front. Set the storm for bar 64 | Slow, connected change across the whole mix: wind is width, rain is fine grains, pressure is low end, lightning is accents | The piece is static, and automating twelve things sounds awful |
+| Séance | Dim the lights and ask who’s there | Plays only what the song was hiding: tails, breaths, room, whatever sits at the edges | You need an intro or an atmosphere that belongs to this song |
+| Wrong Door | A corridor of doors. Walk through one | Impossible rooms: next door to the party, inside a violin, under ice, in somebody’s mouth. Walking moves smoothly between them | A section needs to happen somewhere else |
+| Spill | Pick up a bar and knock it over. Tilt the floor | The hits roll and bounce like marbles, bunching into rolls and odd rhythms, and settle exactly on the next downbeat | You need a fill nobody would program |
+| Gearbox | A gear stick, a clutch and a rev counter | Half-time, straight, triplet, double-time and reverse. Holding the clutch lets time hang. Dumping it slams back in. Miss a shift and two gears run against each other | The energy needs a different kind of lift |
+
+**What earns a place here:** it names the job it does, it does that job better or faster than the ordinary way, and nobody has seen it before. Hovering shows one honest line about what’s happening to the audio. The builder should add ideas that pass the same three tests and cut any of these that don’t.
+
+Each one is an original character or object with its own animation, and each has a plain view with ordinary controls.
+
+Black Hole and Weather are also Cabinet effects. The rest of Cabinet can be dropped on the stage beside them, with its knobs hidden until you ask for them.
+
+### Geode: the crystal effect
+
+The goal is the crystalline sound of tuned resonators, in the same family as [Bismuth by Lunacy](https://www.pluginboutique.com/products/17061). The design, code, controls and artwork are original.
+
+*Image: A cluster of iridescent stepped crystal cubes in pink, violet, teal and gold*
+
+A look study for Geode. Each crystal would be one ringing note, its steps the partials, its color the pitch. This one isn’t driven by audio yet.
+
+A bank of up to 48 narrow resonators rings in tune with a chord whenever sound passes through. By default the chord comes from the song’s own analysis and changes with it, so the crystals stay in key.
+
+| Control | Effect |
+| --- | --- |
+| Crack | Dry to fully crystal |
+| Facets | How many partials ring |
+| Bend | Pure harmonics through to glass and metal, by stretching the partials apart |
+| Ring | Decay, from a pluck to a long bloom |
+| Shine | Balance between low and high crystals |
+| Glint | Notes sparkle one at a time: off, in order or random, free or on the beat |
+| Cut | The frequency range that feeds it |
+| Chord | Follow the song, or hold one chosen chord |
+
+Level is matched as Crack rises, because resonators can jump in volume. A knob view shows the same controls without the drawing. Geode is also offered as a move in Horizon and Overprint.
+
+### The performance map
+
+When playback stops, the raw control stream becomes a list of moves. Each can be read as a sentence: “Music filter, 50% to 100% over 2.1 s, from 74.08 s (bar 42)”.
+
+**How moves are found:** a move starts when a control changes and ends after 150 ms of stillness. Its path is simplified to a few points, and the raw path is kept so the original feel can always be restored.
+
+**Editing a move**
+
+- Drag its edges to change how long it takes, or type a value.
+- Move it, snap it to the grid, copy it, reverse it, smooth it or turn it off.
+- Change where it starts and ends.
+- **Swap** a transition for another that fits the same gap, such as a filter close for an echo out.
+- **Shorten the move or cut the time.** The first makes the gesture faster. The second also removes that music, and everything after it moves up.
+
+**Playing over it:** play the map back and record more moves on top. Each pass is its own layer. Punch-in replaces moves only for the controls that are touched.
+
+**Saving a move** adds it to a personal library, available in Horizon and Overprint beside the built-in moves. A transition played by hand can then show up on a fork or in a print.
+
+The original recording is never changed or replaced. Edits always create a new version.
+
+### Audio engine
+
+- **Live:** Web Audio in the main window, with AudioWorklets for the custom effects. Stems are warped to the session tempo before playing.
+- **Timing:** each control change is scheduled slightly ahead at an exact sample time, and that time is what gets logged. Values glide over 10 ms to avoid clicks.
+- **Capture:** the output is written to disk as 24-bit WAV while playing, about 16 MB a minute. A crash loses at most the last second. Sessions not kept are deleted after 7 days.
+- **Render:** edited versions run the same graph through an `OfflineAudioContext`, one stem at a time when stems are exported.
+- **Randomness** is seeded and stored with the move, so Spill, Telephone and the rest repeat exactly on playback.
+
+**Do this first:** a two-day test with four stems, Geode, Skin Swap and Black Hole. Measure the delay from control to sound and the CPU load on the Windows desktop, and compare a live capture with its offline render. Aim for under 40 ms and no dropouts. If the browser engine can’t do it, the fallback is a native audio process, which is a much larger job.
+
+### Controllers
+
+Everything can be played with mouse and keyboard. **Learn** binds a hardware knob or pad to any control. The first preset is for the Novation Launchkey Mini MK4.
+
+MIDI input uses Web MIDI on Windows, allowed for the main window only. The macOS webview doesn’t offer it, so Macs start with mouse and keyboard, and the screen says so.
+
+### The stage
+
+The three trays are three materials. Decks is machined metal, exact and calm. Bend is glass and liquid, lit from inside. The Deep End is wherever each instrument comes from. The background is dark so the body is the light source.
+
+Trays fold away, and any one can fill the window. A finished performance also exports as a drawing: every move as a line of light on one long exposure.
+
+### Jam data model
+
+```go
+// modules/jam/document.go
+type Document struct {
+    Version  int       `json:"version"`
+    Channels []Channel `json:"channels"`
+    TempoBPM float64   `json:"tempoBpm"`
+    Sessions []Session `json:"sessions"`
+    Bindings []Binding `json:"bindings"` // hardware controls
+}
+
+type Session struct {
+    ID        string    `json:"id"`
+    Recording string    `json:"recording"` // the untouched WAV
+    RawLog    string    `json:"rawLog"`    // every control change
+    LengthMs  float64   `json:"lengthMs"`
+    Versions  []Version `json:"versions"`
+}
+
+type Version struct {
+    ID    string    `json:"id"`
+    Name  string    `json:"name"`
+    Moves []Gesture `json:"moves"`
+    Cuts  []Cut     `json:"cuts"` // removed time
+}
+
+type Gesture struct {
+    ID         string  `json:"id"`
+    Control    string  `json:"control"` // "filter", "geode.crack"
+    Target     string  `json:"target"`  // channel, side or master
+    StartMs    float64 `json:"startMs"` // session time
+    DurationMs float64 `json:"durationMs"`
+    From       float64 `json:"from"` // 0..1
+    To         float64 `json:"to"`
+    Curve      []Point `json:"curve"`
+    Seed       int64   `json:"seed"`
+    Layer      int     `json:"layer"`
+    Off        bool    `json:"off"`
+}
+```
+
+Jam stores moves in session time, because the tempo can be played too. Bar numbers are worked out from the grid for display and snapping.
+
+## Cabinet
+
+Cabinet is a set of playable effects, each one a small strange world you touch to change a sound. They work the way plugins do: a window, a few knobs, presets and a bypass. The difference is that the picture is the main control. [The first seven are playable now](https://claude.ai/artifact/RCjDgRPWcPyx3CV9tpcXz7).
+
+*Image: Four effects: lasers splitting through a prism in a red box, a pale wet creature with a ring of teeth and tentacles climbing a dark well, a giant eye at the end of an endless shaft, and pink and teal dot prints out of register*
+
+Laser Box, The Thing in the Well, No Far Side and Misprint, as the playable version draws them.
+
+| Effect | What it is | How you play it | What it does to the sound |
+| --- | --- | --- | --- |
+| Geode | A cluster of crystals that rings in tune with your chord | Tap a crystal to strike it, drag to turn the cluster | Tuned resonators that follow the harmony. Its controls are listed under Jam |
+| Black Hole | A hole in time that slows, stops and reverses whatever gets close | Drag it into the stream, then turn it inside out | Slows playback to a stop, then runs it backwards two bars at a time. Turned inside out, everything rushes back to the present |
+| Weather | An ink landscape your sound draws, with its own climate | Drag a front across the sky, tap for lightning | Wind is panning and width, rain is fine grains, fog is dark reverb, pressure is low end, lightning is a burst of high grains over thunder |
+| Misprint | Two printings of one sound, slightly out of register | Drag either plate: sideways is time, up and down is pitch | A second copy delayed and shifted by up to an octave. Dot size is bit depth and ink is saturation |
+| Laser Box | A glass box of lasers where every bounce is an echo | Aim the emitter, turn the mirrors, move the prism, tap to fire a zap | Distance traveled is echo time and position is panning. The prism splits lows, mids and highs onto separate paths |
+| The Thing in the Well | A creature at the bottom of a dark well that eats your sound and says it back wrong. Realistic and frightening, never a cartoon: wet skin, real eyes, a throat full of teeth, lit only by the light you hold | Pull a tentacle up the wall, poke it in the mouth, move the light | Six throats: weight, growl, gurgle, whisper, shriek and choir. Hunger sets how much of the original survives |
+| No Far Side | A bottomless shaft with something awake at the end of it | Hold to fall, drag to look around, let go to drift | A huge reverb that feeds itself, each pass a little lower than the last, over a drone that grows with dread |
+
+### What every effect must do
+
+- **Two-way control.** Touching the picture moves the knobs, and turning a knob moves the picture.
+- **A true picture.** The laser lights up where the sound is along its path. The hole bends the stream that is playing. Nothing loops on its own.
+- **Its own materials.** Each effect has its own colors, knobs and way of moving. No shared skin.
+- **One big button.** Each has a single action that does the most dramatic thing it can.
+- **Fair loudness.** Output is held near the level of the untouched sound, so louder never passes for better.
+- **Safe surprises.** Surprise me jumps to random settings and can never clip, run away or go silent.
+- **At least 12 presets**, named like places or events.
+- **Repeatable chance.** Anything random runs from a saved seed, so a take can be rendered again exactly.
+
+### Where they run
+
+- **On their own.** Open one, play a loop, the note pads or any file through it, stack others after it, and record a WAV.
+- **In Jam.** Every touch lands in the performance map like any other move.
+- **In Horizon and Overprint.** Lay an effect over any stretch of a part. It appears in the picture in its own material, and every knob can be drawn across the bars.
+- **In a pipeline.** Each effect is available as a step, with a preset or a drawn curve.
+
+### What the playable version settles
+
+It’s a study of look, touch and sound, not code to ship. It uses only the browser’s built-in audio nodes, so its pitch shifting is rough and Laser Box stops at 18 echoes. Rebuild the sound on Jam’s audio engine and keep the behavior. New effects are welcome if they pass the same three tests as the Deep End.
+
+## What Toolbox already has
+
+| Need | Already in the repo | What these tools add |
+| --- | --- | --- |
+| Splitting songs | `modules/stems`: 4-stem, 6-stem, lead-vocal and de-reverb presets | A Split button that runs it inside the tool |
+| Knowing which stems belong together | Output lineage (`core/lineage.go`) | Automatic song groups from lineage |
+| Tempo and key | `modules/bpmkey` | Nothing. Used for quick labels only |
+| Beats, downbeats, chords, sections, drops | `core/viz` analyzer | A finer beat grid and per-stem notes |
+| Saved projects | `core/projectdocs`, `projects` table | Three new project kinds (migration 0017) |
+| Panels, pop-outs, layout | `frontend/src/workspace` | A workspace for each tool |
+| Local Qwen | `core.TextGenerator` with JSON schema replies; Qwen3.5 4B is in the catalog | An edit schema and a chat panel |
+| Pitch and time changes | FFmpeg `atempo` only | Rubber Band, as a managed tool |
+| Live playback | Web Audio clock and mixer in the Video Editor, tied to its clips | A live board, custom effects and capture to disk |
+
+## Engine
+
+Planning happens on symbols (bars, notes, chords), so hundreds of ideas can be tried cheaply. Only the best few are rendered, and each render is measured before it is shown.
+
+### Analysis
+
+The analyzer in `core/viz` runs on each group’s fullest file, or on a sum of its stems. A new engine handler, `arrange.prepare`, then adds what mixing needs and caches it by file key in `cache/arrange/`.
+
+**A finer beat grid.** This is the riskiest part of the tool. The current beat times sit on a 60 Hz grid, so each can be off by about 8 ms, and the bar phase is inferred from kick strength. That is fine for cutting video and not enough for layering drums.
+
+1. Take the existing beats and downbeats as a first guess.
+2. Move each beat to the nearest onset in the drums stem, or the full mix, measured at audio rate.
+3. Fit one constant tempo. If the median error is under 10 ms, mark the song steady and use the fitted grid.
+4. Otherwise keep a grid per bar and warp bar by bar.
+5. Test half and double tempo against the other songs. 85 and 170 BPM should match without stretching.
+
+Before building on it, benchmark this against [Beat This!](https://github.com/CPJKU/beat_this) on ten hand-checked songs. Torch is already installed, so switching costs little. Keep whichever gets more downbeats right.
+
+A quick detector written for this spec read “UNETHICAL” as 84 BPM. The Ableton set built on that song runs at 135. Errors like that are normal, which is why registration is something a person can see and fix.
+
+**Per track, `arrange.prepare` also returns:**
+
+- Pitch-class energy per beat for each pitched stem.
+- Vocal notes, using the existing pYIN code.
+- Vocal phrases, with pickup notes, breath gaps and the bar each phrase belongs to.
+- Energy per bar in five frequency bands.
+- Loudness, and the vocal-to-backing level in the original song.
+
+It also returns word timing and melody shapes for handshakes, where a song turns and holds for ghosts, and the values that draw each sound’s body.
+
+### Tempo and key
+
+- **Tempo:** choose the value that keeps the largest stretch smallest, with vocals counted double. A chosen host pulls the result toward its own tempo.
+- **Key:** the detected key only narrows the search. The final shift for each group is the one with the least note clash, bar by bar, between the vocal melody and the chords under it.
+- **Drums** are never pitch-shifted to match a key.
+
+### Rendering
+
+- **Warp and pitch:** [Rubber Band](https://github.com/breakfastquay/rubberband) command line, R3 engine, with formant preservation for vocals. Its GPL licence is handled as the upscaler’s is: a pinned, checksum-verified program run as a separate process.
+- **Cache:** warped tracks are cached by file, grid, tempo and shift. Rerolling an arrangement doesn’t warp again.
+- **Mix:** engine handler `arrange.render`, 44.1 kHz, 32-bit float, processed in chunks. Equal-power crossfades of 5 to 20 ms at each edit.
+- **Tone:** one source owns the range below 120 Hz and the others are high-passed there. Music dips 2 to 3 dB around 1 to 4 kHz while a lead vocal plays.
+- **Master:** gentle bus compression, then FFmpeg loudness and a true-peak limiter. The unmastered mix is always kept.
+
+Preview plays the rendered lanes in sync through Web Audio, so mute and solo are instant. Editing a block re-renders only its section.
+
+### Making versions
+
+The planner is Go, in `core/arrange/plan/`. It is a pure function of document, analysis, taste and seed, and works on bars, notes and chords, so hundreds of ideas cost almost nothing.
+
+1. Start from what the person gave it: a pin, a horizon stroke, a handshake, an angle or two parents.
+2. Grow about 300 versions with random moves. A move is kept only if the craft floor still holds.
+3. Choose the versions that differ most from each other. Nine similar good ones are a failure.
+4. Render those, measure the audio, and replace any that fail.
+
+**Moves:** swap a source, change a part’s Bloom, reorder or cut a section, change speed, drop a part out, add silence, filter build, stutter, chop, call and response, echo out, reverse tail, layer a texture, plus moves saved from Jam.
+
+### The craft floor
+
+The tools guarantee craft and have no opinion about shape. Nothing checks for a build, a drop, a chorus or a climax.
+
+The guarantee works because every version starts legal and only legal moves are accepted. The rendered audio is then measured again. Limits are starting points, to be tuned by ear.
+
+| Promise | Limit |
+| --- | --- |
+| It’s in time | Layers hit within 12 ms of each other (median), 95% within 30 ms |
+| Words stay whole | Vocal cuts only fall in gaps of 150 ms or more, unless it’s a deliberate chop |
+| One low end | One bass and one main kick at a time |
+| Notes don’t fight by accident | Clash is no worse than the song has with itself, plus 10 points. Parts marked as friends are exempt |
+| Stretching sounds natural | Vocals up to 10% and 3 semitones, music up to 15% and 4 semitones |
+| The audio is clean | True peak at or below -1 dBTP, no clicks, no accidental silence |
+| It’s as loud as its neighbors | Matches the host song in Overprint, or the ghost in Horizon |
+
+**Clash** is the share of a melody’s time spent one semitone from a strong note in the backing. It’s compared with the original song, so dissonant songs are allowed to stay dissonant.
+
+**On purpose** switches off any promise for one block or one piece. Hyperpop turns off the stretching limit by itself. If nothing can pass, the tool says why and suggests a way in: “These need a 6-semitone shift. Try only the drums.”
+
+### Taste
+
+No algorithm can prove a song is good. These tools learn from what gets chosen: forks walked, prints kept, torn or bred, dares undone, moves saved.
+
+- A small model on this machine learns which kinds of versions to show more of. It starts to matter after about 20 choices.
+- **One in three options always comes from outside your taste**, so it can’t close in on itself.
+- It can be read in plain words, paused or reset. It never leaves the machine.
+
+## Export
+
+All three tools export the same way, to `<library>/Horizon/`, `<library>/Overprint/` and `<library>/Jams/`.
+
+| Output | Format | Notes |
+| --- | --- | --- |
+| Mix | WAV 24-bit, FLAC, or MP3 320 kbps | Mastered |
+| Unmastered mix | WAV 24-bit | The exact sum of the stems |
+| Stems by part | WAV 24-bit or FLAC | Lead vocal, backing vocal, drums, bass, music, FX |
+| Stems by source | WAV 24-bit or FLAC | One per song and part, such as “Song A vocals” |
+| MIDI | .mid | Generated drum patterns and the chord track |
+| Session sheet | .txt and .json | Tempo, key, bar numbers of sections, sources, shifts, seed |
+| Picture | PNG at print size, square cover, looping MP4 | The scroll, the print, or the performance drawing |
+
+Jam writes to `<library>/Jams/`: the untouched recording, any edited version, its stems, and the performance map as `.json` and a readable `.txt`. Moves can also be saved as MIDI control changes, one lane per control, for use in Ableton. **Send to Horizon** turns the jumps and mutes into a path.
+
+**Rules for stems**
+
+- Every file starts at bar 1, has the same length and runs at one constant tempo written in the file name.
+- Together they equal the unmastered mix to within -80 dBFS. A test enforces this.
+- **Dry stems** leaves out echoes, filters and ducking, for mixing in Ableton.
+- Effect tails are never cut off at the end.
+
+**Ableton Live Set (experimental, milestone 8).** An `.als` file is [gzipped XML](https://pypi.org/project/daw-schemas/), so a set with the lanes, clips, section markers and tempo can be written. Ableton doesn’t document the format, so a new Live version may break it. The writer fills a template saved from the installed Live 12 and refuses other versions. The stem folder is the export to rely on.
+
+## AI chat (optional)
+
+The panel is called **Ask**, is off until enabled, and runs the Local Chat model. It suggests edits to the plan and never creates sound.
+
+- **What it reads:** the arrangement, Bloom stages, handshakes and source names, as text. It can’t hear the audio, and the panel says so.
+- **What it returns:** a list of edits in a fixed JSON schema: `swap_source`, `set_bloom`, `move_section`, `set_bars`, `mute`, `add_move`, `remove_move`, `set_gain`, `choose_angle`. Anything else is rejected.
+- **What happens next:** the edits appear as another fork or print beside your own, with one reason each. Nothing changes until it’s chosen.
+- **Locked parts** can’t be changed by it.
+- **Model:** Qwen3.5 4B by default, already in the catalog. `TextGenerator` holds the reply to the schema.
+- **Record:** the session sheet says whether any chosen edit came from Ask.
+
+In Horizon, Ask can also turn a sentence such as “starts lonely, gets angry, ends calm” into a first horizon stroke.
+
+All three tools are complete with Ask off. No other feature may depend on it.
+
+## Pipeline step
+
+Every Toolbox tool is a pipeline step, so Overprint adds **Pull a print**. It takes audio files, an angle, a finish, a mutation level and a seed, and outputs a mix and stems. If a beat grid isn’t confirmed it returns `core.ErrWaitingForYou`, and the run waits in Needs you.
+
+Horizon adds **Grow a path**, which takes a folder of sounds, a horizon stroke or ghost and a seed, and outputs a piece, its stems and its scroll.
+
+Jam adds **Replay a performance**, which applies a saved performance map to new stems. The same moves can then be tried on a different song.
+
+Cabinet adds Run through an effect, which takes audio, an effect, a preset or drawn curves and a seed, and outputs the processed audio.
+
+## Ready-made workflows
+
+The phase ships at least 10 built-in pipelines that chain Horizon, Overprint and Jam with the rest of Toolbox. At least five must be ideas the building agent invents itself. They live in `modules/pipelines/templates_music.go` and appear in the existing template gallery.
+
+### Brief for the building agent
+
+Be original. The ideas in this section show the range and are not a list to work through. Think past music software: games, print, theatre, toys, letters, maps, rituals, collections. Ask what could exist now that songs can be taken apart, understood, rearranged and performed on one machine.
+
+Question the output as hard as the process. A finished song is one possible result. It could also be something to hold, play with, open slowly, give to one person or watch change over time.
+
+**Before approval:** put 20 one-line concepts in `SPEC.md`, each with its input, its steps and what it leaves behind. They are starred or struck during review. Build the starred ones, and choose the rest from what is left.
+
+**Every concept must pass these tests:**
+
+- **The swap test.** Replace the genre word with another. If the steps don’t change, it is only a finish.
+- **The artifact test.** At least five of the shipped workflows end in something other than a song, stems or a video.
+- **The “why Toolbox” test.** It needs at least two tools working together, and would be tedious by hand.
+- **The second-run test.** Running it again on different material gives a reason to run it a third time.
+- **The use test.** The result can be opened, edited or sent on. A novelty that can’t be used afterwards doesn’t ship.
+
+### Two starters
+
+| Workflow | Input | Steps | Leaves behind |
+| --- | --- | --- | --- |
+| EDM remix | One song | Split stems, build two drops with the hook chopped as the lead, add DJ-friendly intro and outro, use the Club finish | Mix, new stems and a version with hot cues marked for Jam |
+| Pop banger | Loose parts and a vocal | Find the strongest hook, get to it early, build an arrangement around three returns that each add something | Mix, stems and a 20-second hook cut with an animated cover |
+
+Both must still pass the swap test, so each needs its own arrangement logic and not only a finish.
+
+### Seeds
+
+| Idea | What happens | Leaves behind |
+| --- | --- | --- |
+| Graveyard Shift | A folder of abandoned loops is watched. Each Friday, the three that fit together best become one piece | A new draft, plus a card saying which old ideas it brought back |
+| Living Song | An arrangement keeps its rules and its alternatives, and picks between them on each play | One offline web page that never plays the same version twice |
+| One Sound Only | A single recording, such as a door or a laugh, becomes every drum, bass and chord | A full track, plus a playable kit made from that sound |
+| Score Kit | A theme becomes calm, tense and danger layers that loop cleanly and swap on the bar | A folder of loops and a cue sheet a game can load |
+| The Argument | Two songs’ vocals take turns, each line answering the last | A mix, plus a video laid out as a text conversation |
+| Exploded View | A finished track is taken apart to show how it works | A printable poster of its map, sounds and best moves |
+| Evil Twin | The same parts are arranged with the energy curve upside down | Two tracks that crossfade into each other at any bar |
+| Yearbook | One Jam move is saved each week | A piece at the end of the year made only from those moves |
+
+### Build rules
+
+- Use real pipeline steps with their normal options, so every workflow can be opened, changed and copied.
+- Work without Local Chat. A workflow may use it for words, such as a title or card, with a plain fallback.
+- At most three new steps or output types in total. Each must be useful outside its workflow. Living Song’s web page is one candidate.
+- Pause for a person where taste matters most, using the existing Check and Needs you steps. Do this once per run at most, and make it skippable.
+- Schedules and watch folders ship turned off.
+- Give each one a plain sentence about what comes out and roughly how long it takes on this machine. Measure that time.
+- Originals are never changed, and web page outputs load nothing from the internet.
+
+## Errors
+
+| Situation | What the user sees |
+| --- | --- |
+| Rubber Band is missing | The standard DepsGate banner; it installs with the Music pack |
+| The grid is uncertain | That song prints out of register until its beat grid is confirmed |
+| Not in 4/4, or the tempo drifts too far | The song can be used for one-shots and textures only |
+| Too few versions pass the craft floor | The versions that passed, and what stopped the others |
+| A source file moved | The block is marked missing, with Relink |
+
+## Milestones
+
+1. **Looks and nerves.** Three playable look studies per tool on real stems, and Jam’s two-day audio test. The builder picks one per tool and carries on. The other two stay in the lab, so the choice can be changed later.
+2. **Horizon by hand.** Sound bodies, the scroll, the pin, the horizon stroke, Bloom, Blueprint and stem export.
+3. **Horizon alive.** Forks, ghosts, Linger, dares, crossings and reading Ableton sets.
+4. **Overprint press.** Song groups, registration, handshakes, and prints made by hand.
+5. **Overprint wall.** Angles, breeding, the family tree and taste, in both tools.
+6. **Jam core.** The body, Decks, always-on recording, the performance map and re-rendering.
+7. **Jam, all of it.** Bend, the Cabinet effects, the Deep End, saved moves and controllers.
+8. **Workflows and extras.** Ready-made workflows, Ask, the Ableton set, and Find a match, which ranks Library songs by their handshakes with a chosen one.
+
+Horizon comes first because its sounds already have a known tempo, so it proves the engine without depending on beat detection.
+
+Milestones 3, 4 and 6 can run in parallel once Horizon by hand is merged.
+
+Cabinet needs only the live audio test, so it can start any time after milestone 1.
+
+Milestone 4 is the gate for the rest of Overprint. If layered songs don’t lock tightly there, fix the grid before building the wall.
+
+## Work packages
+
+Packages in the same milestone run in parallel unless one is marked to merge first.
+
+| Milestone | Package | Owns |
+| --- | --- | --- |
+| 1 | Look studies, one picked per tool | `frontend/src/lab/music/` |
+| 1 | Live audio test | `frontend/src/blocks/live-audio/` |
+| 2 | Shared types, documents, migration 0017, module stubs, fixtures (architect, merged first) | `core/arrange/types.go`, `modules/{horizon,overprint,jam}/document.go`, `core/projects.go`, `core/store/migrations/` |
+| 2 | Sound bodies and track analysis | `sidecar/toolbox_sidecar/arrange/`, `frontend/src/blocks/bodies/` |
+| 2 | Bloom, render, craft floor check, export | `handlers/arrange_render.py`, `core/arrange/{bloom,render,export}/` |
+| 2 | Scroll, pin, horizon stroke | `frontend/src/tools/horizon/` |
+| 2 | Blueprint view and lane player | `frontend/src/blocks/arrangement/` |
+| 3 | Planner and craft floor | `core/arrange/plan/` |
+| 3 | Ghosts and Linger | `core/arrange/ghost/` |
+| 3 | Forks, dares, crossings | `modules/horizon/{forks,dares,crossings}/` |
+| 3 | Reading Ableton sets | `core/arrange/als/` |
+| 4 | Rubber Band and warp cache | `core/deps/rubberband.go`, `core/arrange/warp/` |
+| 4 | Song groups, beat grid, registration | `modules/overprint/sources/`, `sidecar/toolbox_sidecar/grid/`, `frontend/src/tools/overprint/register/` |
+| 4 | Handshakes | `modules/overprint/handshake/` |
+| 5 | Angles, finishes, drum patterns | `modules/overprint/angles/` |
+| 5 | The wall and breeding | `modules/overprint/breed/`, `frontend/src/tools/overprint/wall/` |
+| 5 | Taste | `core/arrange/taste/` |
+| 6 | Capture, moves, performance map | `modules/jam/`, `frontend/src/tools/jam/map/` |
+| 6 | The body, stage and Decks | `frontend/src/tools/jam/{stage,decks}/` |
+| 7 | Bend | `frontend/src/tools/jam/bend/` |
+| 7 | The Deep End: sound first, then artwork | `frontend/src/tools/jam/deep/` |
+| 7 | Cabinet: the effect window and seven effects | modules/cabinet/, frontend/src/blocks/cabinet/, frontend/src/tools/cabinet/ |
+| 7 | Controllers and Learn | `frontend/src/tools/jam/controllers/` |
+| 8 | Workflows and pipeline steps | `modules/pipelines/templates_music.go`, `modules/{horizon,overprint,jam}/pipeline.go` |
+| 8 | Ask, Ableton set writer, Find a match | `core/arrange/ask/`, `core/arrange/als/`, `modules/overprint/match/` |
+
+## Tests and acceptance
+
+**Beauty and joy**
+
+- [ ] Twenty random frames from each tool, captured during real use. At least 15 of 20 pass the wallpaper test, judged by the person this is for.
+- [ ] A first-time user hears their own sound change within ten seconds of opening each tool.
+- [ ] Muting any part visibly removes it from the picture.
+- [ ] 60 frames a second with 8 stems playing on the Windows desktop.
+- [ ] **The real test:** after a 30-minute session with no goal, does she want to open it again tomorrow?
+
+**Horizon**
+
+- [ ] A 4-bar loop becomes a 2-minute piece using only Bloom, and it doesn’t sound like a loop.
+- [ ] The three forks differ in kind, and each is heard in context within 2 seconds of being asked for.
+- [ ] With Leave as is on, a part in the dry stems matches its source apart from level and fades.
+- [ ] Drawing a new horizon never moves anything locked.
+- [ ] All 40 dares can do themselves and be undone with one key.
+- [ ] **Proud test:** of the seven test projects below, at least three become something she would play for a friend.
+
+**Overprint**
+
+- [ ] Two generated click tracks at 100 and 128 BPM, warped together, line up within 5 ms over 4 minutes.
+- [ ] For five song pairs, the top three handshakes include at least one a person finds clever.
+- [ ] A remix at the default Keep setting contains no more than 15% of the original’s running time.
+- [ ] Children of two prints can be traced to both parents by ear and by eye.
+- [ ] The same document and seed always give the same print.
+
+**Jam**
+
+- [ ] Control to sound takes under 40 ms with 8 stems, Geode and two Deep End instruments running, and no dropouts for 10 minutes.
+- [ ] Rendering an unedited performance map matches the live recording to within -60 dBFS.
+- [ ] A filter move from 50% to 100% over 2.1 s at 74.08 s is logged within 10 ms and 1% of those values.
+- [ ] Closing the app mid-session keeps the recording up to the last second.
+- [ ] Each Deep End instrument beats the ordinary way of doing its job in a blind comparison. Those that don’t are redesigned or cut.
+
+Cabinet
+
+- At any setting, output stays within 3 dB of the untouched sound’s loudness, apart from settings that are meant to be silent.
+- 1,000 random settings per effect never clip, go silent for more than two bars or run away, including No Far Side held for ten minutes.
+- A Laser Box path that should echo after one beat does so within 1 ms.
+- A saved take, rendered again from its seed, matches the live recording to within -60 dBFS.
+- Picture test: hearing one effect and shown two pictures, a person picks the right one at least 8 times in 10.
+
+**Everywhere**
+
+- [ ] 10,000 random versions never break the craft floor.
+- [ ] Exported stems add up to the unmastered mix within -80 dBFS and land on the grid in Ableton Live 12 with warping off.
+
+### Test material
+
+Nothing here is a model to copy. The unfinished projects are raw material, and the finished songs are for checking beat grids and feeding ghosts.
+
+| Unfinished project | What it has | What it asks of Horizon |
+| --- | --- | --- |
+| crystal cave 3 | 1:01, no clear turn anywhere | Make stillness go somewhere without breaking it |
+| bamboo island demo 5 | 1:33, turns often, never holds longer than 23 seconds | Stay with one idea |
+| green apple | A 4-bar loop at 136 BPM | Grow a whole life from almost nothing |
+| evil beat | 40 bars at 120 BPM at one steady level | Stay flat and still be exciting, as “Misery Business” does |
+| stalker | 20 bars at 120 BPM that trail off after bar 8 | Find what happens next |
+| synth tyoe beat | 32 bars at 150 BPM, one chord part throughout | Change everything around something constant |
+| csbeat | 76 bars at 124 BPM, 17 tracks, 215 clips | Find the moment worth pinning, then take things away |
+
+| Finished song | Why it’s in the beat grid benchmark |
+| --- | --- |
+| Misery Business | Fast, live, easily read at half speed |
+| Creep (Radiohead) | A loose live band |
+| Creep (Frost Children) | Only two clear turns, so there are few landmarks to lock onto |
+| Love Field | No drums until nearly halfway |
+| Medicine | Drums arrive after 60% of the song |
+| Do I Wanna Know | Slow and heavy, with a groove that fools detectors |
+| U.N. Owen Was Her | Fast, dense, no singer |
+| Barbie Girl | Perfectly steady. The control |
+| UNETHICAL | Already caught one detector out |
+| Creme de la Creme | Parts drop in and out constantly |
+
+**Ready-made workflows**
+
+- [ ] At least 10 ship. At least five are the building agent’s own ideas, not reworded starters or seeds.
+- [ ] At least five leave behind something other than a song, stems or a video.
+- [ ] Each one runs end to end in the sandbox on two different sets of generated input, and its result opens.
+- [ ] Each one runs with Local Chat not installed.
+- [ ] **Try-it test:** of 10 workflows run on real material, at least six are worth running again.
+
+Tests use generated audio. Real songs for the listening test stay in a local folder outside git.
+
+## Approval
+
+Approved on December 22, 2026, to build in full. No questions are open. Anything unclear is decided by the builder and recorded in `docs/DECISIONS.md`.

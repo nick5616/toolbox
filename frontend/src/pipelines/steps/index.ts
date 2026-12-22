@@ -30,6 +30,7 @@ import "./foundry";
 import "./workbench";
 import "./later";
 import "./boards";
+import "./music";
 import "./inbox";
 import "./notes";
 import "./atlasRecall";

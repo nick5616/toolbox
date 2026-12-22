@@ -1,0 +1,14 @@
+package jam
+
+import (
+	"context"
+
+	"toolbox/core"
+)
+
+// run dispatches the module's jobs.
+//
+// CONTRACT STUB (Phase 29 foundation): a later package implements it.
+func (m *Module) run(ctx context.Context, job *core.JobContext) error {
+	return core.Errorf(core.CodeInternal, "Jam can't do this yet")
+}
