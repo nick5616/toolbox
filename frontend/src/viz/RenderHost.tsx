@@ -1,7 +1,8 @@
 /**
  * RenderHost (SPEC.md §7.2): mounted once in the main window. It turns
  * `viz:render` events into a worker render and relays the worker's output to
- * Go as raw messages (no socket). It renders nothing.
+ * Go as raw messages (no socket). It renders nothing. Sound renders (kind
+ * "sound", Phase 29) go the same way through edit/soundHost.ts.
  */
 import { System } from "@wailsio/runtime";
 import { useEffect } from "react";
@@ -77,7 +78,7 @@ export function routeRender(
   forceJpeg = false,
   deps?: SingleDeps,
 ): void {
-  if (d.kind === "composition" || d.kind === "recipe" || d.kind === "still" || d.kind === "glam-faces" || d.kind === "glam-mix") {
+  if (d.kind === "composition" || d.kind === "recipe" || d.kind === "still" || d.kind === "glam-faces" || d.kind === "glam-mix" || d.kind === "sound") {
     const run: SingleRun = { token: d.token, abort: new AbortController() };
     singles.set(d.token, run);
     void import("./edit/headless")
@@ -94,6 +95,12 @@ export function cancelRender(token: string, active: Map<string, Active>, singles
   active.get(token)?.worker.postMessage({ type: "cancel" } satisfies HostMessage);
 }
 
+/** Go wrote `bytes`: whichever renderer streams this token may send more. */
+export function ackRender(token: string, bytes: number, active: Map<string, Active>, singles: Singles): void {
+  singles.get(token)?.ack?.(bytes);
+  active.get(token)?.worker.postMessage({ type: "ack", bytes } satisfies HostMessage);
+}
+
 export default function RenderHost() {
   useEffect(() => {
     const active = new Map<string, Active>();
@@ -103,7 +110,7 @@ export default function RenderHost() {
     const offs = [
       on("viz:render", (d) => routeRender(d as typeof d & { kind?: string }, invoke, active, singles, forceJpeg)),
       on("viz:render-cancel", (d) => cancelRender(d.token, active, singles)),
-      on("viz:render-ack", (d) => active.get(d.token)?.worker.postMessage({ type: "ack", bytes: d.bytes } satisfies HostMessage)),
+      on("viz:render-ack", (d) => ackRender(d.token, d.bytes, active, singles)),
     ];
     // Tell Go a window can draw: pipeline steps that render headless wait for it.
     announceHost(invoke, true);
