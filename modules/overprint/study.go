@@ -11,8 +11,8 @@ import (
 // TrackStudy is what the press and the song strips draw of one file, per bar of
 // the group's own grid (not folded).
 type TrackStudy struct {
-	ID    string `json:"id"`
-	Group string `json:"group"`
+	ID    string  `json:"id"`
+	Group string  `json:"group"`
 	Bars  float64 `json:"bars"`
 	// Energy is 0..1 per quarter bar, from the sound's own envelope.
 	Energy []float32 `json:"energy"`
