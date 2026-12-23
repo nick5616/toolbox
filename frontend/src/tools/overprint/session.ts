@@ -16,6 +16,7 @@ import { toAppError } from "@/lib/errors";
 import { newHistory, pushHistory, redo, undo, type History } from "@/lib/history";
 import { muteWhenDone, useJobs, type JobView } from "@/state/jobs";
 import { CLICK, CLICK_DOWN, clickUrl } from "./click";
+import { Feed } from "./feed";
 import { Previews, type Take } from "./wall/preview";
 import { barMs, baseName, beatsBetween, lay, moveBlock, normalize, removeBlock, resizeBlock, setMuted, toggleKeepsake, trackIndex, type Doc, type Fragment, type Grid, type Print, type Sound, type Study } from "./model";
 
@@ -61,6 +62,8 @@ export interface OverprintState {
   exporting: string[];
   press: PressInfo | null;
   playing: boolean;
+  /** Play was pressed and the songs are still being read. */
+  cueing: boolean;
   needsTouch: boolean;
   solo: string[];
   selection: Selection | null;
@@ -106,6 +109,7 @@ const first = (): OverprintState => ({
   exporting: [],
   press: null,
   playing: false,
+  cueing: false,
   needsTouch: false,
   solo: [],
   selection: null,
@@ -150,7 +154,11 @@ export async function urlFor(path: string): Promise<string> {
 
 export class Session {
   private engine: Engine | null = null;
-  private loaded = false;
+  private feed = new Feed(urlFor);
+  /** The sheet has changed since the engine was last fed. */
+  private stale = true;
+  /** Counts plays and stops, so a stop while the songs load is obeyed. */
+  private playSeq = 0;
   private gone = false;
   private saveTimer = 0;
   private planTimer = 0;
@@ -567,14 +575,11 @@ export class Session {
   private async give(plan: LivePlan): Promise<void> {
     const e = await this.ensureEngine();
     if (!e) return;
-    if (this.loaded) await e.update(plan);
-    else {
-      await e.load(plan, urlFor);
-      this.loaded = true;
-    }
+    await this.feed.give(e, plan);
   }
 
   private replan(): void {
+    this.stale = true;
     window.clearTimeout(this.planTimer);
     this.planTimer = window.setTimeout(() => void this.plan(), PLAN_MS);
   }
@@ -599,6 +604,7 @@ export class Session {
       // a file that has gone missing since the sheet was read gets the banner
       if (got.missing?.some((m) => !this.s.missing.includes(m))) void this.refresh();
       await this.give(got.plan as unknown as LivePlan);
+      if (seq === this.planSeq) this.stale = false;
       this.applySolo();
     } catch (e) {
       say(e, "Couldn't lay out the print");
@@ -615,24 +621,38 @@ export class Session {
     }
   }
 
+  /** Plays once the open print's newest plan and every sound in it are in. */
   async play(fromSec?: number): Promise<void> {
     const e = await this.ensureEngine();
     if (!e) return;
-    if (!this.loaded) await this.plan();
-    if (e.context && e.context.state === "suspended") await e.context.resume();
-    const end = this.clicking ? 1e9 : (this.s.press?.seconds ?? 0);
-    const at = fromSec ?? (e.state().sec >= end - 0.2 ? 0 : e.state().sec);
-    await e.play(at);
-    this.put({ playing: true, needsTouch: e.context?.state !== "running" });
+    const seq = ++this.playSeq;
+    if (e.context && e.context.state === "suspended") void e.context.resume();
+    this.put({ cueing: true });
+    try {
+      // a newer plan can overtake the one being waited for: go again
+      for (let i = 0; i < 4 && !this.audit && !this.clicking && (this.stale || !this.feed.has(e)); i++) {
+        window.clearTimeout(this.planTimer);
+        await this.plan();
+      }
+      await this.feed.settled();
+      if (seq !== this.playSeq || this.gone || !this.feed.has(e)) return;
+      const end = this.clicking ? 1e9 : (this.s.press?.seconds ?? 0);
+      const at = fromSec ?? (e.state().sec >= end - 0.2 ? 0 : e.state().sec);
+      await e.play(at);
+      this.put({ playing: true, needsTouch: e.context?.state !== "running" });
+    } finally {
+      if (seq === this.playSeq) this.put({ cueing: false });
+    }
   }
 
   stop(): void {
+    this.playSeq++;
     this.engine?.stop();
-    this.put({ playing: false });
+    this.put({ playing: false, cueing: false });
   }
 
   toggle(): void {
-    if (this.s.playing) this.stop();
+    if (this.s.playing || this.s.cueing) this.stop();
     else void this.play();
   }
 
@@ -965,7 +985,7 @@ export class Session {
     if (!e) return;
     this.stop();
     this.engine = null;
-    this.loaded = false;
+    this.feed.forget();
     await e.dispose();
   }
 

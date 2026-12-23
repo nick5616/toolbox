@@ -37,6 +37,7 @@ function Bed({ print, session }: { print: Print; session: Session }) {
   const studies = useOverprint((x) => x.studies);
   const press = useOverprint((x) => x.press);
   const playing = useOverprint((x) => x.playing);
+  const cueing = useOverprint((x) => x.cueing);
   const solo = useOverprint((x) => x.solo);
   const selection = useOverprint((x) => x.selection);
   const blueprint = useOverprint((x) => x.blueprint);
@@ -110,9 +111,9 @@ function Bed({ print, session }: { print: Print; session: Session }) {
             type="button"
             className={`${s.key} ${s.primary}`}
             data-tip="Play or stop (Space)"
-            onClick={() => (playing ? session.stop() : void session.play(at * barSec))}
+            onClick={() => (playing || cueing ? session.stop() : void session.play(at * barSec))}
           >
-            {playing ? "Stop" : "Play"}
+            {cueing && !playing ? "Loading…" : playing ? "Stop" : "Play"}
           </button>
           <span ref={time} className={s.time} />
           <button type="button" className={s.key} style={{ marginLeft: "auto" }} disabled={!!busy} data-tip={print.locked.length ? "Makes the rest again. What's locked stays exactly as it is." : "Lock layers or blocks, then make the rest again"} onClick={() => void session.reprint()}>
