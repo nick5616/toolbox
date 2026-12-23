@@ -174,6 +174,12 @@ export class Session {
   }
   private put(p: Partial<OverprintState>): void {
     useOverprint.setState(p);
+    // A job can finish (a bad file fails at once) before we have its ID; nothing
+    // in the job store would change again, so look now.
+    if (p.listening?.length || p.warping?.length || p.splitting?.length || p.exporting?.length || p.wordJobs?.length || p.hearing?.length)
+      queueMicrotask(() => {
+        if (!this.gone) this.follow();
+      });
   }
   get doc(): Doc {
     return this.s.history.present;
