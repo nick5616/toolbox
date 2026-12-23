@@ -138,6 +138,10 @@ export const lineScene: MakeScene = (host) => {
   const partAt = (x: number, y: number, f: DeepFrame) => f.parts.findIndex((_, i) => Math.abs(x - shirt(i, f.parts.length).x) < 30 && Math.abs(y - shirt(i, f.parts.length).y) < 28);
   const choose = (part: number) => host.set("line.who", part);
 
+  /** The last throw stays out to dry for a while after it has gone quiet. */
+  let hanging = 0;
+  let linger = 0;
+
   return {
     draw(c, w, h, f) {
       W = w;
@@ -181,10 +185,14 @@ export const lineScene: MakeScene = (host) => {
       const width = clamp(word * W * 0.3, W * 0.05, W * 0.13);
       const colour = who?.color ?? "#c8c0b0";
       if (copies > 0) {
-        for (let k = Math.min(6, copies - 1); k >= 0; k--) {
+        hanging = copies;
+        linger = 1;
+      } else linger = who ? Math.max(0, linger - f.dt / 5) : 0;
+      if (linger > 0) {
+        for (let k = Math.min(6, hanging - 1); k >= 0; k--) {
           const x = W * 0.13 + k * gap;
-          const newest = k === copies - 1;
-          garment(c, x, width * (1 - k * 0.06), shade(colour, -k * 0.07), clamp(Math.pow(0.8, k)) * (newest ? 1 : 0.85), Math.round(hung) % 3, f.t + k, wind);
+          const newest = copies > 0 && k === hanging - 1;
+          garment(c, x, width * (1 - k * 0.06), shade(colour, -k * 0.07), clamp(Math.pow(0.8, k)) * (newest ? 1 : 0.85) * (copies > 0 ? 1 : linger * 0.7), Math.round(hung) % 3, f.t + k, wind);
           if (newest && level > 0.002) glow(c, x + width / 2, lineY(x) + H * 0.09, width, "#fff0d0", clamp(level * 6) * 0.45);
         }
       } else {
@@ -255,7 +263,7 @@ export const lineScene: MakeScene = (host) => {
           c.fill();
         }
       }
-      words(c, !who ? "Put somebody's words in the basket." : singing ? "They're still talking." : copies ? "Hung out to dry." : "Waiting for the end of a phrase.", W / 2, H * 0.085, Math.max(13, Math.min(19, W / 42)), "#fff0dc");
+      words(c, !who ? "Put somebody's words in the basket." : copies ? "Hung out to dry." : singing ? "They're still talking." : linger > 0 ? "Hung out to dry." : "Waiting for the end of a phrase.", W / 2, H * 0.085, Math.max(13, Math.min(19, W / 42)), "#fff0dc");
       if (fresh > 0) glow(c, W * 0.13 + width / 2, lineY(W * 0.13), W * 0.1, "#fff4d0", fresh * 0.8);
     },
 
@@ -303,7 +311,7 @@ export const lineScene: MakeScene = (host) => {
       const who = f.parts.find((p) => p.index === host.get("line.who"));
       if (!who) return "Untouched. Choose a part and the last word of each of its phrases will echo into the gap.";
       const m = f.meters(who.index);
-      if ((m?.[1] ?? 0) > 0) return `Echoing ${who.name}'s last word on the grid, each copy quieter and duller, until they start again.`;
+      if ((m?.[1] ?? 0) > 0) return `Echoing the last word from ${who.name} on the grid, each copy quieter and duller, until they start again.`;
       return `Following ${who.name} for the end of a phrase. Nothing is added while they are still going.`;
     },
   };
