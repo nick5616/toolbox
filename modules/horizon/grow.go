@@ -272,6 +272,7 @@ func Grow(doc Document, tracks map[string]*arrange.Track, pathID string, seed in
 	res.Path.Bars = g.bars
 	res.Path.Blocks = append(append([]arrange.Block{}, g.locked...), blocks...)
 	sort.SliceStable(res.Path.Blocks, func(i, j int) bool { return res.Path.Blocks[i].Bar < res.Path.Blocks[j].Bar })
+	g.silent(res.Path.Blocks)
 	res.Path.Sections = g.sections()
 	res.Plots = g.plots(res.Path.Blocks)
 	res.Notes = append(res.Notes, g.notes...)
@@ -443,6 +444,19 @@ func (g *grower) choose() {
 		}
 		if !used {
 			g.note("%s", g.why(g.loops[k]))
+		}
+	}
+}
+
+// silent notes every loop that ended up nowhere and hasn't been explained: a
+// sound never goes missing from a song without a word.
+func (g *grower) silent(blocks []arrange.Block) {
+	for _, v := range g.loops {
+		if slices.ContainsFunc(blocks, func(b arrange.Block) bool { return b.Source == v.part.ID }) {
+			continue
+		}
+		if !slices.ContainsFunc(g.notes, func(n string) bool { return strings.Contains(n, "“"+v.part.Name+"”") }) {
+			g.note("“%s” never found room beside the others, so it was left out.", v.part.Name)
 		}
 	}
 }

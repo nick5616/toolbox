@@ -6,6 +6,7 @@ import (
 	"math"
 	"math/rand/v2"
 	"slices"
+	"strings"
 	"testing"
 
 	"toolbox/core/arrange"
@@ -325,6 +326,28 @@ func TestGrowOneSoundTravels(t *testing.T) {
 		}
 		if hi-lo < 3 || loud-quiet < 6 {
 			t.Fatal("seed", seed, "bloom", lo, hi, "level", quiet, loud)
+		}
+	}
+}
+
+func TestNoLoopGoesMissingWithoutAWord(t *testing.T) {
+	parts := []Part{
+		fakePart("drums", arrange.RoleDrums, 4), fakePart("bass", arrange.RoleBass, 4),
+		fakePart("long", arrange.RoleMusic, 56), fakePart("chords", arrange.RoleMusic, 4),
+		fakePart("bed", arrange.RoleTexture, 4), fakePart("lead", arrange.RoleLead, 4),
+		fakePart("other lead", arrange.RoleLead, 4), fakePart("voice", arrange.RoleLeadVocal, 4),
+	}
+	parts[5].Key = "Ab major"
+	d := piece(parts...)
+	d.Horizon = stroke(48, 0.2, 0.7, 0.2)
+	for seed := range int64(20) {
+		res := Grow(d, nil, d.ActiveID, seed)
+		for _, p := range parts {
+			used := slices.ContainsFunc(res.Path.Blocks, func(b arrange.Block) bool { return b.Source == p.ID })
+			said := slices.ContainsFunc(res.Notes, func(n string) bool { return strings.Contains(n, p.ID) })
+			if !used && !said {
+				t.Fatalf("seed %d: %s is nowhere and nothing says so: %v", seed, p.ID, res.Notes)
+			}
 		}
 	}
 }
