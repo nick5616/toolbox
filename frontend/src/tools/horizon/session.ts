@@ -49,6 +49,9 @@ export class Session {
   private savedName = "";
   private watches = new Map<string, Watch>();
   private growingPaths = new Set<string>();
+  private warping = false;
+  /** Tempi whose stretching failed: not asked for again. */
+  private warpRefused = new Set<number>();
   private offs: Array<() => void> = [];
   private ticker = 0;
   private gone = false;
@@ -575,6 +578,7 @@ export class Session {
       soften(plan);
       this.plan = plan;
       void this.growStages(res.missing ?? []);
+      void this.stretch(score);
       const engine = await this.ensureEngine();
       if (seq !== this.planSeq || this.gone) return;
       if (!this.loaded) {
@@ -615,6 +619,38 @@ export class Session {
     } catch (e) {
       want.forEach((p) => this.growingPaths.delete(p));
       say(e, "Couldn't grow the Bloom stages");
+    }
+  }
+
+  /** Sounds at another tempo or key are stretched once, then heard in their own pitch. */
+  private async stretch(score: Arrange.Score): Promise<void> {
+    if (this.warping || this.warpRefused.has(score.tempoBpm)) return;
+    this.warping = true;
+    const refused = (why: string) => {
+      this.warping = false;
+      this.warpRefused.add(score.tempoBpm);
+      this.put({ notes: [`Some sounds play faster or slower than they were made: they couldn't be stretched (${why}).`] });
+    };
+    try {
+      const jobs = (await ArrangeService.Warps(score)) ?? [];
+      if (!jobs.length) {
+        this.warping = false;
+        return;
+      }
+      for (const j of jobs) {
+        useJobs.getState().upsert(j);
+        this.watchJob(j.id, {
+          onDone: (job) => {
+            if (job.status === JobStatus.JobDone) {
+              this.warping = false;
+              this.schedulePlan();
+            } else if (job.status === JobStatus.JobFailed) refused(job.error || "it didn't say why");
+            else this.warping = false;
+          },
+        });
+      }
+    } catch (e) {
+      refused(toAppError(e).message);
     }
   }
 

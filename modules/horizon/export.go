@@ -80,7 +80,16 @@ func (m *Module) export(ctx context.Context, job *core.JobContext, d Document, n
 	if err := m.grow(ctx, job.Scoped(0, 0.2), in, ffmpeg); err != nil {
 		return none, err
 	}
-	rest := job.Scoped(0.2, 1)
+	// Sounds at another tempo or shifted are stretched first, so they keep
+	// their pitch. Without Rubber Band they play faster or slower, and the
+	// result says so.
+	if err := m.cfg.Work.Warp(ctx, job.Scoped(0.2, 0.4), m.cfg.Work.WarpMissing(score)); err != nil {
+		if core.AsAppError(err).Code != core.CodeDependencyMissing {
+			return none, err
+		}
+		job.Log(core.StreamStderr, "Rubber Band is missing: "+err.Error())
+	}
+	rest := job.Scoped(0.4, 1)
 	res, err := export.Run(ctx, rest, m.cfg.Work.RenderInput(score), m.cfg.Host, ffmpeg, export.Options{
 		Dir: dir, Name: name, Mix: c.Mix, Stems: c.Stems || c.Ableton, SourceStems: c.SourceStems, DryStems: c.DryStems,
 		StemFormat: c.StemFormat, MIDI: c.MIDI, Sheet: c.Sheet, AskUsed: d.AskUsed,
