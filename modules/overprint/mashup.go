@@ -29,6 +29,12 @@ func mashRequest(doc Document, look Lookup) mash.Request {
 			s.Stems = append(s.Stems, mash.Stem{ID: t.ID, Role: t.Role, Grid: trackGrid(g, t), Track: look(t.Path), GainDB: t.GainDB})
 		}
 		req.Songs = append(req.Songs, s)
+		if len(g.Must) > 0 {
+			if req.Must == nil {
+				req.Must = map[string][]string{}
+			}
+			req.Must[g.ID] = g.Must
+		}
 	}
 	for _, s := range doc.Sounds {
 		x := mash.Loose{ID: s.ID, Kind: s.Kind, Hit: s.Hit, Use: s.Use, Bars: s.Bars}

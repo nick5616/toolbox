@@ -58,7 +58,7 @@ var TwistKinds = []TwistKind{
 	{TwistCall, "Call and answer", "The voice sings, then the music answers on its own.", "Two bars each", "One bar each"},
 	{TwistBuild, "Big build-ups", "The sound thins and the drums roll into each chorus.", "Two bars", "Four bars"},
 	{TwistDrop, "Drop everything", "A moment of silence just before each chorus.", "One beat", "Two beats"},
-	{TwistHalf, "Half-time break", "Drums and bass go half speed for a stretch.", "Once", "Twice"},
+	{TwistHalf, "Half-time break", "The drums drop to half speed for a stretch.", "Once", "Twice"},
 	{TwistStuck, "Record gets stuck", "The end of a section catches and repeats.", "Now and then", "Often"},
 	{TwistPhone, "Telephone voice", "The voice comes down a phone line.", "In the verses", "All the way through"},
 	{TwistStrip, "Strip it back", "Loses a layer each time round, and all of it returns for the end.", "One layer", "Down to the voice"},
@@ -170,6 +170,8 @@ func (x *twister) move(i int, kind arrange.MoveKind, from, to float64, params ma
 	}
 	id := fmt.Sprintf("tw-%s-%d", x.id, len(x.marks))
 	b.Moves = append(slices.Clone(b.Moves), arrange.Move{ID: id, Kind: kind, At: from - b.Bar, Bars: to - from, Amount: 1, Params: params, Seed: int64(len(x.marks))})
+	// a gap or a cut word a twist makes is meant
+	b.OnPurpose = append(slices.Clone(b.OnPurpose), arrange.PromiseClean, arrange.PromiseWords)
 	x.mark(b.Source, from, to)
 }
 
@@ -408,7 +410,7 @@ func (x *twister) run() {
 		if x.amount > 0.6 {
 			want = 2
 		}
-		low := func(i int) bool { p := x.part(i); return p == "drums" || p == "bass" }
+		low := func(i int) bool { return x.part(i) == "drums" }
 		for _, s := range at[:min(want, len(at))] {
 			x.split(s.Bar, low)
 			x.split(s.Bar+s.Bars, low)

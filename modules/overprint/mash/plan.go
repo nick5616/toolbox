@@ -58,6 +58,9 @@ type Request struct {
 	Shifts    map[string]float64
 	Thread    *Thread
 	Keepsakes []Keepsake
+	// Must are the parts of a song ("voice", "drums", "band") that have to be
+	// plainly heard.
+	Must map[string][]string
 }
 
 // Record is a planned print.
@@ -84,6 +87,7 @@ type slot struct {
 	noDrums, noBass, build, final, meet bool
 	speed                               float64 // drums
 	extra                               bool    // may be left out to keep the record short
+	bassFrom                            int     // 1-based song to take the bass from (0 = the usual)
 }
 
 type take struct {
@@ -163,6 +167,7 @@ func Make(req Request) (Record, error) {
 	slots := m.layOut()
 	slots = m.fit(slots)
 	m.place(slots)
+	m.cover()
 	full := make([]float64, len(slots))
 	for i, x := range slots {
 		full[i] = map[string]float64{Verse: -1, Chorus: 1, "trade": 0.01}[x.kind]
@@ -309,9 +314,19 @@ func (m *maker) layOut() []slot {
 	if len(singers)+len(bands) > 0 && len(m.songs) > 2 {
 		// everybody sings over the next song's band, then all of them finish
 		body := []slot{}
+		// verses ride the next song's whole band; choruses are layered: drums
+		// of one song, chords of another, and with four the bass of a third
+		n := len(order)
 		for k, i := range order {
-			j := order[(k+1)%len(order)]
-			body = append(body, s(Verse, "Verse", 16, i, j), s(Chorus, "Chorus", 8, i, j))
+			j := order[(k+1)%n]
+			chorus := s(Chorus, "Chorus", 8, i, j)
+			if d := order[(k+2)%n]; m.songs[d].hasBand() {
+				chorus.drums = d
+			}
+			if n > 3 {
+				chorus.bassFrom = 1 + order[(k+3)%n]
+			}
+			body = append(body, s(Verse, "Verse", 16, i, j), chorus)
 		}
 		last := mod(s(Chorus, "Everybody", 16, a, b), func(x *slot) { x.final, x.answer = true, v(order[len(order)-1]) })
 		return append(append([]slot{intro}, body...), last, mod(s(Outro, "Outro", 8, -1, order[len(order)-1]), func(*slot) {}))

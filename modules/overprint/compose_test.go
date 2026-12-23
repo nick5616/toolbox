@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"toolbox/core/arrange"
+	"toolbox/modules/overprint/mash"
 )
 
 // composed is the generated two-song sheet with a print on it.
@@ -160,6 +161,45 @@ func TestTwistsChangeOnlyWhereTheyMarkAndNeverThePrint(t *testing.T) {
 		}
 		if changed == 0 {
 			t.Errorf("%s can't be heard", k.ID)
+		}
+	}
+}
+
+func TestThreeSongsAllComeThroughAndAMustIsPlain(t *testing.T) {
+	doc, look := sheetOf(t, map[string]float64{"Alpha": 118, "Beta": 122, "Gamma": 126})
+	doc.Groups[2].Must = []string{"drums", "band"}
+	for seed := range int64(3) {
+		p, err := Pull(doc, look, PrintOptions{Seed: seed + 1})
+		if err != nil {
+			t.Fatal(err)
+		}
+		st := mash.Measure(mashRequest(doc, look), mash.Record{BPM: p.BPM, Bars: p.Bars, Blocks: p.Blocks, Sections: p.Sections})
+		for i, g := range doc.Groups {
+			for _, tr := range g.Tracks {
+				want := 0.12
+				if i == 2 && !isVoice(tr.Role) {
+					want = 0.4
+				}
+				if st.Share[tr.ID] < want {
+					t.Errorf("seed %d: %s of %s is heard %.0f%% of the time", seed+1, tr.Role, g.Name, 100*st.Share[tr.ID])
+				}
+			}
+		}
+	}
+}
+
+func TestBringingASongInMakesItPlain(t *testing.T) {
+	doc, look, p := composed(t)
+	g := doc.Groups[1]
+	got, err := bringIdea(doc, p.ID, g.ID, []string{"voice", "drums", "band"}, 5, look)
+	if err != nil {
+		t.Fatal(err)
+	}
+	q := got.Doc.Prints[0]
+	st := mash.Measure(mashRequest(doc, look), mash.Record{BPM: q.BPM, Bars: q.Bars, Blocks: q.Blocks, Sections: q.Sections})
+	for _, tr := range g.Tracks {
+		if st.Share[tr.ID] < 0.45 {
+			t.Errorf("%s is heard %.0f%% of the time: %s", tr.Role, 100*st.Share[tr.ID], got.Said)
 		}
 	}
 }

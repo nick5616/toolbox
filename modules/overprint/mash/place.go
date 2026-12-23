@@ -333,6 +333,15 @@ func (m *maker) place(slots []slot) {
 			if sl.music >= 0 && (sl.music == sl.drums || m.rec.Form != "split" || m.songs[i].share(partBass, bar, n) < 0.5) {
 				i, bar = sl.music, mbar
 			}
+			if j := sl.bassFrom - 1; j >= 0 && sl.music >= 0 && len(m.songs[j].parts[partBass]) > 0 {
+				// a third song's bass, where it lives with these chords
+				top := 0.25
+				for _, r := range m.songs[j].runs(n) {
+					if v := m.together(j, r.bar, sl.music, mbar, n); v > top && m.songs[j].share(partBass, r.bar, n) > 0.6 {
+						top, i, bar = v, j, r.bar
+					}
+				}
+			}
 			m.backing(i, partBass, bar, n, at, level, sec, 0, rhythm)
 		}
 		if sl.music >= 0 {

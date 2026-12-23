@@ -53,10 +53,22 @@ func heard(bpm float64, role arrange.Role) *arrange.Track {
 // sheet is two split songs on disk with their listening.
 func sheet(t *testing.T) (Document, Lookup) {
 	t.Helper()
+	return sheetOf(t, map[string]float64{"Alpha": 118, "Beta": 122})
+}
+
+// sheetOf is split songs on disk with their listening.
+func sheetOf(t *testing.T, songs map[string]float64) (Document, Lookup) {
+	t.Helper()
 	dir := t.TempDir()
 	cache := map[string]*arrange.Track{}
 	var paths []string
-	for song, bpm := range map[string]float64{"Alpha": 118, "Beta": 122} {
+	names := make([]string, 0, len(songs))
+	for name := range songs {
+		names = append(names, name)
+	}
+	slices.Sort(names)
+	for _, song := range names {
+		bpm := songs[song]
 		for _, part := range []string{"vocals", "drums", "bass", "other"} {
 			p := filepath.Join(dir, song+" ("+part+").wav")
 			if err := os.WriteFile(p, []byte("x"), 0o644); err != nil {
@@ -69,7 +81,7 @@ func sheet(t *testing.T) (Document, Lookup) {
 	doc, _, _ := AddFiles(NewDocument(), paths, func(string) string { return "" })
 	look := func(p string) *arrange.Track { return cache[p] }
 	doc, unheard := SyncGroups(doc, look)
-	if len(unheard) != 0 || len(doc.Groups) != 2 {
+	if len(unheard) != 0 || len(doc.Groups) != len(songs) {
 		t.Fatalf("groups %d, unheard %v", len(doc.Groups), unheard)
 	}
 	return doc, look
