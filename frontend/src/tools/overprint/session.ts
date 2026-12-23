@@ -362,7 +362,6 @@ export class Session {
 
   /** Pulls a new print from the sheet and puts it on the bed. */
   async pull(): Promise<void> {
-    if (!usable(this.doc)) return void toast({ title: "Add a song with a beat first", tone: "warn" });
     try {
       const seed = 1 + Math.floor(Math.random() * 100000);
       const got = await OverprintService.FirstPrint(wire(this.doc), this.doc.prints.length ? seed : 1);
