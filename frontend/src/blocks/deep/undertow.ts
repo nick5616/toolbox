@@ -253,7 +253,7 @@ export const undertowScene: MakeScene = (host) => {
       const m = f.meters();
       const beats = Math.round(host.get("undertow.beats"));
       if ((m?.[1] ?? 0) > 1e-4) return "The last downbeat, in a long room, played backwards: it arrives with the next one, and the music thins in front of it.";
-      return `Untouched until you pull. Then a ${beats}-beat swell, made from this song's own downbeat, ends exactly on a downbeat.`;
+      return `Untouched until you pull. Then ${beats === 8 ? "an" : "a"} ${beats}-beat swell, made from this song's own downbeat, ends exactly on a downbeat.`;
     },
   };
 };

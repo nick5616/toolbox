@@ -496,6 +496,12 @@ describe("Undertow", () => {
     expect(rms(wave, down - BEAT / 2, down - 300)).toBeGreaterThan(0.03);
     expect(same(out.L, dry, down, out.L.length)).toBeLessThan(1e-6);
   });
+  it("crosses a bar line when pulled further than a bar", () => {
+    const far = run("undertow", groove, { seconds: 10, params: { beats: 8 }, at: [[BAR * 2 + 100, { trigger: "pull" }]] });
+    const base = render(groove, far.L.length);
+    expect(same(far.L, base, BAR * 3, BAR * 3 + BEAT)).toBeGreaterThan(1e-3);
+    expect(same(far.L, base, BAR * 4, far.L.length)).toBeLessThan(1e-6);
+  });
   it("is the same wave twice", () => expect(same(out.L, run("undertow", groove, { seconds: 8, at: [[BAR * 2 + 100, { trigger: "pull" }]] }).L)).toBe(0));
 });
 

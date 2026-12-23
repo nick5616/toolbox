@@ -1,8 +1,9 @@
 /**
  * Gearbox's picture: the middle of a very old car. A chrome stick in a slotted
  * gate, a clutch pedal, and a rev counter whose needle is the device's own. Drag
- * the stick through the gate; hold the pedal (or the space bar) while you do,
- * or listen to the teeth.
+ * the stick through the gate. Hold the pedal (or the space bar) while you do,
+ * or tap it to keep it down, since one mouse has one hand; otherwise listen to
+ * the teeth.
  */
 import { GEARS, STRAIGHT } from "../dsp/gearbox/dsp";
 import { alpha, clamp, fibres, glow, grain, layer, lit, near, rng, rounded, shadow, Spring, TAU, vignette, words } from "./kit";
@@ -18,6 +19,7 @@ export const gearScene: MakeScene = (host) => {
   let H = 1;
   let drag: "stick" | "pedal" | null = null;
   let spaceHeld = false;
+  let pressedAt = 0;
   let dragAt = { x: 0, y: 0 };
   let choice = STRAIGHT;
   const kx = new Spring(0, 320, 26);
@@ -295,8 +297,12 @@ export const gearScene: MakeScene = (host) => {
       const at = nearestSlot(x, y);
       if (kind === "down") {
         if (onPedal(x, y)) {
-          drag = "pedal";
-          press(true);
+          if (host.get("gear.clutch") >= 0.5) press(false);
+          else {
+            drag = "pedal";
+            pressedAt = performance.now();
+            press(true);
+          }
         } else if (onKnob) {
           drag = "stick";
           dragAt = { x: s.x, y: s.y };
@@ -312,7 +318,8 @@ export const gearScene: MakeScene = (host) => {
       }
       if (kind === "up" && drag) {
         if (drag === "stick") shift(nearestSlot(dragAt.x, dragAt.y).gear);
-        else press(false);
+        // a tap leaves it down; a held pedal comes up with the foot
+        else if (performance.now() - pressedAt > 300) press(false);
         drag = null;
         return true;
       }
@@ -338,7 +345,7 @@ export const gearScene: MakeScene = (host) => {
 
     say(f) {
       const m = f.meters();
-      if (host.get("gear.clutch") >= 0.5) return "Clutch in: the last eighth goes round and round, getting duller. Let go and it slams back on the beat.";
+      if (host.get("gear.clutch") >= 0.5) return "Clutch in: the last eighth goes round and round, getting duller. Let go (or tap the pedal again) and it slams back on the beat.";
       if ((m?.[3] ?? 0) > 0.5) return "Missed shift: the old gear and the new one are both playing, until the bar comes round.";
       return [
         "Reverse: each beat plays the one before it backwards.",

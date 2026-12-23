@@ -114,9 +114,10 @@ function create({ sampleRate: sr }: { sampleRate: number; seed: number }): DspDe
       if (pending && readyLen > 0 && left === 0) {
         const toBar = Math.round(((bar + 1) * 4 - beat) / perSample);
         const want = Math.min(readyLen, Math.round(beats / perSample));
-        // start now if the whole pull fits before a downbeat, or it is the last beat of one
+        // aim at a downbeat far enough off for most of the pull to fit, and set off
+        // once it is near enough: an 8-beat pull crosses a bar line
         let n = toBar;
-        while (n < 0.5 / perSample) n += Math.round(4 / perSample);
+        while (n < Math.max(0.5 / perSample, want * 0.6)) n += Math.round(4 / perSample);
         if (n <= want) {
           total = left = n;
           pending = false;
