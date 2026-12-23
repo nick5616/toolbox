@@ -216,7 +216,7 @@ export function Wall({ session }: { session: Session }) {
                 <small>
                   {Math.round(about.bpm)} BPM{about.key ? ` · ${about.key}` : ""}
                   {about.outside ? " · from outside your taste" : ""}
-                  {preview.playing?.held ? " · held" : ""}
+                  {preview.mixing ? " · mixing it, one moment" : preview.playing?.held ? " · held" : ""}
                 </small>
               </b>
               <span>{about.reason}</span>
