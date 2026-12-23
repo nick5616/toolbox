@@ -13,6 +13,7 @@ import (
 	"toolbox/core/arrange/plan"
 	"toolbox/core/arrange/warp"
 	"toolbox/modules/overprint/angles"
+	"toolbox/modules/overprint/breed"
 	"toolbox/modules/overprint/mash"
 )
 
@@ -290,3 +291,90 @@ func wallTakes(doc Document, look Lookup, o PrintOptions, rng *rand.Rand) (out [
 }
 
 var errWall = core.ValidationError("Nothing in these songs could be printed", nil)
+
+// crossRecords breeds two records section by section: the child keeps one
+// parent's form and takes whole sections of the other, so it is as long and as
+// full as they are.
+func crossRecords(a, b breed.Parent, id string, rng *rand.Rand, mutation int, role map[string]arrange.Role, fresh *breed.Parent) (blocks []arrange.Block, sections []arrange.Section, bars float64) {
+	form, other, side := a, b, [2]string{"~a", "~b"}
+	if rng.IntN(2) == 1 {
+		form, other, side = b, a, [2]string{"~b", "~a"}
+	}
+	of := func(p breed.Parent, sec arrange.Section) (out []arrange.Block) {
+		for _, x := range p.Blocks {
+			// a pickup belongs to the section it leads into
+			if x.Section == sec.ID {
+				out = append(out, x)
+			}
+		}
+		return out
+	}
+	n := 0
+	taken := map[string]bool{}
+	swaps := 0
+	for i, sec := range form.Sections {
+		from, tag, src := sec, side[0], form
+		if i%2 == 1 || rng.IntN(3) == 0 {
+			// the other parent's nearest section of the same length
+			best := -1
+			for j, s := range other.Sections {
+				if s.Bars == sec.Bars && s.Color == sec.Color && !taken[s.ID] && (best < 0 || absInt(j-i) < absInt(best-i)) {
+					best = j
+				}
+			}
+			if best >= 0 {
+				from, tag, src = other.Sections[best], side[1], other
+				taken[from.ID] = true
+				swaps++
+			}
+		}
+		nid := fmt.Sprintf("s%d", i+1)
+				// Some of it may come from nowhere: a section neither parent had.
+		if fresh != nil && i > 0 && rng.IntN(100) < mutation/2 {
+			var like []arrange.Section
+			for _, s := range fresh.Sections {
+				if s.Bars == sec.Bars && s.Color == sec.Color {
+					like = append(like, s)
+				}
+			}
+			if len(like) > 0 {
+				from, src, tag = like[rng.IntN(len(like))], *fresh, tag+"x"
+			}
+		}
+		// Mutation: a section may come out changed. Never its voice.
+		change := -1
+		if rng.IntN(100) < mutation*3/4 && sec.Bars >= 8 {
+			change = rng.IntN(4)
+		}
+		sections = append(sections, arrange.Section{ID: nid, Name: from.Name, Bar: sec.Bar, Bars: sec.Bars, Color: from.Color})
+		for _, x := range of(src, from) {
+			n++
+			t := tag
+			part := role[x.Source]
+			x.Moves = slices.Clone(x.Moves)
+			for k := range x.Moves {
+				x.Moves[k].ID = tag[1:2] + x.Moves[k].ID
+			}
+			move := func(kind arrange.MoveKind, at, over float64, params map[string]float64) {
+				x.Moves = append(x.Moves, arrange.Move{ID: tag[1:2] + "wild", Kind: kind, At: math.Max(0, at), Bars: over, Amount: 1, Params: params})
+				t = tag + "x"
+			}
+			switch {
+			case change == 0 && part == arrange.RoleDrums:
+				move(arrange.MoveDropOut, 0, x.Bars/2, map[string]float64{})
+			case change == 1 && part == arrange.RoleDrums:
+				x.Speed, t = 0.5, tag+"x"
+			case change == 2 && part == arrange.RoleMusic:
+				move(arrange.MoveFilterBuild, 0, x.Bars, map[string]float64{"from": 0.15, "to": 0.5})
+			case change == 3 && (part == arrange.RoleDrums || part == arrange.RoleMusic):
+				move(arrange.MoveStutter, x.Bars-1, 1, map[string]float64{"div": 8})
+			}
+			x.ID, x.Section, x.Bar = fmt.Sprintf("%s-%d%s", id, n, t), nid, math.Max(0, x.Bar-from.Bar+sec.Bar)
+			blocks = append(blocks, x)
+		}
+		bars = math.Max(bars, sec.Bar+sec.Bars)
+	}
+	return blocks, sections, bars
+}
+
+func absInt(x int) int { return max(x, -x) }

@@ -14,6 +14,7 @@ import (
 	"toolbox/core/arrange/plan"
 	"toolbox/core/arrange/taste"
 	"toolbox/core/arrange/warp"
+	"toolbox/modules/overprint/angles"
 	"toolbox/modules/overprint/breed"
 )
 
@@ -145,7 +146,28 @@ func cross(doc Document, look Lookup, a, b Print, seed int64, k, mutation int) (
 			bpm = math.Round(math.Sqrt(a.BPM * b.BPM))
 		}
 	}
-	c := breed.Cross(at(doc, a, bpm), at(doc, b, bpm), sources(doc, bpm), breed.Options{ID: id, Seed: seed*131 + int64(k), Mutation: mutation})
+	records := a.Angle == angles.Plain && b.Angle == angles.Plain
+	var c breed.Child
+	if records {
+		role := map[string]arrange.Role{}
+		for _, g := range doc.Groups {
+			for _, t := range g.Tracks {
+				role[t.ID] = t.Role
+			}
+		}
+		var fresh *breed.Parent
+		if mutation > 0 {
+			bare := doc
+			bare.Prints = nil
+			if p, err := pullMash(bare, look, PrintOptions{Seed: seed*977 + int64(k)}, "", 0); err == nil {
+				f := at(doc, p, bpm)
+				fresh = &f
+			}
+		}
+		c.Blocks, c.Sections, c.Bars = crossRecords(at(doc, a, bpm), at(doc, b, bpm), id, rng, mutation, role, fresh)
+	} else {
+		c = breed.Cross(at(doc, a, bpm), at(doc, b, bpm), sources(doc, bpm), breed.Options{ID: id, Seed: seed*131 + int64(k), Mutation: mutation})
+	}
 	if len(c.Blocks) == 0 {
 		return Print{}, false
 	}
@@ -161,11 +183,18 @@ func cross(doc Document, look Lookup, a, b Print, seed int64, k, mutation int) (
 		m.p.Locked = append(m.p.Locked, f.ID)
 	}
 	m.p.Locked = append(m.p.Locked, lanes...)
-	m.keepWithin(doc)
+	if !records {
+		m.keepWithin(doc) // Keep only rations the strange angles
+	}
 	m.hearKeepsakes(doc, a, b)
 	m.tune(doc, look)
 	m.agree(doc)
-	notes := m.legalise(doc, look)
+	var notes []string
+	if records {
+		m.excuse(doc, look) // two records are never thinned out
+	} else {
+		notes = m.legalise(doc, look)
+	}
 	if !fromBoth(m.p) {
 		return Print{}, false
 	}
