@@ -2,7 +2,7 @@ package horizon
 
 // Options are the module's job options, also the "Grow a path" step's.
 type Options struct {
-	// Action is "grow" (the pipeline step) or an internal job of the tool.
+	// Action is "grow" (the pipeline step), "export" or "video" (the tool's own jobs).
 	Action string `json:"action"`
 	// Project is the piece an internal job works on.
 	Project  string  `json:"project"`
@@ -15,6 +15,23 @@ type Options struct {
 	Stems    bool    `json:"stems"`
 	Scroll   bool    `json:"scroll"`
 	Name     string  `json:"name"`
+	// Export is what the tool's "export" job writes.
+	Export *ExportChoice `json:"export,omitempty"`
+	// Upload and FPS are the "video" job's frames.
+	Upload string `json:"upload,omitempty"`
+	FPS    int    `json:"fps,omitempty"`
+}
+
+// ExportChoice is what to take with you (SPEC "Export"). The unmastered mix is
+// always written.
+type ExportChoice struct {
+	Mix         []string `json:"mix"` // wav, flac, mp3
+	Stems       bool     `json:"stems"`
+	SourceStems bool     `json:"sourceStems"`
+	DryStems    bool     `json:"dryStems"`
+	StemFormat  string   `json:"stemFormat"` // wav or flac
+	MIDI        bool     `json:"midi"`
+	Sheet       bool     `json:"sheet"`
 }
 
 // DefaultOptions are what a new step starts with.

@@ -1,0 +1,37 @@
+/*
+ * Horizon's own materials: silk paper on a lacquer table, ink, ground
+ * mineral pigments, brass weights and a red seal. The painting is the window;
+ * everything else is a slip of paper laid on it.
+ */
+[data-design="horizon"] {
+  --hz-serif: "Iowan Old Style", "Palatino Linotype", Palatino, "Book Antiqua", "URW Palladio L", Georgia, serif;
+  --hz-table: #1b1712;
+  --hz-table-2: #262019;
+  --hz-table-ink: #e8dcc0;
+  --hz-table-soft: #a99c80;
+  --hz-paper: #efe5cd;
+  --hz-paper-2: #e2d4b4;
+  --hz-ink: #1b2226;
+  --hz-ink-soft: #5d5a4d;
+  --hz-line: rgba(27, 34, 38, 0.2);
+  --hz-malachite: #3f7a62;
+  --hz-azurite: #2f5a82;
+  --hz-cinnabar: #a93a26;
+  --hz-orpiment: #d39b35;
+  --hz-brass: #b8934b;
+  --hz-brass-hi: #e3c67f;
+  --hz-brass-lo: #6f5424;
+  --hz-seal: #a8321f;
+  --hz-shadow: 0 10px 28px rgba(8, 6, 3, 0.35), 0 2px 6px rgba(8, 6, 3, 0.3);
+  --hz-grain: repeating-linear-gradient(94deg, rgba(120, 98, 55, 0.05) 0 1px, transparent 1px 3px),
+    repeating-linear-gradient(4deg, rgba(120, 98, 55, 0.04) 0 1px, transparent 1px 4px);
+}
+
+[data-theme="light"] [data-design="horizon"] {
+  --hz-table: #cbbd9c;
+  --hz-table-2: #d8cbac;
+  --hz-table-ink: #2a251b;
+  --hz-table-soft: #5b5340;
+  --hz-paper: #f6eeda;
+  --hz-paper-2: #ece0c2;
+}
