@@ -105,7 +105,7 @@ add("skin.skin", "borrowed skin", { family: "tone", format: who });
 add("skin.wet", "skin worn", { family: "tone", format: pct });
 add("skin.pieces", "skin piece size", { family: "tone", format: pct });
 
-add("phone.who", "telephone line", { family: "time", format: who });
+add("phone.who", "telephone hears", { family: "time", format: who });
 add("phone.gen", "telephone listener", { family: "time", format: (v) => (Math.round(v) ? `number ${Math.round(v)}` : "the original") });
 add("phone.chain", "telephone in order", { family: "time" });
 moment("phone!redial", "telephone hung up");
@@ -130,6 +130,6 @@ add("undertow.beats", "sea pulled back", { family: "space", format: (v) => `${Ma
 add("undertow.depth", "undertow depth", { family: "space", format: pct });
 moment("undertow!pull", "tide turned");
 
-add("line.who", "washing line", { family: "space", format: who });
+add("line.who", "washing line follows", { family: "space", format: who });
 add("line.amount", "hung words", { family: "space", format: pct });
 add("line.every", "peg spacing", { family: "space", format: (v) => ["1/8", "dotted 1/8", "1/4"][Math.round(v)] ?? "" });
