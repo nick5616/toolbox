@@ -120,7 +120,8 @@ export function planOf(board: Board): SoundPlan {
     sampleRate: SAMPLE_RATE,
     seconds: TIMELINE_SEC,
     tempoBpm: board.tempoBpm,
-    buffers: board.channels.map((c) => ({ id: c.id, path: c.path })),
+    // A file that couldn't be read has no length: asking the mixer for it would silence the whole stage.
+    buffers: board.channels.filter((c) => c.durationMs > 0).map((c) => ({ id: c.id, path: c.path })),
     lanes,
     master: insertsFor(board, "master"),
     events: openingEvents(board),
