@@ -20,7 +20,7 @@ import { useJobs } from "@/state/jobs";
 import { channelNames, control, controlsOn, engineControl, placeOf, toReal, type ControlDef } from "./controls";
 import { sectionsOf, type MapSection } from "./storeSections";
 import { LOOP_BPM, LOOP_SEC } from "@/blocks/loops";
-import { follow, restClocks, sidePos, type SideClocks } from "./storeTransport";
+import { follow, Odometer, Replay, restClocks, sidePos, type SideClocks } from "./storeTransport";
 import { controlTable, keyOf, planOf, restOf, SAMPLE_RATE, SIDES, targetsOf, valueOf, type Board, type BoardChannel } from "./storePlan";
 import { Recorder } from "./storeRecorder";
 
@@ -69,6 +69,8 @@ export interface JamState {
   pending: Record<string, number>;
   hotCues: Record<Side, HotCue[]>;
   scenes: Scenes;
+  /** Instruments and effects standing on the stage (the document's `deep`). */
+  deep: Jam.Placed[];
   /** Hardware controls (this stage's copy; the person's own are the default). */
   bindings: Jam.Binding[];
   /** The section map of each side's song. */
@@ -101,6 +103,7 @@ const initial: JamState = {
   hotCues: { a: [], b: [] },
   scenes: [null, null, null, null],
   bindings: [],
+  deep: [],
   sections: { a: [], b: [] },
   songKey: "",
   playing: false,
@@ -125,6 +128,26 @@ export const baseName = (p: string): string => (p.split(/[\\/]+/).filter(Boolean
 export const urlFor = (path: string): Promise<string> => MediaService.URLFor(path);
 
 const say = (e: unknown, what: string) => toast({ title: `${what}: ${toAppError(e).message}`, tone: "danger" });
+
+/** The settings of the effects standing on the stage, as the board holds them. */
+function standing(deep: readonly Jam.Placed[]): Record<string, number> {
+  const out: Record<string, number> = {};
+  for (const p of deep) {
+    if (!p.id.startsWith("fx-")) continue;
+    for (const [param, v] of Object.entries(p.params ?? {})) if (typeof v === "number" && control(`${p.id}.${param}`)) out[`master/${p.id}.${param}`] = v;
+  }
+  return out;
+}
+
+/** Effects placed before the document kept them. */
+function oldPlaced(project: string): Jam.Placed[] {
+  try {
+    const ids = JSON.parse(window.localStorage.getItem(`jam.placed.${project || "new"}`) ?? "[]") as string[];
+    return ids.map((id) => ({ id: `fx-${id}`, device: id, targets: ["master"], params: { off: 0 }, x: 0.5, y: 0.5, seed: 1, plain: false }));
+  } catch {
+    return [];
+  }
+}
 
 const defaultBindings = (): Promise<Jam.Binding[]> =>
   JamService.DefaultBindings()
@@ -189,6 +212,8 @@ export class JamBoard {
   private passEvents: SoundEvent[] = [];
   private passPlan: ReturnType<typeof planOf> | null = null;
   private passEnd = 0;
+  private replay: Replay | null = null;
+  private passStart = 0;
   private gone = false;
   /** The take in hand: whether it began by itself, and whether anything was touched. */
   private autoTake = false;
@@ -197,6 +222,7 @@ export class JamBoard {
   private regrid: (() => Promise<void>) | null = null;
   private listenGen = 0;
   private clocks: SideClocks = restClocks();
+  private travel = new Odometer();
   /** Changes sent and not yet heard back, by key: older echoes don't move a knob back. */
   private unheard = new Map<string, number>();
   private tracks = new Map<string, TrackInfo>();
@@ -265,7 +291,8 @@ export class JamBoard {
       return found ? (Object.fromEntries(Object.entries(found.values ?? {}).filter((e): e is [string, number] => typeof e[1] === "number")) as Record<string, number>) : null;
     });
     const bindings = doc.bindings?.length ? doc.bindings : await defaultBindings();
-    this.put({ bindings, projectId: id, name: info ? (BUILT_IN.test(info.name) ? stageName(channels.map((c) => c.path)) : info.name) : "Jam", channels, tempoBpm: doc.tempoBpm || 120, snap: (doc.snap || "beat") as Snap, values: {}, pending: {}, hotCues, scenes, sections: { a: [], b: [] }, songKey: doc.key ?? "" });
+    const deep = doc.deep?.length ? doc.deep : oldPlaced(id);
+    this.put({ deep, bindings, projectId: id, name: info ? (BUILT_IN.test(info.name) ? stageName(channels.map((c) => c.path)) : info.name) : "Jam", channels, tempoBpm: doc.tempoBpm || 120, snap: (doc.snap || "beat") as Snap, values: standing(deep), pending: {}, hotCues, scenes, sections: { a: [], b: [] }, songKey: doc.key ?? "" });
     await this.measure(channels.map((c) => c.path));
     await this.reload();
   }
@@ -277,7 +304,7 @@ export class JamBoard {
     this.put({ listening: false });
     this.doc = null;
     this.chords = [];
-    this.put({ projectId: "", name: "Jam", channels: [], values: {}, pending: {}, hotCues: { a: [], b: [] }, scenes: [null, null, null, null], sections: { a: [], b: [] }, songKey: "", tempoBpm: 120, problem: "", bindings: await defaultBindings() });
+    this.put({ projectId: "", name: "Jam", channels: [], values: {}, pending: {}, hotCues: { a: [], b: [] }, scenes: [null, null, null, null], sections: { a: [], b: [] }, songKey: "", tempoBpm: 120, problem: "", bindings: await defaultBindings(), deep: [] });
     await this.reload();
   }
 
@@ -436,6 +463,11 @@ export class JamBoard {
     this.save();
   }
 
+  setDeep(deep: Jam.Placed[]): void {
+    this.put({ deep });
+    this.save();
+  }
+
   /** Keeps what was learned: with this stage, and as the person's own. */
   setBindings(bindings: Jam.Binding[]): void {
     this.put({ bindings });
@@ -456,6 +488,7 @@ export class JamBoard {
       const board = this.board();
       this.byEngine = new Map(controlTable(board).map((c) => [`${c.engineTarget}\u0000${c.engine}`, keyOf(c.target, c.id)]));
       this.clocks = restClocks();
+      this.travel = new Odometer();
       this.unheard.clear();
       this.put({ pending: {} });
       try {
@@ -527,10 +560,12 @@ export class JamBoard {
   }
 
   private tick(playing: boolean, sec: number): void {
+    if (playing && !this.replay) this.travel.see(this.corePos());
     if (playing !== this.s.playing) {
       this.put({ playing });
       this.armIdle();
     }
+    if (this.s.pass) this.follow();
     if (this.s.pass && playing && sec >= this.passEnd) void this.stopPass();
   }
 
@@ -640,7 +675,7 @@ export class JamBoard {
 
   /** A side's playhead when the master is at `master` (default: now). */
   sideSec(side: Side, master = this.corePos()): number {
-    return sidePos(this.clocks[side], master);
+    return sidePos(this.clocks[side], this.replay ? this.replay.travelled : this.travel.at(master));
   }
 
   /** Sends a playhead somewhere, at a time worked out from where it will be then. */
@@ -800,7 +835,10 @@ export class JamBoard {
   /** What the mixer says it did: the board follows. */
   private heard(e: LoggedEvent): void {
     if (this.s.pass && this.passTouched.has(`${e.target}\u0000${e.control}`)) this.passLines.push(JSON.stringify(e));
-    this.clocks = follow(this.clocks, e.target, e.control, e.value, e.sec);
+    if (this.replay) {
+      this.clocks = follow(this.clocks, e.target, e.control, e.value, this.replay.travelled);
+      this.replay.apply(e.target, e.control, e.value);
+    } else this.clocks = follow(this.clocks, e.target, e.control, e.value, this.travel.apply(e.target, e.control, e.value, e.sec));
     const key = this.byEngine.get(`${e.target}\u0000${e.control}`);
     if (!key || key.endsWith("/jump") || key.endsWith("/play")) return;
     const waiting = this.unheard.get(key) ?? 0;
@@ -827,11 +865,34 @@ export class JamBoard {
     this.passLines = [];
     this.passTouched.clear();
     this.clocks = restClocks();
+      this.travel = new Odometer();
     this.unheard.clear();
     await engine.load(plan, urlFor);
     this.put({ pending: {} });
     this.put({ pass: { session, version }, playing: true, values: {} });
+    this.replay = new Replay(this.passEvents);
     await engine.play(0);
+    this.passStart = engine.context?.currentTime ?? 0;
+  }
+
+  /** What the take being played over is doing right now, put on the board. */
+  private follow(): void {
+    const engine = this.engine;
+    if (!this.replay || !this.s.pass || !engine?.context || !this.s.playing) return;
+    const elapsed = Math.max(0, engine.context.currentTime - this.passStart - engine.state().latency);
+    let values: Record<string, number> | null = null;
+    this.replay.advance(
+      elapsed,
+      (e, master) => {
+        this.clocks = follow(this.clocks, e.target, e.control, e.value, master);
+        const key = this.byEngine.get(`${e.target}\u0000${e.control}`);
+        if (!key || key.endsWith("/jump") || key.endsWith("/play") || (values ?? this.s.values)[key] === e.value) return;
+        values ??= { ...this.s.values };
+        values[key] = e.value;
+      },
+      (target, name) => this.passTouched.has(`${target}\u0000${name}`),
+    );
+    if (values) this.put({ values });
   }
 
   /** Punch-in: once you take a control, what was recorded on it stops playing. */
@@ -859,6 +920,7 @@ export class JamBoard {
     }
     this.passLines = [];
     this.passPlan = null;
+    this.replay = null;
     this.put({ stamp: this.s.stamp + 1, values: {} });
     await this.reload();
     return out;
@@ -893,6 +955,7 @@ export class JamBoard {
       key: s.songKey,
       chords: this.chords as never,
       bindings: s.bindings,
+      deep: s.deep,
       hotCues: s.hotCues,
       scenes: s.scenes.flatMap((values, slot) => (values ? [{ slot, values }] : [])),
       sections: s.sections.a.map((x) => ({ id: x.id, name: x.name, bar: x.bar, bars: x.bars, color: "" })),
