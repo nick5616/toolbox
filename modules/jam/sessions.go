@@ -387,12 +387,21 @@ func (m *Module) recover() {
 			continue
 		}
 		f.Recovered = true
-		if err := m.close(dir, &f); err != nil || f.Session.LengthMs < 500 {
-			if err == nil {
-				_ = os.RemoveAll(dir)
-			}
+		if err := m.close(dir, &f); err == nil && (f.Session.LengthMs < 500 || untouched(m.asPlayed(f))) {
+			_ = os.RemoveAll(dir)
 		}
 	}
+}
+
+// untouched says nothing was done in a take but starting it: the song playing
+// by itself when the window closed, which isn't worth keeping.
+func untouched(moves []Gesture) bool {
+	for _, g := range moves {
+		if g.Control != "play" && g.StartMs > 0 {
+			return false
+		}
+	}
+	return true
 }
 
 func (m *Module) all() []sessionFile {
