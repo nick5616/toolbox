@@ -142,3 +142,52 @@ func shiftCurve(c []arrange.CurvePoint, d, bars float64) []arrange.CurvePoint {
 	}
 	return out
 }
+
+// swell reads the whole stems together: for each bar of the song, how far it
+// is above (or below) the song's usual level.
+func swell(loops []voice, tracks map[string]*arrange.Track) []float64 {
+	var power []float64
+	for _, v := range loops {
+		t := tracks[v.part.ID]
+		if t == nil || v.part.Bars < longPart || len(t.Energy) == 0 {
+			continue
+		}
+		// Energy is 0..1 over 36 dB under the file's loudest bar.
+		own, mean := make([]float64, len(t.Energy)), 0.0
+		for i, e := range t.Energy {
+			own[i] = math.Pow(10, 3.6*(float64(e)-1))
+			mean += own[i] / float64(len(t.Energy))
+		}
+		if mean <= 0 {
+			continue
+		}
+		for len(power) < len(own) {
+			power = append(power, 0)
+		}
+		for i, p := range own {
+			power[i] += math.Pow(10, t.Loudness/10) * p / mean
+		}
+	}
+	usual := 0.0
+	for _, p := range power {
+		usual += p / float64(len(power))
+	}
+	for i, p := range power {
+		power[i] = clamp(10*math.Log10(p/usual+1e-9), -9, 4)
+	}
+	return power
+}
+
+// swellAt is the swell over the four bars from a bar of the song.
+func (g *grower) swellAt(bar float64) float64 {
+	sum, n := 0.0, 0
+	for i := int(bar); i < int(bar)+4; i++ {
+		if i >= 0 && i < len(g.swell) {
+			sum, n = sum+g.swell[i], n+1
+		}
+	}
+	if n == 0 {
+		return 0
+	}
+	return sum / float64(n)
+}

@@ -133,6 +133,9 @@ type grower struct {
 	star    int   // index into loops, -1
 	present [][]bool
 	banded  bool
+	// swell is how much louder than usual the whole stems are, bar by bar of
+	// the sound itself (dB).
+	swell []float64
 }
 
 // rnd is a repeatable number in [0,1) for one decision.
@@ -273,6 +276,7 @@ func Grow(doc Document, tracks map[string]*arrange.Track, pathID string, seed in
 	g.choose()
 	if g.banded = g.band(); g.banded {
 		g.layers(loudness(bySource))
+		g.swell = swell(g.loops, bySource)
 	}
 	blocks := g.build(points)
 	g.hits(&blocks)
@@ -660,6 +664,11 @@ func (g *grower) curves(v voice, points []arrange.Point, b *arrange.Block) {
 		}
 		if pinFrom >= 0 && bar >= pinFrom && bar <= pinTo && b.Bar < pinTo && b.Bar+b.Bars > pinFrom {
 			x, db = arrange.DialBloom, 0 // exactly as you pinned it
+		}
+		if g.banded && v.part.Bars >= longPart {
+			// A song has its own quiet and loud stretches: even them out, so
+			// what you hear is your line.
+			db = math.Round((db-g.swellAt(b.Offset+a))*10) / 10
 		}
 		x = math.Round(x*20) / 20
 		if x != arrange.DialBloom {
