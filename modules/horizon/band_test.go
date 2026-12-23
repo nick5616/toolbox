@@ -28,3 +28,22 @@ func TestABandFollowsTheStroke(t *testing.T) {
 		t.Errorf("%d parts low, %d high", low, high)
 	}
 }
+
+// Whole stems are never sent to be grown: it takes gigabytes.
+func TestLongStemsPlayAsMade(t *testing.T) {
+	d := band()
+	for i := range d.Parts {
+		d.Parts[i].Bars = 90
+		for j := range d.Parts {
+			if i != j {
+				d.Parts[i].Friends = append(d.Parts[i].Friends, d.Parts[j].ID)
+			}
+		}
+	}
+	d.Horizon = stroke(88, 0.2, 0.9, 0.3)
+	for _, b := range Grow(d, nil, d.ActiveID, 1).Path.Blocks {
+		if len(b.Bloom) > 0 || b.Stage != "" {
+			t.Fatalf("%s is bloomed: %v %q", b.ID, b.Bloom, b.Stage)
+		}
+	}
+}

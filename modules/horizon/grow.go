@@ -651,6 +651,11 @@ func (g *grower) curves(v voice, points []arrange.Point, b *arrange.Block) {
 		if g.banded {
 			// Level follows the stroke; Bloom stays near the sound as made.
 			x = clamp(x, 2.4, 3.5)
+			// A whole stem has its own life, and growing stages of four
+			// minutes costs gigabytes: it plays as it was made.
+			if v.part.Bars >= longPart {
+				x = arrange.DialBloom
+			}
 			db = bandGain(h)
 		}
 		if pinFrom >= 0 && bar >= pinFrom && bar <= pinTo && b.Bar < pinTo && b.Bar+b.Bars > pinFrom {
