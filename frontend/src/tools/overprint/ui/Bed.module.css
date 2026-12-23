@@ -18,10 +18,11 @@
 .seatName { position: sticky; left: 0; z-index: 5; flex: none; box-sizing: border-box; width: var(--head); padding: 0 10px; display: flex; align-items: center; font: 800 10.5px var(--op-type); text-transform: uppercase; letter-spacing: 0.06em; background: var(--op-tooth), var(--op-paper); border-right: 1.5px solid var(--op-on-paper); }
 .marks { position: relative; flex: none; overflow: hidden; }
 .marks i { position: absolute; bottom: 0; padding-left: 3px; border-left: 1px solid var(--op-pencil); height: 11px; font: 600 9.5px/11px var(--op-type); font-style: normal; color: var(--op-on-paper-dim); }
-.section { position: absolute; top: 1px; height: 13px; box-sizing: border-box; border-left: 2px solid var(--op-on-paper); padding-left: 4px; font: 800 10px/13px var(--op-type); text-transform: uppercase; overflow: hidden; white-space: nowrap; }
+.section { z-index: 1; position: absolute; top: 1px; height: 13px; box-sizing: border-box; border-left: 2px solid var(--op-on-paper); padding-left: 4px; font: 800 10px/13px var(--op-type); text-transform: uppercase; overflow: hidden; white-space: nowrap; }
 .seatRow { height: 18px; margin-top: 1px; }
 .seats { position: relative; flex: none; }
-.seat { position: absolute; top: 0; bottom: 0; min-width: 0; padding: 0 3px; border: 0; border-radius: 2px; color: #fff; font: 700 10px/1 var(--op-type); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: pointer; text-shadow: 0 0 2px rgba(0, 0, 0, 0.55); }
+.seat { position: absolute; top: 0; bottom: 0; min-width: 0; padding: 0 3px; border: 0; border-radius: 2px; color: #fff; font: 700 10px/1 var(--op-type); white-space: nowrap; overflow: clip; text-align: left; cursor: pointer; text-shadow: 0 0 2px rgba(0, 0, 0, 0.55); }
+.seat span { position: sticky; left: calc(var(--head) + 4px); }
 .seat[data-empty="true"] { border: 1px dashed var(--op-on-paper-dim); color: var(--op-on-paper-dim); background: transparent; text-shadow: none; }
 .seat:hover { filter: brightness(1.12); }
 
@@ -47,7 +48,9 @@
 .more:hover { border-color: var(--op-on-paper); }
 .level { display: flex; align-items: center; gap: 6px; height: 13px; font: 600 9.5px var(--op-type); font-variant-numeric: tabular-nums; color: var(--op-on-paper-dim); opacity: 0.45; }
 .head:hover .level, .level[data-changed="true"], .level:focus-within { opacity: 1; }
-.level input { flex: 1; min-width: 0; height: 12px; margin: 0; accent-color: var(--op-on-paper); }
+.level input { flex: 1; min-width: 0; height: 12px; margin: 0; appearance: none; background: transparent; cursor: ew-resize; }
+.level input::-webkit-slider-runnable-track { height: 3px; border-radius: 2px; background: var(--op-pencil); }
+.level input::-webkit-slider-thumb { appearance: none; width: 5px; height: 11px; margin-top: -4px; border-radius: 1.5px; background: var(--op-on-paper); }
 .level span { width: 40px; text-align: right; }
 
 .track { position: relative; flex: 1; border-top: 1px solid var(--op-pencil); touch-action: none; cursor: default; }
@@ -66,10 +69,11 @@
 .block[data-muted="true"] .wave { opacity: 0.22; }
 .block[data-broken="true"] { outline: 2px dashed #8a5a00; }
 .wave { position: absolute; inset: 0; width: 100%; height: 100%; fill: var(--ink); mix-blend-mode: multiply; pointer-events: none; }
-.line { position: absolute; bottom: 1px; height: 3px; background: var(--op-on-paper); opacity: 0.55; pointer-events: none; }
-.line[data-open="true"]::before { content: ""; position: absolute; left: 0; bottom: 0; width: 1.5px; height: 34px; background: var(--op-on-paper); }
+.line { position: absolute; bottom: 0; height: 5px; box-sizing: border-box; background: var(--op-on-paper); border-right: 1px solid var(--op-paper); pointer-events: none; }
+.line[data-open="true"]::before { content: ""; position: absolute; left: 0; bottom: 5px; border-left: 7px solid var(--op-on-paper); border-bottom: 7px solid transparent; transform: translateY(-20px); }
 .fades { position: absolute; inset: 0; width: 100%; height: 100%; fill: var(--op-paper); opacity: 0.75; pointer-events: none; }
-.db { position: absolute; right: 9px; top: 2px; padding: 0 3px; border-radius: 2px; background: var(--op-paper); font: 700 9px/11px var(--op-type); pointer-events: none; }
+.db { display: none; position: absolute; right: 9px; top: 2px; padding: 0 3px; border-radius: 2px; background: var(--op-paper); font: 700 9px/11px var(--op-type); pointer-events: none; }
+.block:hover .db, .block[data-selected="true"] .db { display: block; }
 .lockMark { position: absolute; inset: 0; background: repeating-linear-gradient(135deg, transparent 0 5px, rgba(34, 30, 42, 0.2) 5px 7px); pointer-events: none; }
 .trimL, .trimR { position: absolute; top: 0; bottom: 0; width: 7px; cursor: ew-resize; background: var(--op-on-paper); opacity: 0; }
 .trimL { left: 0; }

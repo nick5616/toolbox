@@ -47,7 +47,7 @@ export function SectionStrip() {
                   aria-label={`${said}. Choose`}
                   onClick={(e) => open({ x: e.clientX, y: e.clientY }, sec, seat.id, seat.label)}
                 >
-                  {names || "–"}
+                  <span>{names || "–"}</span>
                 </button>
               );
             })}

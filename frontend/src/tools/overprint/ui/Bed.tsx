@@ -91,6 +91,7 @@ export function Bed({ print: base, session, at, goTo }: { print: Print; session:
   const [menu, setMenu] = useState<{ at: { x: number; y: number }; items: () => Item[]; title?: string } | null>(null);
   const [offer, setOffer] = useState<Offer | null>(null);
   const [asking, setAsking] = useState("");
+  const [justCut, setCutLines] = useState<string[]>([]);
   const scroll = useRef<HTMLDivElement>(null);
   const root = useRef<HTMLDivElement>(null);
   const head = useRef<HTMLDivElement>(null);
@@ -307,7 +308,11 @@ export function Bed({ print: base, session, at, goTo }: { print: Print; session:
         return got.print;
       }, p),
     );
-    if (made.length) setSel(made);
+    // nothing stays selected: each line is dragged on its own
+    if (made.length) {
+      setSel([]);
+      setCutLines(made);
+    }
   };
   const tighten = (ids: string[], step: number) => edit((p) => E.tighten(p, ids, step, (b) => E.leadOf(b, lines(b.source)), E.uidFor(p), lengthOf));
   const remove = (ids: string[]) => {
@@ -500,6 +505,14 @@ export function Bed({ print: base, session, at, goTo }: { print: Print; session:
                 <button type="button" className={s.tool} onClick={() => remove([...selected])}>
                   Delete
                 </button>
+              </>
+            ) : justCut.some((id) => base.blocks.some((b) => b.id === id)) ? (
+              <>
+                <b>{justCut.length} lines</b>
+                <button type="button" className={s.tool} title="Every line's first word goes to the nearest beat" onClick={() => tighten(justCut, 1 / 4)}>
+                  Put them all on the beat
+                </button>
+                <span>or drag them one by one</span>
               </>
             ) : (
               <span>Drag to move · edges trim · Alt-drag slides the sound · S splits</span>

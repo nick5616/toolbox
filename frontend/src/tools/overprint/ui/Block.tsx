@@ -8,7 +8,7 @@ import s from "./Bed.module.css";
 
 const Wave = memo(function Wave({ b, study, f }: { b: Data; study: Study | undefined; f: number }) {
   const n = Math.max(1, Math.round(b.bars * 4));
-  const d = useMemo(() => outline((i) => energyAt(study, ownBarAt(b, b.bar + (i * b.bars) / n, f, study?.bars ?? 0)), n), [study, b, f, n]);
+  const d = useMemo(() => outline((i) => 0.92 * energyAt(study, ownBarAt(b, b.bar + (i * b.bars) / n, f, study?.bars ?? 0)) ** 2, n), [study, b, f, n]);
   return (
     <svg className={s.wave} viewBox={`0 0 ${n} 1`} preserveAspectRatio="none" aria-hidden>
       <path d={d} />
@@ -38,7 +38,7 @@ export function Block({ b, f, name, locked, broken, lines }: { b: Data; f: numbe
       style={{ left: b.bar * bed.px, width: Math.max(3, width - 1) }}
       aria-label={`${name}: ${barsText(b.bar, b.bars)}${b.muted ? ", muted" : ""}${locked ? ", locked" : ""}${broken ? ", breaks a promise" : ""}`}
       aria-pressed={selected}
-      title={`${name}\nStarts at ${position(b.bar)}${lead > 0.01 ? `, first word at ${position(b.bar + lead)}` : ""}, ${Math.round(b.bars * 100) / 100} bars${b.gainDb ? `, ${b.gainDb > 0 ? "+" : ""}${b.gainDb} dB` : ""}`}
+      title={`${name}\nStarts at ${position(b.bar)}${lead > 0.01 ? `, first word at ${position(b.bar + lead)}` : ""}, ${Math.round(b.bars * 100) / 100} bars${b.gainDb ? `, ${b.gainDb > 0 ? "+" : ""}${Math.round(b.gainDb * 10) / 10} dB` : ""}`}
       onPointerDown={(e) => bed.grab(e, b, e.altKey ? "slip" : "move")}
       onPointerMove={(e) => bed.hover(barAt(e), b.id)}
       onDoubleClick={(e) => bed.playFrom(barAt(e))}
@@ -57,7 +57,7 @@ export function Block({ b, f, name, locked, broken, lines }: { b: Data; f: numbe
           {b.fadeOut > 0 && <path d={`M${b.bars} 0H${b.bars - b.fadeOut}L${b.bars} 1Z`} />}
         </svg>
       )}
-      {b.gainDb !== 0 && width > 34 && <span className={s.db}>{b.gainDb > 0 ? `+${b.gainDb}` : b.gainDb}</span>}
+      {b.gainDb !== 0 && width > 34 && <span className={s.db}>{`${b.gainDb > 0 ? "+" : ""}${Math.round(b.gainDb * 10) / 10} dB`}</span>}
       {locked && <span className={s.lockMark} aria-hidden />}
       {width > 18 && (
         <>
