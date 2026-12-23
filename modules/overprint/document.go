@@ -117,8 +117,9 @@ type Handshake struct {
 	Why    string  `json:"why"`    // "Both land on “home”"
 }
 
-// DefaultKeep is how much of an original survives.
-const DefaultKeep = 0.15
+// DefaultKeep is how much of an original a hand-picked strange angle may lend:
+// all of it. The records themselves never ration.
+const DefaultKeep = 1.0
 
 // NewDocument is an empty sheet.
 func NewDocument() Document {

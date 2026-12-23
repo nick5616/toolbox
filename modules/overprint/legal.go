@@ -72,6 +72,14 @@ func (b *bench) blocks() []arrange.Block {
 
 func (b *bench) breaks() []arrange.Break { return b.check.Check(b.blocks()) }
 
+// judge is the craft floor's verdict on a laid-out print. A song's own clash is
+// measured with all its parts on the table, not just the ones this print took:
+// otherwise the same print passes when pulled and fails on the press.
+func judge(doc Document, p Print, look Lookup, blocks []arrange.Block) []arrange.Break {
+	m := maker{p: p}
+	return m.bench(doc, look).check.Check(blocks)
+}
+
 func clashes(br []arrange.Break) (n int) {
 	for _, x := range br {
 		if x.Promise == arrange.PromiseClash {

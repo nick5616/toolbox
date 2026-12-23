@@ -101,7 +101,7 @@ function Bed({ print, session }: { print: Print; session: Session }) {
   return (
     <div className={s.press}>
       <div className={s.sheetSide}>
-        <input className={s.printName} aria-label="Print name" value={print.name} onChange={(e) => session.replacePrint({ ...print, name: e.target.value })} />
+        <input className={s.printName} aria-label="Print name" title={print.name} value={print.name} onChange={(e) => session.replacePrint({ ...print, name: e.target.value })} />
         <div className={s.sheetBox}>
           <canvas ref={sheet} role="img" aria-label={`The print: ${print.reason}`} />
         </div>
