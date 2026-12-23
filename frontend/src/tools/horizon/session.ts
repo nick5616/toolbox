@@ -511,7 +511,7 @@ export class Session {
     this.s.begin();
     const first = gathering(this.s.doc);
     try {
-      this.s.edit((d) => ({ ...branchForStroke(d), horizon: points }));
+      this.s.edit((d) => ({ ...branchForStroke(d), horizon: fitSong(points, d.tempoBpm) }));
       const doc = this.s.doc;
       const next = seed ?? (activePath(doc).seed || doc.seed) + 1;
       const res = await HorizonService.Grow(doc, doc.activeId, next);
@@ -781,6 +781,17 @@ export class Session {
   peek() {
     return { state: this.engine?.state() ?? null, master: this.engine?.levels("master") ?? null, context: this.engine?.context?.state ?? "none", lanes: this.plan?.lanes.map((l) => l.id) ?? [], seconds: this.plan?.seconds ?? 0 };
   }
+}
+
+/**
+ * A stroke across the whole silk at a slow tempo would be a five-minute song.
+ * A song is four minutes at most (as many bars as the tempo has beats), so a
+ * longer stroke is read more tightly.
+ */
+export function fitSong(points: Point[], tempoBpm: number): Point[] {
+  const end = points.reduce((m, p) => Math.max(m, p.bar), 0);
+  const most = Math.max(32, Math.floor((tempoBpm || 120) / 8) * 8);
+  return end <= most ? points : points.map((p) => ({ ...p, bar: (p.bar * most) / end }));
 }
 
 /** The score without the sounds that aren't there. */

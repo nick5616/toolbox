@@ -27,7 +27,7 @@ import {
 import { pinned } from "./pin";
 import { inkBlocks, inkScene, partOfInk } from "./scene";
 import { scoreOf } from "./score";
-import { playable, soften } from "./session";
+import { fitSong, playable, soften } from "./session";
 import { useHorizon, firstState } from "./store";
 import { horizonFrom, type Sample } from "./stroke";
 
@@ -212,4 +212,13 @@ it("reads a half-time loop at the piece's tempo, blocks and all", () => {
   const p = out.parts.find((x) => x.id === id)!;
   expect([p.bars, p.grid.bpm]).toEqual([4, 136]);
   expect(foldTempo(out)).toBe(out);
+});
+
+it("reads a stroke across the silk as four minutes at most", () => {
+  const stroke = [
+    { bar: 0, height: 0.2, density: 1 },
+    { bar: 120, height: 0.8, density: 1 },
+  ];
+  expect(fitSong(stroke, 92).at(-1)!.bar).toBe(88);
+  expect(fitSong(stroke, 173)).toBe(stroke);
 });
