@@ -148,7 +148,11 @@ func (m *Module) PrepareStep(_ context.Context, req core.StepRequest) ([]core.St
 	if len(inputs) == 0 {
 		return nil, core.ValidationError("There are no sounds to cut", nil)
 	}
-	name, _ := core.ExpandVars(o.Name, vars, core.FileVars(core.RunFile{Path: inputs[0], Name: filepath.Base(inputs[0])}))
+	file := core.FileVars(core.RunFile{Path: inputs[0], Name: filepath.Base(inputs[0])})
+	if len(inputs) > 1 {
+		file["name"] = material.PieceName(inputs)
+	}
+	name, _ := core.ExpandVars(o.Name, vars, file)
 	o.Name = strings.TrimSpace(name)
 	return []core.StepJob{{Inputs: inputs, Options: o}}, nil
 }

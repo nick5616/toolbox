@@ -240,7 +240,7 @@ func writeScroll(path, title string, d Document, by map[string]*arrange.Track) e
 	small := face(goitalic.TTF, 30)
 	for _, l := range labels {
 		w := font.MeasureString(small, l.name).Round()
-		draw.Draw(img, image.Rect(l.x-6, l.y-27, l.x+w+6, l.y+8), image.NewUniform(color.RGBA{239, 231, 214, 215}), image.Point{}, draw.Over)
+		draw.Draw(img, image.Rect(l.x-6, l.y-27, l.x+w+6, l.y+8), image.NewUniform(color.NRGBA{239, 231, 214, 215}), image.Point{}, draw.Over)
 		text(img, small, l.x, l.y, l.p, l.name)
 	}
 	// sections and bars along the foot
@@ -276,7 +276,7 @@ func writeScroll(path, title string, d Document, by map[string]*arrange.Track) e
 	info += fmt.Sprintf(" · %g bars · %d:%02d", bars, sec/60, sec%60)
 	text(img, mid, left, 172, rgb{110, 96, 84}, info)
 	// the seal
-	seal := image.Rect(scrollW-190, scrollH-330, scrollW-90, scrollH-230)
+	seal := image.Rect(scrollW-216, scrollH-340, scrollW-80, scrollH-216)
 	for y := seal.Min.Y; y < seal.Max.Y; y++ {
 		for x := seal.Min.X; x < seal.Max.X; x++ {
 			if noise(seed+5, float64(x)/3+float64(y)*1.7) > 0.12 {
@@ -284,9 +284,11 @@ func writeScroll(path, title string, d Document, by map[string]*arrange.Track) e
 			}
 		}
 	}
-	sealFace := face(goregular.TTF, 40)
-	text(img, sealFace, seal.Min.X+22, seal.Min.Y+46, rgb{240, 228, 210}, "TOOL")
-	text(img, sealFace, seal.Min.X+24, seal.Min.Y+86, rgb{240, 228, 210}, "BOX")
+	sealFace := face(goregular.TTF, 38)
+	for i, w := range []string{"TOOL", "BOX"} {
+		x := seal.Min.X + (seal.Dx()-font.MeasureString(sealFace, w).Round())/2
+		text(img, sealFace, x, seal.Min.Y+55+i*44, rgb{240, 228, 210}, w)
+	}
 
 	f, err := os.Create(path)
 	if err != nil {

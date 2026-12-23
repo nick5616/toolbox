@@ -189,13 +189,20 @@ func drawPostcard(d *pdfDoc, o Options, set material.Set, audio []material.PCM) 
 	for _, y := range ys {
 		f.fill(rgb{0.975, 0.955, 0.915})
 		f.rect(x, y, w, h, "f")
-		if err := front(d, f, set, audio, x+5, y+5, w-10, h-24); err != nil {
+		// the whole scroll, not a slice of it: three times as wide as it is tall
+		ph := h - 24
+		if len(set.Pictures) > 0 {
+			ph = (w - 10) / 3
+		}
+		if err := front(d, f, set, audio, x+5, y+5+(h-24-ph)/2, w-10, ph); err != nil {
 			return err
 		}
 		f.text(x+6, y+h-10, serif, 17, ink, clipText(serif, 17, w-30, o.Title))
 		f.text(x+6, y+h-4.5, italic, 8, soft, time.Now().Format("2 January 2006")+" · "+factsLine(set))
 		f.fill(seal)
 		f.rect(x+w-17, y+h-16, 11, 11, "f")
+		f.centred(x+w-11.5, y+h-11, bold, 6, rgb{1, 0.97, 0.92}, "TOOL")
+		f.centred(x+w-11.5, y+h-7.5, bold, 6, rgb{1, 0.97, 0.92}, "BOX")
 		f.stroke(faint)
 		f.width(0.2)
 		f.rect(x, y, w, h, "S")

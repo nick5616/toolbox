@@ -137,6 +137,9 @@ func (m *Module) PrepareStep(_ context.Context, req core.StepRequest) ([]core.St
 		return nil, core.ValidationError("There's nothing to print from", nil)
 	}
 	file := core.FileVars(core.RunFile{Path: inputs[0], Name: filepath.Base(inputs[0])})
+	if len(inputs) > 1 {
+		file["name"] = material.PieceName(inputs)
+	}
 	for _, p := range []*string{&o.Title, &o.To, &o.Note} {
 		v, _ := core.ExpandVars(*p, vars, file)
 		*p = strings.TrimSpace(v)

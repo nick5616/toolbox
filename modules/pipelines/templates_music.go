@@ -161,7 +161,7 @@ func graveyardShift() core.PipelineTemplate {
 		musicPacks,
 		g,
 		after(tstep{id: "far", typ: cabinet.ModuleID, opts: c, keep: true}, "grow", "mix"),
-		after(paperStep("cards", "postcard", "{title}"), "grow", "picture", "sheet", "stem"),
+		after(paperStep("cards", "postcard", "{name}"), "grow", "picture", "sheet", "stem"),
 	)
 }
 

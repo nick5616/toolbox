@@ -507,6 +507,7 @@ const table = {
 mode = { living, slow, hour, twin, game, toy, table }[D.mode];
 size();
 mode.setup();
+new ResizeObserver(() => size()).observe(document.querySelector("canvas"));
 load().then(() => {
   $("play").disabled = false;
   $("play").textContent = mode.playLabel || "Play";

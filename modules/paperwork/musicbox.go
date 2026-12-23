@@ -189,7 +189,7 @@ func drawMusicBox(d *pdfDoc, o Options, holes []hole, from string, moved int) {
 			for i, n := range boxNames {
 				p.text(x+2+float64(i%2)*3, top+rowFirst+float64(i)*rowGap+0.7, sans, 5.5, ink, n)
 			}
-			p.text(x+1, top+stripW-2, bold, 7, seal, "START ▸")
+			p.text(x+1, top+stripW-2, bold, 7, seal, "START >")
 		}
 		for _, h := range holes {
 			if h.eighth < from || h.eighth >= to {
