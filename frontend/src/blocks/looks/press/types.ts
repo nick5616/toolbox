@@ -13,8 +13,8 @@ export interface PressLane {
 export interface PressGroup {
   id: string;
   name?: string;
-  /** Index into INKS (wraps). */
-  ink: number;
+  /** Index into INKS (wraps), or any "#rrggbb". */
+  ink: number | string;
   lanes: PressLane[];
 }
 

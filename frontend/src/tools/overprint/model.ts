@@ -5,10 +5,12 @@
  * stretch, they are counted twice as fast or slow: `factor`).
  */
 import type { PressLaneKind, PressPrint } from "@/blocks/looks/press";
+import { clearSpan, moveBlocks, trimEnd, uidFor } from "./edit";
 import { INKS, layoutFor } from "@/blocks/looks/press";
 import type { Block, Break, Grid, Section } from "@bindings/core/arrange/models";
 import type { Document, Fragment, Print as RawPrint, LaneMix, Shift, Sound, SongGroup, Track, TrackStudy, Twist } from "@bindings/modules/overprint/models";
 
+export { clearSpan };
 export type { Block, Break, Grid, Section, Fragment, Sound, Track, Shift, LaneMix, Twist };
 export type Group = Omit<SongGroup, "tracks" | "must"> & { tracks: Track[]; must: string[] };
 export type Print = Omit<RawPrint, "blocks" | "sections" | "shifts" | "locked" | "parents" | "mix" | "twists"> & { mix: LaneMix[]; twists: Twist[]; blocks: Block[]; sections: Section[]; shifts: Shift[]; locked: string[]; parents: string[] };
@@ -24,8 +26,12 @@ export type Study = Omit<TrackStudy, "energy" | "sung"> & { energy: number[]; su
 
 export const INK_IDS = ["pink", "teal", "blue", "red", "sun", "green", "orange", "violet"] as const;
 export const inkIndex = (ink: string): number => Math.max(0, (INK_IDS as readonly string[]).indexOf(ink));
-export const inkHex = (ink: string): string => INKS[inkIndex(ink)]!.hex;
-export const inkName = (ink: string): string => INKS[inkIndex(ink)]!.name;
+const isHex = (ink: string): boolean => /^#[0-9a-f]{6}$/i.test(ink);
+/** An ink ID or a picked "#rrggbb", as hex. */
+export const inkHex = (ink: string): string => (isHex(ink) ? ink.toLowerCase() : INKS[inkIndex(ink)]!.hex);
+export const inkName = (ink: string): string => (isHex(ink) ? "picked colour" : INKS[inkIndex(ink)]!.name);
+/** A track's colour: its own, or its song's. */
+export const trackHex = (group: Pick<Group, "ink">, track: Pick<Track, "ink">): string => inkHex(track.ink || group.ink);
 
 export function normalize(d: Document): Doc {
   return {
@@ -88,33 +94,64 @@ export function ownBarAt(b: Block, t: number, f: number, ownLength: number): num
 
 export const energyAt = (s: Study | undefined, ownBar: number): number => (s ? (s.energy[Math.floor(ownBar * 4)] ?? 0) : 0);
 
-/** What the press draws: each song's lanes over the print's time. */
+const rgbOf = (hex: string) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
+const apart = (a: string, b: string) => rgbOf(a).reduce((n, v, i) => n + (v - rgbOf(b)[i]!) ** 2, 0);
+
+/**
+ * What the press draws: an ink for every colour a song is printed in (a track
+ * may have its own), and that ink's lanes over the print's time. The press
+ * holds four; the smallest beyond that join the nearest colour of their song.
+ */
 export function pressPrintOf(doc: Doc, print: Print, studies: ReadonlyMap<string, Study>): PressPrint {
   const tracks = trackIndex(doc);
   const quarters = Math.max(16, Math.ceil(print.bars * 4));
-  const lanes = new Map<string, Map<PressLaneKind, Float32Array>>();
+  interface Plate {
+    group: Group;
+    hex: string;
+    lanes: Map<PressLaneKind, Float32Array>;
+    weight: number;
+  }
+  const plates = new Map<string, Plate>();
   for (const b of print.blocks) {
     const at = tracks.get(b.source);
     if (!at || b.muted) continue;
-    let mine = lanes.get(at.group.id);
-    if (!mine) lanes.set(at.group.id, (mine = new Map()));
+    const hex = trackHex(at.group, at.track);
+    const key = `${at.group.id}/${hex}`;
+    let plate = plates.get(key);
+    if (!plate) plates.set(key, (plate = { group: at.group, hex, lanes: new Map(), weight: 0 }));
     const kind = kindOf(at.track.role);
-    let data = mine.get(kind);
-    if (!data) mine.set(kind, (data = new Float32Array(quarters)));
+    let data = plate.lanes.get(kind);
+    if (!data) plate.lanes.set(kind, (data = new Float32Array(quarters)));
     const s = studies.get(b.source);
     const f = factor(at.group.grid.bpm, print.bpm);
+    plate.weight += b.bars;
     for (let q = Math.max(0, Math.round(b.bar * 4)); q < Math.min(quarters, Math.round((b.bar + b.bars) * 4)); q++) {
       data[q] = Math.max(data[q]!, energyAt(s, ownBarAt(b, q / 4, f, s?.bars ?? 0)));
     }
   }
-  const groups = doc.groups.filter((g) => lanes.has(g.id)).slice(0, 4);
+  const order = [...plates.values()].sort((a, b) => doc.groups.indexOf(a.group) - doc.groups.indexOf(b.group));
+  while (order.length > 4) {
+    const small = order.reduce((a, b) => (b.weight < a.weight ? b : a));
+    order.splice(order.indexOf(small), 1);
+    const same = order.filter((p) => p.group === small.group);
+    const into = (same.length ? same : order).reduce((a, b) => (apart(b.hex, small.hex) < apart(a.hex, small.hex) ? b : a));
+    into.weight += small.weight;
+    for (const [kind, data] of small.lanes) {
+      const mine = into.lanes.get(kind);
+      into.lanes.set(kind, mine ? mine.map((v, i) => Math.max(v, data[i]!)) : data);
+    }
+  }
+  const inkOf = (hex: string): number | string => {
+    const i = INKS.findIndex((x) => x.hex === hex);
+    return i < 0 ? hex : i;
+  };
   return {
     id: print.id,
     seed: Number(print.seed) || 1,
     ...layoutFor(Number(print.seed) || 1),
-    groups: groups.map((g) => ({ id: g.id, name: g.name, ink: inkIndex(g.ink), lanes: [...lanes.get(g.id)!].map(([kind, energy]) => ({ kind, energy })) })),
+    groups: order.map((p) => ({ id: `${p.group.id}/${p.hex}`, name: p.group.name, ink: inkOf(p.hex), lanes: [...p.lanes].map(([kind, energy]) => ({ kind, energy })) })),
     // a song whose grid nobody has confirmed prints out of register
-    registration: groups.map((g, i): [number, number] => (g.grid.confirmed ? [0, 0] : [14 + i * 5, 6])),
+    registration: order.map((p, i): [number, number] => (p.group.grid.confirmed ? [0, 0] : [14 + i * 5, 6])),
   };
 }
 
@@ -140,7 +177,7 @@ export function rowsOf(doc: Doc, print: Print): Row[] {
       const blocks = print.blocks.filter((b) => b.source === t.id);
       // the whole mix of a split song only takes a row when something uses it
       if (t.role === "full-mix" && hasStems && !blocks.length) continue;
-      out.push({ trackId: t.id, groupId: g.id, group: g.name, role: t.role, ink: g.ink, muted: blocks.length > 0 && blocks.every((b) => b.muted), blocks: blocks.sort((a, b) => a.bar - b.bar) });
+      out.push({ trackId: t.id, groupId: g.id, group: g.name, role: t.role, ink: t.ink || g.ink, muted: blocks.length > 0 && blocks.every((b) => b.muted), blocks: blocks.sort((a, b) => a.bar - b.bar) });
     }
   }
   return out;
@@ -172,21 +209,6 @@ export const emptyBlock = (id: string, source: string, bar: number, bars: number
   seed: 0,
 });
 
-/** Cuts [from, to) out of one separation's blocks (what a new stretch covers). */
-export function clearSpan(blocks: Block[], source: string, from: number, to: number): Block[] {
-  const out: Block[] = [];
-  for (const b of blocks) {
-    const end = b.bar + b.bars;
-    if (b.source !== source || end <= from + 1e-6 || b.bar >= to - 1e-6) {
-      out.push(b);
-      continue;
-    }
-    if (b.bar < from - 1e-6) out.push({ ...b, bars: from - b.bar });
-    if (end > to + 1e-6) out.push({ ...b, id: `${b.id}+`, bar: to, bars: end - to, offset: b.offset + (to - b.bar) });
-  }
-  return out;
-}
-
 const grow = (print: Print, blocks: Block[]): Print => ({ ...print, blocks, bars: Math.max(print.bars, ...blocks.map((b) => Math.ceil(b.bar + b.bars))) });
 
 /** Lays `ownBars` of a song, from its own bar `ownFrom`, on the bed at print bar `at`. */
@@ -198,21 +220,15 @@ export function lay(print: Print, placed: Placed, at: number, ownFrom: number, o
 }
 
 /** Moves a block along its row, covering whatever it lands on. */
-export function moveBlock(print: Print, id: string, to: number): Print {
+export const moveBlock = (print: Print, id: string, to: number): Print => {
   const b = print.blocks.find((x) => x.id === id);
-  if (!b) return print;
-  const bar = Math.max(0, to);
-  const rest = print.blocks.filter((x) => x.id !== id);
-  return grow(print, [...clearSpan(rest, b.source, bar, bar + b.bars), { ...b, bar }]);
-}
+  return b ? moveBlocks(print, [id], Math.max(0, to) - b.bar, uidFor(print)) : print;
+};
 
-export function resizeBlock(print: Print, id: string, bars: number): Print {
+export const resizeBlock = (print: Print, id: string, bars: number): Print => {
   const b = print.blocks.find((x) => x.id === id);
-  if (!b) return print;
-  const n = Math.max(1, bars);
-  const rest = print.blocks.filter((x) => x.id !== id);
-  return grow(print, [...clearSpan(rest, b.source, b.bar, b.bar + n), { ...b, bars: n }]);
-}
+  return b ? trimEnd(print, id, b.bar + bars, uidFor(print)) : print;
+};
 
 export const removeBlock = (print: Print, id: string): Print => ({ ...print, blocks: print.blocks.filter((b) => b.id !== id) });
 

@@ -12,6 +12,7 @@ export const INKS: { name: string; hex: string; rgb: [number, number, number] }[
   ["Violet", "#8d5fc0"],
 ].map(([name, hex]) => ({ name: name!, hex: hex!, rgb: hexRgb(hex!) }));
 
-export const inkAt = (i: number) => INKS[((i % INKS.length) + INKS.length) % INKS.length]!;
+export const inkAt = (i: number | string): { name: string; hex: string; rgb: [number, number, number] } =>
+  typeof i === "string" ? { name: i, hex: i, rgb: hexRgb(i) } : INKS[((i % INKS.length) + INKS.length) % INKS.length]!;
 
 export const PAPER = hexRgb("#f6f2e7");

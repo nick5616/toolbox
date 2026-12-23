@@ -40,21 +40,19 @@ export const takers = (doc: Doc, seat: Seat): Group[] => doc.groups.filter((g) =
 
 const kind = (name: string) => name.split(":")[0]!.trim().toLowerCase();
 
-/**
- * Hands a section's seat to the next song that can take it, then to nobody, then
- * round again. The newcomer plays what it plays elsewhere on this print, in a
- * section of the same kind if there is one: something already known to work.
- */
-export function swapSeat(doc: Doc, print: Print, sectionId: string, seat: Seat): Print {
+/** Puts a song in a section's seat, or takes it out: any number may sit at once. */
+export function toggleSeat(doc: Doc, print: Print, sectionId: string, seat: Seat, groupId: string): Print {
   const sec = print.sections.find((x) => x.id === sectionId);
-  if (!sec) return print;
-  const order = takers(doc, seat);
-  const now = sitting(doc, print, sec, seat)[0];
-  const next = order[now ? order.indexOf(now) + 1 : 0];
+  const group = doc.groups.find((g) => g.id === groupId);
+  if (!sec || !group) return print;
   const at = seats(doc);
-  const rest = print.blocks.filter((b) => !(at.get(b.source)?.seat === seat && inSection(b, sec)));
-  if (!next) return { ...print, blocks: rest };
+  const mine = (b: Block) => at.get(b.source)?.seat === seat && at.get(b.source)?.group === group && inSection(b, sec);
+  if (print.blocks.some((b) => mine(b) && !b.muted)) return { ...print, blocks: print.blocks.filter((b) => !mine(b)) };
+  return { ...print, blocks: [...print.blocks.filter((b) => !mine(b)), ...joining(print, sec, seat, group)] };
+}
 
+/** The blocks a song brings to a seat in a section. */
+function joining(print: Print, sec: Section, seat: Seat, next: Group): Block[] {
   const names = new Map(print.sections.map((x) => [x.id, kind(x.name)]));
   const added: Block[] = [];
   const whole = next.tracks.some((t) => seatOf(t.role) === seat && t.role !== "full-mix");
@@ -68,7 +66,7 @@ export function swapSeat(doc: Doc, print: Print, sectionId: string, seat: Seat):
     const have = donor ? (donor.loop && donor.loopBars > 0 ? donor.loopBars : donor.bars) : sec.bars;
     added.push({
       ...(donor ?? blank()),
-      id: `${print.id}-${sectionId}-${t.id}`,
+      id: `${print.id}-${sec.id}-${t.id}`,
       source: t.id,
       section: sec.id,
       bar: sec.bar,
@@ -81,7 +79,23 @@ export function swapSeat(doc: Doc, print: Print, sectionId: string, seat: Seat):
       gain: [],
     });
   }
-  return { ...print, blocks: [...rest, ...added] };
+  return added;
+}
+
+/**
+ * Hands a section's seat to the next song that can take it, then to nobody, then
+ * round again. The newcomer plays what it plays elsewhere on this print, in a
+ * section of the same kind if there is one: something already known to work.
+ */
+export function swapSeat(doc: Doc, print: Print, sectionId: string, seat: Seat): Print {
+  const sec = print.sections.find((x) => x.id === sectionId);
+  if (!sec) return print;
+  const order = takers(doc, seat);
+  const now = sitting(doc, print, sec, seat)[0];
+  const next = order[now ? order.indexOf(now) + 1 : 0];
+  const at = seats(doc);
+  const rest = print.blocks.filter((b) => !(at.get(b.source)?.seat === seat && inSection(b, sec)));
+  return { ...print, blocks: next ? [...rest, ...joining(print, sec, seat, next)] : rest };
 }
 
 const blank = (): Block => ({ id: "", source: "", bar: 0, bars: 0, offset: 0, loop: false, loopBars: 0, gainDb: 0, gain: [], bloom: [], stage: "" as Block["stage"], speed: 0, reverse: false, shift: 0, fadeIn: 0, fadeOut: 0, moves: [], effects: [], onPurpose: [], section: "", lane: "", muted: false, seed: 0 });

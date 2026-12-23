@@ -1,12 +1,15 @@
 package overprint
 
 import (
+	"cmp"
 	"image"
 	"image/png"
+	"maps"
 	"math"
 	"math/rand/v2"
 	"os"
 	"slices"
+	"strconv"
 	"strings"
 	"unicode"
 
@@ -34,6 +37,19 @@ var inkColours = map[string][3]float64{
 
 // spare colours when an ink ID has none above.
 var spare = [][3]float64{{255, 72, 130}, {0, 132, 150}, {255, 170, 20}, {60, 70, 180}, {230, 70, 40}, {20, 140, 90}, {130, 80, 190}, {60, 60, 60}}
+
+// inkColour is an ink ID or a picked "#rrggbb".
+func inkColour(ink string) ([3]float64, bool) {
+	if c, ok := inkColours[ink]; ok {
+		return c, true
+	}
+	if len(ink) == 7 && ink[0] == '#' {
+		if v, err := strconv.ParseUint(ink[1:], 16, 32); err == nil {
+			return [3]float64{float64(v >> 16), float64(v >> 8 & 255), float64(v & 255)}, true
+		}
+	}
+	return [3]float64{}, false
+}
 
 // plate is one ink's coverage, 0..1.
 type plate []float32
@@ -83,7 +99,18 @@ func writePrintPicture(path, title string, doc Document, p Print, by map[string]
 			of[t.ID] = track{gi, t.Role}
 		}
 	}
-	plates := make([]plate, len(doc.Groups))
+	// one plate for each colour a song is printed in: a track may have its own
+	type key struct {
+		group int
+		ink   string
+	}
+	inkOf := map[string]string{}
+	for _, g := range doc.Groups {
+		for _, t := range g.Tracks {
+			inkOf[t.ID] = cmp.Or(t.Ink, g.Ink)
+		}
+	}
+	plates := map[key]plate{}
 	bars := math.Max(1, p.Bars)
 	// the field: four rows of parts across the bars, wrapped into two staves so
 	// it fills a square
@@ -98,10 +125,11 @@ func writePrintPicture(path, title string, doc Document, p Print, by map[string]
 		if !ok {
 			continue // a loose sound or a generated drum hit
 		}
-		if plates[t.group] == nil {
-			plates[t.group] = make(plate, side*side)
+		k := key{t.group, inkOf[b.Source]}
+		if plates[k] == nil {
+			plates[k] = make(plate, side*side)
 		}
-		pl := plates[t.group]
+		pl := plates[k]
 		tr := by[b.Source]
 		row := inkRows(t.role)
 		for stave := range 2 {
@@ -151,36 +179,39 @@ func writePrintPicture(path, title string, doc Document, p Print, by map[string]
 		g := rng.Float64() * 9
 		img.Pix[i], img.Pix[i+1], img.Pix[i+2], img.Pix[i+3] = uint8(246-g), uint8(240-g), uint8(226-g), 255
 	}
-	n := 0
-	var used []int
-	for gi := range doc.Groups {
-		if plates[gi] != nil {
-			used = append(used, gi)
-		}
-	}
+	used := slices.SortedFunc(maps.Keys(plates), func(a, b key) int {
+		return cmp.Or(cmp.Compare(a.group, b.group), cmp.Compare(a.ink, b.ink))
+	})
 	if len(used) == 0 {
-		used = []int{0}
-		plates = []plate{make(plate, side*side)}
+		g := ""
+		if len(doc.Groups) > 0 {
+			g = doc.Groups[0].Ink
+		}
+		used = []key{{0, g}}
+		plates[used[0]] = make(plate, side*side)
 	}
-	// a single song is still a two-ink print: its drums and bass take a second ink
-	for k, gi := range used {
-		g := SongGroup{}
-		if gi < len(doc.Groups) {
-			g = doc.Groups[gi]
+	var names []int // groups, once each
+	for _, k := range used {
+		if !slices.Contains(names, k.group) {
+			names = append(names, k.group)
 		}
-		colour, ok := inkColours[g.Ink]
+	}
+	for n, k := range used {
+		colour, ok := inkColour(k.ink)
 		if !ok {
-			colour = spare[gi%len(spare)]
+			colour = spare[k.group%len(spare)]
 		}
-		pl := plates[gi]
-		if k == 0 {
+		pl := plates[k]
+		if n == 0 {
 			stamp(pl, big, margin, 300, clip(big, title, side-2*margin), 1)
 		}
-		x := margin + k*((side-2*margin)/max(1, len(used)))
-		stamp(pl, mid, x, 400, clip(mid, g.Name, (side-2*margin)/max(1, len(used))-20), 0.95)
-		screen(img, pl, colour, 0.26+float64(k)*0.79, k*7-3, k*5-2, rng)
-		n++
+		if i := slices.Index(names, k.group); i >= 0 && k.group < len(doc.Groups) && (n == 0 || used[n-1].group != k.group) {
+			each := (side - 2*margin) / len(names)
+			stamp(pl, mid, margin+i*each, 400, clip(mid, doc.Groups[k.group].Name, each-20), 0.95)
+		}
+		screen(img, pl, colour, 0.26+float64(n)*0.79, n*7-3, n*5-2, rng)
 	}
+	// a single colour is still a two-ink print: its drums and bass take a second ink
 	if len(used) == 1 {
 		echo := make(plate, side*side)
 		stamp(echo, big, margin, 300, clip(big, title, side-2*margin), 0.8)

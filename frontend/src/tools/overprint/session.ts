@@ -17,7 +17,7 @@ import { newHistory, pushHistory, redo, undo, type History } from "@/lib/history
 import { muteWhenDone, useJobs, type JobView } from "@/state/jobs";
 import { CLICK, CLICK_DOWN, clickUrl } from "./click";
 import { Feed } from "./feed";
-import { nudgeVoice, swapSeat, type Seat } from "./sections";
+import { nudgeVoice, swapSeat, toggleSeat, type Seat } from "./sections";
 import { Previews, type Take } from "./wall/preview";
 import { barMs, baseName, beatsBetween, lay, moveBlock, normalize, removeBlock, resizeBlock, setMuted, toggleKeepsake, trackIndex, type Doc, type Fragment, type Grid, type Print, type Sound, type Study } from "./model";
 
@@ -31,6 +31,8 @@ export interface PressInfo {
   seconds: number;
   /** lane id -> source (track) id */
   lanes: { id: string; source: string }[];
+  /** Where twists and swing are heard. */
+  marks: { source: string; bar: number; bars: number; twist: string }[];
 }
 
 export interface Exported {
@@ -610,7 +612,7 @@ export class Session {
       const got = await OverprintService.Plan(wire(doc), print.id);
       if (seq !== this.planSeq || this.gone || this.clicking || this.audit) return;
       const lanes = (got.lanes ?? []).map((l) => ({ id: l.id, source: l.source }));
-      this.put({ press: { notes: got.notes ?? [], breaks: got.breaks ?? [], missing: got.missing ?? [], waiting: got.waiting, seconds: got.plan.seconds, lanes } });
+      this.put({ press: { notes: got.notes ?? [], breaks: got.breaks ?? [], missing: got.missing ?? [], waiting: got.waiting, seconds: got.plan.seconds, lanes, marks: got.marks ?? [] } });
       // stretching starts at once; until it's done the engine plays at tape speed
       if (got.waiting > 0 && !this.s.warping.length) void this.warp(print.id);
       // a file that has gone missing since the sheet was read gets the banner
@@ -810,6 +812,9 @@ export class Session {
   }
   swapSeat(sectionId: string, seat: Seat): void {
     this.editPrint((p) => swapSeat(this.doc, p, sectionId, seat));
+  }
+  toggleSeat(sectionId: string, seat: Seat, group: string): void {
+    this.editPrint((p) => toggleSeat(this.doc, p, sectionId, seat, group));
   }
   nudgeVoice(sectionId: string, by: number): void {
     this.editPrint((p) => nudgeVoice(this.doc, p, sectionId, by), `nudge:${sectionId}`);
