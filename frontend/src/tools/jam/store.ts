@@ -19,7 +19,7 @@ import { fetchWhole } from "@/lib/wholeFile";
 import { useJobs } from "@/state/jobs";
 import { channelNames, control, controlsOn, engineControl, placeOf, toReal, type ControlDef } from "./controls";
 import { sectionsOf, type MapSection } from "./storeSections";
-import { LOOP_BPM } from "@/blocks/loops";
+import { LOOP_BPM, LOOP_SEC } from "@/blocks/loops";
 import { follow, restClocks, sidePos, type SideClocks } from "./storeTransport";
 import { controlTable, keyOf, planOf, restOf, SAMPLE_RATE, SIDES, targetsOf, valueOf, type Board, type BoardChannel } from "./storePlan";
 import { Recorder } from "./storeRecorder";
@@ -339,13 +339,27 @@ export class JamBoard {
   private async align(paths: string[], takeTempo: boolean): Promise<void> {
     const on = paths.filter((p) => this.s.channels.some((c) => c.path === p));
     if (!on.length || this.gone) return;
+    const timing = () => JSON.stringify([this.s.tempoBpm, this.s.channels.map((c) => [c.id, c.bpm, Math.round(c.firstMs), Math.round(c.durationMs)])]);
+    const before = timing();
+    const was = this.s.channels;
+    const tempo = this.s.tempoBpm;
+    await this.measure(on, takeTempo);
+    // Nothing moved (only chords and sections): nothing to restart.
+    if (timing() === before) {
+      if (!this.recorder && !this.s.pass) await this.reload();
+      else await this.engine?.update(planOf(this.board()));
+      return this.save();
+    }
+    // Hold the old timing until it is safe to change it.
+    const next = { channels: this.s.channels, tempoBpm: this.s.tempoBpm };
     const apply = async () => {
       this.regrid = null;
-      await this.measure(on, takeTempo);
+      this.put(next);
       await this.reload();
       this.save();
     };
     if (!this.recorder && !this.s.pass) return apply();
+    this.put({ channels: was, tempoBpm: tempo });
     // A take in progress was made without the grid: changing it underneath would
     // make its render differ from what was heard.
     this.regrid = apply;
@@ -364,20 +378,21 @@ export class JamBoard {
       let patch: Partial<Channel> = {};
       try {
         const t = await ArrangeService.Track(path);
+        // The stage's own loops know their own tempo; listening can't do better.
+        const own = BUILT_IN.test(baseName(path));
+        if (own) {
+          patch = { bpm: LOOP_BPM, firstMs: 0, durationMs: LOOP_SEC * 1000 };
+          if (takeTempo && this.s.channels[0]?.path === path) this.put({ tempoBpm: LOOP_BPM });
+        }
         if (t) {
-          patch = { bpm: t.grid.bpm, firstMs: t.grid.firstMs, durationMs: t.durationMs };
+          patch = own ? patch : { bpm: t.grid.bpm, firstMs: t.grid.firstMs, durationMs: t.durationMs };
           this.tracks.set(path, { turns: (t.turns ?? []).map((x) => ({ bar: x.bar, amount: x.amount })), energy: t.energy ?? [], bpm: t.grid.bpm, firstMs: t.grid.firstMs, durationMs: t.durationMs });
           if (t.key && this.s.channels[0]?.path === path) this.put({ songKey: t.key });
           const first = this.s.channels[0]?.path === path;
           if (first && t.grid.bpm > 0 && (takeTempo || !this.chords.length)) this.chords = chordsOf(t.chords ?? [], t.grid.bpm);
-          if (first && takeTempo && t.grid.bpm > 0) this.put({ tempoBpm: Math.round(t.grid.bpm * 100) / 100 });
+          if (first && takeTempo && !own && t.grid.bpm > 0) this.put({ tempoBpm: Math.round(t.grid.bpm * 100) / 100 });
         }
         if (!patch.durationMs) patch.durationMs = await decodedMs(path);
-        // The stage's own loops say their tempo themselves.
-        if (!t && BUILT_IN.test(baseName(path))) {
-          patch = { ...patch, bpm: LOOP_BPM, firstMs: 0 };
-          if (takeTempo && this.s.channels[0]?.path === path) this.put({ tempoBpm: LOOP_BPM });
-        }
       } catch {
         patch = { missing: true, durationMs: 0 };
       }
