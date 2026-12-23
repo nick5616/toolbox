@@ -132,6 +132,7 @@ type grower struct {
 	pinSet  []int // indexes into loops
 	star    int   // index into loops, -1
 	present [][]bool
+	banded  bool
 }
 
 // rnd is a repeatable number in [0,1) for one decision.
@@ -208,6 +209,10 @@ func Grow(doc Document, tracks map[string]*arrange.Track, pathID string, seed in
 	if g.bars < 48 {
 		g.ph = 4
 	}
+	together := len(doc.Parts) > 1 && len(doc.Parts[0].Friends) > 0
+	if together && g.bars >= 32 {
+		g.ph = 8
+	}
 	g.n = int(math.Ceil(g.bars / g.ph))
 	for i := range g.n {
 		from := float64(i) * g.ph
@@ -266,6 +271,9 @@ func Grow(doc Document, tracks map[string]*arrange.Track, pathID string, seed in
 
 	g.placePin()
 	g.choose()
+	if g.banded = g.band(); g.banded {
+		g.layers(loudness(bySource))
+	}
 	blocks := g.build(points)
 	g.hits(&blocks)
 
@@ -564,7 +572,7 @@ func (g *grower) runs(k int) []segment {
 		to := math.Min(g.bars, from+g.ph)
 		pinned := g.pinAt >= 0 && i >= g.pinAt && i < g.pinEnd
 		// Not everything arrives or leaves on the same line.
-		if !pinned && v.kind != kBeat && g.ph >= 8 && others(i) > 0 {
+		if !pinned && !g.banded && v.kind != kBeat && g.ph >= 8 && others(i) > 0 {
 			if (i == 0 || !g.present[i-1][k]) && i > 0 && g.rnd("late", v.part.ID, i) < 0.3 {
 				from += g.ph / 2
 			} else if i+1 < g.n && !g.present[i+1][k] && g.rnd("early", v.part.ID, i) < 0.25 {
@@ -572,7 +580,7 @@ func (g *grower) runs(k int) []segment {
 			}
 		}
 		// With one or two sounds, change has to come from the sounds themselves.
-		if few && !pinned && i > 0 && i < g.n-1 && (v.kind == kBed || v.kind == kTexture || v.kind == kLead) &&
+		if few && !g.banded && !pinned && i > 0 && i < g.n-1 && (v.kind == kBed || v.kind == kTexture || v.kind == kLead) &&
 			(i%3 == 2 || g.rnd("odd", v.part.ID, i) < 0.15) {
 			stages := []arrange.Stage{arrange.StagePressed, arrange.StageRoots, arrange.StageGoneToSeed}
 			s := stages[(i/3+int(g.rnd("stage", v.part.ID)*3))%3]
@@ -602,7 +610,7 @@ func (g *grower) gainAt(points []arrange.Point, bar float64) float64 {
 // curves samples Bloom and level every half phrase across a block.
 func (g *grower) curves(v voice, points []arrange.Point, b *arrange.Block) {
 	step := g.ph / 2
-	few := len(g.loops) <= 2
+	few := len(g.loops) <= 2 && !g.banded
 	at := []float64{0}
 	for x := math.Floor(b.Bar/step+1) * step; x < b.Bar+b.Bars-1e-9; x += step {
 		at = append(at, x-b.Bar)
@@ -640,6 +648,11 @@ func (g *grower) curves(v voice, points []arrange.Point, b *arrange.Block) {
 			x = math.Min(x, 3) // nothing overgrows before the moment it's for
 		}
 		db := g.gainAt(points, bar)
+		if g.banded {
+			// Level follows the stroke; Bloom stays near the sound as made.
+			x = clamp(x, 2.4, 3.5)
+			db = bandGain(h)
+		}
 		if pinFrom >= 0 && bar >= pinFrom && bar <= pinTo && b.Bar < pinTo && b.Bar+b.Bars > pinFrom {
 			x, db = arrange.DialBloom, 0 // exactly as you pinned it
 		}

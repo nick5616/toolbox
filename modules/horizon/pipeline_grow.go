@@ -237,6 +237,7 @@ func stepDocument(heard []Heard, o Options, track func(string) *arrange.Track) (
 		}
 	}
 	foldTempo(&d)
+	befriend(&d)
 	return d, byID, nil
 }
 

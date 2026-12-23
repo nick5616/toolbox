@@ -1,9 +1,11 @@
 package horizon
 
 import (
+	"fmt"
 	"math"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strconv"
 
 	"toolbox/core/arrange"
@@ -111,6 +113,28 @@ func oneIdea(set []Heard) {
 			h.Part.Bars, h.Problem = bars, ""
 			if h.Part.Role == arrange.RoleOneShot || (h.Part.Role == arrange.RoleTexture && bars >= 1) {
 				h.Part.Role = arrange.RoleMusic
+			}
+		}
+	}
+}
+
+var stemName = regexp.MustCompile(`(?i)(^|[ _.\-\[(])(vocals?|drums|bass|other|instrumental)[\])]?\.\w+$`)
+
+// befriend ties parts that were made together: files of one folder, the same
+// length at the same tempo, named as stems or with their tempo. The window's
+// twin is befriendMade in frontend/src/tools/horizon/model.ts.
+func befriend(d *Document) {
+	key := func(p Part) string {
+		if p.Bars <= 0 || p.Grid.BPM <= 0 || (bpmInName(p.Path) == 0 && !stemName.MatchString(filepath.Base(p.Path))) {
+			return ""
+		}
+		return fmt.Sprintf("%s|%.1f|%.1f", filepath.Dir(p.Path), p.Grid.BPM, p.Bars)
+	}
+	for i := range d.Parts {
+		k := key(d.Parts[i])
+		for j := range d.Parts {
+			if i != j && k != "" && key(d.Parts[j]) == k && !slices.Contains(d.Parts[i].Friends, d.Parts[j].ID) {
+				d.Parts[i].Friends = append(d.Parts[i].Friends, d.Parts[j].ID)
 			}
 		}
 	}

@@ -498,8 +498,8 @@ func (c *Checker) two(blocks []arrange.Block, i, j int, f *found) {
 		kick := func(r arrange.Role) bool {
 			return r == arrange.RoleDrums || r == arrange.RoleFullMix || r == arrange.RoleInstrumental
 		}
-		// A group's own parts were made to sit together.
-		sameSong := x.group != "" && x.group == y.group
+		// Parts of one song or one idea were made to sit together.
+		sameSong := friends
 		what := ""
 		switch {
 		case sameSong:

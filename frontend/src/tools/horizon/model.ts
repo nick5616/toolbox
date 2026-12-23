@@ -223,7 +223,7 @@ export function setResting(d: Doc, partId: string, rest: boolean): Doc {
   let blocks = activePath(d).blocks.map((b) => (b.source === partId ? { ...b, muted: rest } : b));
   if (!rest && !blocks.some((b) => b.source === partId)) blocks = [...blocks, newBlock(partId, 0, gathering(d) ? GATHER_BARS : songBars(d), isLoop(part))];
   if (!rest && gathering(d) && lowEnd(part.role)) {
-    const others = new Set(d.parts.filter((p) => p.id !== partId && p.role === part.role).map((p) => p.id));
+    const others = new Set(d.parts.filter((p) => p.id !== partId && p.role === part.role && !part.friends.includes(p.id)).map((p) => p.id));
     blocks = blocks.map((b) => (others.has(b.source) ? { ...b, muted: true } : b));
   }
   return setBlocks(d, blocks);
@@ -273,6 +273,23 @@ export function foldTempo(d: Doc): Doc {
   return { ...d, parts, paths };
 }
 
+/**
+ * Parts made together are friends: files of one folder, the same length at the
+ * same tempo, named as stems or with their tempo. Go: befriend.
+ */
+export function befriendMade(parts: Part[]): Part[] {
+  const key = (p: Part) => {
+    const file = p.path.split(/[/\\]/).pop() ?? "";
+    if (p.bars <= 0 || p.grid.bpm <= 0 || !/\d{2,3}(\.\d+)?[ _-]*bpm|(^|[ _.\-[(])(vocals?|drums|bass|other|instrumental)[\])]?\.\w+$/i.test(file)) return "";
+    return `${p.path.slice(0, p.path.length - file.length)}|${p.grid.bpm.toFixed(1)}|${p.bars.toFixed(1)}`;
+  };
+  return parts.map((p) => {
+    const k = key(p);
+    const made = k ? parts.filter((q) => q.id !== p.id && key(q) === k && !p.friends.includes(q.id)).map((q) => q.id) : [];
+    return made.length ? { ...p, friends: [...p.friends, ...made] } : p;
+  });
+}
+
 /** New sounds arrive. Gathering, loops start playing at once (one kit, one bass). */
 export function addParts(d: Doc, incoming: Array<Omit<Part, "id" | "color">>): Doc {
   const have = new Set(d.parts.map((p) => p.path));
@@ -285,7 +302,8 @@ export function addParts(d: Doc, incoming: Array<Omit<Part, "id" | "color">>): D
     return { ...p, id: newId("p"), color };
   });
   const first = d.parts.length === 0;
-  let next: Doc = { ...d, parts: [...d.parts, ...parts] };
+  let next: Doc = { ...d, parts: befriendMade([...d.parts, ...parts]) };
+  const mine = next.parts.slice(d.parts.length);
   if (first) {
     next = { ...next, tempoBpm: tempoFrom(parts, next.tempoBpm), key: parts.find((p) => p.key && p.role !== "drums")?.key ?? next.key };
   } else if (!next.key) {
@@ -294,10 +312,12 @@ export function addParts(d: Doc, incoming: Array<Omit<Part, "id" | "color">>): D
   if (gathering(next)) {
     const blocks = [...activePath(next).blocks];
     const playing = new Set(blocks.filter((b) => !b.muted).map((b) => next.parts.find((p) => p.id === b.source)?.role));
-    for (const p of parts) {
+    for (const p of mine) {
       if (!isLoop(p)) continue;
       const b = newBlock(p.id, 0, GATHER_BARS);
-      b.muted = lowEnd(p.role) && playing.has(p.role);
+      b.muted = lowEnd(p.role) && playing.has(p.role) && !p.friends.length;
+      // one that was rested before its friends arrived comes back
+      if (p.friends.length) for (const o of blocks) if (p.friends.includes(o.source)) o.muted = false;
       if (!b.muted) playing.add(p.role);
       blocks.push(b);
     }
