@@ -24,30 +24,86 @@ type warpData struct {
 }
 
 // WarpSpecs lists the warped copies a score plays: one per source and shift a
-// block uses, unless the file can be played as it is.
+// block uses, unless the file can be played as it is. Of a long file only the
+// stretch in use is made.
 func WarpSpecs(score arrange.Score) []warp.Spec {
 	byID := map[string]arrange.Source{}
 	for _, s := range score.Sources {
 		byID[s.ID] = s
 	}
-	seen := map[string]bool{}
-	out := []warp.Spec{}
+	type key struct {
+		id    string
+		shift float64
+	}
+	var order []key
+	use := map[key][2]float64{}
 	for _, b := range score.Blocks {
 		s, ok := byID[b.Source]
 		if !ok || b.Muted || s.Bars <= 0 {
 			continue
 		}
-		spec := warpSpec(s, shiftOf(s, b), score.TempoBPM)
+		k := key{s.ID, shiftOf(s, b)}
+		from, to := reads(s, b)
+		u, seen := use[k]
+		if !seen {
+			order = append(order, k)
+			u = [2]float64{from, to}
+		}
+		use[k] = [2]float64{math.Min(u[0], from), math.Max(u[1], to)}
+	}
+	seen := map[string]bool{}
+	out := []warp.Spec{}
+	for _, k := range order {
+		s := byID[k.id]
+		spec := warpSpec(s, k.shift, score.TempoBPM)
 		if !warp.Needed(spec) {
 			continue
 		}
-		key := spec.Path + "|" + warp.Name(spec)
-		if !seen[key] {
-			seen[key] = true
+		spec.From, spec.To = window(s, score.TempoBPM, use[k])
+		id := spec.Path + "|" + warp.Name(spec)
+		if !seen[id] {
+			seen[id] = true
 			out = append(out, spec)
 		}
 	}
 	return out
+}
+
+// reads is the stretch of its source, in source bars, a block plays.
+func reads(s arrange.Source, b arrange.Block) (from, to float64) {
+	speed := b.Speed
+	if speed <= 0 {
+		speed = 1
+	}
+	n := b.Bars * speed
+	if b.Loop {
+		loop := b.LoopBars
+		if loop <= 0 || b.Offset+loop > s.Bars {
+			loop = s.Bars - b.Offset
+		}
+		n = math.Min(n, loop)
+	}
+	return math.Max(0, b.Offset), math.Min(s.Bars, b.Offset+n)
+}
+
+// Short files are stretched whole; windows are cut on eights so that moving a
+// block a little doesn't make a new copy.
+const (
+	wholeSec   = 75.0
+	windowBars = 8.0
+)
+
+func window(s arrange.Source, tempo float64, use [2]float64) (from, to float64) {
+	bar := 240 / tempo
+	if s.Bars*bar <= wholeSec {
+		return 0, 0
+	}
+	from = math.Floor(use[0]/windowBars) * windowBars
+	to = math.Min(s.Bars, math.Ceil(use[1]/windowBars+1e-9)*windowBars)
+	if to <= from || to-from >= 0.7*s.Bars {
+		return 0, 0
+	}
+	return from, to
 }
 
 // shiftOf is the shift render.Build will ask for: drums are never shifted.
@@ -78,20 +134,29 @@ func (m *Module) warped(score arrange.Score) func(string, float64) (render.Audio
 	for _, s := range score.Sources {
 		byID[s.ID] = s
 	}
+	specs := map[string]warp.Spec{}
+	for _, s := range WarpSpecs(score) {
+		specs[fmt.Sprintf("%s|%.3f", s.Path, s.Shift)] = s
+	}
 	return func(id string, shift float64) (render.Audio, bool) {
 		s, ok := byID[id]
 		if !ok || s.Bars <= 0 {
 			return render.Audio{}, false
 		}
-		spec := warpSpec(s, shift, score.TempoBPM)
-		if !warp.Needed(spec) {
+		want := warpSpec(s, shift, score.TempoBPM)
+		spec, ok := specs[fmt.Sprintf("%s|%.3f", want.Path, want.Shift)]
+		if !ok {
 			return render.Audio{}, false
 		}
 		key, err := m.Tracks().Key(s.Path)
 		if err != nil {
 			return render.Audio{}, false
 		}
+		// A whole copy made earlier serves any window of it.
 		r, ok := warp.Lookup(m.Cfg.CacheDir, key, spec)
+		if !ok {
+			r, ok = warp.Lookup(m.Cfg.CacheDir, key, want)
+		}
 		if !ok {
 			return render.Audio{}, false
 		}
@@ -107,7 +172,12 @@ func (m *Module) WarpMissing(score arrange.Score) []warp.Spec {
 		if err != nil {
 			continue // a missing file is reported by the plan
 		}
-		if _, ok := warp.Lookup(m.Cfg.CacheDir, key, s); !ok {
+		whole := s
+		whole.From, whole.To = 0, 0
+		if _, ok := warp.Lookup(m.Cfg.CacheDir, key, s); ok {
+			continue
+		}
+		if _, ok := warp.Lookup(m.Cfg.CacheDir, key, whole); !ok {
 			out = append(out, s)
 		}
 	}

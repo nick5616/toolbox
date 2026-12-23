@@ -8,6 +8,7 @@ import { useJobs } from "@/state/jobs";
 import { clock, energyAt, factor, inkHex, ownBarAt, pressPrintOf, rowsOf, roleLabel, trackIndex, type Block, type Print, type Row, type Study } from "../model";
 import { openPrint, useOverprint, type Session } from "../session";
 import { Blueprint } from "./Blueprint";
+import { PressControls } from "./PressControls";
 import { printOn } from "./press";
 import s from "./Overprint.module.css";
 
@@ -112,13 +113,11 @@ function Bed({ print, session }: { print: Print; session: Session }) {
             {playing ? "Stop" : "Play"}
           </button>
           <span ref={time} className={s.time} />
-          <span className={s.dim}>
-            {Math.round(print.bpm * 10) / 10} BPM{print.key ? ` · ${print.key}` : ""}
-          </span>
           <button type="button" className={s.key} style={{ marginLeft: "auto" }} data-tip="Another version from the same songs" onClick={() => void session.pull()}>
             Pull another
           </button>
         </div>
+        <PressControls print={print} session={session} />
         <p className={s.reason}>
           {print.reason}
           {press?.breaks.length ? ` ${press.breaks[0]!.message}${press.breaks.length > 1 ? ` (and ${press.breaks.length - 1} more)` : ""}` : ""}
@@ -128,7 +127,14 @@ function Bed({ print, session }: { print: Print; session: Session }) {
 
       <div className={s.bedSide}>
         {blueprint ? (
-          <Blueprint doc={doc} print={print} session={session} />
+          <>
+            <div className={s.row} style={{ justifyContent: "flex-start" }}>
+              <button type="button" className={`${s.key} ${s.small}`} data-tip="Back to the press bed (B)" onClick={() => useOverprint.setState({ blueprint: false })}>
+                The bed
+              </button>
+            </div>
+            <Blueprint doc={doc} print={print} session={session} />
+          </>
         ) : (
           <div className={`${s.paper} ${s.bed}`} role="group" aria-label="Separations on the press bed">
             <span id="op-block-keys" hidden>
@@ -172,13 +178,35 @@ function Bed({ print, session }: { print: Print; session: Session }) {
               {rows.map((r) => (
                 <Layer key={r.trackId} row={r} print={print} session={session} study={studies.get(r.trackId)} held={held?.trackId === r.trackId} solo={solo.includes(r.trackId)} broken={broken} columns={columns} />
               ))}
+              <Loose print={print} sounds={new Set(doc.sounds.map((x) => x.id))} columns={columns} />
               <div style={{ position: "absolute", top: 0, bottom: 0, right: 0, pointerEvents: "none" }} className={s.heads}>
                 <div ref={head} className={s.playhead} />
               </div>
             </div>
           </div>
         )}
-        {held && <Stone row={held} session={session} study={studies.get(held.trackId)} onLay={() => session.layStretch(playheadBar())} at={at} />}
+        {!blueprint && held && <Stone row={held} session={session} study={studies.get(held.trackId)} onLay={() => session.layStretch(playheadBar())} at={at} />}
+      </div>
+    </div>
+  );
+}
+
+/** The one-shots and loose sounds on the print, as ticks; their numbers are on the blueprint. */
+function Loose({ print, sounds, columns }: { print: Print; sounds: ReadonlySet<string>; columns: string }) {
+  const hits = print.blocks.filter((b) => sounds.has(b.source));
+  if (!hits.length) return null;
+  return (
+    <div className={s.line} style={{ ["--ink" as string]: "var(--op-on-paper)", ["--four" as string]: columns }}>
+      <div className={s.label}>
+        <span className={s.who}>
+          <b>Pattern &amp; loose</b>
+          <small>{hits.length} hits</small>
+        </span>
+      </div>
+      <div className={s.lane} role="img" aria-label={`${hits.length} one-shots and loose sounds`}>
+        {hits.map((b) => (
+          <span key={b.id} className={s.tick} data-muted={b.muted} style={{ left: `${(100 * b.bar) / print.bars}%`, width: `max(1.5px, ${(100 * b.bars) / print.bars}% - 1px)` }} />
+        ))}
       </div>
     </div>
   );

@@ -281,3 +281,66 @@ button.empty:hover { color: var(--op-ink); border-color: var(--op-ink); }
   .strip { min-height: 84px; }
   .bench { gap: 6px; padding-top: 8px; }
 }
+
+/* ---------- the angle room ---------- */
+
+.angleRoom { display: grid; grid-template-columns: minmax(0, 1fr) clamp(230px, 26cqw, 300px); gap: 14px; padding: 14px; flex: 1; min-height: 0; }
+.angles { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 12px; align-content: start; overflow: auto; padding: 3px; }
+.angle { display: flex; flex-direction: column; align-items: flex-start; gap: 5px; padding: 10px; border: 2px solid transparent; font: inherit; text-align: left; cursor: pointer; }
+.angle b { font: 900 14px/1.05 var(--op-type); text-transform: uppercase; }
+.angle small { font-size: 11.5px; line-height: 1.35; color: var(--op-on-paper-dim); }
+.angle:hover { transform: translateY(-2px); }
+.angle[aria-checked="true"] { border-color: var(--op-on-paper); }
+.angle[aria-checked="true"] .emblem { transform: rotate(-4deg) scale(1.08); }
+.emblem { width: 48px; height: 48px; display: block; transition: transform 160ms ease-out; }
+.emblem svg { width: 100%; height: 100%; }
+.dials { display: flex; flex-direction: column; gap: 14px; padding: 12px 14px; overflow: auto; align-self: start; max-height: 100%; box-sizing: border-box; }
+.dials h3 { margin: 0; font-size: 20px; }
+.dial { display: flex; flex-direction: column; gap: 4px; font-weight: 700; }
+.dial .row { justify-content: flex-start; }
+.dial input[type="range"] { accent-color: var(--op-on-paper); }
+.dial small { font-weight: 400; }
+.keepsake { display: flex; gap: 6px; align-items: center; justify-content: space-between; font-weight: 400; box-shadow: inset 5px 0 0 var(--ink); padding-left: 10px; }
+@media (prefers-reduced-motion: reduce) { .angle, .emblem { transition: none; } .angle:hover { transform: none; } }
+
+/* ---------- threads ---------- */
+
+.threads { grid-column: 1 / -1; padding: 10px 14px 12px; display: flex; flex-direction: column; gap: 8px; }
+.threadsHead { display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: baseline; }
+.threadsHead h3 { margin: 0; font-size: 18px; }
+.threadArt { width: 100%; height: 190px; display: block; overflow: visible; touch-action: none; }
+.edge { stroke: var(--op-on-paper); stroke-width: 1.5; vector-effect: non-scaling-stroke; }
+.thread path { fill: none; vector-effect: non-scaling-stroke; }
+.threadShade { stroke: rgba(34, 30, 42, 0.28); stroke-width: calc(var(--w) + 1.5px); transform: translate(1px, 3px); }
+.threadCore { stroke-width: var(--w); stroke-linecap: round; }
+.threadTwist { stroke-width: var(--w); stroke-dasharray: 5 6; }
+.thread[data-lit="true"] .threadCore, .thread[data-lit="true"] .threadTwist { stroke-width: calc(var(--w) + 2px); }
+.thread[data-lit="true"] .threadTwist { animation: run 0.8s linear infinite; }
+.thread[data-quiet="true"] { opacity: 0.25; }
+.thread .threadHit { stroke: transparent; stroke-width: 14px; cursor: grab; pointer-events: stroke; }
+.knot { fill: var(--op-on-paper); }
+@keyframes run { to { stroke-dashoffset: -22px; } }
+@media (prefers-reduced-motion: reduce) { .thread[data-lit="true"] .threadTwist { animation: none; } }
+.threadList { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+.threadList li { display: grid; grid-template-columns: 112px minmax(0, 1fr) auto auto; gap: 8px; align-items: center; padding: 4px 0; border-top: 1px dashed var(--op-pencil); }
+.threadList li[data-lit="true"] { background: rgba(34, 30, 42, 0.07); }
+.threadList .stamp { justify-self: start; }
+.why { min-width: 0; line-height: 1.3; }
+.listenFor { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 0; font-size: 12px; color: var(--op-dim); }
+.listenFor span { max-width: 62ch; }
+
+/* ---------- under the sheet ---------- */
+
+.controlsBox { display: flex; flex-direction: column; gap: 6px; flex: none; max-height: 42%; overflow: auto; }
+.pattern summary { cursor: pointer; font-weight: 700; }
+.pattern .controls { padding-top: 6px; }
+.pattern input[type="range"] { width: 74px; accent-color: var(--op-ink); }
+.blueprint { flex: 1; min-height: 0; display: flex; flex-direction: column; border-radius: 2px; overflow: hidden; }
+.blueprint > * { flex: 1; min-height: 0; }
+
+@container overprint (max-width: 1040px) {
+  .angles { grid-template-columns: repeat(auto-fill, minmax(136px, 1fr)); }
+}
+.tick { position: absolute; top: 9px; bottom: 9px; background: var(--op-on-paper); opacity: 0.55; }
+.tick[data-muted="true"] { opacity: 0.15; }
+.line .label .who b { white-space: nowrap; }

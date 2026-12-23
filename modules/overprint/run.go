@@ -89,6 +89,13 @@ func (m *Module) runPrint(ctx context.Context, job *core.JobContext, o Options) 
 	if o.Finish != "" {
 		doc.Finish = o.Finish
 	}
+	doc.Angle = o.Angle
+	if o.Keep > 0 {
+		doc.Keep = math.Min(1, math.Max(0.05, o.Keep))
+	}
+	if o.Mutation > 0 {
+		doc.Mutation = min(o.Mutation, 100)
+	}
 	doc, _, notes := AddFiles(doc, job.Inputs, m.origin(ctx))
 	for _, n := range notes {
 		job.Logf("%s", n)
@@ -103,7 +110,7 @@ func (m *Module) runPrint(ctx context.Context, job *core.JobContext, o Options) 
 		}
 	}
 	doc, _ = SyncGroups(doc, m.look)
-	p, err := FirstPrint(doc, m.look, doc.Seed)
+	p, err := Pull(doc, m.look, PrintOptions{Seed: doc.Seed, Words: m.words(ctx)})
 	if err != nil {
 		return err
 	}
