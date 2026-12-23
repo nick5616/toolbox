@@ -413,7 +413,10 @@ function RedactEditor({ value, onChange }: StepEditorProps<RedactStepOptions>) {
 // ---- stems ----
 
 function parseStems(json: string): StemsOptions {
-  return sanitizeStemsOptions(parseObject(json), DEFAULT_STEMS_OPTIONS);
+  const raw = parseObject(json);
+  const out = sanitizeStemsOptions(raw, DEFAULT_STEMS_OPTIONS);
+  // Only a pipeline step has this one.
+  return raw.skipReady === true ? { ...out, skipReady: true } : out;
 }
 
 function StemsEditor({ value, onChange }: StepEditorProps<StemsOptions>) {
@@ -449,7 +452,7 @@ function StemsEditor({ value, onChange }: StepEditorProps<StemsOptions>) {
           ]}
         />
       </Row>
-      <Switch checked={value.skipReady} label="Leave ready stems alone" onChange={(skipReady) => set({ skipReady })} />
+      <Switch checked={!!value.skipReady} label="Leave ready stems alone" onChange={(skipReady) => set({ skipReady })} />
     </div>
   );
 }

@@ -183,7 +183,7 @@ export const STEP_DEFAULTS: Record<string, string> = {
   "scenes": "{\"threshold\":0.3,\"minSceneSecs\":1,\"output\":\"stills\",\"keep\":\"all\",\"keepN\":10}",
   "compress": "{\"targetId\":\"discord\",\"targetMb\":20,\"ifTooSmall\":\"lower\",\"videoCodec\":\"h264\",\"maxHeight\":0,\"keepAudio\":true,\"imageFormat\":\"auto\",\"keepMetadata\":false}",
   "silence": "{\"thresholdDb\":-35,\"minSilenceMs\":500,\"paddingMs\":150,\"crossfadeMs\":15,\"cutList\":true}",
-  "stems": "{\"preset\":\"four-fast\",\"format\":\"flac\",\"skipReady\":false}",
+  "stems": "{\"preset\":\"four-fast\",\"format\":\"flac\"}",
   "subtitles": "{\"model\":\"small\",\"language\":\"\",\"translateToEnglish\":false,\"targetLanguage\":\"\",\"maxLineChars\":42,\"maxLines\":2,\"save\":[\"srt\"],\"video\":\"burn\",\"style\":\"classic\",\"size\":\"m\",\"position\":\"bottom\",\"font\":\"Arial\",\"trackLanguage\":\"\",\"maxSizeMB\":0,\"canvas\":\"16:9\",\"canvasHeight\":1080,\"background\":\"visualizer\",\"backgroundColor\":\"#11131a\",\"backgroundPath\":\"\",\"visuals\":null}",
   "transcribe": "{\"model\":\"small\",\"language\":\"\",\"task\":\"transcribe\",\"formats\":[\"txt\",\"srt\"],\"vad\":true}",
   "trimmer": "{\"keep\":\"whole\",\"seconds\":30,\"from\":\"\",\"to\":\"\",\"mode\":\"precise\",\"aspect\":\"keep\",\"cropX\":0.5,\"cropY\":0.5,\"maxSizeMB\":0,\"maxHeight\":0,\"removeAudio\":false}",

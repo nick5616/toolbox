@@ -252,7 +252,6 @@ const BASE: Readonly<Record<string, ParamOverrides>> = {
       primary: true,
     },
     "/format": { label: "Format", type: "choice", choices: ch([StemsFormat.FormatFLAC, "FLAC"], [StemsFormat.FormatWAV, "WAV"], [StemsFormat.FormatMP3, "MP3"]), primary: true },
-    "/skipReady": { label: "Leave ready stems alone" },
   },
   "bpm-key": {},
   "audio-to-midi": {

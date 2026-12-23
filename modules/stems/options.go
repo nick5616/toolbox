@@ -29,7 +29,7 @@ type Options struct {
 	Format Format `json:"format"`
 	// SkipReady (pipeline step) passes files that are already stems, by their
 	// names ("song (Vocals).wav", "drums.wav"), through unsplit.
-	SkipReady bool `json:"skipReady"`
+	SkipReady bool `json:"skipReady,omitempty"`
 }
 
 // DefaultOptions: 4 stems, fast, FLAC (lossless and about half the size of WAV).

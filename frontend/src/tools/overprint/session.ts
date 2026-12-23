@@ -420,7 +420,7 @@ export class Session {
     const mix = this.doc.groups.find((g) => g.id === groupId)?.tracks.find((t) => t.role === "full-mix");
     if (!mix) return;
     try {
-      const jobs = (await StemsService.Enqueue([mix.path], { preset: "four-fast" as never, format: "flac" as never, skipReady: false })) ?? [];
+      const jobs = (await StemsService.Enqueue([mix.path], { preset: "four-fast" as never, format: "flac" as never })) ?? [];
       for (const j of jobs) muteWhenDone(j.id);
       this.put({ splitting: [...this.s.splitting, ...jobs.map((j) => ({ job: j.id, group: groupId }))] });
     } catch (e) {
