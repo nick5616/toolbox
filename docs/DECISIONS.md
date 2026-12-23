@@ -1348,3 +1348,16 @@ Collected from the seven builders' commits and code comments, plus the integrati
 - **Tension releases on the next bar** whatever Snap says; **What next?** is a rule list; **Density** and **Groove steal** learn from the live sound, so they need a bar heard first.
 - **The Cabinet stress test** takes 48 random settings per effect in the everyday suite; the acceptance run is `STRESS_RUNS=1000` (minutes per effect).
 - **Built-in loops** moved to `blocks/loops` so Jam and Cabinet share them.
+
+## Phase 29 wave D (2026-12-22)
+
+- **Pop-outs and popups deny the camera, microphone, location and MIDI explicitly.** Reading Wails v3.0.0 showed that a Windows window without a permission list is allowed everything, so "pop-outs keep the defaults" broke the main-window-only rule since Phase 22. Reading the clipboard stays allowed there, as before.
+- **MIDI** uses Web MIDI in the main window, never SysEx. WebView2 reports it as permission kind 11. Not yet run on Windows or with a real controller.
+- **Launchkey Mini MK4:** the layout is a preset with its sources in `tools/jam/controllers/preset.ts`; the mod strip and middle pads are unconfirmed and can be relearned.
+- **Taste** is shared by Horizon and Overprint. Breeding ignores it.
+- **The Deep End** ships the spec's eight instruments plus Undertow and Washing Line, with Black Hole and Weather on the same shelf. The blind comparison is still to do by ear (`docs/specs/phase-29-deep.md`); the first to cut is Washing Line, then the Familiar.
+- **Fourteen workflows** ship (`docs/specs/phase-29-workflows.md` has the 20 concepts). Three new steps: Cut a loop kit, Make a living page, Print and fold.
+- **Stem Splitter** can leave ready stems alone (`skipReady`), so a workflow takes songs or stems.
+- **The Ableton Live Set writer** fills a set the person saved from their own Live 12 (chosen once, shared by the tools). It is experimental and hasn't been opened in Live yet.
+- **Master instruments aren't in stem exports** (Tension, Freeze, Memory, instruments on the whole mix); the export says so.
+- **A running job is never overwritten by a stale "queued" copy** of itself in the window's job list.
