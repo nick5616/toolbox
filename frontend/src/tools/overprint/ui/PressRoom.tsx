@@ -11,7 +11,7 @@ import { clock, energyAt, factor, inkHex, ownBarAt, pressPrintOf, rowsOf, roleLa
 import { openPrint, useOverprint, type Session } from "../session";
 import { Blueprint } from "./Blueprint";
 import { outline } from "./outline";
-import { PressControls } from "./PressControls";
+import { SheetSide } from "./SheetSide";
 import { Stone } from "./Stone";
 import { printOn } from "./press";
 import s from "./Overprint.module.css";
@@ -39,13 +39,10 @@ function Bed({ print, session }: { print: Print; session: Session }) {
   const doc = useOverprint((x) => x.history.present);
   const studies = useOverprint((x) => x.studies);
   const press = useOverprint((x) => x.press);
-  const playing = useOverprint((x) => x.playing);
-  const cueing = useOverprint((x) => x.cueing);
   const solo = useOverprint((x) => x.solo);
   const selection = useOverprint((x) => x.selection);
   const blueprint = useOverprint((x) => x.blueprint);
   const warping = useOverprint((x) => x.warping);
-  const busy = useOverprint((x) => x.wallBusy);
   const jobs = useJobs((j) => j.byId);
   const [at, setAt] = useState(0); // where the next stretch goes, in print bars
 
@@ -109,29 +106,7 @@ function Bed({ print, session }: { print: Print; session: Session }) {
         <div className={s.sheetBox}>
           <canvas ref={sheet} role="img" aria-label={`The print: ${print.reason}`} />
         </div>
-        <div className={s.transport}>
-          <button
-            type="button"
-            className={`${s.key} ${s.primary}`}
-            data-tip="Play or stop (Space)"
-            onClick={() => (playing || cueing ? session.stop() : void session.play(at * barSec))}
-          >
-            {cueing && !playing ? "Loading…" : playing ? "Stop" : "Play"}
-          </button>
-          <span ref={time} className={s.time} />
-          <button type="button" className={s.key} style={{ marginLeft: "auto" }} disabled={!!busy} data-tip={print.locked.length ? "Makes the rest again. What's locked stays exactly as it is." : "Lock layers or blocks, then make the rest again"} onClick={() => void session.reprint()}>
-            {busy === "reprint" ? "Inking…" : print.locked.length ? "Reprint the rest" : "Reprint"}
-          </button>
-          <button type="button" className={s.key} data-tip="Another version from the same songs" onClick={() => void session.pull()}>
-            Pull another
-          </button>
-        </div>
-        <PressControls print={print} session={session} />
-        <p className={s.reason}>
-          {print.reason}
-          {press?.breaks.length ? ` ${press.breaks[0]!.message}${press.breaks.length > 1 ? ` (and ${press.breaks.length - 1} more)` : ""}` : ""}
-          {press?.notes.length ? ` ${press.notes[0]}` : ""}
-        </p>
+        <SheetSide print={print} session={session} at={at} time={time} />
       </div>
 
       <div className={s.bedSide}>
