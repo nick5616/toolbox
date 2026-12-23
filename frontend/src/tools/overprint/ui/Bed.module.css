@@ -87,7 +87,8 @@
 
 .groove { position: absolute; bottom: 0; width: 2px; height: 7px; margin-left: -1px; background: var(--op-on-paper); pointer-events: none; z-index: 3; }
 .swingTag { position: absolute; right: 3px; bottom: 0; z-index: 3; padding: 0 4px; border-radius: 2px; background: var(--op-on-paper); color: var(--op-paper); font: 700 9px/12px var(--op-type); pointer-events: none; }
-.mark { position: absolute; top: 0; z-index: 3; box-sizing: border-box; height: 10px; border-top: 3px solid var(--op-on-paper); border-left: 1px solid var(--op-on-paper); font: 800 8px/8px var(--op-type); text-transform: uppercase; white-space: nowrap; overflow: hidden; pointer-events: none; padding-left: 2px; }
+.mark { position: absolute; top: 1px; z-index: 3; box-sizing: border-box; height: 4px; border-radius: 2px; background: #ffc21a; box-shadow: 0 0 0 1px var(--op-paper); pointer-events: none; }
+.mark span { position: absolute; left: 0; top: 5px; padding: 0 4px; border-radius: 2px; background: #ffc21a; color: #1b1a1f; font: 700 9px/12px var(--op-type); white-space: nowrap; }
 
 .invite { position: sticky; left: calc(var(--head) + 16px); top: 9px; margin: 9px 0 0 16px; padding: 3px 14px; border: 1.5px dashed var(--op-on-paper-dim); border-radius: 3px; background: var(--op-paper); color: var(--op-on-paper-dim); font: 800 11px var(--op-type); text-transform: uppercase; cursor: pointer; }
 .invite:hover { border-style: solid; border-color: var(--ink); color: var(--op-on-paper); }

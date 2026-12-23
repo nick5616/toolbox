@@ -36,8 +36,6 @@ export function SheetSide({ print, session, from, time }: { print: Print; sessio
       ? "Loading…"
       : playing
         ? "Stop"
-        : heard.state === "making"
-          ? "Making it…"
           : heard.state === "replay" || (heard.state === "rough" && unheard)
             ? played
               ? "Play again to hear it"

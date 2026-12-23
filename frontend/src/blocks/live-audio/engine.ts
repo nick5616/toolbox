@@ -8,6 +8,9 @@ import type { CaptureSink, Levels, LiveEngine, LiveState, LoggedEvent, PcmBuffer
 /** Decoded audio kept in the audio thread. */
 const MAX_BYTES = 1024 * 1024 * 1024;
 
+/** With `soon`, sounds first heard within this many seconds are waited for; the rest are read while it plays. */
+const SOON_SEC = 20;
+
 export interface EngineOptions {
   /** A context to use (tests); otherwise one is made at the plan's rate. */
   context?: AudioContext;
@@ -162,10 +165,47 @@ function engine(opts: EngineOptions): Engine {
     return added;
   };
 
-  const hand = async (plan: SoundPlan, urlFor: UrlFor | null, signal: AbortSignal | undefined, fresh: boolean): Promise<void> => {
+  /** Counts plans, so reading ahead for an old one stops. */
+  let handed = 0;
+
+  /** The files a plan is short of, the one heard soonest from `sec` first, with when that is (Infinity = never again). */
+  const shortOf = (plan: SoundPlan, sec: number): Array<[string, number]> => {
+    const need = new Map<string, number>();
+    const pathOf = new Map(plan.buffers.map((b) => [b.id, b.path]));
+    for (const l of plan.lanes)
+      for (const c of l.clips ?? []) {
+        const path = pathOf.get(c.buffer);
+        if (path === undefined || cache.has(path)) continue;
+        const at = c.atSec + c.sec <= sec ? Infinity : Math.max(0, c.atSec - sec);
+        need.set(path, Math.min(need.get(path) ?? Infinity, at));
+      }
+    return [...need].sort((a, b) => a[1] - b[1]);
+  };
+
+  /** Reads the rest of a plan's files while it already plays, whatever is heard next first. */
+  const readOn = async (plan: SoundPlan, urlFor: UrlFor, mine: number): Promise<void> => {
+    for (let next; mine === handed && !disposed && (next = shortOf(plan, state().sec)[0]); ) {
+      const path = next[0];
+      try {
+        const [b] = await read([path], urlFor);
+        if (mine !== handed || !b) return;
+        cache.set(path, pcmBytes(b));
+        send({ t: "buffers", add: [b], drop: [] }, b.channels.map((c) => c.buffer));
+        send({ t: "plan", plan, fresh: false });
+      } catch (e) {
+        if (mine === handed) for (const cb of errors) cb(e instanceof Error ? e.message : String(e));
+        return;
+      }
+    }
+  };
+
+  const hand = async (plan: SoundPlan, urlFor: UrlFor | null, signal: AbortSignal | undefined, fresh: boolean, soon?: number): Promise<void> => {
+    const mine = ++handed;
     await start(plan.sampleRate);
     throwIfAborted(signal);
-    const paths = planPaths(plan);
+    const all = planPaths(plan);
+    const later = new Set(soon === undefined ? [] : shortOf(plan, soon).filter(([, at]) => at > SOON_SEC).map(([p]) => p));
+    const paths = all.filter((p) => !later.has(p));
     const added = await read(paths, urlFor, signal);
     for (const p of paths) {
       const bytes = cache.get(p);
@@ -177,7 +217,7 @@ function engine(opts: EngineOptions): Engine {
     let total = 0;
     for (const b of cache.values()) total += b;
     const drop: string[] = [];
-    const inPlan = new Set(paths);
+    const inPlan = new Set(all);
     for (const [path, bytes] of cache) {
       if (total <= (opts.maxBytes ?? MAX_BYTES)) break;
       if (inPlan.has(path)) continue;
@@ -188,6 +228,7 @@ function engine(opts: EngineOptions): Engine {
     if (added.length || drop.length) send({ t: "buffers", add: added, drop }, added.flatMap((b) => b.channels.map((c) => c.buffer)));
     send({ t: "plan", plan, fresh });
     if (ctx) send({ t: "ping", time: ctx.currentTime });
+    if (later.size && urlFor) void readOn(plan, urlFor, mine);
   };
 
   let urls: UrlFor | null = null;
@@ -201,10 +242,10 @@ function engine(opts: EngineOptions): Engine {
     get context() {
       return ctx;
     },
-    load(plan, urlFor, signal) {
+    load(plan, urlFor, signal, soon) {
       urls = urlFor;
       return queue(async () => {
-        await hand(plan, urlFor, signal, true);
+        await hand(plan, urlFor, signal, true, soon);
         histories.clear();
       });
     },
@@ -216,8 +257,8 @@ function engine(opts: EngineOptions): Engine {
         if (added.length) send({ t: "buffers", add: added, drop: [] }, added.flatMap((b) => b.channels.map((c) => c.buffer)));
       });
     },
-    update(plan) {
-      return queue(() => hand(plan, urls, undefined, false));
+    update(plan, soon) {
+      return queue(() => hand(plan, urls, undefined, false, soon));
     },
     async play(fromSec) {
       wantPlaying = true;

@@ -169,6 +169,13 @@ func Build(in Input) (Result, error) {
 		if sl.Inserts == nil {
 			sl.Inserts = []arrange.SoundInsert{}
 		}
+		if src := b.srcs[l.info.Source]; src != nil && src.Swing > 0 {
+			sl.SwingSlice = b.barSec / 16
+			if src.SwingGrid == 8 {
+				sl.SwingSlice = b.barSec / 8
+			}
+			sl.Swing = math.Min(1, src.Swing) / 3 * sl.SwingSlice
+		}
 		b.res.Plan.Lanes = append(b.res.Plan.Lanes, sl)
 		b.res.Lanes = append(b.res.Lanes, l.info)
 	}

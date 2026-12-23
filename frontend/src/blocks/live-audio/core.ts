@@ -99,6 +99,8 @@ interface Lane {
   soloGate: Ramp;
   clips: Clip[];
   oldClips: Clip[];
+  groove: Groove;
+  oldGroove: Groove;
   swap: number;
   inserts: Insert[];
   duck: Duck[];
@@ -113,6 +115,16 @@ interface Lane {
   started: boolean;
 }
 
+/** Off slices `late` seconds late; slices are `slice` seconds from the timeline's start. */
+interface Groove {
+  late: number;
+  slice: number;
+}
+
+/** A swing join ends this long before the attack it must not touch, and lasts this long. */
+const JOIN_CLEAR = 0.005;
+const JOIN_SEC = 0.012;
+
 interface Queued {
   at: number; // frame (output queue) or timeline seconds
   target: string;
@@ -123,6 +135,14 @@ interface Queued {
 }
 
 const glideOf = (g: number | undefined): number => (g !== undefined && g > 0 ? g : DEFAULT_GLIDE);
+
+/** How much of a swung part is heard late at timeline second `t`, 0..1. */
+function held(g: Groove, t: number): number {
+  const pair = 2 * g.slice;
+  const x = t - Math.floor(t / pair + 1e-9) * pair;
+  const down = (end: number) => clamp((x - (end - JOIN_CLEAR - JOIN_SEC)) / JOIN_SEC, 0, 1);
+  return down(g.slice) - down(pair);
+}
 
 export class BoardCore {
   private readonly sr: number;
@@ -258,6 +278,8 @@ export class BoardCore {
         soloGate: new Ramp(1),
         clips: [],
         oldClips: [],
+        groove: { late: 0, slice: 0 },
+        oldGroove: { late: 0, slice: 0 },
         swap: 0,
         inserts: [],
         duck: [],
@@ -271,6 +293,7 @@ export class BoardCore {
       };
       if (was && this.playing) {
         lane.oldClips = was.clips;
+        lane.oldGroove = was.groove;
         lane.swap = Math.round(XFADE_SEC * this.sr);
       }
       if (!was || planGain !== was.planGain) lane.strip.gain.jump(planGain);
@@ -279,6 +302,9 @@ export class BoardCore {
       lane.planPan = l.pan;
       lane.side = l.side;
       lane.clips = clips;
+      const slice = l.swingSlice ?? 0;
+      // whole frames, so a swung part is still read sample for sample
+      lane.groove = { late: slice > 0 ? Math.round(clamp(l.swing ?? 0, 0, slice / 2) * this.sr) / this.sr : 0, slice };
       lane.inserts = chain(l.inserts, was?.inserts ?? []);
       lane.duck = this.dry
         ? []
@@ -720,14 +746,14 @@ export class BoardCore {
     const swapping = lane.swap > 0;
     if (t.ghostLeft > 0) {
       const w0 = 1 - t.ghostLeft / xf;
-      this.addAll(lane.clips, lane.work, n, t.pos, dt, w0, 1 / xf);
-      this.addAll(swapping ? lane.oldClips : lane.clips, lane.work, n, t.ghostPos, dt, 1 - w0, -1 / xf);
+      this.addAll(lane.clips, lane.groove, lane.work, n, t.pos, dt, w0, 1 / xf);
+      this.addAll(swapping ? lane.oldClips : lane.clips, swapping ? lane.oldGroove : lane.groove, lane.work, n, t.ghostPos, dt, 1 - w0, -1 / xf);
     } else if (swapping) {
       const w0 = 1 - lane.swap / xf;
-      this.addAll(lane.clips, lane.work, n, t.pos, dt, w0, 1 / xf);
-      this.addAll(lane.oldClips, lane.work, n, t.pos, dt, 1 - w0, -1 / xf);
+      this.addAll(lane.clips, lane.groove, lane.work, n, t.pos, dt, w0, 1 / xf);
+      this.addAll(lane.oldClips, lane.oldGroove, lane.work, n, t.pos, dt, 1 - w0, -1 / xf);
     } else {
-      this.addAll(lane.clips, lane.work, n, t.pos, dt, 1, 0);
+      this.addAll(lane.clips, lane.groove, lane.work, n, t.pos, dt, 1, 0);
     }
     if (swapping) {
       lane.swap = Math.max(0, lane.swap - n);
@@ -735,8 +761,22 @@ export class BoardCore {
     }
   }
 
-  private addAll(clips: Clip[], into: StereoBlock, n: number, pos: number, dt: number, w: number, dw: number): void {
-    for (const c of clips) addClip(c, into.L, into.R, 0, n, pos, dt, w, dw);
+  private addAll(clips: Clip[], g: Groove, into: StereoBlock, n: number, pos: number, dt: number, w: number, dw: number): void {
+    if (g.late <= 0) {
+      for (const c of clips) addClip(c, into.L, into.R, 0, n, pos, dt, w, dw);
+      return;
+    }
+    // Swing: the part is read `late` seconds behind through every off slice. It
+    // falls back at the end of the slice before, whose tail is heard a little
+    // longer, and catches up just before the next beat. No attack is ever
+    // doubled, and the beats stay where they are.
+    const from = held(g, pos);
+    const to = held(g, pos + n * dt);
+    const w1 = w + n * dw;
+    for (const c of clips) {
+      if (from < 1 || to < 1) addClip(c, into.L, into.R, 0, n, pos, dt, w * (1 - from), (w1 * (1 - to) - w * (1 - from)) / n);
+      if (from > 0 || to > 0) addClip(c, into.L, into.R, 0, n, pos - g.late, dt, w * from, (w1 * to - w * from) / n);
+    }
   }
 
   private feedAux(into: StereoBlock, id: string, self: Lane | null, n: number): void {

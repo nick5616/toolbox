@@ -61,6 +61,10 @@ type SoundLane struct {
 	Inserts []SoundInsert `json:"inserts"`
 	// Duck dips this lane while another lane sounds.
 	Duck []SoundDuck `json:"duck"`
+	// Swing > 0: every off slice of the bar comes this many seconds late, the
+	// beats stay. SwingSlice is a slice's length in seconds, counted from 0.
+	Swing      float64 `json:"swing"`
+	SwingSlice float64 `json:"swingSlice"`
 }
 
 // SoundDuck: when lane Key is loud, dip DB between LoHz and HiHz (0,0 = everything).

@@ -35,7 +35,7 @@ She likes it ("much, much better", "the graphics are really pretty", individual 
 
 ## What is already laid (architect)
 - `Track.ink`, `SongGroup.must`, `Print.{mix,swing,swingGrid,twists,drums}`, `LaneMix{source,gainDb,groove}`, `Twist{id,amount,seed,off}` in document.go; `BuildScore` applies levels, swing and twists over the blocks, never into them. `Press.marks` says where they are heard (`twist: "swing"` or a twist's ID). `Menu.twists` lists them.
-- Swing on recordings is real: a swung copy is cut from the straight one (`core/arrange/warp/swing.go`), beats exact, a second or two per stem. Voices stay straight unless a lane says "swing". Pattern one-shots swing in `BuildScore`; `Drumming.swing` is now always sent as 0 by the window.
+- Swing on recordings is real: the mixer reads every off slice late (`SoundLane.swing`), beats exact, heard the moment the slider moves. Voices stay straight unless a lane says "swing". Pattern one-shots swing in `BuildScore`; `Drumming.swing` is now always sent as 0 by the window.
 - Session: `editPrint` (public), `setMix`, `setSwing`, `setTwists`, `lane(source, "fill"|"shuffle", from, bars)`, `bringSong(group, parts)`, `messWith(amount)`, `exportLanes(sources, name)`; state `thinking`, `idea`. Go stubs for these in `service_compose.go`.
 - `ui/Stone.tsx` and `ui/outline.ts` are split out of PressRoom.tsx.
 

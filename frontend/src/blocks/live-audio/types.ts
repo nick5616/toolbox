@@ -60,6 +60,9 @@ export interface SoundLane {
   clips: SoundClip[];
   inserts: SoundInsert[];
   duck: SoundDuck[];
+  /** Seconds every off slice comes late (0 or absent = straight), and a slice's length. */
+  swing?: number;
+  swingSlice?: number;
 }
 
 export interface SoundEvent {
@@ -192,10 +195,14 @@ export interface CaptureSink {
 }
 
 export interface LiveEngine {
-  /** Decodes (or takes from cache) and hands over every buffer of the plan. */
-  load(plan: SoundPlan, urlFor: (path: string) => Promise<string>, signal?: AbortSignal): Promise<void>;
+  /**
+   * Decodes (or takes from cache) and hands over every buffer of the plan. With
+   * `soon` it is done once the sounds heard just after that second are in; the
+   * rest are read while it plays, whatever comes next first.
+   */
+  load(plan: SoundPlan, urlFor: (path: string) => Promise<string>, signal?: AbortSignal, soon?: number): Promise<void>;
   /** Replaces lanes, clips, inserts and curves without stopping. Kept insert ids keep their state. */
-  update(plan: SoundPlan): Promise<void>;
+  update(plan: SoundPlan, soon?: number): Promise<void>;
   play(fromSec?: number): Promise<void>;
   stop(): void;
   seek(sec: number): void;

@@ -43,6 +43,8 @@ export function Lane({ row, held, offer, ask, takeOut, askSpan, setInk }: LanePr
   const voice = row.role === "lead-vocal" || row.role === "backing-vocal";
   const groove = mix?.groove ?? "";
   const swings = print.swing > 0.005 && (groove === "swing" || (groove === "" && !voice));
+  const twists = useOverprint((x) => x.menu?.twists);
+  const twistName = (id: string) => twists?.find((t) => t.id === id)?.name ?? id;
   const marks = press?.marks.filter((m) => m.source === row.trackId && m.twist !== "swing") ?? [];
 
   const hold = () => {
@@ -114,8 +116,8 @@ export function Lane({ row, held, offer, ask, takeOut, askSpan, setInk }: LanePr
           <Block key={b.id} b={b} f={f} name={`${name}, ${row.group}`} locked={locked || print.locked.includes(b.id)} broken={press?.breaks.some((x) => x.blocks?.includes(b.id)) ?? false} lines={bed.lines(row.trackId)} />
         ))}
         {marks.map((m, i) => (
-          <span key={i} className={s.mark} style={{ left: m.bar * bed.px, width: Math.max(4, m.bars * bed.px) }} title={m.twist}>
-            {m.twist.replace(/-/g, " ")}
+          <span key={i} className={s.mark} style={{ left: m.bar * bed.px, width: Math.max(4, m.bars * bed.px) }}>
+            {m.bars * bed.px > 110 && <span>{twistName(m.twist)}</span>}
           </span>
         ))}
         {!row.blocks.length && !mine && (

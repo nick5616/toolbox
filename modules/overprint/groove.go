@@ -4,7 +4,6 @@ import (
 	"math"
 
 	"toolbox/core/arrange"
-	"toolbox/core/arrange/warp"
 )
 
 // The groove and the levels of one print. Both are laid over the blocks when
@@ -42,5 +41,5 @@ func swungBar(bar, swing float64, grid int) float64 {
 	if math.Abs(n-k) > 0.35 || int64(k)%2 == 0 {
 		return bar
 	}
-	return bar + warp.Late(swing)/float64(grid)
+	return bar + math.Min(1, swing)/3/float64(grid)
 }

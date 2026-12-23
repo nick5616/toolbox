@@ -9,8 +9,8 @@
 import type { SoundPlan } from "@/blocks/live-audio/types";
 
 export interface Fed {
-  load(plan: SoundPlan, urlFor: (path: string) => Promise<string>): Promise<void>;
-  update(plan: SoundPlan): Promise<void>;
+  load(plan: SoundPlan, urlFor: (path: string) => Promise<string>, signal?: AbortSignal, soon?: number): Promise<void>;
+  update(plan: SoundPlan, soon?: number): Promise<void>;
 }
 
 export class Feed {
@@ -24,10 +24,11 @@ export class Feed {
     return engine !== null && this.into === engine;
   }
 
-  give(engine: Fed, plan: SoundPlan): Promise<void> {
+  /** `soon` (stopped only): where playing will start, so it can before every sound is in. */
+  give(engine: Fed, plan: SoundPlan, soon?: number): Promise<void> {
     const first = this.into !== engine;
     this.into = engine;
-    const p = first ? engine.load(plan, this.urlFor) : engine.update(plan);
+    const p = first ? engine.load(plan, this.urlFor, undefined, soon) : engine.update(plan, soon);
     this.last = p.catch(() => {
       // a load that failed has left nothing behind: the next plan loads again
       if (first && this.into === engine) this.into = null;

@@ -181,6 +181,8 @@ export class Session {
   private feed = new Feed(urlFor);
   /** The sheet has changed since the engine was last fed. */
   private stale = true;
+  /** Where playing starts next, seconds: the sounds near it are read first. */
+  private from = 0;
   /** Counts plays and stops, so a stop while the songs load is obeyed. */
   private playSeq = 0;
   private gone = false;
@@ -618,12 +620,12 @@ export class Session {
   private async give(plan: LivePlan): Promise<void> {
     const e = await this.ensureEngine();
     if (!e) return;
-    await this.feed.give(e, plan);
+    await this.feed.give(e, plan, this.s.playing ? undefined : this.from);
   }
 
   private replan(): void {
     this.stale = true;
-    if (openPrint(this.doc) && !this.clicking && !this.audit) this.put({ feeding: true });
+    if (this.fed && this.fedPrint === this.doc.openId && !this.clicking && !this.audit) this.put({ feeding: true });
     window.clearTimeout(this.planTimer);
     this.planTimer = window.setTimeout(() => void this.plan(), PLAN_MS);
   }
@@ -708,10 +710,15 @@ export class Session {
         window.clearTimeout(this.planTimer);
         await this.plan();
       }
-      await this.feed.settled();
-      if (seq !== this.playSeq || this.gone || !this.feed.has(e)) return;
       const end = this.clicking ? 1e9 : (this.s.press?.seconds ?? 0);
       const at = fromSec ?? (e.state().sec >= end - 0.2 ? 0 : e.state().sec);
+      // only the sounds near the start are waited for: say where that is
+      if (this.from !== at && this.fed && !this.audit && !this.clicking && !this.s.playing) {
+        this.from = at;
+        await this.give(this.fed);
+      }
+      await this.feed.settled();
+      if (seq !== this.playSeq || this.gone || !this.feed.has(e)) return;
       await e.play(at);
       this.put({ playing: true, played: true, needsTouch: e.context?.state !== "running" });
     } finally {

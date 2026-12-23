@@ -39,10 +39,6 @@ type Spec struct {
 	// long song with a little in use is quick. Both zero = the whole file.
 	From float64 `json:"from,omitempty"`
 	To   float64 `json:"to,omitempty"`
-	// Swing makes every other slice of the bar late (see arrange.Source.Swing).
-	// It is cut into the straight copy, so another amount takes a second or two.
-	Swing     float64 `json:"swing,omitempty"`
-	SwingGrid int     `json:"swingGrid,omitempty"`
 }
 
 // Result is a warped file: steady at Spec.Tempo, bar 0 exactly at Grid.FirstMs.
@@ -58,7 +54,7 @@ func Needed(s Spec) bool {
 	if s.Grid.BPM <= 0 || s.Tempo <= 0 {
 		return false
 	}
-	if math.Abs(s.Shift) > 1e-6 || s.Swing > 0 {
+	if math.Abs(s.Shift) > 1e-6 {
 		return true
 	}
 	if !s.Grid.Steady && len(s.Grid.BarsMs) > 1 {
@@ -79,9 +75,6 @@ func Name(s Spec) string {
 	}
 	if s.To > s.From {
 		fmt.Fprintf(h, "|window %.3f %.3f", s.From, s.To)
-	}
-	if s.Swing > 0 {
-		fmt.Fprintf(h, "|swing %.3f %d", s.Swing, s.SwingGrid)
 	}
 	return hex.EncodeToString(h.Sum(nil)[:10])
 }
@@ -172,9 +165,6 @@ var percent = regexp.MustCompile(`(\d{1,3})%`)
 func Run(ctx context.Context, t Tools, cacheDir, key string, s Spec, progress func(float64)) (Result, error) {
 	if r, ok := Lookup(cacheDir, key, s); ok {
 		return r, nil
-	}
-	if s.Swing > 0 {
-		return swing(ctx, t, cacheDir, key, s, progress)
 	}
 	if t.RubberBand == "" {
 		return Result{}, core.ErrDependencyMissing("rubberband", "Install it with the Music pack")
@@ -287,35 +277,27 @@ func Run(ctx context.Context, t Tools, cacheDir, key string, s Spec, progress fu
 		// Bar 0 of the song lies before this file starts.
 		res.Grid.FirstMs -= s.From * 240000 / s.Tempo
 	}
-	if err := save(ctx, t, work, out, dir, s, res); err != nil {
-		return Result{}, err
-	}
-	progress(1)
-	return res, nil
-}
-
-// save packs a finished copy into the cache.
-func save(ctx context.Context, t Tools, work, out, dir string, s Spec, res Result) error {
 	meta, err := json.Marshal(res)
 	if err != nil {
-		return fmt.Errorf("warp record: %w", err)
+		return Result{}, fmt.Errorf("warp record: %w", err)
 	}
 	// FLAC at the mixer's own 16 bits: nothing it would have used is lost, and
 	// eight stretched stems load as 200 MB instead of 800.
 	packed := filepath.Join(work, "out.flac")
 	if err := run(ctx, t.FFmpeg, []string{"-nostdin", "-hide_banner", "-v", "error", "-y", "-i", out, "-c:a", "flac", "-sample_fmt", "s16", "-compression_level", "3", packed}, func(string) {}); err != nil {
 		if ctx.Err() != nil {
-			return core.Errorf(core.CodeCancelled, "Cancelled").WithCause(ctx.Err())
+			return Result{}, core.Errorf(core.CodeCancelled, "Cancelled").WithCause(ctx.Err())
 		}
-		return core.Errorf(core.CodeToolFailed, "Couldn't save the stretched %s", filepath.Base(s.Path)).WithCause(err)
+		return Result{}, core.Errorf(core.CodeToolFailed, "Couldn't save the stretched %s", filepath.Base(s.Path)).WithCause(err)
 	}
 	if err := os.Rename(packed, res.Path); err != nil {
-		return fmt.Errorf("save the warped sound: %w", err)
+		return Result{}, fmt.Errorf("save the warped sound: %w", err)
 	}
 	if err := os.WriteFile(filepath.Join(dir, Name(s)+".json"), meta, 0o644); err != nil {
-		return fmt.Errorf("warp record: %w", err)
+		return Result{}, fmt.Errorf("warp record: %w", err)
 	}
-	return nil
+	progress(1)
+	return res, nil
 }
 
 // lead is how much of the song is kept before a window, for the first attack.

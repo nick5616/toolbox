@@ -124,7 +124,6 @@ func warpSpec(s arrange.Source, shift, tempo float64) warp.Spec {
 	return warp.Spec{
 		Path: s.Path, Grid: s.Grid, Tempo: tempo, Shift: math.Round(shift*1000) / 1000,
 		Formant: s.Role == arrange.RoleLeadVocal || s.Role == arrange.RoleBackingVocal,
-		Swing:   s.Swing, SwingGrid: s.SwingGrid,
 	}
 }
 
@@ -157,15 +156,6 @@ func (m *Module) warped(score arrange.Score) func(string, float64) (render.Audio
 		r, ok := warp.Lookup(m.Cfg.CacheDir, key, spec)
 		if !ok {
 			r, ok = warp.Lookup(m.Cfg.CacheDir, key, want)
-		}
-		if !ok && want.Swing > 0 { // straight until the swung copy is made
-			spec.Swing, spec.SwingGrid, want.Swing, want.SwingGrid = 0, 0, 0, 0
-			if !warp.Needed(spec) {
-				return render.Audio{}, false
-			}
-			if r, ok = warp.Lookup(m.Cfg.CacheDir, key, spec); !ok {
-				r, ok = warp.Lookup(m.Cfg.CacheDir, key, want)
-			}
 		}
 		if !ok {
 			return render.Audio{}, false

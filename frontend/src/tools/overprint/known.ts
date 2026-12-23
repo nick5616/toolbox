@@ -30,7 +30,7 @@ export function diffPlans(was: SoundPlan, now: SoundPlan): Span[] {
   for (const id of ids) {
     const a = was.lanes.find((l) => l.id === id);
     const b = now.lanes.find((l) => l.id === id);
-    const strip = (l: typeof a) => (l ? without([l.gainDb, l.pan, l.inserts, l.duck]) : "");
+    const strip = (l: typeof a) => (l ? without([l.gainDb, l.pan, l.inserts, l.duck, l.swing, l.swingSlice]) : "");
     const all = strip(a) !== strip(b);
     const before = new Map((a?.clips ?? []).map((c) => [without(c), c]));
     const after = new Map((b?.clips ?? []).map((c) => [without(c), c]));
