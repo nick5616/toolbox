@@ -345,6 +345,12 @@ export class JamBoard {
     const songs = new Map<string, string[]>();
     for (const p of audio) if (!was.some((c) => c.path === p)) songs.set(songOf(p), [...(songs.get(songOf(p)) ?? []), p]);
     if (!songs.size) return;
+    // Nowhere to put any of them: ask first, and let the music carry on.
+    const homed = (song: string) => SIDES.some((x) => songOfSide(was, x) === song || !was.some((c) => c.side === x));
+    if (![...songs.keys()].some(homed)) {
+      const [title, files] = [...songs][0]!;
+      return this.put({ ask: { paths: files, title, side: "b", old: songOfSide(was, "b") } });
+    }
     await this.endSession();
     let channels = this.s.channels;
     let n = channels.reduce((m, c) => Math.max(m, Number(c.id.slice(1)) || 0), 0);
@@ -1077,8 +1083,26 @@ export function chordsOf(labels: string[], bpm: number): SoundChord[] {
   return out;
 }
 
+/** A file's length without decoding it (the mixer decodes it anyway); the whole decode only if the header won't say. */
 async function decodedMs(path: string): Promise<number> {
-  const bytes = await fetchWhole(await urlFor(path));
+  const url = await urlFor(path);
+  const told = await new Promise<number>((done) => {
+    const a = new Audio();
+    const end = (sec: number) => {
+      window.clearTimeout(t);
+      a.onloadedmetadata = a.onerror = null;
+      a.removeAttribute("src");
+      done(Number.isFinite(sec) && sec > 0 ? sec : 0);
+    };
+    const t = window.setTimeout(() => end(0), 4000);
+    a.onloadedmetadata = () => end(a.duration);
+    a.onerror = () => end(0);
+    a.preload = "metadata";
+    a.src = url;
+  });
+  // An MP3's header only guesses at its length, and a loop wants it exact.
+  if (told && /\.(wav|flac)$/i.test(path)) return told * 1000;
+  const bytes = await fetchWhole(url);
   const ctx = new OfflineAudioContext(2, 1, SAMPLE_RATE);
   const audio = await ctx.decodeAudioData(bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer);
   return audio.duration * 1000;
