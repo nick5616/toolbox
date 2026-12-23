@@ -329,7 +329,7 @@ func crossRecords(a, b breed.Parent, id string, rng *rand.Rand, mutation int, ro
 			}
 		}
 		nid := fmt.Sprintf("s%d", i+1)
-				// Some of it may come from nowhere: a section neither parent had.
+		// Some of it may come from nowhere: a section neither parent had.
 		if fresh != nil && i > 0 && rng.IntN(100) < mutation/2 {
 			var like []arrange.Section
 			for _, s := range fresh.Sections {
