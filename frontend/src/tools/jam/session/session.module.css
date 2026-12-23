@@ -1,0 +1,52 @@
+.sessions { display: flex; flex-direction: column; min-height: 0; overflow: auto; padding: 8px; background: var(--jam-rail); color: var(--jam-rail-ink); }
+.railTitle { margin: 2px 4px 8px; font-size: 11px; letter-spacing: 0.14em; text-transform: uppercase; color: var(--jam-rail-dim); font-weight: 600; }
+.quiet { margin: 4px; font-size: 12px; color: var(--jam-rail-dim); }
+.sessions ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.sessions li { position: relative; border-radius: 6px; }
+.sessions li[data-selected] { background: var(--jam-rail-raise); box-shadow: inset 0 0 0 1px var(--jam-rail-line); }
+.take { display: flex; flex-direction: column; gap: 2px; width: 100%; padding: 4px; border: 0; background: none; color: inherit; text-align: left; cursor: pointer; border-radius: 6px; }
+.take canvas { border-radius: 4px; max-width: 100%; }
+.take:focus-visible { outline: 2px solid var(--jam-focus); }
+.takeName { font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.takeMeta { font-size: 11px; color: var(--jam-rail-dim); }
+.takeDelete { position: absolute; right: 6px; top: 6px; opacity: 0; }
+.sessions li:hover .takeDelete, .takeDelete:focus-visible { opacity: 1; }
+.confirm { margin: 0 4px 4px; border: 1px solid var(--jam-hot); background: none; color: var(--jam-hot); border-radius: 4px; font-size: 11px; padding: 2px 8px; cursor: pointer; }
+
+.desk { display: flex; flex-direction: column; min-height: 0; background: var(--jam-rail); color: var(--jam-rail-ink); border-top: 1px solid var(--jam-rail-line); }
+.strips { display: flex; overflow-x: auto; justify-content: safe center; }
+.strip { display: flex; flex-direction: column; gap: 6px; padding: 8px 10px; min-width: 138px; max-width: 220px; flex: 1 0 138px; border-right: 1px solid var(--jam-rail-line); box-shadow: inset 0 2px 0 var(--strip); }
+.strip:last-child { border-right: 0; }
+.stripHead { display: flex; align-items: center; gap: 4px; }
+.stripName { flex: 1; font-size: 12px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.missing { margin: 0; font-size: 11px; color: var(--jam-hot); }
+.knobs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px 2px; }
+.stripFoot { display: flex; gap: 4px; }
+.toggle, .side, .deckRow button {
+  height: 24px; min-width: 28px; border-radius: 4px; border: 1px solid var(--jam-rail-line);
+  background: linear-gradient(var(--jam-metal-hi), var(--jam-metal)); color: var(--jam-rail-ink);
+  font-size: 11px; font-weight: 700; cursor: pointer; box-shadow: 0 2px 0 var(--jam-metal-lo);
+}
+.toggle:active, .side:active, .deckRow button:active { transform: translateY(2px); box-shadow: none; }
+.toggle[aria-pressed="true"][data-kind="mute"] { background: var(--jam-hot); color: var(--jam-rail); }
+.toggle[aria-pressed="true"][data-kind="solo"] { background: var(--jam-focus); color: var(--jam-rail); }
+.side { margin-left: auto; }
+.toggle:focus-visible, .side:focus-visible, .deckRow button:focus-visible, .fader:focus-visible, .master input:focus-visible { outline: 2px solid var(--jam-focus); outline-offset: 1px; }
+.fader { width: 100%; accent-color: var(--strip, var(--jam-rail-ink)); }
+
+.shared { display: grid; grid-template-columns: 1fr minmax(220px, 1.3fr) 1fr; gap: 12px; align-items: center; padding: 8px 10px; border-top: 1px solid var(--jam-rail-line); }
+.deck { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; min-width: 0; }
+.deckName { font-size: 11px; letter-spacing: 0.12em; text-transform: uppercase; color: var(--jam-rail-dim); }
+.deckRow { display: inline-flex; gap: 3px; }
+.deckRow button[aria-pressed="true"] { background: var(--jam-music); color: var(--jam-ground); }
+.deck .fader { max-width: 120px; }
+.master { display: flex; align-items: center; justify-content: center; gap: 14px; font-size: 11px; color: var(--jam-rail-dim); }
+.master label { display: flex; flex-direction: column; align-items: center; gap: 2px; }
+.master label:first-child { flex-direction: row; gap: 6px; }
+.master input { width: 110px; accent-color: var(--jam-rail-ink); }
+
+@container app (max-width: 1050px) {
+  .strip { min-width: 128px; flex-basis: 128px; padding: 6px 8px; }
+  .shared { grid-template-columns: 1fr 1fr; }
+  .master { grid-column: 1 / -1; grid-row: 1; }
+}
