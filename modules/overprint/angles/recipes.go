@@ -431,25 +431,26 @@ func oneWord(p *pen) error {
 	tunes := [][]float64{{0, 3, 5, 3, 7, 5, 3, -2}, {0, 0, 7, 5, 3, 5, 3, 0}, {7, 5, 3, 0, 3, 5, 7, 10}, {0, -2, 0, 3, 0, -5, -2, 0}}
 	tune := tunes[p.rng.IntN(len(tunes))]
 	roots := [][]float64{{0, 0, -4, -2}, {0, -5, -4, -2}, {0, 3, -2, -4}}[p.rng.IntN(3)]
-	kick := func(bar float64) {
-		for _, at := range []float64{0, 0.25, 0.5, 0.75} {
-			hit(bar+at, 0.125, -12, 1, filter(0.22, 0.18))
+	// A looped slice is one block, so a whole section is a handful of them.
+	loop := func(bar, n, every, st, db float64, with ...dress) {
+		if b := p.put(src, bar, n, w.From); b != nil {
+			b.Loop, b.LoopBars, b.Shift, b.GainDB = true, every, st, db
+			purpose(arrange.PromiseWords, arrange.PromiseStretch, arrange.PromiseClash)(b)
+			for _, d := range with {
+				d(b)
+			}
 		}
 	}
-	hats := func(bar float64) {
-		for i := range 4 {
-			hit(bar+float64(i)*0.25+0.125, 0.0625, 12, -9, filter(0.78, 0.78))
-		}
+	kick := func(bar, n float64) { loop(bar, n, 0.25, -12, 1, filter(0.22, 0.18)) }
+	hats := func(bar, n float64) {
+		loop(bar+0.125, n-0.125, 0.25, 12, -9, filter(0.78, 0.78), move(arrange.MoveGate, 0, 0, 1, map[string]float64{"div": 8}))
 	}
-	bass := func(bar float64, i int) {
-		r := roots[i%len(roots)]
-		for _, at := range []float64{0, 0.375, 0.625} {
-			hit(bar+at, 0.25, r-12, -3, filter(0.3, 0.3))
-		}
+	bass := func(bar, n float64, i int) {
+		loop(bar, n, 0.375, roots[i%len(roots)]-12, -3, filter(0.3, 0.3))
 	}
 	sing := func(bar float64, i int) {
-		for k, at := range []float64{0, 0.1875, 0.5, 0.75} {
-			hit(bar+at, 0.1875, tune[(i*4+k)%len(tune)], -2, move(arrange.MoveWiden, 0, 0, 0.5, nil))
+		for k, at := range []float64{0, 0.5} {
+			hit(bar+at, 0.375, tune[(i*2+k)%len(tune)], -2, move(arrange.MoveWiden, 0, 0, 0.5, nil))
 		}
 	}
 	s := p.section("The word", 4)
@@ -457,27 +458,25 @@ func oneWord(p *pen) error {
 		hit(s.Bar+float64(i), 0.25, 0, 0, when(i == 3, move(arrange.MoveEchoOut, 0, 0, 0.8, nil)))
 	}
 	s = p.section("It learns to keep time", 8)
+	kick(s.Bar, 8)
+	hats(s.Bar+4, 4)
 	for i := range 8 {
-		kick(s.Bar + float64(i))
 		hit(s.Bar+float64(i)+0.25, 0.25, 0, -4)
-		if i >= 4 {
-			hats(s.Bar + float64(i))
-		}
 	}
 	s = p.section("It grows a bass", 8)
-	for i := range 8 {
-		kick(s.Bar + float64(i))
-		hats(s.Bar + float64(i))
-		bass(s.Bar+float64(i), i)
+	kick(s.Bar, 8)
+	hats(s.Bar, 8)
+	for i := range 4 {
+		bass(s.Bar+float64(i)*2, 2, i)
 	}
 	s = p.section("It sings", 8)
+	kick(s.Bar, 8)
+	for i := range 4 {
+		bass(s.Bar+float64(i)*2, 2, i)
+		hats(s.Bar+float64(i)*2+1, 1)
+	}
 	for i := range 8 {
-		kick(s.Bar + float64(i))
-		bass(s.Bar+float64(i), i)
 		sing(s.Bar+float64(i), i)
-		if i%2 == 1 {
-			hats(s.Bar + float64(i))
-		}
 	}
 	s = p.section("The word, again", 2)
 	hit(s.Bar, 0.25, 0, 0)
@@ -791,17 +790,17 @@ func backwards(p *pen) error {
 	}
 	n := max(1, int(math.Round(home.Bars/step)))
 	names := []string{"Last thing first", "Before that", "Further back", "Further still"}
-	count := 0
-	for k := n - 1; k >= 0 && count < 4; k-- {
+	// Always four steps back: a short memory goes round again.
+	for count := range len(names) {
+		k := n - 1 - count%n
 		s := p.section(names[count], 4)
 		f := cutOf(home, float64(k)*step, step)
 		p.loop(f, c.bed.Rhythm(), s.Bar, s.Bars, when(count == 0, filter(0.2, 0.5)))
 		p.loop(f, c.bed.Melody, s.Bar, s.Bars, move(arrange.MoveReverseTail, 0, 1, 1, nil))
 		if len(lines) > 0 {
-			l := lines[max(0, len(lines)-1-count)]
+			l := lines[((len(lines)-1-count)%len(lines)+len(lines))%len(lines)]
 			p.sing([]Frag{l}, s.Bar, s.Bars, 0, move(arrange.MoveReverseTail, 0, 0.5, 1, nil))
 		}
-		count++
 	}
 	s := p.section("Where it began", 8)
 	p.loop(home, c.bed.Band(), s.Bar, s.Bars)
