@@ -1,4 +1,5 @@
 /** A menu that opens where you clicked: words, ticks, a colour. */
+import { useWindowKey } from "@/lib/shortcuts";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { INKS } from "@/blocks/looks/press";
@@ -18,16 +19,12 @@ export function LaneMenu({ at, items, title, root, onClose }: { at: { x: number;
     const out = (e: PointerEvent) => {
       if (!box.current?.contains(e.target as Node)) onClose();
     };
-    const esc = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onClose();
-    };
     window.addEventListener("pointerdown", out, true);
-    window.addEventListener("keydown", esc);
-    return () => {
-      window.removeEventListener("pointerdown", out, true);
-      window.removeEventListener("keydown", esc);
-    };
+    return () => window.removeEventListener("pointerdown", out, true);
   }, [onClose]);
+  useWindowKey("keydown", (e) => {
+    if (e.key === "Escape") onClose();
+  });
 
   const row = (it: Item) =>
     it.colour ? (

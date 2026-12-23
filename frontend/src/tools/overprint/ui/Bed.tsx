@@ -224,20 +224,19 @@ export function Bed({ print: base, session, at, goTo }: { print: Print; session:
       setGesture(null);
       if (g) done.current(g);
     };
-    const cancel = (e: KeyboardEvent) => {
-      if (e.key !== "Escape") return;
-      live.current = null;
-      setGesture(null);
-    };
     window.addEventListener("pointermove", move);
     window.addEventListener("pointerup", up);
-    window.addEventListener("keydown", cancel);
     return () => {
       window.removeEventListener("pointermove", move);
       window.removeEventListener("pointerup", up);
-      window.removeEventListener("keydown", cancel);
     };
   }, [dragging]);
+  const cancel = (e: KeyboardEvent) => {
+    if (e.key !== "Escape") return;
+    live.current = null;
+    setGesture(null);
+  };
+  useWindowKey("keydown", cancel, { when: dragging });
 
   // ---------- what can be done to blocks ----------
 
