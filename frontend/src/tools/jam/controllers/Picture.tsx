@@ -105,7 +105,7 @@ export function Picture({ device }: { device: string }) {
           <title>{t.binding ? sayTarget(t.binding.target, t.binding.control) : "Nothing"}</title>
           <rect className={s.strip} width="14" height="66" rx="7" />
           <circle data-hand className={s.hand} cx="7" cy="33" r="4" />
-          <text className={s.label} x="7" y="80" textAnchor="middle">
+          <text className={s.label} x="7" y={i % 2 ? 90 : 80} textAnchor="middle">
             {clip(short(t.binding), 8)}
           </text>
         </g>

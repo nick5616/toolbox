@@ -25,7 +25,7 @@ export function Controllers({ open, onClose }: { open: boolean; onClose: () => v
   return (
     <>
       {learning && (
-        <div className={s.banner} role="status">
+        <div className={s.banner} data-beside={open || undefined} role="status">
           <span>{learning.step === "touch" ? "Learn: touch a control on screen." : `Now move a knob or press a pad for ${sayTarget(learning.target, learning.control)}.`}</span>
           <Button size="sm" variant="ghost" onClick={() => setLearning(false)}>
             Done
@@ -33,7 +33,7 @@ export function Controllers({ open, onClose }: { open: boolean; onClose: () => v
         </div>
       )}
       {!learning && behind && (
-        <div className={s.banner} role="status">
+        <div className={s.banner} data-beside={open || undefined} role="status">
           <span>
             Turn {waiting[behind.id]!.hw > waiting[behind.id]!.want ? "down" : "up"} to pick up {sayTarget(behind.target, behind.control)}.
           </span>
