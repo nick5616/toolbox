@@ -2,7 +2,6 @@
 import { create } from "zustand";
 import { EFFECTS, effect } from "@/blocks/cabinet/registry";
 import { fullParams } from "@/blocks/cabinet/params";
-import { LOOPS, type LoopId } from "./loops";
 import type { FileSource, Slot, Source } from "./plan";
 
 export const MAX_SLOTS = 8;
@@ -41,6 +40,8 @@ export interface CabinetState extends Remembered {
   recording: number | null;
   jobs: string[];
   problem: string;
+  /** Goes up each time a file has been read, so its overview is drawn again. */
+  read: number;
 }
 
 let slotCount = 0;
@@ -56,7 +57,7 @@ export function newSlot(effectId: string, from?: Memory): Slot {
 export function firstState(): CabinetState {
   const slot = newSlot(EFFECTS[0]?.id ?? "");
   return {
-    source: { kind: "loops", loops: ["drums", "keys"], file: null },
+    source: { file: null, loop: null, recent: [] },
     slots: [slot],
     active: slot.id,
     memory: {},
@@ -69,6 +70,7 @@ export function firstState(): CabinetState {
     recording: null,
     jobs: [],
     problem: "",
+    read: 0,
   };
 }
 
@@ -84,7 +86,6 @@ export const remembered = (s: CabinetState): Remembered => ({
   results: s.results,
 });
 
-const LOOP_IDS = new Set<string>(LOOPS.map((l) => l.id));
 const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
 const numbers = (v: unknown): Record<string, number> => Object.fromEntries(Object.entries(isRecord(v) ? v : {}).filter((e): e is [string, number] => typeof e[1] === "number" && Number.isFinite(e[1])));
 
@@ -111,9 +112,10 @@ export function restore(json: string): Partial<Remembered> {
   }
   if (isRecord(raw.source)) {
     const src = raw.source;
-    const loops = (Array.isArray(src.loops) ? src.loops : []).filter((l): l is LoopId => typeof l === "string" && LOOP_IDS.has(l));
     const f = isRecord(src.file) && typeof src.file.path === "string" ? (src.file as unknown as FileSource) : null;
-    out.source = { kind: src.kind === "file" && f ? "file" : "loops", loops, file: f };
+    const loop = Array.isArray(src.loop) && typeof src.loop[0] === "number" && typeof src.loop[1] === "number" && src.loop[1] > src.loop[0] ? ([src.loop[0], src.loop[1]] as [number, number]) : null;
+    const recent = (Array.isArray(src.recent) ? src.recent : []).filter((p): p is string => typeof p === "string").slice(0, 8);
+    out.source = { file: f, loop: f ? loop : null, recent };
   }
   if (isRecord(raw.memory))
     out.memory = Object.fromEntries(Object.entries(raw.memory).flatMap(([k, m]) => (isRecord(m) ? [[k, { preset: String(m.preset ?? ""), params: numbers(m.params), seed: Number(m.seed) || 1 }]] : [])));

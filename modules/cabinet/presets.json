@@ -394,14 +394,14 @@
   ],
   "presets": [
    {
-    "id": "far-away",
-    "name": "A long way off",
+    "id": "tidal-flats",
+    "name": "Tidal flats",
     "params": {
-     "pull": 0,
+     "pull": 0.34,
      "mass": 0.5,
-     "smear": 0.4,
-     "swirl": 0.4,
-     "rebound": 0.55
+     "smear": 0.6,
+     "swirl": 0.75,
+     "rebound": 0.3
     },
     "seed": 1
    },
@@ -414,18 +414,6 @@
      "smear": 0.35,
      "swirl": 0.4,
      "rebound": 0.5
-    },
-    "seed": 1
-   },
-   {
-    "id": "tidal-flats",
-    "name": "Tidal flats",
-    "params": {
-     "pull": 0.34,
-     "mass": 0.5,
-     "smear": 0.6,
-     "swirl": 0.75,
-     "rebound": 0.3
     },
     "seed": 1
    },
@@ -558,6 +546,18 @@
      "smear": 0.8,
      "swirl": 0.45,
      "rebound": 0.65
+    },
+    "seed": 1
+   },
+   {
+    "id": "far-away",
+    "name": "A long way off",
+    "params": {
+     "pull": 0,
+     "mass": 0.5,
+     "smear": 0.4,
+     "swirl": 0.4,
+     "rebound": 0.55
     },
     "seed": 1
    }

@@ -227,6 +227,8 @@
   border-color: var(--fx-acc);
 }
 
+.btn:disabled,
+.choice:has(select:disabled),
 .icon:disabled {
   opacity: 0.35;
   cursor: default;

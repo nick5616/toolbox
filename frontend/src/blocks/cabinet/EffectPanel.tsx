@@ -27,6 +27,13 @@ export interface EffectPanelProps {
   className?: string;
 }
 
+/** Switches that would do nothing as things stand, with why. */
+function idle(effect: string, id: string, params: Readonly<Record<string, number>>): string {
+  if (effect === "geode" && id === "sync" && !params.glint) return "Turn Glint on first";
+  if (effect === "geode" && id === "kind" && !params.chord) return "For a held chord: pick one under Chord";
+  return "";
+}
+
 export function EffectPanel({ controller, knobs = "shown", plain, onPlainChange, onTouch, actions, className }: EffectPanelProps) {
   const { effect } = controller;
   const values = useSyncExternalStore(controller.subscribe, controller.values);
@@ -169,14 +176,15 @@ export function EffectPanel({ controller, knobs = "shown", plain, onPlainChange,
               <div className={styles.switches}>
                 {others.map((p) => {
                   const v = values.params[p.id] ?? p.def;
+                  const why = idle(effect.id, p.id, values.params);
                   return p.scale === "toggle" ? (
-                    <button key={p.id} type="button" className={styles.btn} aria-pressed={v > 0.5} data-tip={p.tip} onClick={() => controller.set(p.id, v > 0.5 ? 0 : 1)}>
+                    <button key={p.id} type="button" className={styles.btn} disabled={!!why} aria-pressed={v > 0.5} data-tip={why || p.tip} onClick={() => controller.set(p.id, v > 0.5 ? 0 : 1)}>
                       {p.label}
                     </button>
                   ) : (
-                    <label key={p.id} className={styles.choice} data-tip={p.tip}>
+                    <label key={p.id} className={styles.choice} data-tip={why || p.tip}>
                       <span>{p.label}</span>
-                      <select value={v} onChange={(e) => controller.set(p.id, Number(e.target.value))}>
+                      <select disabled={!!why} value={v} onChange={(e) => controller.set(p.id, Number(e.target.value))}>
                         {p.choices?.map((c, i) => (
                           <option key={c} value={p.min + i}>
                             {c}

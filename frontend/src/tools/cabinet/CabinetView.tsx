@@ -1,9 +1,9 @@
 /**
  * Cabinet: a collector's cabinet of strange sound effects. The shelf picks one,
- * the bench shows it at full size, the bar underneath feeds it (computed loops,
- * note pads or your own file) and keeps what comes out.
+ * the bench shows it at full size, the bar underneath feeds it (your own file,
+ * or the note pads) and keeps what comes out.
  */
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { EffectPanel } from "@/blocks/cabinet/EffectPanel";
 import { Button, Icon, ToolHeader, toast } from "@/components";
 import { useKeepAwake } from "@/desktop/window/hooks";
@@ -12,6 +12,7 @@ import { FilesService } from "@/lib/api";
 import { registerDropTarget } from "@/lib/dropTargets";
 import { useToolHandoff } from "@/lib/embed";
 import { useWindowKey } from "@/lib/shortcuts";
+import { useJobs } from "@/state/jobs";
 import type { ToolViewProps } from "../index";
 import { AUDIO_EXTS, isAudioPath } from "./files";
 import { PAD_NOTES } from "./loops";
@@ -95,6 +96,9 @@ export default function CabinetView(_: ToolViewProps) {
     }
   };
 
+  const overview = useCallback((n: number) => session?.overview(n) ?? new Float32Array(n), [session, state.read]);
+  const position = useCallback(() => session?.position() ?? 0, [session]);
+  const progress = useJobs((j) => Math.max(0, j.byId[state.jobs[0] ?? ""]?.progress ?? 0));
   const slot = state.slots.find((x) => x.id === state.active) ?? state.slots[0]!;
 
   return (
@@ -104,7 +108,7 @@ export default function CabinetView(_: ToolViewProps) {
       </ToolHeader>
 
       <div className={s.main}>
-        <Shelf slots={state.slots} active={slot.id} playing={state.playing && !state.needsTouch} onChoose={(id) => session?.choose(id)} onStack={(id) => session?.stack(id)} />
+        <Shelf slots={state.slots} active={slot.id} playing={!state.needsTouch && (state.playing || !state.source.file)} onChoose={(id) => session?.choose(id)} onStack={(id) => session?.stack(id)} />
         <div className={s.stage}>
           <RackStrip
             slots={state.slots}
@@ -123,6 +127,12 @@ export default function CabinetView(_: ToolViewProps) {
                 onPlainChange={(plain) => useCabinet.setState({ plain })}
                 onTouch={() => session.wake()}
               />
+            )}
+            {!state.source.file && !state.busy && (
+              <button type="button" className={s.invite} onClick={() => void choose()}>
+                <Icon name="folder-open" size={16} />
+                Drop a song in, and everything here plays it
+              </button>
             )}
             {state.needsTouch && (
               <button type="button" className={s.hear} onClick={() => session?.wake()}>
@@ -158,13 +168,17 @@ export default function CabinetView(_: ToolViewProps) {
         busy={state.busy}
         recording={state.recording}
         rendering={state.jobs.length > 0}
+        progress={progress}
         tail={state.tail}
         struck={struck}
         onToggle={() => session?.toggle()}
-        onLoops={(l) => session?.setLoops(l)}
+        overview={overview}
+        position={position}
+        onSeek={(x) => session?.seek(x)}
+        onLoop={(r) => session?.loop(r)}
         onChoose={() => void choose()}
         onFile={(p) => openPaths([p])}
-        onNoFile={() => session?.setLoops(state.source.loops.length ? state.source.loops : ["drums", "keys"])}
+        onNoFile={() => session?.clear()}
         onPad={(n) => session?.hit(n)}
         onRecord={() => void session?.record()}
         onRender={() => void session?.render()}

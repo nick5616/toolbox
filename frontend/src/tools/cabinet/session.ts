@@ -11,10 +11,10 @@ import { toast } from "@/components";
 import { CabinetService, JobStatus } from "@/lib/api";
 import { toAppError } from "@/lib/errors";
 import { useJobs } from "@/state/jobs";
-import { readFile, urlFor } from "./files";
+import { analyse, readFile, title, urlFor } from "./files";
 import { addLevels, asLevels, envelope, type Envelope } from "./listen";
-import { builtin, LOOP_BPM, LOOP_SEC, loopPath, PAD_SEC, padPath, RATE, type LoopId } from "./loops";
-import { buildPlan, LANE, TIMELINE_SEC, tempoOfSource, type Hit, type Slot as Slot } from "./plan";
+import { builtin, PAD_SEC, padPath, RATE } from "./loops";
+import { buildPlan, filePos, LANE, stretch, TIMELINE_SEC, type FileSource, type Hit, type Slot } from "./plan";
 import { firstState, MAX_SLOTS, newSlot, remembered, restore, useCabinet, type CabinetState, type Result } from "./store";
 
 const SAVE_MS = 500;
@@ -51,6 +51,8 @@ export class Session {
   private controllers = new Map<string, EffectController>();
   private hits: Hit[] = [];
   private fileEnv: Envelope | null = null;
+  /** Where in the file Play picks up after a stop. */
+  private rest = 0;
   private pending = false;
   private saveTimer = 0;
   private timer = 0;
@@ -59,6 +61,8 @@ export class Session {
   private gone = false;
   private offs: Array<() => void> = [];
   private restored = false;
+  /** The newest file asked for: a slower, earlier one must not replace it. */
+  private opening = 0;
 
   private get state(): CabinetState {
     return useCabinet.getState();
@@ -87,13 +91,13 @@ export class Session {
     this.offs.push(useCabinet.subscribe((s, p) => this.watch(s, p)));
     this.offs.push(useJobs.subscribe(() => this.follow()));
     const src = this.state.source;
-    if (src.kind === "file" && src.file) {
+    if (src.file) {
       try {
-        const read = await readFile(src.file.path);
-        this.fileEnv = read.env;
+        this.fileEnv = (await readFile(src.file.path)).env;
+        this.put({ read: this.state.read + 1 });
       } catch {
-        toast({ title: `${src.file.name} is no longer there, so the loops are back`, tone: "warn" });
-        this.put({ source: { ...src, kind: "loops", file: null } });
+        toast({ title: `${src.file.name} is no longer there`, tone: "warn" });
+        this.put({ source: { ...src, file: null, loop: null, recent: src.recent.filter((p) => p !== src.file!.path) } });
       }
     }
     const engine = await createLiveEngine();
@@ -104,16 +108,16 @@ export class Session {
     if (this.gone) return;
     this.put({ busy: "" });
     this.timer = window.setInterval(() => this.tick(), 250);
-    this.play();
+    const f = this.state.source.file;
+    if (f) {
+      this.play();
+      if (!f.bpm) void this.listen(f.path);
+    }
   }
 
   private plan() {
     const { source, slots, playing } = this.state;
-    // Stopped, the timeline still runs for the note pads, with no source on it.
-    const heard = playing ? source : { kind: "loops" as const, loops: [] as LoopId[], file: null };
-    const p = buildPlan(heard, slots, this.hits);
-    if (!playing) p.tempoBpm = tempoOfSource(source);
-    return p;
+    return buildPlan(source, slots, this.hits, !playing);
   }
 
   /** Sends the plan again soon (once, however many things changed). */
@@ -164,24 +168,69 @@ export class Session {
     if (ctx && ctx.state === "suspended") void ctx.resume().then(() => this.put({ needsTouch: false }));
   }
 
-  play(): void {
+  /** Plays your file from `from` seconds into it (default: where it stopped). */
+  play(from = this.rest): void {
     const e = this.engine;
-    if (!e) return;
+    if (!e || !this.state.source.file) return;
+    const [a, b] = stretch(this.state.source);
+    const at = from >= a && from < b - 0.05 ? from - a : 0;
     this.hits = [];
     this.put({ playing: true });
     e.stop();
-    e.seek(0);
+    e.seek(at);
     this.push();
     // update() is queued before play(), so the source is there when it starts
-    queueMicrotask(() => void e.play(0).catch((x: unknown) => this.put({ problem: toAppError(x).message })));
+    queueMicrotask(() => void e.play(at).catch((x: unknown) => this.put({ problem: toAppError(x).message })));
     this.wake();
   }
 
   stop(): void {
+    this.rest = this.position();
     this.hits = [];
     this.put({ playing: false });
     this.engine?.stop();
     this.push();
+  }
+
+  /** Seconds into your file. */
+  position(): number {
+    const s = this.engine?.state();
+    return this.state.playing && s ? filePos(this.state.source, s.sec) : this.rest;
+  }
+
+  /** Jumps to a place in your file; outside the repeating stretch, the stretch goes. */
+  seek(to: number): void {
+    const { source, playing } = this.state;
+    if (!source.file) return;
+    const x = Math.max(0, Math.min(source.file.seconds - 0.1, to));
+    const [a, b] = stretch(source);
+    if (source.loop && (x < a || x >= b)) this.put({ source: { ...source, loop: null } });
+    this.rest = x;
+    if (playing) this.play(x);
+  }
+
+  /** Repeats a stretch of your file (null: all of it), snapped to bars once they're known. */
+  loop(range: [number, number] | null): void {
+    const { source, playing } = this.state;
+    const f = source.file;
+    if (!f) return;
+    let next: [number, number] | null = null;
+    if (range) {
+      let [a, b] = range[0] < range[1] ? range : [range[1], range[0]];
+      const bar = f.bpm > 0 ? 240 / f.bpm : 0;
+      if (bar > 0 && f.seconds > 2 * bar) {
+        const snap = (x: number) => f.downbeat + Math.round((x - f.downbeat) / bar) * bar;
+        a = snap(a);
+        b = Math.max(a + bar, snap(b));
+      }
+      a = Math.max(0, a);
+      b = Math.min(f.seconds, Math.max(b, a + 0.25));
+      next = [a, b];
+    }
+    const at = this.position();
+    this.put({ source: { ...source, loop: next } });
+    this.rest = next && (at < next[0] || at >= next[1]) ? next[0] : at;
+    if (playing) this.play(this.rest);
   }
 
   toggle(): void {
@@ -211,14 +260,7 @@ export class Session {
     if (!s.playing) return SILENT;
     const v = [0, 0, 0, 0];
     const { source, playing } = this.state;
-    if (playing) {
-      if (source.kind === "file" && source.file && this.fileEnv) addLevels(v, this.fileEnv, s.sec % source.file.seconds);
-      else if (source.kind === "loops")
-        for (const id of source.loops) {
-          const env = envOf(loopPath(id));
-          if (env) addLevels(v, env, s.sec % Math.min(LOOP_SEC, env.seconds));
-        }
-    }
+    if (playing && source.file && this.fileEnv) addLevels(v, this.fileEnv, filePos(source, s.sec));
     for (const h of this.hits) {
       const env = envOf(padPath(h.note));
       if (env) addLevels(v, env, s.sec - h.at);
@@ -237,7 +279,7 @@ export class Session {
       meters: () => this.engine?.meters(id) ?? null,
       clock: () => {
         const s = this.engine?.state();
-        return s ? { t: s.sec, playing: s.playing, beat: s.beat, bpm: s.bpm || LOOP_BPM } : { t: 0, playing: false, beat: 0, bpm: LOOP_BPM };
+        return s ? { t: s.sec, playing: s.playing, beat: s.beat, bpm: s.bpm || 120 } : { t: 0, playing: false, beat: 0, bpm: 120 };
       },
       changed: (v, gesture) => {
         // mid-drag the store is left alone: nothing needs to re-render
@@ -328,25 +370,69 @@ export class Session {
 
   // ---------- sources ----------
 
-  setLoops(loops: LoopId[]): void {
+  /** Takes your file out; only the pads are left. */
+  clear(): void {
+    this.opening++; // a file still being read is no longer wanted
     const { source } = this.state;
-    this.put({ source: { ...source, kind: "loops", loops } });
-    if (!this.state.playing) this.play();
+    this.stop();
+    this.rest = 0;
+    this.fileEnv = null;
+    this.put({ source: { ...source, file: null, loop: null }, busy: "" });
+    this.push();
   }
 
   async open(path: string): Promise<void> {
+    const mine = ++this.opening;
     await this.start();
-    this.put({ busy: "Listening to your file" });
+    this.put({ busy: `Reading ${title(path)}` });
     try {
       const { file, env } = await readFile(path);
+      if (mine !== this.opening || this.gone) return;
       this.fileEnv = env;
-      this.put({ source: { ...this.state.source, kind: "file", file }, busy: "" });
-      this.play();
+      const recent = [path, ...this.state.source.recent.filter((p) => p !== path)].slice(0, 8);
+      this.rest = 0;
+      this.put({ source: { file, loop: null, recent }, busy: "", read: this.state.read + 1 });
+      this.play(0);
+      void this.listen(path);
     } catch (e) {
+      if (mine !== this.opening) return;
       this.put({ busy: "" });
       toast({ title: "That file couldn't be read as sound", tone: "danger" });
       console.warn(e);
     }
+  }
+
+  /** It already plays; the beat, key and chords fall into place when they're heard. */
+  private async listen(path: string): Promise<void> {
+    let heard: Pick<FileSource, "bpm" | "downbeat" | "key" | "chords">;
+    try {
+      heard = await analyse(path);
+    } catch (e) {
+      say(e, "Couldn't find its beat, so it plays at 120");
+      return;
+    }
+    const { source } = this.state;
+    if (this.gone || source.file?.path !== path) return;
+    const at = this.position();
+    this.put({ source: { ...source, file: { ...source.file, ...heard } } });
+    // the plan's chords and tempo changed: send it, staying where we are
+    this.rest = at;
+    this.push();
+  }
+
+  /** How loud your file is over its length, 0..1, in `n` steps (the overview strip). */
+  overview(n: number): Float32Array {
+    const out = new Float32Array(n);
+    const env = this.fileEnv;
+    if (!env) return out;
+    const frames = env.data.length / 4;
+    for (let i = 0; i < n; i++) {
+      const to = Math.max(Math.floor((i * frames) / n) + 1, Math.floor(((i + 1) * frames) / n));
+      let m = 0;
+      for (let k = Math.floor((i * frames) / n); k < to && k < frames; k++) m = Math.max(m, env.data[k * 4]!);
+      out[i] = m;
+    }
+    return out;
   }
 
   // ---------- recording and rendering ----------
@@ -435,7 +521,7 @@ export class Session {
   /** Runs the whole file through the rack, off line, at full quality. */
   async render(): Promise<void> {
     const { source, slots, tail } = this.state;
-    if (source.kind !== "file" || !source.file) return;
+    if (!source.file) return;
     const live = slots.filter((s) => !s.off);
     if (!live.length) return void toast({ title: "Every effect is asleep: wake one first", tone: "warn" });
     try {
@@ -446,8 +532,10 @@ export class Session {
         curvesJson: "",
         seed: live[0]!.seed,
         tail,
-        name: "{name} ({effect})",
+        name: `${source.file.name} ({effect})`,
         rack: live.map((s) => ({ ...s })),
+        tempoBpm: source.file.bpm,
+        chords: source.file.chords,
       });
       this.put({ jobs: [...this.state.jobs, ...(jobs ?? []).map((j) => j.id)] });
     } catch (x) {

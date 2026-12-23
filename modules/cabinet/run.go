@@ -144,14 +144,19 @@ func plan(o Options, path string, seconds float64) (arrange.SoundPlan, error) {
 	if len(inserts) == 0 {
 		return arrange.SoundPlan{}, core.Errorf(core.CodeValidation, "Every effect in that rack is switched off")
 	}
+	bpm := o.TempoBPM
+	if !(bpm >= 40 && bpm <= 300) {
+		bpm = 120
+	}
+	chords := append([]arrange.SoundChord{}, o.Chords...)
 	return arrange.SoundPlan{
-		Version: arrange.SoundPlanVersion, SampleRate: renderRate, Seconds: seconds + tail, TempoBPM: 120,
+		Version: arrange.SoundPlanVersion, SampleRate: renderRate, Seconds: seconds + tail, TempoBPM: bpm,
 		Buffers: []arrange.SoundBuffer{{ID: "in", Path: path}},
 		Lanes: []arrange.SoundLane{{
 			ID: "src", Name: "Source", Inserts: inserts, Duck: []arrange.SoundDuck{},
 			Clips: []arrange.SoundClip{{ID: "c", Buffer: "in", Sec: seconds, Rate: 1, Env: []arrange.SoundPoint{}}},
 		}},
-		Master: []arrange.SoundInsert{}, Events: []arrange.SoundEvent{}, Chords: []arrange.SoundChord{},
+		Master: []arrange.SoundInsert{}, Events: []arrange.SoundEvent{}, Chords: chords,
 		Seed: o.Seed, Mix: true,
 	}, nil
 }

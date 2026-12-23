@@ -105,6 +105,9 @@ function create({ sampleRate: sr, seed }: { sampleRate: number; seed: number }):
   let dryEnv = 0;
   let mouth = 0;
   let mouthOut = 0;
+  // the jaw follows the syllables and hits: now against the loudest of the last couple of seconds
+  let now = 0;
+  let loudest = 0;
   let dryGain = 1;
   let slow = 0;
   let meterN = 0;
@@ -135,7 +138,7 @@ function create({ sampleRate: sr, seed }: { sampleRate: number; seed: number }):
     wPhase = fry = bubbleT = plopEnv = plopPhase = breath = lfo = boomPhase = vib = 0;
     gw = 0;
     scream = -1;
-    poke = dryEnv = mouth = mouthOut = slow = 0;
+    poke = dryEnv = mouth = mouthOut = slow = now = loudest = 0;
     bubbleAmp = bubbleTo = 0.2;
     cut = cutTo = 600;
     dryGain = 1;
@@ -367,8 +370,11 @@ function create({ sampleRate: sr, seed }: { sampleRate: number; seed: number }):
         oR[i] = Math.max(-0.7, Math.min(0.7, Math.tanh((oR[i]! * level.gain) / 0.7) * 0.7));
       }
     }
-    const say = Math.min(1, Math.sqrt(dryEnv) * 4.5 * (0.45 + Math.min(1, all) * 0.75));
-    mouth += (say - mouth) * (1 - Math.exp(-dt / (say > mouth ? 0.03 : 0.16)));
+    now = Math.max(Math.sqrt(d), now * Math.exp(-dt / 0.06));
+    loudest = Math.max(now, loudest * Math.exp(-dt / 2.5));
+    const shape = loudest > 0 ? Math.max(0, Math.min(1, (now / loudest - 0.3) / 0.6)) : 0;
+    const say = Math.min(1, shape * Math.min(1, loudest * 9) * (0.55 + Math.min(1, all) * 0.6));
+    mouth += (say - mouth) * (1 - Math.exp(-dt / (say > mouth ? 0.015 : 0.09)));
     mouthOut = mouth;
     poke *= Math.exp(-dt / 0.55);
     meterN += n;
