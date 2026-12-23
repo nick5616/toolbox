@@ -90,7 +90,7 @@ func (g SongGroup) has(track string) bool {
 
 // lay replaces a print's pattern. It returns how many hits it placed.
 func (m *maker) lay(doc Document, look Lookup, d Drumming) int {
-	m.p.Blocks = slices.DeleteFunc(slices.Clone(m.p.Blocks), func(b arrange.Block) bool { return isDrumBlock(b.ID) })
+	m.p.Blocks = slices.DeleteFunc(slices.Clone(m.p.Blocks), func(b arrange.Block) bool { return isDrumBlock(b.ID) && !slices.Contains(m.p.Locked, b.ID) })
 	k := kit(doc)
 	if len(k) == 0 || d.Style == "none" {
 		return 0

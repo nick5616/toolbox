@@ -6,6 +6,7 @@ import (
 
 	"toolbox/core"
 	"toolbox/core/arrange"
+	"toolbox/core/arrange/taste"
 	"toolbox/core/deps"
 	"toolbox/core/projectdocs"
 	"toolbox/core/sidecar"
@@ -32,6 +33,7 @@ type Config struct {
 	Emitter     core.Emitter
 	LibraryDir  func() string
 	Text        core.TextGenerator // optional (Ask)
+	Taste       *taste.Store       // optional
 }
 
 // Module implements core.Module and core.Chainable.
