@@ -68,6 +68,8 @@ export interface JamState {
   pending: Record<string, number>;
   hotCues: Record<Side, HotCue[]>;
   scenes: Scenes;
+  /** Hardware controls (this stage's copy; the person's own are the default). */
+  bindings: Jam.Binding[];
   /** The section map of each side's song. */
   sections: Record<Side, MapSection[]>;
   /** "D minor" ("" = unknown). */
@@ -95,6 +97,7 @@ const initial: JamState = {
   pending: {},
   hotCues: { a: [], b: [] },
   scenes: [null, null, null, null],
+  bindings: [],
   sections: { a: [], b: [] },
   songKey: "",
   playing: false,
@@ -118,6 +121,11 @@ export const baseName = (p: string): string => (p.split(/[\\/]+/).filter(Boolean
 export const urlFor = (path: string): Promise<string> => MediaService.URLFor(path);
 
 const say = (e: unknown, what: string) => toast({ title: `${what}: ${toAppError(e).message}`, tone: "danger" });
+
+const defaultBindings = (): Promise<Jam.Binding[]> =>
+  JamService.DefaultBindings()
+    .then((b) => b ?? [])
+    .catch(() => []);
 
 function roleFromName(name: string): string {
   const n = name.toLowerCase();
@@ -167,6 +175,8 @@ export class JamBoard {
   /** Changes sent and not yet heard back, by key: older echoes don't move a knob back. */
   private unheard = new Map<string, number>();
   private tracks = new Map<string, TrackInfo>();
+  /** Learn: takes a touch on screen instead of acting on it. */
+  tap: ((target: string, id: string, value: number) => boolean) | null = null;
 
   private get s(): JamState {
     return useJam.getState();
@@ -199,6 +209,7 @@ export class JamBoard {
     const list = (await JamService.List()) ?? [];
     const latest = list[0];
     if (latest) await this.openProject(latest.id);
+    else this.put({ bindings: await defaultBindings() });
     this.put({ ready: true, stamp: this.s.stamp + 1 });
   }
 
@@ -225,7 +236,8 @@ export class JamBoard {
       const found = (doc.scenes ?? []).find((x) => x.slot === slot);
       return found ? (Object.fromEntries(Object.entries(found.values ?? {}).filter((e): e is [string, number] => typeof e[1] === "number")) as Record<string, number>) : null;
     });
-    this.put({ projectId: id, name: info?.name ?? "Jam", channels, tempoBpm: doc.tempoBpm || 120, snap: (doc.snap || "beat") as Snap, values: {}, pending: {}, hotCues, scenes, sections: { a: [], b: [] }, songKey: doc.key ?? "" });
+    const bindings = doc.bindings?.length ? doc.bindings : await defaultBindings();
+    this.put({ bindings, projectId: id, name: info?.name ?? "Jam", channels, tempoBpm: doc.tempoBpm || 120, snap: (doc.snap || "beat") as Snap, values: {}, pending: {}, hotCues, scenes, sections: { a: [], b: [] }, songKey: doc.key ?? "" });
     await this.measure(channels.map((c) => c.path));
     await this.reload();
   }
@@ -234,7 +246,7 @@ export class JamBoard {
     await this.endSession();
     this.doc = null;
     this.chords = [];
-    this.put({ projectId: "", name: "Jam", channels: [], values: {}, pending: {}, hotCues: { a: [], b: [] }, scenes: [null, null, null, null], sections: { a: [], b: [] }, songKey: "", tempoBpm: 120, problem: "" });
+    this.put({ projectId: "", name: "Jam", channels: [], values: {}, pending: {}, hotCues: { a: [], b: [] }, scenes: [null, null, null, null], sections: { a: [], b: [] }, songKey: "", tempoBpm: 120, problem: "", bindings: await defaultBindings() });
     await this.reload();
   }
 
@@ -334,6 +346,13 @@ export class JamBoard {
     this.put({ tempoBpm: bpm });
     await this.reload();
     this.save();
+  }
+
+  /** Keeps what was learned: with this stage, and as the person's own. */
+  setBindings(bindings: Jam.Binding[]): void {
+    this.put({ bindings });
+    this.save();
+    void JamService.SaveDefaultBindings(bindings).catch((e: unknown) => say(e, "Couldn't keep that binding"));
   }
 
   setSnap(snap: Snap): void {
@@ -438,6 +457,7 @@ export class JamBoard {
   }
 
   toggleTransport(): void {
+    if (this.tap?.("master", "act:play", 1)) return;
     if (this.s.playing) this.stop();
     else void this.play();
   }
@@ -474,6 +494,7 @@ export class JamBoard {
   set(target: string, id: string, value: number, opts: { at?: number | null } = {}): void {
     const def = control(id);
     if (!def || !this.engine) return;
+    if (this.tap?.(target, id, value)) return;
     this.ensureSession();
     const v = Math.max(def.min, Math.min(def.max, value));
     const at = opts.at !== undefined ? opts.at : def.snaps ? this.boundary(this.s.snap) : null;
@@ -515,6 +536,7 @@ export class JamBoard {
 
   /** Loops a side (or everything) for so many bars; the same again lets go. */
   loop(target: "a" | "b" | "master", bars: number): void {
+    if (this.tap?.(target, `act:loop:${bars}`, 1)) return;
     const sec = (bars * 240) / this.s.tempoBpm;
     this.set(target, "loop", Math.abs(this.held(target, "loop") - sec) < 1e-6 ? 0 : sec);
   }
@@ -538,6 +560,7 @@ export class JamBoard {
 
   /** Jumps by beats from where the playhead will be. */
   jump(target: "a" | "b" | "master", beats: number): void {
+    if (this.tap?.(target, `act:jump:${beats}`, 1)) return;
     this.go(target, this.boundary(this.s.snap), (pos) => pos + (beats * 60) / this.s.tempoBpm);
   }
 
@@ -548,6 +571,7 @@ export class JamBoard {
 
   /** A hot cue pad: empty, it keeps this spot; kept, it goes there. */
   hotCue(side: Side, slot: number): void {
+    if (this.tap?.(side, `act:hot:${slot}`, 1)) return;
     const cue = this.s.hotCues[side].find((c) => c.slot === slot);
     if (cue) return this.cue(side, cue.bar);
     const bars = (this.sideSec(side, this.s.playing ? this.corePos() : (this.engine?.state().sec ?? 0)) * this.s.tempoBpm) / 240;
@@ -564,6 +588,7 @@ export class JamBoard {
 
   /** Puts a side's place in the bar back in step with the master's. */
   sync(side: Side): void {
+    if (this.tap?.(side, "act:sync", 1)) return;
     const bar = 240 / this.s.tempoBpm;
     const at = this.boundary("beat");
     const master = at ?? this.corePos();
@@ -581,12 +606,14 @@ export class JamBoard {
 
   /** Moves a side to a section, landing on a bar line (a phrase line when Snap is Bar). */
   sectionJump(side: Side, bar: number): void {
+    if (this.tap?.(side, `act:section:${bar}`, 1)) return;
     const at = this.boundary(this.s.snap === "bar" ? "phrase" : "bar");
     this.go(side, at, (pos) => this.sectionSec(side, bar, pos));
   }
 
   /** Echo out: everything is thrown into the echo and cut on the beat; again brings it back. */
   echoOut(on: boolean): void {
+    if (this.tap?.("master", "act:echoOut", 1)) return;
     const at = this.boundary(on ? "beat" : "bar");
     if (on) {
       this.set("master", "echo", 1, { at: null });
@@ -646,6 +673,7 @@ export class JamBoard {
 
   /** Every control back to rest on the next beat. It is recorded like any move. */
   panic(): void {
+    if (this.tap?.("master", "act:panic", 1)) return;
     if (!this.engine) return;
     const board = this.board();
     const at = this.boundary("beat");
@@ -767,6 +795,7 @@ export class JamBoard {
       snap: s.snap,
       key: s.songKey,
       chords: this.chords as never,
+      bindings: s.bindings,
       hotCues: s.hotCues,
       scenes: s.scenes.flatMap((values, slot) => (values ? [{ slot, values }] : [])),
       sections: s.sections.a.map((x) => ({ id: x.id, name: x.name, bar: x.bar, bars: x.bars, color: "" })),

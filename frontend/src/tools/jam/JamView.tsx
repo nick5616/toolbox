@@ -15,6 +15,8 @@ import { registerDropTarget } from "@/lib/dropTargets";
 import { useToolHandoff } from "@/lib/embed";
 import { useWindowKey } from "@/lib/shortcuts";
 import type { ToolViewProps } from "../index";
+import { Controllers } from "./controllers/Controllers";
+import { setLearning, useControllers } from "./controllers/store";
 import { MapView } from "./map/MapView";
 import { renderVersion } from "./map/render";
 import { clock, SessionList, useSessions } from "./session/SessionList";
@@ -125,6 +127,7 @@ export default function JamView(_: ToolViewProps) {
   const [full, setFull] = useState(false);
   const [plain, setPlain] = useState(false);
   const [takes, setTakes] = useState(false);
+  const [controllers, setControllers] = useState(false);
   const [studio, setStudio] = useFullscreen();
   const channels = useJam((j) => j.channels);
   const playing = useJam((j) => j.playing);
@@ -219,7 +222,9 @@ export default function JamView(_: ToolViewProps) {
         e.preventDefault();
         setPlain((v) => !v);
       } else if (key === "escape") {
-        if (takes) setTakes(false);
+        if (useControllers.getState().learning) setLearning(false);
+        else if (controllers) setControllers(false);
+        else if (takes) setTakes(false);
         else if (playing || session) panic();
         else if (studio) setStudio(false);
         else return;
@@ -267,6 +272,9 @@ export default function JamView(_: ToolViewProps) {
             void jamBoard().newProject();
           }}
         />
+        <Button size="sm" variant="ghost" aria-expanded={controllers} onClick={() => setControllers(!controllers)} data-tip="MIDI controllers and Learn">
+          Controllers
+        </Button>
       </ToolHeader>
 
       {mode === "map" ? (
@@ -292,6 +300,7 @@ export default function JamView(_: ToolViewProps) {
             <Pods genome={genome} heard={heard} />
             <Standing />
             {plain && <Plain genome={genome} />}
+            <Controllers open={controllers} onClose={() => setControllers(false)} />
             <div className={s.corner}>
               <Button size="sm" variant="ghost" icon="history" aria-expanded={takes} onClick={() => setTakes(!takes)} data-tip="Every take, with its length and drawing">
                 Takes{sessions.length ? ` ${sessions.length}` : ""}

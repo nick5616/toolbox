@@ -45,3 +45,34 @@ func (s *Service) SaveDefaultBindings(list []Binding) error {
 	}
 	return nil
 }
+
+func (m *Module) namesPath() string { return filepath.Join(m.cfg.StateDir, "jam-control-names.json") }
+
+// ControlNames are what the person calls their hardware controls, by
+// "<device>|<message>".
+func (s *Service) ControlNames() (map[string]string, error) {
+	bindingsMu.Lock()
+	defer bindingsMu.Unlock()
+	names := map[string]string{}
+	err := readJSON(s.m.namesPath(), &names)
+	if err != nil && !errors.Is(err, fs.ErrNotExist) {
+		return nil, internal(err, "Couldn't read your controller names")
+	}
+	if names == nil {
+		names = map[string]string{}
+	}
+	return names, nil
+}
+
+// SaveControlNames replaces them.
+func (s *Service) SaveControlNames(names map[string]string) error {
+	bindingsMu.Lock()
+	defer bindingsMu.Unlock()
+	if err := os.MkdirAll(s.m.cfg.StateDir, 0o755); err != nil {
+		return internal(err, "Couldn't save that name")
+	}
+	if err := writeJSON(s.m.namesPath(), names); err != nil {
+		return internal(err, "Couldn't save that name")
+	}
+	return nil
+}
