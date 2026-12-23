@@ -31,7 +31,6 @@ export function AskPanel<T>({ adapter, onClose, noun = "path", children }: AskPa
   const call = useRef<Cancellable<AskOffer<T>> | null>(null);
   const live = useRef(adapter);
   live.current = adapter;
-  const root = useRef<HTMLElement>(null);
 
   useEffect(() => {
     let on = true;
@@ -97,7 +96,7 @@ export function AskPanel<T>({ adapter, onClose, noun = "path", children }: AskPa
   };
 
   return (
-    <aside ref={root} className={s.panel} aria-label="Ask" data-scrolls="" onPointerDown={(e) => e.stopPropagation()} onKeyDown={(e) => e.key === "Escape" && (e.stopPropagation(), onClose())}>
+    <aside className={s.panel} aria-label="Ask" data-scrolls="" onPointerDown={(e) => e.stopPropagation()} onKeyDown={(e) => e.key === "Escape" && (e.stopPropagation(), onClose())}>
       <header className={s.head}>
         <h2>Ask</h2>
         <IconButton size="sm" icon="x" label="Close Ask" onClick={onClose} />
@@ -111,7 +110,7 @@ export function AskPanel<T>({ adapter, onClose, noun = "path", children }: AskPa
           </Button>
         </div>
       )}
-      {children}
+      {!offer && children}
       {state?.enabled && (
         <>
           {!state.ready && (
@@ -127,7 +126,7 @@ export function AskPanel<T>({ adapter, onClose, noun = "path", children }: AskPa
             }}
           >
             <textarea aria-label="What are you after?" placeholder="What are you after?" rows={2} maxLength={300} value={wish} onChange={(e) => setWish(e.target.value)} onKeyDown={(e) => e.key === "Enter" && !e.shiftKey && (e.preventDefault(), state.ready && void ask(wish))} />
-            <div className={s.chips}>
+            <div className={s.chips} hidden={!!offer}>
               {WISHES.map((w) => (
                 <button key={w} type="button" className={s.chip} onClick={() => setWish(w)}>
                   {w}
@@ -157,7 +156,7 @@ export function AskPanel<T>({ adapter, onClose, noun = "path", children }: AskPa
         </p>
       )}
       {offer && (
-        <section className={s.offer} aria-label="Suggestion">
+        <section ref={(el) => el?.scrollIntoView?.({ block: "nearest" })} className={s.offer} aria-label="Suggestion">
           <ol>
             {offer.edits.map((e, i) => (
               <li key={i}>

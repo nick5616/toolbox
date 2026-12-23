@@ -31,6 +31,9 @@
   align-items: center;
   justify-content: space-between;
 }
+.head button {
+  color: inherit;
+}
 .head h2 {
   margin: 0;
   font: italic 600 18px var(--ask-font, inherit);
@@ -56,6 +59,9 @@
   background: transparent;
   color: inherit;
   font: inherit;
+}
+.chips[hidden] {
+  display: none;
 }
 .chips {
   display: flex;
