@@ -144,6 +144,22 @@ export function blocksOf(d: Doc, id = d.activeId): Block[] {
   return walk(id, new Set());
 }
 
+/**
+ * A forked path cut loose from its parent: it holds every stretch it plays, so
+ * what was painted before the split can be taken hold of too.
+ */
+export function standAlone(d: Doc, id: string): Path {
+  const p = d.paths.find((x) => x.id === id) as Path;
+  if (!p.parentId) return p;
+  const seen = new Set<string>();
+  const blocks = blocksOf(d, id).map((b) => {
+    const own = seen.has(b.id) ? { ...b, id: newId("b") } : b;
+    seen.add(own.id);
+    return own;
+  });
+  return { ...p, parentId: "", blocks };
+}
+
 /** The song's length in bars. */
 export function songBars(d: Doc): number {
   const p = activePath(d);

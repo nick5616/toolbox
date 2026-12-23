@@ -1,6 +1,6 @@
 /** Asking for a split, hearing a branch and walking into it. */
 import { toast } from "@/components";
-import { blocksOf, gathering, songBars, trialDoc, type Block, type Doc } from "../model";
+import { blocksOf, gathering, songBars, trialDoc, type Block, type Doc, standAlone } from "../model";
 import { knock } from "../preview";
 import type { Session } from "../session";
 import { useHorizon } from "../store";
@@ -67,7 +67,10 @@ export function walk(session: Session, chosen: Branch): void {
   const forking = st.forking;
   if (!forking?.branches) return;
   const kept = forking.branches.map((b) => b.path);
-  st.edit((d) => ({ ...d, seed: forking.seed, paths: [...d.paths, ...kept], activeId: chosen.path.id }));
+  st.edit((d) => {
+    const all = { ...d, seed: forking.seed, paths: [...d.paths, ...kept], activeId: chosen.path.id };
+    return { ...all, paths: all.paths.map((p) => standAlone(all, p.id)) };
+  });
   const hearing = session.hearing;
   session.unhear(true);
   st.set({ forking: null, grewAt: performance.now(), grewFrom: chosen.path.atBar, view: { from: -0.5, to: chosen.path.bars + 0.5 } });

@@ -18,14 +18,12 @@ import { DareCard, Deck } from "./dares/Card";
 import Forks from "./forks";
 import { openForks } from "./forks/open";
 import { handleKey } from "./keys";
-import { activePath, gathering, songBars, type Block } from "./model";
+import { gathering, songBars } from "./model";
 import { pinPress } from "./pin";
 import { disposePreview } from "./preview";
-import { scoreOf } from "./score";
-import { bodiesByPath } from "./pictures";
 import { Session } from "./session";
 import { useHorizon } from "./store";
-import { Blueprint } from "./ui/Blueprint";
+import { Plan } from "./ui/Plan";
 import { Stage, Table } from "./ui/Bodies";
 import { Dial } from "./ui/Dial";
 import { EffectDrawer } from "./ui/Effect";
@@ -262,47 +260,6 @@ function Transport({ session }: { session: Session }) {
   );
 }
 
-function Plan({ session }: { session: Session }) {
-  const doc = useHorizon((x) => x.doc);
-  const solo = useHorizon((x) => x.solo);
-  const bodies = useHorizon((x) => x.bodies);
-  const sel = useHorizon((x) => x.sel);
-  const bar = useHorizon((x) => x.bar);
-  const view = useHorizon((x) => x.view);
-  const st = useHorizon.getState;
-  const byPath = bodiesByPath(bodies);
-  return (
-    <Blueprint
-      score={scoreOf(doc, solo)}
-      bodies={Object.fromEntries(doc.parts.map((p) => [p.id, byPath[p.path]]))}
-      selection={sel?.block ? [sel.block] : []}
-      onSelect={(ids) => {
-        const b = activePath(st().doc).blocks.find((x) => x.id === ids[0]);
-        st().select(b ? { part: b.source, block: b.id } : null);
-      }}
-      onChange={(blocks, phase) => {
-        if (phase === "start") st().begin();
-        const next = new Map(blocks.map((b) => [b.id, b]));
-        const gain = new Map(st().doc.parts.map((p) => [p.id, p.gainDb]));
-        st().edit((d) => ({
-          ...d,
-          paths: d.paths.map((p) =>
-            p.id === d.activeId
-              ? { ...p, blocks: blocks.map((b) => ({ ...(p.blocks.find((x) => x.id === b.id) as Block | undefined), ...(next.get(b.id) as Block), gainDb: b.gainDb - (gain.get(b.source) ?? 0) })) }
-              : p,
-          ),
-        }));
-        if (phase === "end") st().end();
-      }}
-      playheadBar={bar}
-      onSeek={(b) => session.walk(b)}
-      locked={activePath(doc).locked}
-      view={view}
-      onView={(v) => st().set({ view: v })}
-    />
-  );
-}
-
 export default function HorizonView(_: ToolViewProps) {
   const [session, setSession] = useState<Session | null>(null);
   const held = useRef<Session | null>(null);
@@ -358,18 +315,15 @@ export default function HorizonView(_: ToolViewProps) {
           <Header session={session} />
           <DepsGate moduleId="horizon" />
           <div className={s.main}>
-            {blueprint ? (
-              <Plan session={session} />
-            ) : (
-              <Scroll session={session}>
-                {(g) => (
-                  <>
-                    <Stage session={session} />
-                    {pen && <Dial g={g} />}
-                  </>
-                )}
-              </Scroll>
-            )}
+            <Scroll session={session}>
+              {(g) => (
+                <>
+                  <Stage session={session} />
+                  {pen && <Dial g={g} />}
+                </>
+              )}
+            </Scroll>
+            {blueprint && <Plan session={session} />}
             <Welcome session={session} />
             <Pin session={session} />
             <Trails />

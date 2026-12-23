@@ -4,7 +4,7 @@ import { FilesService, HorizonService, JobStatus } from "@/lib/api";
 import { toAppError } from "@/lib/errors";
 import { useJobs } from "@/state/jobs";
 import type { GhostRef } from "@bindings/modules/horizon/models";
-import { activePath, gathering, normPath, songBars, type Doc } from "../model";
+import { activePath, gathering, normPath, songBars, standAlone, withPath, type Doc } from "../model";
 import { knock } from "../preview";
 import type { Session } from "../session";
 import { useHorizon } from "../store";
@@ -98,6 +98,7 @@ export async function linger(session: Session, at: number): Promise<void> {
       horizon: got.horizon ?? x.horizon,
       pin: got.pin ? { ...got.pin, parts: got.pin.parts ?? [] } : null,
     }));
+    st().edit((x) => withPath(x, () => standAlone(x, x.activeId)));
     st().set({ grewAt: performance.now(), grewFrom: got.at, view: { from: -0.5, to: songBars(st().doc) + 0.5 }, sel: null });
     knock(0.6);
     session.walk(Math.max(0, got.at - 8));
