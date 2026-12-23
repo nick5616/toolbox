@@ -19,9 +19,9 @@ import { fetchWhole } from "@/lib/wholeFile";
 import { useJobs } from "@/state/jobs";
 import { channelNames, control, controlsOn, engineControl, placeOf, toReal, type ControlDef } from "./controls";
 import { sectionsOf, type MapSection } from "./storeSections";
-import { LOOP_BPM, LOOP_SEC } from "@/blocks/loops";
+import { songName } from "@/lib/songName";
 import { follow, Odometer, Replay, restClocks, sidePos, type SideClocks } from "./storeTransport";
-import { controlTable, keyOf, planOf, restOf, SAMPLE_RATE, SIDES, targetsOf, valueOf, type Board, type BoardChannel } from "./storePlan";
+import { controlTable, keyOf, planOf, rateOf, restOf, SAMPLE_RATE, SIDES, targetsOf, valueOf, type Board, type BoardChannel } from "./storePlan";
 import { Recorder } from "./storeRecorder";
 
 export const MAX_CHANNELS = 8;
@@ -45,6 +45,14 @@ export type Scenes = Array<Record<string, number> | null>;
 export interface Channel extends BoardChannel {
   role: string;
   missing?: boolean;
+}
+
+/** A second song that arrived with both sides taken: waiting to hear whether it may replace one. */
+export interface Asking {
+  paths: string[];
+  title: string;
+  side: Side;
+  old: string;
 }
 
 export interface Running {
@@ -80,6 +88,7 @@ export interface JamState {
   playing: boolean;
   /** What is being done, shown while it takes a moment. */
   busy: string;
+  ask: Asking | null;
   /** Still working out the beat, behind the sound that is already playing. */
   listening: boolean;
   problem: string;
@@ -108,6 +117,7 @@ const initial: JamState = {
   songKey: "",
   playing: false,
   busy: "",
+  ask: null,
   listening: false,
   problem: "",
   ready: false,
@@ -154,19 +164,28 @@ const defaultBindings = (): Promise<Jam.Binding[]> =>
     .then((b) => b ?? [])
     .catch(() => []);
 
-const BUILT_IN = /^Jam loop /;
-const STAMP = / \d{4}-\d\d-\d\d \d\d\.\d\d(?: \(\d+\))?$/;
-/** A sound's name as the stage says it: a built-in loop is just "bass", not its file name. */
-export const shortName = (name: string): string => name.replace(BUILT_IN, "").replace(STAMP, "");
+/** Loops the stage once made for itself. It doesn't bring sounds any more, so a jam of only these opens empty. */
+const OLD_LOOP = /^Jam loop /;
 
-/** What a new stage is called: the folder its stems came in, or what they are. */
+/** The part ("Vocals") where the file says one, else the clean name. */
+export const channelName = (path: string): string => songName(path).part || songName(path).title;
+
+/** Which song a file belongs to: stems by their title, a whole song by itself, loose sounds by their folder. */
+export function songOf(path: string): string {
+  const n = songName(path);
+  if (n.part || n.title.includes(" – ")) return n.title;
+  return path.split(/[\\/]+/).slice(0, -1).pop() ?? "";
+}
+
+/** A side's heading: the song's title ("" for nothing). */
+export const songOfSide = (channels: readonly Channel[], side: string): string => {
+  const c = channels.find((x) => x.side === side);
+  return c ? songOf(c.path) : "";
+};
+
+/** What a new stage is called: its first song. */
 export function stageName(paths: string[]): string {
-  if (!paths.length) return "Jam";
-  if (paths.every((p) => BUILT_IN.test(baseName(p)))) return "Built-in loops";
-  const folders = new Set(paths.map((p) => p.split(/[\\/]+/).slice(0, -1).pop() ?? ""));
-  const [folder = ""] = folders;
-  if (paths.length > 1 && folders.size === 1 && folder && !/^(stems?|audio|sounds?|tracks?|separated|output|jams?)$/i.test(folder)) return folder;
-  return shortName(baseName(paths[0]!));
+  return paths.length ? songOf(paths[0]!) || songName(paths[0]!).title : "Jam";
 }
 
 function roleFromName(name: string): string {
@@ -271,12 +290,13 @@ export class JamBoard {
     this.put({ listening: false });
     const doc = await JamService.Get(id);
     const info = ((await JamService.List()) ?? []).find((p) => p.id === id);
+    if ((doc.channels ?? []).length && (doc.channels ?? []).every((c) => OLD_LOOP.test(baseName(c.path)))) return this.newProject();
     this.doc = doc;
     this.seed = doc.seed || 1;
     this.chords = (doc.chords ?? []).map((c) => ({ sec: c.sec, notes: c.notes ?? [] }));
     const channels: Channel[] = (doc.channels ?? []).map((c) => ({
       id: c.id,
-      name: shortName(c.name),
+      name: channelName(c.path),
       path: c.path,
       role: c.role,
       side: c.side || "a",
@@ -292,7 +312,7 @@ export class JamBoard {
     });
     const bindings = doc.bindings?.length ? doc.bindings : await defaultBindings();
     const deep = doc.deep?.length ? doc.deep : oldPlaced(id);
-    this.put({ deep, bindings, projectId: id, name: info ? (BUILT_IN.test(info.name) ? stageName(channels.map((c) => c.path)) : info.name) : "Jam", channels, tempoBpm: doc.tempoBpm || 120, snap: (doc.snap || "beat") as Snap, values: standing(deep), pending: {}, hotCues, scenes, sections: { a: [], b: [] }, songKey: doc.key ?? "" });
+    this.put({ deep, bindings, projectId: id, name: info ? info.name : "Jam", channels, tempoBpm: doc.tempoBpm || 120, snap: (doc.snap || "beat") as Snap, values: { ...standing(deep), ...(SIDES.every((x) => channels.some((c) => c.side === x)) ? { "master/xfade": -1 } : {}) }, pending: {}, hotCues, scenes, sections: { a: [], b: [] }, songKey: doc.key ?? "" });
     await this.measure(channels.map((c) => c.path));
     await this.reload();
   }
@@ -308,7 +328,11 @@ export class JamBoard {
     await this.reload();
   }
 
-  /** Puts files on the stage, listens to them and starts them looping in time. */
+  /**
+   * Puts files on the stage and starts them in time. Stems of one song stand
+   * together on one side: the first song on A, the next on B, the crossfader
+   * left on the one already playing.
+   */
   async addFiles(paths: string[]): Promise<void> {
     const audio = paths.filter(isAudioPath);
     if (!audio.length) {
@@ -316,31 +340,73 @@ export class JamBoard {
       return;
     }
     await this.start();
+    const was = this.s.channels;
+    const songs = new Map<string, string[]>();
+    for (const p of audio) if (!was.some((c) => c.path === p)) songs.set(songOf(p), [...(songs.get(songOf(p)) ?? []), p]);
+    if (!songs.size) return;
+    // Nowhere to put any of them: ask first, and let the music carry on.
+    const homed = (song: string) => SIDES.some((x) => songOfSide(was, x) === song || !was.some((c) => c.side === x));
+    if (![...songs.keys()].some(homed)) {
+      const [title, files] = [...songs][0]!;
+      return this.put({ ask: { paths: files, title, side: "b", old: songOfSide(was, "b") } });
+    }
+    // Read them while what's playing plays on: the stage only stops for the swap.
+    if (this.s.playing) {
+      this.put({ busy: "Opening them" });
+      await this.engine?.preload([...songs.values()].flat().slice(0, Math.max(0, MAX_CHANNELS - was.length)), urlFor).catch(() => {});
+      this.put({ busy: "" });
+    }
+    const from = this.s.playing ? this.corePos() : null;
     await this.endSession();
-    const have = this.s.channels;
-    const room = MAX_CHANNELS - have.length;
-    if (room <= 0) return void toast({ title: "Eight is all the stage holds", tone: "warn" });
-    let n = have.reduce((m, c) => Math.max(m, Number(c.id.slice(1)) || 0), 0);
-    const added: Channel[] = audio.slice(0, room).map((path) => ({
-      id: `c${++n}`,
-      name: shortName(baseName(path)),
-      path,
-      role: roleFromName(shortName(baseName(path))),
-      side: "a",
-      gainDb: 0,
-      bpm: 0,
-      firstMs: 0,
-      durationMs: 0,
-    }));
-    this.put({ channels: [...have, ...added], busy: "Opening them" });
-    const fresh = added.map((c) => c.path);
-    const takeTempo = have.length === 0;
+    let channels = this.s.channels;
+    let n = channels.reduce((m, c) => Math.max(m, Number(c.id.slice(1)) || 0), 0);
+    const fresh: string[] = [];
+    let ask: Asking | null = null;
+    let left = 0;
+    for (const [song, files] of songs) {
+      const side: Side | null = SIDES.find((x) => songOfSide(channels, x) === song) ?? SIDES.find((x) => !channels.some((c) => c.side === x)) ?? null;
+      if (!side) {
+        ask ??= { paths: files, title: song, side: "b", old: songOfSide(channels, "b") };
+        continue;
+      }
+      const room = MAX_CHANNELS - channels.length;
+      left += Math.max(0, files.length - room);
+      channels = [
+        ...channels,
+        ...files.slice(0, Math.max(0, room)).map((path): Channel => ({ id: `c${++n}`, name: channelName(path), path, role: roleFromName(channelName(path)), side, gainDb: 0, bpm: 0, firstMs: 0, durationMs: 0 })),
+      ];
+      fresh.push(...files.slice(0, Math.max(0, room)));
+    }
+    if (left) toast({ title: "Eight is all the stage holds", tone: "warn" });
+    this.put({ ask });
+    if (!fresh.length) return;
+    const takeTempo = !was.length;
+    const values = { ...this.s.values };
+    // A second song arrives ready to be brought in, not on top of the first.
+    const joining = was.length > 0 && !was.some((c) => c.side === "b") && channels.some((c) => c.side === "b");
+    if (joining) values["master/xfade"] = -1;
+    this.put({ channels, values, busy: "Opening them" });
     // What is already known applies at once; the rest plays as it is, now.
     await this.measure(fresh, takeTempo);
     this.put({ busy: "" });
     await this.reload();
     this.save();
-    void this.listen(fresh, takeTempo);
+    void this.listen(channels.filter((c) => fresh.includes(c.path)).map((c) => c.path), takeTempo);
+    // Playing at once; a song that was already going carries on where it was.
+    await this.play({ auto: true, from: from ?? undefined });
+  }
+
+  /** The answer to `ask`: take the old side's song off and put the new one there. */
+  async replaceSide(yes: boolean): Promise<void> {
+    const ask = this.s.ask;
+    this.put({ ask: null });
+    if (!ask || !yes) return;
+    await this.endSession();
+    const gone = this.s.channels.filter((c) => c.side === ask.side);
+    let values = this.s.values;
+    for (const c of gone) values = without(values, `${c.id}/`);
+    this.put({ channels: this.s.channels.filter((c) => c.side !== ask.side), values, pending: {} });
+    await this.addFiles(ask.paths);
   }
 
   /** Listens for beats, keys and chords while the sound already plays, then lines it up. */
@@ -350,10 +416,18 @@ export class JamBoard {
     const gen = ++this.listenGen;
     this.put({ listening: true });
     try {
-      const jobs = (await ArrangeService.Prepare(
-        paths.map((path) => ({ path, role: "" as never, words: [] })),
-        { bpm: 0, group: paths.length > 1, force: false },
-      )) ?? [];
+      const songs = new Map<string, string[]>();
+      for (const p of unknown) songs.set(songOf(p), [...(songs.get(songOf(p)) ?? []), p]);
+      const jobs = (
+        await Promise.all(
+          [...songs.values()].map(async (files) =>
+            (await ArrangeService.Prepare(
+              files.map((path) => ({ path, role: "" as never, words: [] })),
+              { bpm: 0, group: files.length > 1, force: false },
+            )) ?? [],
+          ),
+        )
+      ).flat();
       await waitForJobs(jobs.map((j) => j.id));
     } catch (e) {
       say(e, "Couldn't listen to them, so they play as they are");
@@ -366,26 +440,27 @@ export class JamBoard {
   private async align(paths: string[], takeTempo: boolean): Promise<void> {
     const on = paths.filter((p) => this.s.channels.some((c) => c.path === p));
     if (!on.length || this.gone) return;
-    const timing = () => JSON.stringify([this.s.tempoBpm, this.s.channels.map((c) => [c.id, c.bpm, Math.round(c.firstMs), Math.round(c.durationMs)])]);
+    const timing = () => JSON.stringify([this.s.tempoBpm, this.s.channels.map((c) => [c.id, c.bpm, Math.round(c.firstMs), Math.round(c.durationMs)]), this.chords]);
     const before = timing();
     const was = this.s.channels;
     const tempo = this.s.tempoBpm;
+    const chords = this.chords;
     await this.measure(on, takeTempo);
-    // Nothing moved (only chords and sections): nothing to restart.
-    if (timing() === before) {
-      if (!this.recorder && !this.s.pass) await this.reload();
-      else await this.engine?.update(planOf(this.board()));
-      return this.save();
-    }
-    // Hold the old timing until it is safe to change it.
+    // Nothing that sounds changed (sections only): nothing to restart.
+    if (timing() === before) return this.save();
+    // Hold the old timing and chords until it is safe to change them: Geode
+    // follows the chords, so they are as much the sound as the grid is.
     const next = { channels: this.s.channels, tempoBpm: this.s.tempoBpm };
+    const found = this.chords;
     const apply = async () => {
       this.regrid = null;
+      this.chords = found;
       this.put(next);
       await this.reload();
       this.save();
     };
     if (!this.recorder && !this.s.pass) return apply();
+    this.chords = chords;
     this.put({ channels: was, tempoBpm: tempo });
     // A take in progress was made without the grid: changing it underneath would
     // make its render differ from what was heard.
@@ -395,8 +470,13 @@ export class JamBoard {
     const playing = this.s.playing;
     const auto = this.autoTake;
     this.autoTake = true;
+    const lead = this.s.channels[0]!;
+    const at = this.corePos();
     await this.endSession();
-    if (playing) await this.play({ auto });
+    // Carry on from the same place in the song: the new timeline starts at its first downbeat.
+    const now = this.s.channels[0]!;
+    const inSec = at * rateOf(lead, tempo) + (lead.bpm > 0 ? lead.firstMs / 1000 : 0);
+    if (playing) await this.play({ auto, from: Math.max(0, (inSec - (now.bpm > 0 ? now.firstMs / 1000 : 0)) / rateOf(now, this.s.tempoBpm)) });
   }
 
   /** Lengths, grids and chords for the channels on these paths. */
@@ -405,19 +485,13 @@ export class JamBoard {
       let patch: Partial<Channel> = {};
       try {
         const t = await ArrangeService.Track(path);
-        // The stage's own loops know their own tempo; listening can't do better.
-        const own = BUILT_IN.test(baseName(path));
-        if (own) {
-          patch = { bpm: LOOP_BPM, firstMs: 0, durationMs: LOOP_SEC * 1000 };
-          if (takeTempo && this.s.channels[0]?.path === path) this.put({ tempoBpm: LOOP_BPM });
-        }
         if (t) {
-          patch = own ? patch : { bpm: t.grid.bpm, firstMs: t.grid.firstMs, durationMs: t.durationMs };
+          patch = { bpm: t.grid.bpm, firstMs: t.grid.firstMs, durationMs: t.durationMs };
           this.tracks.set(path, { turns: (t.turns ?? []).map((x) => ({ bar: x.bar, amount: x.amount })), energy: t.energy ?? [], bpm: t.grid.bpm, firstMs: t.grid.firstMs, durationMs: t.durationMs });
           if (t.key && this.s.channels[0]?.path === path) this.put({ songKey: t.key });
           const first = this.s.channels[0]?.path === path;
           if (first && t.grid.bpm > 0 && (takeTempo || !this.chords.length)) this.chords = chordsOf(t.chords ?? [], t.grid.bpm);
-          if (first && takeTempo && !own && t.grid.bpm > 0) this.put({ tempoBpm: Math.round(t.grid.bpm * 100) / 100 });
+          if (first && takeTempo && t.grid.bpm > 0) this.put({ tempoBpm: Math.round(t.grid.bpm * 100) / 100 });
         }
         if (!patch.durationMs) patch.durationMs = await decodedMs(path);
       } catch {
@@ -571,13 +645,13 @@ export class JamBoard {
 
   // ---------- playing ----------
 
-  async play(opts: { auto?: boolean } = {}): Promise<void> {
+  async play(opts: { auto?: boolean; from?: number } = {}): Promise<void> {
     await this.loading;
     if (!this.engine || !this.s.channels.length) return;
     this.ensureSession(!!opts.auto);
     this.put({ playing: true });
     window.clearTimeout(this.idle);
-    await this.engine.play();
+    await this.engine.play(opts.from);
   }
 
   stop(): void {
@@ -815,7 +889,8 @@ export class JamBoard {
       for (const def of controlsOn(placeOf(target))) {
         const v = held[keyOf(target, def.id)];
         // Devices stay switched in, so their tails ring out.
-        if (v === undefined || def.hidden || def.kind === "jump" || def.id === "play") continue;
+        // The crossfader stays: centring it would throw the other song in on top.
+        if (v === undefined || def.hidden || def.kind === "jump" || def.id === "play" || def.id === "xfade") continue;
         const rest = restOf(board, target, def);
         if (Math.abs(v - rest) < 1e-9) continue;
         values[keyOf(target, def.id)] = rest;
@@ -1015,8 +1090,26 @@ export function chordsOf(labels: string[], bpm: number): SoundChord[] {
   return out;
 }
 
+/** A file's length without decoding it (the mixer decodes it anyway); the whole decode only if the header won't say. */
 async function decodedMs(path: string): Promise<number> {
-  const bytes = await fetchWhole(await urlFor(path));
+  const url = await urlFor(path);
+  const told = await new Promise<number>((done) => {
+    const a = new Audio();
+    const end = (sec: number) => {
+      window.clearTimeout(t);
+      a.onloadedmetadata = a.onerror = null;
+      a.removeAttribute("src");
+      done(Number.isFinite(sec) && sec > 0 ? sec : 0);
+    };
+    const t = window.setTimeout(() => end(0), 4000);
+    a.onloadedmetadata = () => end(a.duration);
+    a.onerror = () => end(0);
+    a.preload = "metadata";
+    a.src = url;
+  });
+  // An MP3's header only guesses at its length, and a loop wants it exact.
+  if (told && /\.(wav|flac)$/i.test(path)) return told * 1000;
+  const bytes = await fetchWhole(url);
   const ctx = new OfflineAudioContext(2, 1, SAMPLE_RATE);
   const audio = await ctx.decodeAudioData(bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer);
   return audio.duration * 1000;

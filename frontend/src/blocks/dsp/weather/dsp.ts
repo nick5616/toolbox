@@ -127,6 +127,9 @@ function create({ sampleRate: sr, seed }: { sampleRate: number; seed: number }):
     level.reset();
     fdn.reset();
     for (const f of [shelfL, shelfR, fogL, fogR, t1, t2, crack]) f.reset();
+    // thunder retunes these only every 128 samples: what it last asked for must not carry over
+    t1.setGK(0.1, Math.SQRT2);
+    t2.setGK(0.1, Math.SQRT2);
     rand = mulberry32(seed * 7 + 11);
     w = sw = time = due = flashes = 0;
     flashAge = thunder = 99;

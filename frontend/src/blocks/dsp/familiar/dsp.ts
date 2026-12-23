@@ -156,7 +156,7 @@ function create({ sampleRate: sr, seed }: { sampleRate: number; seed: number }):
     v.age = 0;
     v.left = Math.round(Math.min(((n.dur * 60) / bpm) * sr * 0.92, (m.len - 2) / v.rate));
     v.pan = n.pan;
-    v.gain = 0.85;
+    v.gain = 2.2;
     from = m.from;
     panNow = n.pan;
   }
@@ -204,7 +204,7 @@ function create({ sampleRate: sr, seed }: { sampleRate: number; seed: number }):
         gap = long > 0.02 ? Math.max(0, Math.min(1, (beats - 0.4) / 0.2)) : 0;
         quiet = gap;
         if (gap > 0.5) room = beat;
-        if (appetite > 0.001 && (beat >= hush || treat > 0)) compose(step, beat);
+        if (treat > 0 || (appetite > 0.001 && beat >= hush)) compose(step, beat);
       }
       // the song comes back: unless it is very hungry, it stops talking
       while (phrase.length && beat >= phrase[0]!.beat - 1e-6) {
@@ -232,8 +232,9 @@ function create({ sampleRate: sr, seed }: { sampleRate: number; seed: number }):
       sing += (s * 0.5 - sing) * (s * 0.5 > sing ? att : rel);
       beak = sing;
       // a little of the room it lives in: brighter than the parts it took from
-      b.out.L[i] = l + yl;
-      b.out.R[i] = r + yr;
+      // it may be loud, never past full scale
+      b.out.L[i] = l + Math.tanh(yl);
+      b.out.R[i] = r + Math.tanh(yr);
     }
   }
 

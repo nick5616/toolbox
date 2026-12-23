@@ -26,7 +26,6 @@ import { clock, SessionList, useSessions } from "./session/SessionList";
 import "./stage/controls";
 import { Creature, panic } from "./stage/Creature";
 import { Standing, usePlaced } from "./stage/Deep";
-import { fillStage } from "./stage/opening";
 import { Plain } from "./stage/Plain";
 import { Pods } from "./stage/Pods";
 import { stage } from "./stage/shared";
@@ -114,6 +113,7 @@ export default function JamView(_: ToolViewProps) {
   const playing = useJam((j) => j.playing);
   const pass = useJam((j) => j.pass);
   const busy = useJam((j) => j.busy);
+  const ask = useJam((j) => j.ask);
   const listening = useJam((j) => j.listening);
   const problem = useJam((j) => j.problem);
   const ready = useJam((j) => j.ready);
@@ -126,7 +126,6 @@ export default function JamView(_: ToolViewProps) {
   const { genome, heard } = useGenome(channels);
   const root = useRef<HTMLDivElement>(null);
   const wasPass = useRef(false);
-  const emptied = useRef(false);
 
   useEffect(() => {
     const release = holdBoard();
@@ -135,12 +134,6 @@ export default function JamView(_: ToolViewProps) {
     return release;
   }, []);
 
-  // Never an empty stage: with nothing kept from last time, it fetches its own.
-  useEffect(() => {
-    if (!ready || channels.length || emptied.current) return;
-    emptied.current = true;
-    void fillStage().catch((e: unknown) => useJam.setState({ problem: e instanceof Error ? e.message : String(e) }));
-  }, [ready, channels.length]);
   useOpensWithSound(root);
 
   const openTray = (id: TrayId | null) => {
@@ -170,7 +163,6 @@ export default function JamView(_: ToolViewProps) {
 
   const addFiles = (paths: string[]) => {
     setMode("stage");
-    emptied.current = true;
     void jamBoard().addFiles(paths);
   };
   const addRef = useRef(addFiles);
@@ -261,10 +253,7 @@ export default function JamView(_: ToolViewProps) {
           icon="file-plus"
           size="sm"
           label="New stage (opens empty)"
-          onClick={() => {
-            emptied.current = true;
-            void jamBoard().newProject();
-          }}
+          onClick={() => void jamBoard().newProject()}
         />
         <Button size="sm" variant="ghost" aria-expanded={controllers} onClick={() => setControllers(!controllers)} data-tip="MIDI controllers and Learn">
           Controllers
@@ -320,17 +309,23 @@ export default function JamView(_: ToolViewProps) {
               />
             </div>
             {genome && !plain && <p className={s.species}>{describeGenome(genome)}</p>}
-            {!channels.length && (
+            {!channels.length && ready && (
               <div className={s.arriving}>
-                <p>{busy ? "Something is assembling." : ready ? "The water is empty. Drop stems anywhere." : "Filling the tank."}</p>
-                {ready && !busy && (
-                  <div>
-                    {add}
-                    <Button size="sm" variant="primary" onClick={() => void fillStage()}>
-                      Fill it for me
-                    </Button>
-                  </div>
-                )}
+                <p>{busy ? "Something is assembling." : "Drop a song's stems here. Drop another to mix it in."}</p>
+                {!busy && <div>{add}</div>}
+              </div>
+            )}
+            {ask && (
+              <div className={s.ask} role="alertdialog" aria-label="Replace a song">
+                <span>
+                  Side {ask.side.toUpperCase()} has “{ask.old}”. Put “{ask.title}” there instead?
+                </span>
+                <Button size="sm" variant="primary" autoFocus onClick={() => void jamBoard().replaceSide(true)}>
+                  Replace
+                </Button>
+                <Button size="sm" variant="ghost" onClick={() => void jamBoard().replaceSide(false)}>
+                  Keep
+                </Button>
               </div>
             )}
             {channels.length > 0 && !playing && !busy && !session && ready && (

@@ -32,7 +32,7 @@ const def: DspDef = {
     let lag = 0;
     // two grains: how old each is, and how far back it started
     const age = [0, hop];
-    const back = [0, 0];
+    const back = [2, 2];
     return {
       process(b) {
         const want = b.p[0]!;
