@@ -66,7 +66,7 @@ export async function printCover(projectId: string, doc: Doc, bodies: Record<str
   return upload(canvas, projectId, "cover");
 }
 
-export const LOOP_SECONDS = 20;
+export const LOOP_SECONDS = 12;
 export const LOOP_FPS = 24;
 
 /** Renders the slow looping video's frames and queues the encoding. */

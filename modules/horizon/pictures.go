@@ -12,6 +12,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"strconv"
+	"time"
 
 	"toolbox/core"
 	"toolbox/core/arrange/export"
@@ -45,10 +46,24 @@ func (s *Service) UploadStart() (string, error) {
 	if err != nil {
 		return "", err
 	}
+	sweepUploads(filepath.Dir(dir), time.Now().Add(-24*time.Hour))
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		return "", core.Errorf(core.CodeInternal, "Couldn't make room for the picture").WithCause(err)
 	}
 	return id, nil
+}
+
+// sweepUploads removes uploads a closed window left behind.
+func sweepUploads(dir string, before time.Time) {
+	entries, err := os.ReadDir(dir)
+	if err != nil {
+		return
+	}
+	for _, e := range entries {
+		if info, err := e.Info(); err == nil && uploadID.MatchString(e.Name()) && info.ModTime().Before(before) {
+			_ = os.RemoveAll(filepath.Join(dir, e.Name()))
+		}
+	}
 }
 
 // UploadCancel throws an upload away.

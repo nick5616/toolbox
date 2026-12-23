@@ -154,6 +154,7 @@ function Banners({ session }: { session: Session }) {
   const notes = useHorizon((x) => x.notes);
   const redraw = useHorizon((x) => x.redraw);
   const growing = useHorizon((x) => x.growing);
+  const waiting = useHorizon((x) => x.growing && x.arriving.length > 0);
   const needsTouch = useHorizon((x) => x.needsTouch);
   const set = useHorizon.getState().set;
   if (needsTouch)
@@ -165,7 +166,7 @@ function Banners({ session }: { session: Session }) {
         </Button>
       </div>
     );
-  const text = problem || (growing ? "The land is rising…" : redraw ? "Drag across the silk, left to right. Esc keeps what you have." : notes.join(" "));
+  const text = problem || (waiting ? "Still listening. The land rises when everyone has been heard." : growing ? "The land is rising…" : redraw ? "Drag across the silk, left to right. Esc keeps what you have." : notes.join(" "));
   if (!text) return null;
   return (
     <div className={s.banner} role={problem ? "alert" : "status"}>

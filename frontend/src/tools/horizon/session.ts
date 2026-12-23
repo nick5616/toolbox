@@ -20,6 +20,9 @@ export const PLAN_DELAY_MS = 70;
 export const SAVE_DELAY_MS = 800;
 export const THUMB_DELAY_MS = 2500;
 export const GROW_MS = 2600;
+/** The tempo modules/horizon/builtin.go writes its sounds at. */
+export const BUILTIN_BPM = 104;
+const LISTEN_WAIT_MS = 120_000;
 
 const say = (e: unknown, what: string) => toast({ title: `${what}: ${toAppError(e).message}`, tone: "danger" });
 
@@ -239,7 +242,7 @@ export class Session {
   }
 
   /** Files dropped, picked or handed over. */
-  async add(paths: string[], o: { quiet?: boolean } = {}): Promise<void> {
+  async add(paths: string[], o: { quiet?: boolean; bpm?: number } = {}): Promise<void> {
     const have = new Set([...this.s.doc.parts.map((p) => p.path), ...this.s.arriving.map((a) => a.path)]);
     const audio = paths.filter(isAudioPath);
     const fresh = [...new Set(audio.filter((p) => !have.has(p)))];
@@ -248,20 +251,21 @@ export class Session {
     // the first sounds start playing as soon as they're heard
     if (!this.s.doc.parts.length && gathering(this.s.doc)) this.pendingPlay = true;
     this.put({ ready: true });
-    await this.listen(fresh);
+    await this.listen(fresh, o.bpm);
   }
 
-  private async listen(paths: string[]): Promise<void> {
+  /** bpm: what is already known about these files (0 = find out). */
+  private async listen(paths: string[], bpm = 0): Promise<void> {
     this.put({ arriving: [...this.s.arriving.filter((a) => !paths.includes(a.path)), ...paths.map((path) => ({ path, progress: 0, jobId: "" }))] });
     const drop = (list: string[]) => this.put({ arriving: this.s.arriving.filter((a) => !list.includes(a.path)) });
     try {
-      const groups = (await ArrangeService.Groups(paths)) ?? paths.map((p) => [p]);
+      const groups = bpm ? [paths] : ((await ArrangeService.Groups(paths)) ?? paths.map((p) => [p]));
       for (const g of groups) {
         const list = (g ?? []).filter(Boolean);
         if (!list.length) continue;
         const jobs = (await ArrangeService.Prepare(
           list.map((path) => ({ path, role: "" as Arrange.Role, words: [] })),
-          { bpm: 0, group: list.length > 1, force: false },
+          { bpm, group: list.length > 1, force: false },
         )) ?? [];
         for (const j of jobs) {
           useJobs.getState().upsert(j);
@@ -321,7 +325,7 @@ export class Session {
   async builtins(): Promise<void> {
     try {
       this.pendingPlay = true;
-      await this.add((await HorizonService.Builtins()) ?? []);
+      await this.add((await HorizonService.Builtins()) ?? [], { bpm: BUILTIN_BPM });
     } catch (e) {
       say(e, "Couldn't make the built-in sounds");
     }
@@ -367,6 +371,8 @@ export class Session {
   async grow(points: Point[], seed?: number): Promise<void> {
     if (this.s.growing || points.length < 2) return;
     this.put({ growing: true, redraw: false });
+    // a horizon drawn while sounds are still being heard waits for them
+    for (let waited = 0; this.s.arriving.length && waited < LISTEN_WAIT_MS && !this.gone; waited += 200) await new Promise((r) => setTimeout(r, 200));
     this.s.begin();
     try {
       this.s.edit((d) => ({ ...branchForStroke(d), horizon: points }));

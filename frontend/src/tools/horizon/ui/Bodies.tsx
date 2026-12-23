@@ -92,7 +92,7 @@ function Arriving() {
         <div key={a.path} className={s.sound} role="status">
           <SoundBody body={null} name={a.path.split(/[\\/]/).pop() ?? a.path} size={56} progress={Math.max(0.04, Math.min(0.98, a.progress))} theme="dark" />
           <span className={s.soundName}>listening…</span>
-          <span className={s.soundMarks}>{Math.round(a.progress * 100)}%</span>
+          <span className={s.soundMarks}>{a.progress > 0 ? `${Math.round(Math.min(1, a.progress) * 100)}%` : "…"}</span>
         </div>
       ))}
     </>

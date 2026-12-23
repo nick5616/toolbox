@@ -165,7 +165,7 @@ export function inkScene(d: Doc, bodies: Bodies, o: SceneOptions = {}): InkScene
     scene.plots = d.plots.map((p) => ({ id: p.id, bar: p.bar, bars: p.bars, note: p.note }));
     // A sketch with nothing under it yet: your line, traced faintly as land.
     if (!parts.length) {
-      const ghost: InkGhost = { name: "your line", energy: Float32Array.from({ length: 256 }, (_, i) => heightAt(d, (i / 255) * bars)), turns: [] };
+      const ghost: InkGhost = { name: "", energy: Float32Array.from({ length: 256 }, (_, i) => heightAt(d, (i / 255) * bars)), turns: [] };
       scene.ghosts = [ghost];
       scene.horizon = d.horizon.map((p) => ({ bar: p.bar, height: p.height }));
     }
