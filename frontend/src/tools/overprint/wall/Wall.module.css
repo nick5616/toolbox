@@ -131,7 +131,7 @@
 
 .tree { flex: 1; min-height: 0; overflow: auto; padding: 4px 6px; }
 .threads { position: absolute; inset: 0; pointer-events: none; }
-.threads path { fill: none; stroke: var(--op-a); stroke-width: 2.2; stroke-linecap: round; opacity: 0.85; }
+.threads path { fill: none; stroke: var(--op-a); stroke-width: 2.2; stroke-linecap: round; opacity: 0.55; }
 .threads path[data-side="b"] { stroke: var(--op-b); stroke-dasharray: 7 5; }
 .threads path[data-lit="true"] { stroke-width: 4; opacity: 1; }
 .threads path[data-dim="true"] { opacity: 0.18; }

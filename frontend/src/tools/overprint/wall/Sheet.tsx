@@ -213,13 +213,14 @@ export function Sheet(p: SheetProps) {
   };
 
   return (
-    <div ref={hanger} className={s.hanger} data-tip-off data-sheet={p.id} data-kept={p.kept} data-over={p.over} data-marked={p.marked} data-playing={playing}>
+    <div ref={hanger} className={s.hanger} data-sheet={p.id} data-kept={p.kept} data-over={p.over} data-marked={p.marked} data-playing={playing}>
       <span className={p.kept ? s.tack : s.peg} aria-hidden />
       <button
         type="button"
         className={s.sheet}
         style={{ width, height: width * 1.2 }}
         aria-label={p.label}
+        data-tip-off
         onPointerEnter={(e) => {
           if (e.pointerType === "touch") return;
           last.current = { x: e.clientX, at: performance.now() };
