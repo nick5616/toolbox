@@ -1,8 +1,6 @@
 package horizon
 
 import (
-	"path/filepath"
-	"strings"
 
 	"toolbox/core"
 	"toolbox/core/arrange"
