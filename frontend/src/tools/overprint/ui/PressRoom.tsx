@@ -1,17 +1,15 @@
 /**
- * The press bed. Left, the sheet itself. Right, what's on it: every separation
- * is a layer laid across the print's time, and under them the whole of the one
- * you're holding, to cut a stretch from and lay down.
+ * The press room. Left, the sheet itself. Right, the bed (every stem a lane
+ * across the print's time) and under it the whole of the one you're holding,
+ * to cut a stretch from and lay down.
  */
-import { useEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent } from "react";
-import { SectionStrip } from "./SectionStrip";
-import { Icon } from "@/components";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useJobs } from "@/state/jobs";
-import { clock, energyAt, factor, inkHex, ownBarAt, pressPrintOf, rowsOf, roleLabel, trackIndex, type Block, type Print, type Row, type Study } from "../model";
+import { clock, factor, pressPrintOf, rowsOf, type Print } from "../model";
 import { openPrint, useOverprint, type Session } from "../session";
+import { Bed } from "./Bed";
 import { Blueprint } from "./Blueprint";
-import { outline } from "./outline";
-import { PressControls } from "./PressControls";
+import { SheetSide } from "./SheetSide";
 import { Stone } from "./Stone";
 import { printOn } from "./press";
 import s from "./Overprint.module.css";
@@ -32,20 +30,15 @@ export function PressRoom({ session }: { session: Session }) {
       </div>
     );
   }
-  return <Bed key={print.id} print={print} session={session} />;
+  return <Press key={print.id} print={print} session={session} />;
 }
 
-function Bed({ print, session }: { print: Print; session: Session }) {
+function Press({ print, session }: { print: Print; session: Session }) {
   const doc = useOverprint((x) => x.history.present);
   const studies = useOverprint((x) => x.studies);
-  const press = useOverprint((x) => x.press);
-  const playing = useOverprint((x) => x.playing);
-  const cueing = useOverprint((x) => x.cueing);
-  const solo = useOverprint((x) => x.solo);
   const selection = useOverprint((x) => x.selection);
   const blueprint = useOverprint((x) => x.blueprint);
   const warping = useOverprint((x) => x.warping);
-  const busy = useOverprint((x) => x.wallBusy);
   const jobs = useJobs((j) => j.byId);
   const [at, setAt] = useState(0); // where the next stretch goes, in print bars
 
@@ -54,7 +47,6 @@ function Bed({ print, session }: { print: Print; session: Session }) {
   const barSec = 240 / (print.bpm || 120);
   const seconds = print.bars * barSec;
   const inking = warping.length ? Math.max(0.04, warping.reduce((a, id) => a + (jobs[id]?.progress ?? 0), 0) / warping.length) : undefined;
-  const broken = useMemo(() => new Set((press?.breaks ?? []).flatMap((b) => b.blocks ?? [])), [press]);
 
   const held = rows.find((r) => r.trackId === selection?.trackId) ?? rows.find((r) => r.blocks.length) ?? rows[0];
   useEffect(() => {
@@ -65,10 +57,9 @@ function Bed({ print, session }: { print: Print; session: Session }) {
     useOverprint.setState({ selection: { trackId: held.trackId, from: first ? Math.max(0, Math.round(first.offset / f)) : 0, bars: 8 } });
   }, [held, selection, doc, print.bpm]);
 
-  // the sheet and the playheads follow the sound, without re-rendering the room
+  // the sheet follows the sound, without re-rendering the room
   const sheet = useRef<HTMLCanvasElement>(null);
   const time = useRef<HTMLSpanElement>(null);
-  const head = useRef<HTMLDivElement>(null);
   useEffect(() => {
     let frame = 0;
     let drawn = "";
@@ -86,7 +77,6 @@ function Bed({ print, session }: { print: Print; session: Session }) {
         }
       }
       if (time.current) time.current.textContent = `${clock(sec)} / ${clock(seconds)}`;
-      if (head.current) head.current.style.left = `${Math.min(100, (100 * sec) / seconds)}%`;
       frame = requestAnimationFrame(tick);
     };
     tick();
@@ -100,8 +90,6 @@ function Bed({ print, session }: { print: Print; session: Session }) {
   };
   const playheadBar = () => (useOverprint.getState().playing ? Math.round(session.now() / barSec) : at);
 
-  const columns = `${(400 / print.bars).toFixed(4)}%`;
-
   return (
     <div className={s.press}>
       <div className={s.sheetSide}>
@@ -109,29 +97,7 @@ function Bed({ print, session }: { print: Print; session: Session }) {
         <div className={s.sheetBox}>
           <canvas ref={sheet} role="img" aria-label={`The print: ${print.reason}`} />
         </div>
-        <div className={s.transport}>
-          <button
-            type="button"
-            className={`${s.key} ${s.primary}`}
-            data-tip="Play or stop (Space)"
-            onClick={() => (playing || cueing ? session.stop() : void session.play(at * barSec))}
-          >
-            {cueing && !playing ? "Loading…" : playing ? "Stop" : "Play"}
-          </button>
-          <span ref={time} className={s.time} />
-          <button type="button" className={s.key} style={{ marginLeft: "auto" }} disabled={!!busy} data-tip={print.locked.length ? "Makes the rest again. What's locked stays exactly as it is." : "Lock layers or blocks, then make the rest again"} onClick={() => void session.reprint()}>
-            {busy === "reprint" ? "Inking…" : print.locked.length ? "Reprint the rest" : "Reprint"}
-          </button>
-          <button type="button" className={s.key} data-tip="Another version from the same songs" onClick={() => void session.pull()}>
-            Pull another
-          </button>
-        </div>
-        <PressControls print={print} session={session} />
-        <p className={s.reason}>
-          {print.reason}
-          {press?.breaks.length ? ` ${press.breaks[0]!.message}${press.breaks.length > 1 ? ` (and ${press.breaks.length - 1} more)` : ""}` : ""}
-          {press?.notes.length ? ` ${press.notes[0]}` : ""}
-        </p>
+        <SheetSide print={print} session={session} at={at} time={time} />
       </div>
 
       <div className={s.bedSide}>
@@ -145,205 +111,10 @@ function Bed({ print, session }: { print: Print; session: Session }) {
             <Blueprint doc={doc} print={print} session={session} />
           </>
         ) : (
-          <div className={`${s.paper} ${s.bed}`} role="group" aria-label="Separations on the press bed">
-            <span id="op-block-keys" hidden>
-              Arrows move, shift and arrows resize, delete removes, L locks.
-            </span>
-            <div className={`${s.line} ${s.ruler}`}>
-              <div className={s.label} style={{ boxShadow: "none" }}>
-                <button type="button" className={`${s.key} ${s.small}`} data-tip="Blocks by number (B)" onClick={() => useOverprint.setState({ blueprint: true })}>
-                  Blueprint
-                </button>
-              </div>
-              <div
-                className={s.lane}
-                role="slider"
-                tabIndex={0}
-                aria-label="Position"
-                aria-valuemin={1}
-                aria-valuemax={print.bars}
-                aria-valuenow={at + 1}
-                aria-valuetext={`bar ${at + 1}`}
-                style={{ ["--four" as string]: columns }}
-                onPointerDown={(e) => {
-                  const r = e.currentTarget.getBoundingClientRect();
-                  goTo(Math.floor(((e.clientX - r.left) / r.width) * print.bars));
-                }}
-                onKeyDown={(e) => {
-                  const d = e.key === "ArrowRight" ? 1 : e.key === "ArrowLeft" ? -1 : 0;
-                  if (!d) return;
-                  e.preventDefault();
-                  goTo(playheadBar() + d * (e.shiftKey ? 8 : 1));
-                }}
-              >
-                {print.sections.map((sec) => (
-                  <span key={sec.id} className={s.section} style={{ left: `${(100 * sec.bar) / print.bars}%`, width: `${(100 * sec.bars) / print.bars}%` }}>
-                    {sec.name}
-                  </span>
-                ))}
-              </div>
-            </div>
-            <SectionStrip print={print} session={session} />
-            <div
-              className={s.layers}
-              onPointerDown={(e) => {
-                // anywhere that isn't a block or a button seeks
-                const lane = (e.target as HTMLElement).closest(`.${s.lane}`);
-                if (!lane || e.target !== lane) return;
-                const r = lane.getBoundingClientRect();
-                goTo(Math.floor(((e.clientX - r.left) / r.width) * print.bars));
-              }}
-            >
-              {rows.map((r) => (
-                <Layer key={r.trackId} row={r} print={print} session={session} study={studies.get(r.trackId)} held={held?.trackId === r.trackId} solo={solo.includes(r.trackId)} broken={broken} columns={columns} />
-              ))}
-              <Loose print={print} sounds={new Set(doc.sounds.map((x) => x.id))} columns={columns} />
-              <div style={{ position: "absolute", top: 0, bottom: 0, right: 0, pointerEvents: "none" }} className={s.heads}>
-                <div ref={head} className={s.playhead} />
-              </div>
-            </div>
-          </div>
+          <Bed print={print} session={session} at={at} goTo={goTo} />
         )}
         {!blueprint && held && <Stone row={held} session={session} study={studies.get(held.trackId)} onLay={() => session.layStretch(playheadBar())} at={at} />}
       </div>
     </div>
-  );
-}
-
-/** The one-shots and loose sounds on the print, as ticks; their numbers are on the blueprint. */
-function Loose({ print, sounds, columns }: { print: Print; sounds: ReadonlySet<string>; columns: string }) {
-  const hits = print.blocks.filter((b) => sounds.has(b.source));
-  if (!hits.length) return null;
-  return (
-    <div className={s.line} style={{ ["--ink" as string]: "var(--op-on-paper)", ["--four" as string]: columns }}>
-      <div className={s.label}>
-        <span className={s.who}>
-          <b>Pattern &amp; loose</b>
-          <small>{hits.length} hits</small>
-        </span>
-      </div>
-      <div className={s.lane} role="img" aria-label={`${hits.length} one-shots and loose sounds`}>
-        {hits.map((b) => (
-          <span key={b.id} className={s.tick} data-muted={b.muted} style={{ left: `${(100 * b.bar) / print.bars}%`, width: `max(1.5px, ${(100 * b.bars) / print.bars}% - 1px)` }} />
-        ))}
-      </div>
-    </div>
-  );
-}
-
-interface LayerProps {
-  row: Row;
-  print: Print;
-  session: Session;
-  study: Study | undefined;
-  held: boolean;
-  solo: boolean;
-  broken: Set<string>;
-  columns: string;
-}
-
-function Layer({ row, print, session, study, held, solo, broken, columns }: LayerProps) {
-  const doc = useOverprint((x) => x.history.present);
-  const placed = trackIndex(doc).get(row.trackId);
-  const f = factor(placed?.group.grid.bpm ?? 0, print.bpm);
-  const hold = (from?: number, bars?: number) => {
-    const sel = useOverprint.getState().selection;
-    useOverprint.setState({ selection: { trackId: row.trackId, from: from ?? (sel?.trackId === row.trackId ? sel.from : 0), bars: bars ?? sel?.bars ?? 8 } });
-  };
-  const name = `${roleLabel(row.role)}, ${row.group}`;
-  return (
-    <div className={s.line} data-on={held} style={{ ["--ink" as string]: inkHex(row.ink), ["--four" as string]: columns }}>
-      <div className={s.label}>
-        <button type="button" className={s.who} aria-pressed={held} aria-label={`Hold ${name}`} onClick={() => hold()}>
-          <b>{roleLabel(row.role)}</b>
-          <small title={row.group}>{row.group.split(" – ").pop()}</small>
-        </button>
-        <button type="button" className={`${s.key} ${s.small}`} aria-pressed={row.muted} aria-label={`Mute ${name}`} disabled={!row.blocks.length} onClick={() => session.mute(row.trackId, !row.muted)}>
-          M
-        </button>
-        <button type="button" className={`${s.key} ${s.small}`} aria-pressed={solo} aria-label={`Solo ${name}`} onClick={() => session.toggleSolo(row.trackId)}>
-          S
-        </button>
-        <button type="button" className={`${s.key} ${s.small}`} aria-pressed={print.locked.includes(row.trackId)} aria-label={`Lock ${name}`} data-tip="Lock the layer: reprinting and breeding keep it as it is" disabled={!row.blocks.length && !print.locked.includes(row.trackId)} onClick={() => session.toggleLock(row.trackId)}>
-          <Icon name={print.locked.includes(row.trackId) ? "lock" : "lock-open"} size={11} />
-        </button>
-      </div>
-      <div className={s.lane}>
-        {row.blocks.map((b) => (
-          <Piece key={b.id} locked={print.locked.includes(b.id) || print.locked.includes(row.trackId)} block={b} print={print} session={session} study={study} f={f} name={name} broken={broken.has(b.id)} onHold={() => hold(Math.max(0, Math.round(b.offset / f)), Math.max(1, Math.round(b.bars / f)))} />
-        ))}
-      </div>
-    </div>
-  );
-}
-
-function Piece({ block: b, print, session, study, f, name, broken, onHold, locked }: { locked: boolean; block: Block; print: Print; session: Session; study: Study | undefined; f: number; name: string; broken: boolean; onHold(): void }) {
-  const [drag, setDrag] = useState<{ kind: "move" | "size"; x: number; bars: number; perBar: number; delta: number } | null>(null);
-  const bar = b.bar + (drag?.kind === "move" ? drag.delta : 0);
-  const bars = Math.max(1, b.bars + (drag?.kind === "size" ? drag.delta : 0));
-  const n = Math.max(1, Math.round(bars * 4));
-  const d = useMemo(() => outline((i) => energyAt(study, ownBarAt({ ...b, bars }, b.bar + i / 4, f, study?.bars ?? 0)), n), [study, b, bars, f, n]);
-
-  const start = (e: ReactPointerEvent<HTMLButtonElement>, kind: "move" | "size") => {
-    e.stopPropagation();
-    const lane = e.currentTarget.closest(`.${s.lane}`);
-    if (!lane) return;
-    onHold();
-    e.currentTarget.setPointerCapture(e.pointerId);
-    setDrag({ kind, x: e.clientX, bars: b.bars, perBar: lane.clientWidth / print.bars, delta: 0 });
-  };
-  const move = (e: ReactPointerEvent) => {
-    if (!drag) return;
-    const raw = (e.clientX - drag.x) / drag.perBar;
-    const delta = e.altKey ? Math.round(raw * 4) / 4 : Math.round(raw);
-    if (delta !== drag.delta) setDrag({ ...drag, delta });
-  };
-  const end = () => {
-    if (drag?.delta) {
-      if (drag.kind === "move") session.moveBlock(b.id, b.bar + drag.delta);
-      else session.resizeBlock(b.id, b.bars + drag.delta);
-    }
-    setDrag(null);
-  };
-  const keys = (e: ReactKeyboardEvent) => {
-    const step = e.key === "ArrowRight" ? 1 : e.key === "ArrowLeft" ? -1 : 0;
-    if (step) {
-      if (e.shiftKey) session.resizeBlock(b.id, b.bars + step, `size:${b.id}`);
-      else session.moveBlock(b.id, b.bar + step, `move:${b.id}`);
-    } else if (e.key === "Delete" || e.key === "Backspace") session.removeBlock(b.id);
-    else if (e.key.toLowerCase() === "l") session.toggleLock(b.id);
-    else return;
-    e.preventDefault();
-    e.stopPropagation();
-  };
-
-  return (
-    <button
-      type="button"
-      className={s.block}
-      data-muted={b.muted}
-      data-broken={broken}
-      data-locked={locked}
-      onDoubleClick={() => session.toggleLock(b.id)}
-      style={{ left: `${(100 * bar) / print.bars}%`, width: `calc(${(100 * bars) / print.bars}% - 1px)` }}
-      aria-label={`${name}: bar ${Math.floor(b.bar) + 1}, ${Math.round(b.bars * 4) / 4} bars${b.muted ? ", muted" : ""}${broken ? ", breaks a promise" : ""}${locked ? ", locked" : ""}`}
-      aria-describedby="op-block-keys"
-      data-tip={`Bar ${Math.floor(b.bar) + 1}, ${Math.round(b.bars * 4) / 4} bars${locked ? ", locked" : ""} (L or double-click locks)`}
-      onFocus={onHold}
-      onKeyDown={keys}
-      onPointerDown={(e) => start(e, "move")}
-      onPointerMove={move}
-      onPointerUp={end}
-      onPointerCancel={() => setDrag(null)}
-    >
-      <svg viewBox={`0 0 ${n} 1`} preserveAspectRatio="none" aria-hidden>
-        <path d={d} />
-      </svg>
-      <span
-        className={s.handle}
-        aria-hidden
-        onPointerDown={(e) => start(e as unknown as ReactPointerEvent<HTMLButtonElement>, "size")}
-      />
-    </button>
   );
 }

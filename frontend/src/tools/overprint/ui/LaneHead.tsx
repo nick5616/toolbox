@@ -1,0 +1,62 @@
+/** The head of a lane: its colour, its name, its level, mute, solo and the rest behind ⋯. */
+import { useBed, type Item } from "./bed";
+import s from "./Bed.module.css";
+
+export interface HeadProps {
+  name: string;
+  detail: string;
+  colour: string;
+  db: number;
+  muted: boolean;
+  solo: boolean;
+  held: boolean;
+  canMute: boolean;
+  pickColour?: (ink: string, key?: string) => void;
+  onHold(): void;
+  onMute(): void;
+  onSolo(): void;
+  onLevel(db: number): void;
+  items(): Item[];
+}
+
+export function LaneHead(p: HeadProps) {
+  const bed = useBed();
+  const at = (e: { currentTarget: Element }) => {
+    const r = e.currentTarget.getBoundingClientRect();
+    return { x: r.left, y: r.bottom + 2 };
+  };
+  return (
+    <div
+      className={s.head}
+      data-held={p.held}
+      onContextMenu={(e) => {
+        e.preventDefault();
+        bed.menu({ x: e.clientX, y: e.clientY }, p.items, p.name);
+      }}
+    >
+      <div className={s.headTop}>
+        {p.pickColour ? (
+          <button type="button" className={s.swatch} style={{ background: p.colour }} aria-label={`Colour of ${p.name}, ${p.detail}`} title="Colour: the lane and the art" onClick={(e) => bed.menu(at(e), () => [{ label: "Colour", colour: { now: p.colour, pick: p.pickColour! } }], p.name)} />
+        ) : (
+          <span className={s.swatch} style={{ background: p.colour }} />
+        )}
+        <button type="button" className={s.who} aria-label={`Hold ${p.name}, ${p.detail}`} title={`${p.name}: ${p.detail}`} onClick={p.onHold}>
+          {p.name}
+        </button>
+        <button type="button" className={s.tog} aria-pressed={p.muted} aria-label={`Mute ${p.name}, ${p.detail}`} title="Mute" disabled={!p.canMute} onClick={p.onMute}>
+          M
+        </button>
+        <button type="button" className={s.tog} aria-pressed={p.solo} aria-label={`Solo ${p.name}, ${p.detail}`} title="Solo" onClick={p.onSolo}>
+          S
+        </button>
+        <button type="button" className={s.more} aria-label={`More for ${p.name}, ${p.detail}`} aria-haspopup="menu" onClick={(e) => bed.menu(at(e), p.items, p.name)}>
+          ⋯
+        </button>
+      </div>
+      <label className={s.level} data-level data-changed={p.db !== 0} title="Level. Double-click for 0 dB">
+        <input type="range" aria-label={`Level of ${p.name}, ${p.detail}`} min={-24} max={12} step={0.5} value={p.db} onChange={(e) => p.onLevel(Number(e.target.value))} onDoubleClick={() => p.onLevel(0)} />
+        <span>{p.db > 0 ? `+${p.db}` : p.db} dB</span>
+      </label>
+    </div>
+  );
+}
