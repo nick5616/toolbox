@@ -96,6 +96,12 @@ const def: DspDef = {
             if (amount !== 0) decide(amount);
           }
           const s = amount === 0 ? 0 : state[mod(decided)]!;
+          if (amount === 0 && open.value === 1 && twice.value === 0) {
+            b.out.L[i] = l;
+            b.out.R[i] = r;
+            w = (w + 1) & (RING - 1);
+            continue;
+          }
           open.to(s < 0 && b.playing ? 0 : 1, fade);
           twice.to(state[mod(now)] === 1 && amount > 0 && at - now >= 0.5 && b.playing ? 1 : 0, fade);
           const g = open.next();

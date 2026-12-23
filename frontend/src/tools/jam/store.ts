@@ -456,22 +456,22 @@ export class JamBoard {
     return (Math.ceil(beat / q + 0.02) * q * 60) / this.s.tempoBpm;
   }
 
-  private send(target: string, def: ControlDef, value: number, at: number | null, glide?: number): void {
+  private send(target: string, def: ControlDef, value: number, at: number | null): void {
     const engine = this.engine;
     if (!engine) return;
     const e = engineControl(def, target);
     if (this.s.pass) this.punch(e.target, e.control);
     const key = keyOf(target, def.id);
     this.unheard.set(key, (this.unheard.get(key) ?? 0) + 1);
-    if (at === null) engine.set(e.target, e.control, value, glide);
-    else engine.setAt(at, e.target, e.control, value, glide);
+    if (at === null) engine.set(e.target, e.control, value);
+    else engine.setAt(at, e.target, e.control, value);
   }
 
   /**
    * Turns one control. Jumps, loops and mutes follow Snap; knobs never do.
    * The first touch starts the recording.
    */
-  set(target: string, id: string, value: number, opts: { at?: number | null; glide?: number } = {}): void {
+  set(target: string, id: string, value: number, opts: { at?: number | null } = {}): void {
     const def = control(id);
     if (!def || !this.engine) return;
     this.ensureSession();
@@ -490,7 +490,7 @@ export class JamBoard {
       const { [key]: _, ...pending } = this.s.pending;
       this.put({ values: { ...this.s.values, [key]: v }, pending });
     } else this.put({ pending: { ...this.s.pending, [key]: v } });
-    this.send(target, def, v, at, opts.glide);
+    this.send(target, def, v, at);
     this.save();
   }
 
@@ -600,7 +600,7 @@ export class JamBoard {
   /** Letting go of the Tension lever: everything releases on the next downbeat. */
   releaseTension(): void {
     if (this.held("master", "tension") <= 0) return;
-    this.set("master", "tension", 0, { at: this.boundary("bar"), glide: 0.0005 });
+    this.set("master", "tension", 0, { at: this.boundary("bar") });
   }
 
   /** Keeps the board's sound as it stands in one corner of the morph pad. */

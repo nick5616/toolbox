@@ -16,15 +16,15 @@ export function Tension({ lit }: { lit?: boolean }) {
   const last = useRef(0);
   if (held.value > 0) last.current = held.value;
   const shown = falling ? last.current : held.value;
-  const state = useRef({ shown, falling });
-  state.current = { shown, falling };
+  const state = useRef({ shown: shown / 100, falling });
+  state.current = { shown: shown / 100, falling };
   useEffect(() => () => releaseTension(), []);
 
   const to = (e: React.PointerEvent) => {
     const r = tube.current!.getBoundingClientRect();
     const across = r.width > r.height;
     const v = across ? (e.clientX - r.left) / r.width : (r.bottom - e.clientY) / r.height;
-    jamBoard().set("master", "tension", Math.max(0.001, Math.min(1, v)));
+    jamBoard().set("master", "tension", Math.max(1, Math.min(100, Math.round(v * 100))));
   };
   const up = () => {
     if (!dragging.current) return;
@@ -61,7 +61,7 @@ export function Tension({ lit }: { lit?: boolean }) {
   };
 
   return (
-    <Tile id="tension" title="Tension" tip="One lever: the low end leaves, the room fills, the picture widens and a drum hit rolls faster. Let go and it all drops on the next downbeat." hue="--jam-hot" lit={lit} note={falling ? "on the downbeat" : shown > 0.35 ? `roll 1/${rollPerBeat(shown) * 4}` : ""}>
+    <Tile id="tension" title="Tension" tip="One lever: the low end leaves, the room fills, the picture widens and a drum hit rolls faster. Let go and it all drops on the next downbeat." hue="--jam-hot" lit={lit} note={falling ? "on the downbeat" : shown > 35 ? `roll 1/${rollPerBeat(shown / 100) * 4}` : ""}>
       <div
         ref={tube}
         className={s.drag}
@@ -71,7 +71,7 @@ export function Tension({ lit }: { lit?: boolean }) {
         aria-orientation="vertical"
         aria-valuemin={0}
         aria-valuemax={100}
-        aria-valuenow={Math.round(shown * 100)}
+        aria-valuenow={Math.round(shown)}
         aria-valuetext={falling ? "letting go on the downbeat" : held.text}
         data-tip="Push up and hold; let go to drop"
         onPointerDown={(e) => {
@@ -91,7 +91,7 @@ export function Tension({ lit }: { lit?: boolean }) {
           } else if (e.key === "ArrowUp" || e.key === "ArrowDown") {
             e.preventDefault();
             e.stopPropagation();
-            jamBoard().set("master", "tension", Math.max(0.001, Math.min(1, shown + (e.key === "ArrowUp" ? 0.05 : -0.05))));
+            jamBoard().set("master", "tension", Math.max(1, Math.min(100, shown + (e.key === "ArrowUp" ? 5 : -5))));
           }
         }}
         onKeyUp={(e) => {
@@ -103,7 +103,7 @@ export function Tension({ lit }: { lit?: boolean }) {
         onBlur={() => releaseTension()}
       >
         <Canvas draw={draw} />
-        <span className={s.big}>{Math.round(shown * 100)}</span>
+        <span className={s.big}>{Math.round(shown)}</span>
       </div>
     </Tile>
   );

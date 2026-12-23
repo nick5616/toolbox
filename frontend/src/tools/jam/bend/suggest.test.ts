@@ -19,6 +19,10 @@ describe("what next", () => {
       expect(suggest(at(bar))).toEqual(three);
     }
   });
+  it("still has three when most of the board is already moved", () => {
+    const busy = { "master/trade": 1, "master/memory": 0.5, "c1/density": -0.5, "c2/groove": 0.8, "c3/geode.crack": 0.5 };
+    for (let bar = 0; bar < 16; bar++) expect(suggest(at(bar, busy))).toHaveLength(3);
+  });
   it("builds at the end of a phrase and brings back what is muted", () => {
     expect(suggest(at(6)).map((s) => s.id)).toContain("tension");
     expect(suggest(at(2)).map((s) => s.id)).not.toContain("tension");

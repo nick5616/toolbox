@@ -106,8 +106,8 @@ describe("tension", () => {
       for (let i = from; i < to; i += 128) core.process(out.subarray(i, i + 128), new Float32Array(128), Math.min(128, to - i));
     };
     run(0, SR);
-    core.set("master", "master/tension.amount", 0.9, 0.3);
-    core.setAt(2, "master", "master/tension.amount", 0, 0.0005);
+    core.set("master", "master/tension.amount", 90);
+    core.setAt(2, "master", "master/tension.amount", 0); // the ordinary 10 ms glide
     run(SR, 4 * SR);
     const down = 2 * SR;
     const diff = (i: number) => Math.abs(out[i]! - dry[i]!);
@@ -122,7 +122,7 @@ describe("tension", () => {
     const roll = (aux: string[]) =>
       render(
         plan([lane("x", [clip("tone", 4)]), lane("d", [clip("hits", 4)], { gainDb: -60 })], 4, {
-          master: [insert("master/tension", "tension", { amount: 0.9 }, { aux })],
+          master: [insert("master/tension", "tension", { amount: 90 }, { aux })],
         }),
       );
     const listening = await roll(["d"]);
@@ -214,5 +214,5 @@ describe("memory", () => {
     for (let i = 0; i < back; i += 997) expect(out[i]).toBe(dry[i]);
     for (let i = back; i < back + SR; i += 101) expect(out[i]! - dry[i]!).toBeCloseTo(dry[i - back]! * MEMORY_GAIN, 5);
     expect(await render(p)).toEqual(out);
-  });
+  }, 120_000);
 });

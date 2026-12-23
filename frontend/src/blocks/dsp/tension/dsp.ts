@@ -3,6 +3,8 @@
  * picture widens, a room fills, and past a third a drum hit (from the lanes on
  * `aux`, else the mix) is rolled ever faster on the beat. At nothing it is out
  * of the way in 2 ms, so a release on a downbeat lands clean on that sample.
+ * The parameter is in whole per cent and stepped, so no glide can blur that
+ * sample; the device smooths the rise itself.
  */
 import type { DspDef } from "../../live-audio/types";
 import { Fdn } from "../lib/fdn";
@@ -16,7 +18,7 @@ export const rollPerBeat = (amount: number): number => (amount < 0.55 ? 2 : amou
 const def: DspDef = {
   id: "tension",
   name: "Tension",
-  params: [{ id: "amount", label: "Tension", min: 0, max: 1, def: 0, tip: "Filter, room, width and a drum roll, on one lever." }],
+  params: [{ id: "amount", label: "Tension", min: 0, max: 100, def: 0, scale: "int", tip: "Filter, room, width and a drum roll, on one lever." }],
   meters: ["amount", "roll", "cutoffHz"],
   tailSec: 0.3,
   fair: false,
@@ -40,7 +42,7 @@ const def: DspDef = {
     let held = 0;
     return {
       process(b) {
-        const target = b.p[0]!;
+        const target = b.p[0]! / 100;
         if (fresh) {
           amount.jump(target);
           live.jump(target > 0 ? 1 : 0);

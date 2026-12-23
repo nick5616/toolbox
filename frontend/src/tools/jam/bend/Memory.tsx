@@ -21,11 +21,15 @@ export function Memory({ lit }: { lit?: boolean }) {
     const a = state.current;
     if (!past?.length) return;
     const n = 96;
+    let most = 0.02;
+    for (const v of past) most = Math.max(most, v);
+    // Mean of each slice against the loudest moment, so quiet and loud bars differ.
     const at = (i: number) => {
-      let top = 0;
+      let sum = 0;
+      let count = 0;
       const from = Math.floor((i / n) * past.length);
-      for (let k = from; k < from + past.length / n; k++) top = Math.max(top, past[k] ?? 0);
-      return Math.min(1, top * 1.8);
+      for (let k = from; k < Math.min(past.length, from + past.length / n); k++, count++) sum += past[k] ?? 0;
+      return Math.pow(Math.min(1, sum / Math.max(1, count) / most), 1.8);
     };
     const bar = w / 8;
     for (let i = 0; i < n; i++) {

@@ -63,7 +63,7 @@ function script(seconds: number): Array<[number, Act]> {
     ]);
     // Let go of what would silence or derail the rest, some on the beat.
     if (["mute", "solo", "loop", "freeze.hold", "trade", "xfade", "gain"].includes(id)) out.push([frame + 2 * SR, (core) => send(core, id === "xfade" || id === "gain" ? 0 : 0, i % 2 ? Math.ceil(core.position * 2) / 2 : undefined)]);
-    if (id === "tension") out.push([frame + SR, (core) => core.setAt(Math.ceil(core.position / 2) * 2, "master", engineControl(def, "master").control, 0, 0.0005)]);
+    if (id === "tension") out.push([frame + SR, (core) => core.setAt(Math.ceil(core.position / 2) * 2, "master", engineControl(def, "master").control, 0)]);
     if (id === "tempo") out.push([frame + 2 * SR, (core) => send(core, 1)]);
   });
   out.push([Math.round((seconds - 9) * SR), (core) => core.stop()]);

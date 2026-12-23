@@ -181,7 +181,7 @@ registerControl({ ...master, ...onoff, id: "trade", label: "trade", family: "mix
 registerControl({ ...master, id: "trade.split", label: "trade split", family: "mix", min: 0, max: 1, neutral: 0.5, insert: trade("split"), format: (v) => hz(40 * Math.pow(400, v)), tip: "Where one side hands over to the other." });
 registerControl({ ...master, ...onoff, kind: "step", id: "trade.flip", label: "trade flip", family: "mix", morph: true, insert: trade("flip"), format: (v) => (v >= 0.5 ? "A on top" : "B on top"), tip: "Which side sits on top." });
 
-registerControl({ ...master, id: "tension", label: "tension", family: "filter", min: 0, max: 1, neutral: 0, morph: false, insert: { id: "tension", device: "tension", param: "amount", params: {}, off: true, order: 70, aux: "drums" }, tip: "Filter, room, width and a drum roll on one lever. Lets go on the downbeat." });
+registerControl({ ...master, id: "tension", label: "tension", family: "filter", min: 0, max: 100, neutral: 0, morph: false, insert: { id: "tension", device: "tension", param: "amount", params: {}, off: true, order: 70, aux: "drums" }, tip: "Filter, room, width and a drum roll on one lever. Lets go on the downbeat." });
 
 const freeze = (param: string) => ({ id: "freeze", device: "freeze", param, params: {}, order: 80 });
 registerControl({ ...master, ...onoff, id: "freeze.hold", label: "freeze", family: "space", morph: false, insert: freeze("hold"), tip: "Holds the sound of this instant." });
