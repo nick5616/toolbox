@@ -14,7 +14,7 @@ import (
 )
 
 // taken is the share of each song's running time a print reads.
-func taken(t *testing.T, doc Document, p Print) map[string]float64 {
+func takenShare(t *testing.T, doc Document, p Print) map[string]float64 {
 	t.Helper()
 	out := map[string]float64{}
 	for _, g := range doc.Groups {
@@ -66,7 +66,7 @@ func TestEveryAngleKeepsItsPromises(t *testing.T) {
 				t.Errorf("%s/%d: %v", a.ID, seed, err)
 				continue
 			}
-			for g, share := range taken(t, doc, p) {
+			for g, share := range takenShare(t, doc, p) {
 				if share > DefaultKeep+0.002 {
 					t.Errorf("%s/%d: %.1f%% of %s appears, Keep is 15%%", a.ID, seed, share*100, g)
 				}
@@ -115,7 +115,7 @@ func TestKeepTurnsUpAndKeepsakesAreHeard(t *testing.T) {
 		}) {
 			t.Errorf("%s: the keepsake at bar 41 isn't heard", a.ID)
 		}
-		for id, share := range taken(t, doc, p) {
+		for id, share := range takenShare(t, doc, p) {
 			if share > DefaultKeep+0.002 {
 				t.Errorf("%s: %.1f%% of %s with a keepsake", a.ID, share*100, id)
 			}
@@ -123,10 +123,10 @@ func TestKeepTurnsUpAndKeepsakesAreHeard(t *testing.T) {
 	}
 	doc.Angle, doc.Keep = "", 0.6
 	p, _ := FirstPrint(doc, look, 5)
-	more := taken(t, doc, p)
+	more := takenShare(t, doc, p)
 	doc.Keep = DefaultKeep
 	q, _ := FirstPrint(doc, look, 5)
-	less := taken(t, doc, q)
+	less := takenShare(t, doc, q)
 	for id := range more {
 		if more[id] < less[id] {
 			t.Errorf("turning Keep up used less of %s: %v then %v", id, less[id], more[id])

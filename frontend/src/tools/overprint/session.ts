@@ -235,7 +235,7 @@ export class Session {
       const doc = this.doc;
       let { projectId, name } = this.s;
       if (!projectId && !doc.groups.length && !doc.sounds.length) return;
-      name ||= doc.groups.map((g) => g.name).slice(0, 2).join(" + ") || "New sheet";
+      name ||= doc.groups.map((g) => (g.name.length > 24 ? `${g.name.slice(0, 11).trim()}…${g.name.slice(-11).trim()}` : g.name)).slice(0, 2).join(" + ") || "New sheet";
       try {
         if (!projectId) {
           const info = await OverprintService.Create(name, wire(doc));

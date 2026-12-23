@@ -284,7 +284,7 @@ func childName(doc Document, p Print, k int) string {
 	used, _ := songsIn(doc, p.Blocks)
 	var names []string
 	for _, g := range used {
-		names = append(names, g.Name)
+		names = append(names, nickname(g.Name))
 	}
 	gen := 0
 	for _, q := range p.Parents {

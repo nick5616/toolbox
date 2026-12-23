@@ -4,11 +4,13 @@ import (
 	"context"
 	"crypto/rand"
 	"encoding/hex"
+	"fmt"
 	"math"
 	"path/filepath"
 	"regexp"
 	"slices"
 	"strings"
+	"unicode/utf8"
 
 	"toolbox/core"
 	"toolbox/core/arrange"
@@ -37,6 +39,9 @@ var stemSuffix = regexp.MustCompile(`(?i)[ _\-.]+(lead[ _\-]?vocals?|backing[ _\
 var stemBare = regexp.MustCompile(`(?i)^(lead[ _\-]?vocals?|backing[ _\-]?vocals?|vocals?|acapella|drums|bass|other|instrumental|inst|guitar|piano)$`)
 var modelTag = regexp.MustCompile(`(?i)[ _\-]+(htdemucs(_ft|_6s)?|uvr[\w\-]*|mel_band_roformer[\w\-]*)$`)
 
+// videoTag is what a downloaded file name carries that isn't the song's name.
+var videoTag = regexp.MustCompile(`(?i)\s*[\[(](?:[^\])]*\b(?:official|video|audio|visuali[sz]er|lyrics?|remaster(?:ed)?|hd|4k|mv)\b[^\])]*)[\])]`)
+
 // SongName splits a file name into the song's title and the part's words ("" =
 // a whole song). A bare "vocals.wav" takes its folder's name as the title.
 func SongName(path string) (title, part string) {
@@ -50,6 +55,7 @@ func SongName(path string) (title, part string) {
 		part = m[1]
 		name = stemSuffix.ReplaceAllString(name, "")
 	}
+	name = videoTag.ReplaceAllString(name, "")
 	name = strings.Trim(modelTag.ReplaceAllString(name, ""), " -_.")
 	if name == "" {
 		dir := filepath.Base(filepath.Dir(path))
@@ -155,9 +161,12 @@ func AddFiles(doc Document, paths []string, origin Origin) (Document, []string, 
 		}
 		have[path] = true
 		keys := songKey(path, origin)
+		role := GuessRole(path)
 		gi := -1
 		for _, k := range keys {
-			if i, ok := index[k]; ok {
+			// Two songs can share a name: a second whole mix or drum stem from
+			// another folder is somebody else's.
+			if i, ok := index[k]; ok && !taken(doc.Groups[i], path, role) {
 				gi = i
 				break
 			}
@@ -168,19 +177,80 @@ func AddFiles(doc Document, paths []string, origin Origin) (Document, []string, 
 				continue
 			}
 			title, _ := SongName(path)
-			doc.Groups = append(doc.Groups, SongGroup{ID: newID("g"), Name: title, Ink: nextInk(doc), Tracks: []Track{}})
+			doc.Groups = append(doc.Groups, SongGroup{ID: newID("g"), Name: freeName(doc, title), Ink: nextInk(doc), Tracks: []Track{}})
 			gi = len(doc.Groups) - 1
 		}
 		for _, k := range keys {
 			index[k] = gi
 		}
 		g := &doc.Groups[gi]
-		g.Tracks = append(g.Tracks, Track{ID: newID("t"), Path: path, Role: GuessRole(path)})
+		g.Tracks = append(g.Tracks, Track{ID: newID("t"), Path: path, Role: role})
 		if !slices.Contains(changed, g.ID) {
 			changed = append(changed, g.ID)
 		}
 	}
 	return doc, changed, notes
+}
+
+// taken reports whether a song already has its part of that kind from another
+// folder. Backing vocals and music may come in several.
+func taken(g SongGroup, path string, role arrange.Role) bool {
+	// A bare "bass.wav" is named by its folder: two folders called the same are
+	// two songs.
+	several := role == arrange.RoleBackingVocal || role == arrange.RoleMusic
+	bare := stemBare.MatchString(modelTag.ReplaceAllString(baseStem(path), ""))
+	return slices.ContainsFunc(g.Tracks, func(t Track) bool {
+		if filepath.Dir(t.Path) == filepath.Dir(path) {
+			return false
+		}
+		return (t.Role == role && !several) || (bare && stemBare.MatchString(modelTag.ReplaceAllString(baseStem(t.Path), "")))
+	})
+}
+
+// freeName tells songs of one name apart.
+func freeName(doc Document, title string) string {
+	name := title
+	for n := 2; slices.ContainsFunc(doc.Groups, func(g SongGroup) bool { return strings.EqualFold(g.Name, name) }); n++ {
+		name = fmt.Sprintf("%s (%d)", title, n)
+	}
+	return name
+}
+
+// nickname is a song's name cut down to fit a print's title: the artist goes
+// first, then the middle, so that names which differ at either end still do.
+func nickname(name string) string {
+	const fits = 18
+	if utf8.RuneCountInString(name) <= fits {
+		return name
+	}
+	if _, song, ok := strings.Cut(name, " - "); ok && strings.TrimSpace(song) != "" {
+		name = strings.TrimSpace(song)
+	}
+	r := []rune(name)
+	if len(r) <= fits {
+		return name
+	}
+	words := strings.Fields(name)
+	if len(words) > 2 {
+		first, last := words[0], words[len(words)-1]
+		if utf8.RuneCountInString(first)+utf8.RuneCountInString(last) <= fits+1 {
+			return first + "…" + last
+		}
+	}
+	return strings.TrimSpace(string(r[:fits/2])) + "…" + strings.TrimSpace(string(r[len(r)-fits/2+1:]))
+}
+
+// shortened swaps every song's full name in a title for its nickname.
+func shortened(doc Document, title string) string {
+	groups := slices.Clone(doc.Groups)
+	slices.SortStableFunc(groups, func(a, b SongGroup) int { return len(b.Name) - len(a.Name) })
+	var pairs []string
+	for _, g := range groups {
+		if g.Name != "" {
+			pairs = append(pairs, g.Name, nickname(g.Name))
+		}
+	}
+	return strings.NewReplacer(pairs...).Replace(title)
 }
 
 func nextInk(doc Document) string {

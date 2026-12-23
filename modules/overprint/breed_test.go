@@ -135,7 +135,7 @@ func TestChildrenTakeFromBothAndAreLegal(t *testing.T) {
 		if br := floor.NewChecker(built.Score, built.Tracks).Check(built.Score.Blocks); len(br) > 0 {
 			t.Errorf("%s breaks the floor: %v", c.Name, br[0])
 		}
-		for g, share := range taken(t, doc, c) {
+		for g, share := range takenShare(t, doc, c) {
 			if share > DefaultKeep+0.01 {
 				t.Errorf("%s: %.1f%% of %s appears, Keep is 15%%", c.Name, share*100, g)
 			}

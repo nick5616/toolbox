@@ -29,9 +29,9 @@ export function Tree({ session, onClose, onBreed }: { session: Session; onClose(
     el.scrollTop = el.scrollHeight;
   }, []);
   // a small family is shown large; a long one shrinks, then scrolls
-  const fit = Math.min(room.w / Math.max(1, family.widest) - 40, (room.h / Math.max(1, family.rows) - 78) / 1.2);
+  const fit = Math.min(room.w / Math.max(1, family.widest) - 40, (room.h / Math.max(1, family.rows) - 92) / 1.2);
   const w = Math.round(Math.min(BIG, Math.max(SMALL, fit)));
-  const row = w * 1.2 + 78;
+  const row = w * 1.2 + 92;
   const width = Math.max(room.w - 12, family.widest * (w + 40));
   const height = family.rows * row + 12;
   const at = new Map(family.nodes.map((n) => [n.print.id, n]));
@@ -72,7 +72,7 @@ export function Tree({ session, onClose, onBreed }: { session: Session; onClose(
                 if (!from) return null;
                 const a = xy(from);
                 const b = xy(n);
-                const y0 = a.y + w * 1.2 + 20;
+                const y0 = a.y + w * 1.2 + 36;
                 const y1 = b.y - 6;
                 const lit = picked && kin.has(n.print.id) && kin.has(q);
                 return <path key={`${n.print.id}-${q}`} d={`M${a.x} ${y0} C ${a.x} ${(y0 + y1) / 2 + 12}, ${b.x} ${(y0 + y1) / 2 - 12}, ${b.x} ${y1}`} data-side={i ? "b" : "a"} data-lit={!!lit} data-dim={!!picked && !lit} />;

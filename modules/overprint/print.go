@@ -290,7 +290,7 @@ func Pull(doc Document, look Lookup, o PrintOptions) (Print, error) {
 	}
 
 	m := &maker{seed: seed, p: Print{
-		ID: id, Name: sheet.Name, Seed: seed, BPM: bpm, Bars: sheet.Bars, Finish: finish, Angle: angle.ID, State: "hung", Handshake: o.Handshake,
+		ID: id, Name: shortened(doc, sheet.Name), Seed: seed, BPM: bpm, Bars: sheet.Bars, Finish: finish, Angle: angle.ID, State: "hung", Handshake: o.Handshake,
 		Parents: []string{}, Shifts: []Shift{}, Blocks: sheet.Blocks, Sections: sheet.Sections, Locked: []string{},
 	}}
 	m.count = len(sheet.Blocks)
