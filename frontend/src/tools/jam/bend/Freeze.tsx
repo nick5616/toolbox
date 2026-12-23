@@ -76,6 +76,8 @@ export function Freeze({ lit }: { lit?: boolean }) {
         ctx.fillRect(i * zone, 0, 1, h);
       }
       if (on) glow(ctx, (i + 0.5) * zone, h * 0.5, zone * 1.4, colour("--jam-ink"), 0.22);
+      // A narrow pad names only its landmarks, so the numbers never run together.
+      if (zone < 20 && !on && ![-5, 0, 7].includes(n)) return;
       ctx.fillStyle = fade(colour("--jam-ink"), on ? 1 : 0.45);
       ctx.fillText(n > 0 ? `+${n}` : String(n), (i + 0.5) * zone, 12);
     });

@@ -92,7 +92,7 @@ export function Trade({ lit }: { lit?: boolean }) {
     for (const [hz, name] of [[100, "100"], [1000, "1k"], [10000, "10k"]] as const) {
       const gx = atHz(hz) * w;
       ctx.fillRect(gx, h - 4, 1, 4);
-      ctx.fillText(name, gx + 3, h - 3);
+      ctx.fillText(name, Math.min(gx + 3, w - ctx.measureText(name).width - 1), h - 3);
     }
     if (on) glow(ctx, x, h / 2, h * 0.7, colour("--jam-ink"), 0.18);
     ctx.fillStyle = fade(colour("--jam-ink"), on ? 0.95 : 0.3);

@@ -222,6 +222,7 @@
   .volumeFlat > [role="slider"] { height: 16px; }
   .center { padding-block: 0 1px; }
   .center .groupName { line-height: 1; font-size: 8px; }
+  .cross .groupName { display: none; }
   .center [role="slider"] { height: 16px; }
   .echoOut { height: 22px; }
 }
