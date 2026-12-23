@@ -79,6 +79,8 @@ function insertsFor(board: Board, target: string): SoundInsert[] {
     if (spec.fan ? place !== "channel" : !def.on.includes(place)) continue;
     const insert: SoundInsert = { id: `${target}/${spec.id}`, device: spec.device, off: !!spec.off, params: { ...spec.params }, curves: {}, aux: [], fromSec: 0, toSec: 0, seed: 0 };
     if (spec.fan) insert.params.side = board.channels.find((c) => c.id === target)?.side === "b" ? 1 : 0;
+    // a fanned device that singles channels out (the Deep End's) is told which one it stands on
+    if (spec.fan) insert.params.lane = board.channels.findIndex((c) => c.id === target);
     if (spec.aux === "channels") insert.aux = board.channels.map((c) => c.id);
     if (spec.aux === "drums") insert.aux = board.channels.filter((c) => c.role === "drums").map((c) => c.id);
     out.set(spec.id, { insert, order: spec.order ?? 100 });
