@@ -1,7 +1,6 @@
 package horizon
 
 import (
-
 	"toolbox/core/arrange"
 	"toolbox/modules/arrangework"
 )
@@ -31,4 +30,3 @@ func ShapePoints(shape string, bars float64) []arrange.Point {
 	}
 	return out
 }
-

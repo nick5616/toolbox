@@ -17,12 +17,12 @@ type Options struct {
 	// Twin also writes the piece with its horizon upside down.
 	Twin bool `json:"twin"`
 	// Pick keeps only the sounds that fit each other best (0 = all of them).
-	Pick int `json:"pick"`
-	Finish   string  `json:"finish"`   // clean | club | hyperpop
-	Seed     int64   `json:"seed"`
-	Stems    bool    `json:"stems"`
-	Scroll   bool    `json:"scroll"`
-	Name     string  `json:"name"`
+	Pick   int    `json:"pick"`
+	Finish string `json:"finish"` // clean | club | hyperpop
+	Seed   int64  `json:"seed"`
+	Stems  bool   `json:"stems"`
+	Scroll bool   `json:"scroll"`
+	Name   string `json:"name"`
 	// Export is what the tool's "export" job writes.
 	Export *ExportChoice `json:"export,omitempty"`
 	// Upload and FPS are the "video" job's frames.

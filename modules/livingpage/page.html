@@ -1,0 +1,518 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; media-src data: blob:; connect-src data:">
+<title>__TITLE__</title>
+<style>
+:root{--paper:#efe7d6;--ink:#1e1a18;--soft:#6e6054;--seal:#b22a1e;--line:#1e1a1826}
+[data-night]{--paper:#12141f;--ink:#efe7d6;--soft:#9d96ac;--seal:#ff7a59;--line:#efe7d629}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%}
+body{background:var(--paper);color:var(--ink);font:17px/1.5 "Iowan Old Style","Palatino Linotype",Palatino,Georgia,serif;display:flex;flex-direction:column;transition:background 1.2s,color 1.2s;overflow-x:hidden}
+header{padding:22px 28px 6px;display:flex;gap:18px;align-items:baseline;flex-wrap:wrap}
+h1{font-weight:400;font-size:clamp(28px,4.6vw,52px);letter-spacing:-.01em;line-height:1.1}
+.sub{color:var(--soft);font-style:italic}
+#stage{flex:1;min-height:220px;position:relative}
+canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+#panel{padding:8px 28px 22px;display:flex;flex-direction:column;gap:14px}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+button{font:inherit;color:inherit;background:transparent;border:1.5px solid var(--ink);border-radius:40px;padding:8px 20px;cursor:pointer;min-height:44px}
+button:hover{background:var(--line)}
+button:focus-visible,input:focus-visible{outline:3px solid var(--seal);outline-offset:2px}
+button[aria-pressed="true"],button.main{background:var(--ink);color:var(--paper)}
+button:disabled{opacity:.35;cursor:default}
+input[type=range]{flex:1;min-width:160px;max-width:520px;accent-color:var(--seal)}
+.say{color:var(--soft);min-height:1.5em}
+.note{max-width:40em;font-size:20px}
+.note span{transition:opacity 2s}
+.note .hidden{filter:blur(6px);opacity:.35;user-select:none}
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(92px,1fr));gap:8px;max-height:32vh;overflow:auto;padding:3px}
+.card{border-radius:8px;padding:6px 8px;min-height:74px;display:flex;flex-direction:column;justify-content:space-between;text-align:left;line-height:1.2;font-size:13px}
+.card b{font-size:22px;font-weight:400}
+.card canvas{position:static;height:22px}
+.slots{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:6px}
+.slot{border:1.5px dashed var(--soft);border-radius:8px;min-height:118px;padding:4px;display:flex;flex-direction:column;gap:3px;cursor:pointer;background:transparent}
+.slot.on{border-style:solid;border-color:var(--seal);border-width:2.5px}
+.chip{font-size:13px;border-radius:5px;padding:2px 5px;color:#fff;text-align:left;overflow:hidden;white-space:nowrap}
+.pads{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:10px}
+.pad{border-radius:14px;min-height:92px;text-align:left;display:flex;flex-direction:column;justify-content:space-between}
+.pad kbd{font:12px ui-monospace,Menlo,monospace;color:var(--soft)}
+.pad.lit{transform:scale(.96);background:var(--seal);border-color:var(--seal);color:#fff}
+.pad[aria-pressed="true"] kbd{color:var(--paper)}
+footer{padding:0 28px 14px;color:var(--soft);font-size:13px;display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap}
+@media (max-width:640px){header,#panel,footer{padding-left:14px;padding-right:14px}.slots{grid-template-columns:repeat(4,minmax(0,1fr))}}
+</style>
+</head>
+<body>
+<header><h1 id="title"></h1><span class="sub" id="sub"></span></header>
+<main id="stage"><canvas id="c" role="img" aria-label="The music, painted as it plays"></canvas></main>
+<section id="panel">
+  <div id="extra"></div>
+  <div class="row" id="controls"><button class="main" id="play" disabled>Opening…</button></div>
+  <p class="say" id="say" aria-live="polite"></p>
+</section>
+<footer><span id="foot"></span><span>This page needs no internet. Space plays and stops.</span></footer>
+<script id="data" type="application/json">__DATA__</script>
+<script>
+"use strict";
+const D = JSON.parse(document.getElementById("data").textContent);
+const $ = (id) => document.getElementById(id);
+const el = (tag, attrs, ...kids) => { const e = document.createElement(tag); for (const k in attrs || {}) { if (k === "on") for (const ev in attrs.on) e.addEventListener(ev, attrs.on[ev]); else if (k === "text") e.textContent = attrs.text; else e.setAttribute(k, attrs[k]); } e.append(...kids); return e; };
+const store = { get(k, d) { try { const v = localStorage.getItem(D.id + ":" + k); return v === null ? d : JSON.parse(v); } catch { return d; } }, set(k, v) { try { localStorage.setItem(D.id + ":" + k, JSON.stringify(v)); } catch {} } };
+function rng(seed) { let a = seed >>> 0; return () => { a = (a + 0x6d2b79f5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
+const COLOURS = { drums: "#2b2624", bass: "#2a3a5c", voice: "#b03e2c", lead: "#b07828", chords: "#40707a", other: "#40707a", calm: "#40707a", tense: "#b07828", danger: "#b22a1e", a: "#2a3a5c", b: "#b22a1e" };
+const NIGHT = { drums: "#efe7d6", bass: "#7f9cff", voice: "#ff7a59", lead: "#ffc35c", chords: "#59c7c2", other: "#59c7c2", calm: "#59c7c2", tense: "#ffc35c", danger: "#ff5548", a: "#7f9cff", b: "#ff7a59" };
+const SUIT = { drums: "▲", bass: "●", voice: "◆", lead: "✦", chords: "■", other: "■" };
+const colour = (k) => (document.body.hasAttribute("data-night") ? NIGHT : COLOURS)[k] || "#40707a";
+const barSec = 240 / D.bpm;
+let ctx, master, shelf, buffers = [], playing = false, timer = 0, nextAt = 0, phrase = 0;
+let history_ = []; // what was scheduled: {t, dur, lanes:[{kind, env, level}]}
+
+$("title").textContent = D.title;
+document.title = D.title;
+
+async function load() {
+  ctx = new (window.AudioContext || window.webkitAudioContext)();
+  master = ctx.createGain();
+  shelf = ctx.createBiquadFilter();
+  shelf.type = "lowpass"; shelf.frequency.value = 20000;
+  const limit = ctx.createDynamicsCompressor();
+  limit.threshold.value = -8; limit.knee.value = 6; limit.ratio.value = 12; limit.attack.value = 0.003; limit.release.value = 0.2;
+  master.connect(shelf).connect(limit).connect(ctx.destination);
+  for (const lane of D.lanes) {
+    const bin = atob(lane.audio), bytes = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+    const buf = await ctx.decodeAudioData(bytes.buffer);
+    // An encoder may leave a little silence in front; skip it if it survived.
+    const extra = buf.duration - lane.seconds;
+    lane.skip = extra > 0.02 ? Math.min(extra, 1105 / D.rate) : 0;
+    buffers.push(buf);
+    lane.audio = "";
+  }
+}
+
+// one stretch of one lane, at `when`, for `dur` seconds
+function sound(li, ci, when, dur, level, opts = {}) {
+  const lane = D.lanes[li], cell = lane.cells[ci];
+  const src = ctx.createBufferSource(); src.buffer = buffers[li];
+  const g = ctx.createGain();
+  let node = src;
+  if (opts.filter) { const f = ctx.createBiquadFilter(); f.type = opts.filter[0]; f.frequency.setValueAtTime(opts.filter[1], when); f.frequency.exponentialRampToValueAtTime(opts.filter[2], when + dur); node = node.connect(f); }
+  node.connect(g);
+  g.connect(opts.to || master);
+  if (opts.echo) { const d = ctx.createDelay(2), fb = ctx.createGain(), w = ctx.createGain(); d.delayTime.value = barSec * 3 / 16; fb.gain.value = 0.45; w.gain.value = 0.35; g.connect(d); d.connect(fb).connect(d); d.connect(w).connect(master); }
+  const start = lane.skip + cell.at + (opts.offset || 0);
+  if (cell.len - (opts.offset || 0) < dur - 0.01) { src.loop = true; src.loopStart = lane.skip + cell.at; src.loopEnd = lane.skip + cell.at + cell.len; }
+  g.gain.setValueAtTime(0, when);
+  g.gain.linearRampToValueAtTime(level, when + Math.min(opts.in || 0.008, dur / 2));
+  g.gain.setValueAtTime(level, when + dur - Math.min(opts.out || 0.012, dur / 2));
+  g.gain.linearRampToValueAtTime(0, when + dur);
+  src.start(when, start); src.stop(when + dur + 0.05);
+  live.add(src); src.onended = () => live.delete(src);
+  return g;
+}
+const live = new Set();
+function hush() { for (const s of live) { try { s.stop(); } catch {} } live.clear(); }
+
+/* ---------- the painting ---------- */
+const cv = $("c"), g2 = cv.getContext("2d");
+let W = 0, H = 0, dpr = 1;
+function size() { dpr = Math.min(2, window.devicePixelRatio || 1); W = cv.clientWidth; H = cv.clientHeight; cv.width = W * dpr; cv.height = H * dpr; }
+window.addEventListener("resize", size);
+const noise = (s, x) => { const at = (i) => { let h = Math.imul(i ^ s, 0x27d4eb2d); h ^= h >>> 15; h = Math.imul(h, 0x2545f491); return ((h >>> 8) % 1000) / 1000; }; const i = Math.floor(x), t = x - i, u = t * t * (3 - 2 * t); return at(i) * (1 - u) + at(i + 1) * u; };
+const ORDER = ["chords", "other", "calm", "voice", "lead", "tense", "a", "b", "bass", "danger", "drums"];
+function paint() {
+  g2.setTransform(dpr, 0, 0, dpr, 0, 0);
+  g2.clearRect(0, 0, W, H);
+  const now = ctx ? ctx.currentTime : 0;
+  const pps = Math.max(18, W / 26); // pixels per second
+  const head = W * 0.72;
+  // a sun that breathes with the beat
+  const beat = playing ? 1 - ((now % (barSec / 4)) / (barSec / 4)) : 0;
+  g2.globalAlpha = 0.5; g2.fillStyle = colour("danger");
+  g2.beginPath(); g2.arc(W * 0.8, H * 0.24, Math.min(W, H) * (0.085 + 0.006 * beat), 0, 7); g2.fill();
+  const items = history_.length ? history_ : preview();
+  const kinds = [...new Set(items.flatMap((h) => h.lanes.map((l) => l.kind)))].sort((a, b) => ORDER.indexOf(a) - ORDER.indexOf(b));
+  kinds.forEach((kind, k) => {
+    const foot = H * (0.5 + 0.44 * (k + 1) / kinds.length), tall = H * 0.36;
+    g2.fillStyle = colour(kind);
+    for (const h of items) {
+      const x0 = head + (h.t - now) * pps, x1 = x0 + h.dur * pps;
+      if (x1 < -20 || x0 > W + 20) continue;
+      for (const l of h.lanes.filter((l) => l.kind === kind)) {
+        const pts = [];
+        for (let x = Math.max(-10, x0); x <= Math.min(W + 10, x1) + 3; x += 4) {
+          const f = Math.min(0.999, Math.max(0, (x - x0) / (x1 - x0)));
+          const n = l.env.length, p = f * n, i = Math.floor(p), u = p - i;
+          const e = l.env[i] * (1 - u) + l.env[Math.min(n - 1, i + 1)] * u;
+          const world = h.t * pps + (x - x0); // the crags stay with the land
+          const crag = 0.7 + 0.55 * noise(k * 71 + 3, world / 90) + 0.2 * noise(k * 13 + 1, world / 17) - 0.1;
+          const taper = Math.min(1, Math.min(x - x0, x1 - x) / 24 + 0.45);
+          pts.push([Math.min(x, x1), foot - tall * (0.14 + 0.86 * e) * l.level * crag * taper]);
+        }
+        if (pts.length < 2) continue;
+        const top = Math.min(...pts.map((p) => p[1]));
+        const fill = g2.createLinearGradient(0, top, 0, foot + 30);
+        const c = colour(kind);
+        fill.addColorStop(0, c); fill.addColorStop(1, c + "00");
+        g2.globalAlpha = x0 > head ? 0.18 : 0.78;
+        g2.fillStyle = fill;
+        g2.beginPath(); g2.moveTo(pts[0][0], foot + 30); for (const p of pts) g2.lineTo(p[0], p[1]); g2.lineTo(pts[pts.length - 1][0], foot + 30); g2.fill();
+        g2.strokeStyle = c; g2.lineWidth = 1.6; g2.beginPath(); pts.forEach((p, i) => (i ? g2.lineTo(p[0], p[1]) : g2.moveTo(p[0], p[1]))); g2.stroke();
+      }
+    }
+  });
+  g2.globalAlpha = 0.35; g2.fillStyle = colour("drums"); if (playing) g2.fillRect(head, H * 0.08, 1.5, H * 0.9);
+  g2.globalAlpha = 0.9; g2.font = "italic 13px Georgia,serif"; g2.textAlign = "left";
+  kinds.forEach((kind, k) => { g2.fillStyle = colour(kind); g2.fillText((SUIT[kind] || "◆") + " " + kind, 14 + k * 84, H - 8); });
+  g2.globalAlpha = 1;
+  if (!reduced || playing) requestAnimationFrame(paint); else setTimeout(paint, 500);
+}
+const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+let still = null;
+function preview() { // before play: the sounds themselves as a landscape
+  if (still) return still;
+  const r = rng(D.seed);
+  still = [];
+  for (let i = -5; i < 3; i++) {
+    const lanes = D.lanes.map((l, li) => ({ kind: l.kind, env: l.cells[Math.floor(r() * l.cells.length)].env, level: 0.55 + 0.45 * r(), li })).filter((l) => r() > 0.25);
+    still.push({ t: i * 4, dur: 4, lanes });
+  }
+  return still;
+}
+
+/* ---------- playing ---------- */
+let mode;
+function run() {
+  while (nextAt < ctx.currentTime + 0.35) {
+    const made = mode.phrase(phrase++, nextAt);
+    history_.push({ t: nextAt, dur: made.dur, lanes: made.lanes });
+    if (history_.length > 24) history_.shift();
+    if (made.say) setTimeout(() => ($("say").textContent = made.say), Math.max(0, (nextAt - ctx.currentTime) * 1000));
+    nextAt += made.dur;
+  }
+}
+async function start() {
+  if (!buffers.length) return;
+  await ctx.resume();
+  playing = true; history_ = []; phrase = 0;
+  master.gain.cancelScheduledValues(ctx.currentTime); master.gain.value = 1;
+  nextAt = ctx.currentTime + 0.08;
+  if (mode.begin) mode.begin();
+  run(); timer = setInterval(run, 80);
+  $("play").textContent = "Stop"; $("play").setAttribute("aria-pressed", "true");
+}
+function stop() {
+  playing = false; clearInterval(timer); hush();
+  $("play").textContent = mode.playLabel || "Play"; $("play").setAttribute("aria-pressed", "false");
+}
+$("play").addEventListener("click", () => (playing ? stop() : start()));
+document.addEventListener("keydown", (e) => {
+  if (e.code === "Space" && !/INPUT/.test(e.target.tagName)) { e.preventDefault(); playing ? stop() : start(); return; }
+  if (mode && mode.key && !e.repeat && !e.ctrlKey && !e.metaKey) mode.key(e);
+});
+
+const byKind = (k) => D.lanes.map((l, i) => i).filter((i) => D.lanes[i].kind === k);
+const dur0 = () => D.cellBars * barSec;
+function show(list) { return list.map((x) => ({ kind: D.lanes[x.li].kind, env: D.lanes[x.li].cells[x.ci].env, level: x.level })); }
+
+/* ---------- never the same twice ---------- */
+function writer(r, density) {
+  // What plays in one phrase. The drums and the floor leave and come back; the
+  // voice takes turns with silence; a lane can take any of its own stretches.
+  const picks = [];
+  D.lanes.forEach((lane, li) => {
+    const want = { drums: 0.82, bass: 0.78, chords: 0.85, other: 0.85, voice: 0.55, lead: 0.55 }[lane.kind] ?? 0.6;
+    if (r() < want * (0.35 + density)) picks.push({ li, ci: Math.floor(r() * lane.cells.length), level: 1 });
+  });
+  if (!picks.length) { const li = Math.floor(r() * D.lanes.length); picks.push({ li, ci: 0, level: 1 }); }
+  return picks;
+}
+function playPicks(r, picks, when, dur, tint) {
+  for (const p of picks) {
+    const kind = D.lanes[p.li].kind, o = {};
+    const roll = r();
+    if (roll < 0.09 && kind !== "drums") o.filter = ["lowpass", 500, 12000];
+    else if (roll < 0.14) o.filter = ["highpass", 20, 900];
+    else if (roll < 0.22 && (kind === "voice" || kind === "lead")) o.echo = true;
+    if (tint) tint(o, kind);
+    if (kind === "drums" && r() < 0.14) { // a breath before the next phrase
+      sound(p.li, p.ci, when, dur - barSec / 4, p.level, o);
+    } else sound(p.li, p.ci, when, dur, p.level, o);
+  }
+}
+const living = {
+  setup() {
+    this.plays = store.get("plays", 0);
+    this.seen = store.get("seen", []);
+    $("sub").textContent = "a song that has not made up its mind";
+    $("foot").textContent = D.lanes.length + " parts, " + D.lanes.reduce((n, l) => n + l.cells.length, 0) + " stretches, more orders than anyone will hear.";
+    $("controls").append(el("button", { text: "Another way", on: { click: () => { if (playing) stop(); start(); } } }));
+  },
+  begin() {
+    this.plays++; store.set("plays", this.plays);
+    let seed, key, tries = 0;
+    do { seed = (Date.now() ^ Math.imul(this.plays + tries, 2654435761)) >>> 0; key = this.sketch(seed); tries++; } while (this.seen.includes(key) && tries < 50);
+    this.seen.push(key); this.seen = this.seen.slice(-300); store.set("seen", this.seen);
+    this.r = rng(seed);
+    this.arc = 0.3;
+  },
+  sketch(seed) { const r = rng(seed); let s = ""; for (let i = 0; i < 6; i++) s += writer(r, 0.6).map((p) => p.li + "." + p.ci).join(","); return s; },
+  phrase(n, when) {
+    const r = this.r;
+    this.arc = Math.min(1, Math.max(0.1, this.arc + (r() - 0.42) * 0.45));
+    if (n && n % 7 === 6) this.arc = 0.12; // every so often, the floor goes
+    const picks = writer(r, this.arc);
+    playPicks(r, picks, when, dur0());
+    return { dur: dur0(), lanes: show(picks), say: "Version " + this.plays + ", phrase " + (n + 1) + ". Nobody has heard this one." };
+  },
+};
+
+/* ---------- a letter that opens over days ---------- */
+const slow = {
+  playLabel: "Listen",
+  setup() {
+    const today = Math.floor((Date.now() - new Date().getTimezoneOffset() * 60000) / 86400000);
+    this.first = store.get("first", 0);
+    if (!this.first) { this.first = today; store.set("first", today); }
+    this.day = Math.min(D.days, today - this.first + 1);
+    if (store.get("all", false)) this.day = D.days;
+    this.draw();
+  },
+  draw() {
+    $("sub").textContent = (D.to ? "for " + D.to + " · " : "") + "day " + this.day + " of " + D.days;
+    const words = (D.note || "").split(/(?<=[.!?…])\s+/).filter(Boolean);
+    const shown = this.day >= D.days ? words.length : Math.floor((words.length * this.day) / D.days);
+    const box = el("p", { class: "note" });
+    words.forEach((w, i) => box.append(el("span", i < shown ? { text: w + " " } : { class: "hidden", "aria-hidden": "true", text: w.replace(/[^\s]/g, "·") + " " })));
+    $("extra").replaceChildren(box);
+    const order = ["chords", "other", "lead", "bass", "drums", "voice"];
+    const ranked = D.lanes.map((l, i) => i).sort((a, b) => order.indexOf(D.lanes[a].kind) - order.indexOf(D.lanes[b].kind));
+    this.open = ranked.slice(0, this.day >= D.days ? ranked.length : Math.max(1, Math.ceil((ranked.length * this.day) / D.days) - (this.day < D.days ? 0 : 0)));
+    // the voice is the last thing to arrive
+    if (this.day < D.days) this.open = this.open.filter((i) => D.lanes[i].kind !== "voice" || ranked.every((j) => D.lanes[j].kind === "voice"));
+    if (!this.open.length) this.open = [ranked[0]];
+    $("foot").textContent = this.day >= D.days ? "It is all open now." : "Come back tomorrow: something else will be here.";
+    let b = $("openall");
+    if (!b && this.day < D.days) {
+      b = el("button", { id: "openall", text: "Open it all (hold)" });
+      let t = 0;
+      const down = () => { t = setTimeout(() => { store.set("all", true); this.day = D.days; if (playing) stop(); b.remove(); this.draw(); }, 2500); };
+      const up = () => clearTimeout(t);
+      b.addEventListener("pointerdown", down); b.addEventListener("pointerup", up); b.addEventListener("pointerleave", up);
+      b.addEventListener("keydown", (e) => { if ((e.key === "Enter" || e.key === " ") && !e.repeat) { e.stopPropagation(); e.preventDefault(); down(); } });
+      b.addEventListener("keyup", up);
+      $("controls").append(b);
+    }
+  },
+  phrase(n, when) {
+    const picks = this.open.map((li) => ({ li, ci: n % D.lanes[li].cells.length, level: 1 }));
+    for (const p of picks) sound(p.li, p.ci, when, dur0(), 1, this.day < D.days && D.lanes[p.li].kind === "drums" ? { filter: ["lowpass", 700 + this.day * 500, 700 + this.day * 500] } : {});
+    return { dur: dur0(), lanes: show(picks), say: this.day >= D.days ? "" : this.open.length + " of " + D.lanes.length + " layers so far." };
+  },
+};
+
+/* ---------- the time of day ---------- */
+const hour = {
+  setup() {
+    this.live = true;
+    const now = new Date(); this.h = now.getHours() + now.getMinutes() / 60;
+    const slider = el("input", { type: "range", min: "0", max: "23.9", step: "0.1", "aria-label": "Hour of the day", value: String(this.h) });
+    const label = el("span", {});
+    const set = () => { const h = this.h; const name = h < 5 ? "deep night" : h < 9 ? "early" : h < 12 ? "morning" : h < 17 ? "afternoon" : h < 21 ? "evening" : "late";
+      label.textContent = String(Math.floor(h)).padStart(2, "0") + ":" + String(Math.floor((h % 1) * 60)).padStart(2, "0") + ", " + name;
+      $("sub").textContent = "it sounds like " + name;
+      document.body.toggleAttribute("data-night", h < 6.5 || h >= 19); };
+    slider.addEventListener("input", () => { this.live = false; this.h = +slider.value; set(); });
+    this.tick = () => { if (this.live) { const d = new Date(); this.h = d.getHours() + d.getMinutes() / 60; slider.value = String(this.h); } set(); };
+    set(); setInterval(this.tick, 30000);
+    $("extra").replaceChildren(el("div", { class: "row" }, slider, label, el("button", { text: "Now", on: { click: () => { this.live = true; this.tick(); } } })));
+    $("foot").textContent = "Leave it open. It changes with the clock.";
+  },
+  begin() { this.r = rng((Date.now() / 3600000) >>> 0); },
+  phrase(n, when) {
+    const h = this.h, day = 0.5 - 0.5 * Math.cos(((h - 3) / 24) * Math.PI * 2); // 0 at 3am, 1 at 3pm
+    const r = this.r;
+    let picks = writer(r, day * 0.9);
+    if (h < 6 || h >= 23) picks = picks.filter((p) => !["drums", "lead"].includes(D.lanes[p.li].kind));
+    else if (h < 9) picks = picks.filter((p) => D.lanes[p.li].kind !== "drums" || n % 4 > 1);
+    if (!picks.length) picks = [{ li: (byKind("chords")[0] ?? 0), ci: 0, level: 1 }];
+    shelf.frequency.setTargetAtTime(500 * Math.pow(40, Math.min(1, day * 1.15)), when, 1);
+    playPicks(r, picks, when, dur0(), (o, k) => { if (h < 6 && k === "voice") o.echo = true; });
+    return { dur: dur0(), lanes: show(picks), say: "" };
+  },
+};
+
+/* ---------- two songs, one slider ---------- */
+const twin = {
+  setup() {
+    this.x = 0; this.gains = [];
+    $("sub").textContent = "the same parts, the other way up";
+    const s = el("input", { type: "range", min: "0", max: "1", step: "0.01", value: "0", "aria-label": "Crossfade between the two" });
+    s.addEventListener("input", () => { this.x = +s.value; this.apply(ctx.currentTime); });
+    this.slider = s;
+    $("extra").replaceChildren(el("div", { class: "row" }, el("strong", { text: D.lanes[0].name }), s, el("strong", { text: D.lanes[1] ? D.lanes[1].name : "" })));
+    $("controls").append(el("button", { text: "Swap on the next bar", on: { click: () => this.swap() } }));
+    $("foot").textContent = "Both run in step. Slide between them at any bar, or press X to swap.";
+  },
+  apply(when, glide = 0.03) { this.gains.forEach((g, i) => { const v = i ? Math.sin((this.x * Math.PI) / 2) : Math.cos((this.x * Math.PI) / 2); g.gain.setTargetAtTime(v, when, glide); }); },
+  swap() { this.x = this.x < 0.5 ? 1 : 0; this.slider.value = String(this.x); if (playing) { const bar = this.zero + Math.ceil((ctx.currentTime - this.zero) / barSec) * barSec; this.apply(bar, 0.005); } },
+  key(e) { if (e.key === "x" || e.key === "X") this.swap(); },
+  begin() { this.gains = D.lanes.slice(0, 2).map(() => { const g = ctx.createGain(); g.gain.value = 0; g.connect(master); return g; }); this.zero = nextAt; this.apply(ctx.currentTime, 0.001); this.at = 0; },
+  phrase(n, when) {
+    const total = Math.max(...D.lanes.slice(0, 2).map((l) => l.cells[0].len));
+    const dur = Math.min(dur0(), total - (this.at % total));
+    const offset = this.at % total;
+    this.gains.forEach((to, li) => { if (offset < D.lanes[li].cells[0].len - 0.05) sound(li, 0, when, Math.min(dur, D.lanes[li].cells[0].len - offset), 1, { offset, to, in: 0.003, out: 0.003 }); });
+    this.at += dur;
+    const lanes = [0, 1].filter((li) => D.lanes[li]).map((li) => { const c = D.lanes[li].cells[0], f = offset / c.len, k = Math.max(1, Math.round((dur / c.len) * c.env.length)); return { kind: D.lanes[li].kind, env: c.env.slice(Math.floor(f * c.env.length), Math.floor(f * c.env.length) + k), level: li ? 0.25 + 0.75 * this.x : 1 - 0.75 * this.x }; });
+    return { dur, lanes, say: "Bar " + (Math.floor(offset / barSec) + 1) };
+  },
+};
+
+/* ---------- layers a game swaps on the bar ---------- */
+const game = {
+  setup() {
+    this.state = 0; this.zero = 0;
+    $("sub").textContent = "calm, tense, danger: press one, it turns on the bar";
+    const row = el("div", { class: "row" });
+    this.buttons = D.lanes.map((l, i) => el("button", { text: (i + 1) + " · " + l.name, "aria-pressed": String(i === 0), on: { click: () => this.go(i) } }));
+    row.append(...this.buttons);
+    $("extra").replaceChildren(row);
+    $("foot").textContent = D.cellBars + "-bar loops at " + D.bpm + " BPM. Keys 1 to " + D.lanes.length + " switch.";
+  },
+  go(i) {
+    this.state = i;
+    this.buttons.forEach((b, k) => b.setAttribute("aria-pressed", String(k === i)));
+    document.body.toggleAttribute("data-night", D.lanes[i].kind === "danger");
+    if (!playing) return;
+    const when = this.zero + Math.ceil((ctx.currentTime - this.zero + 0.02) / barSec) * barSec;
+    this.gains.forEach((g, k) => g.gain.setTargetAtTime(k === i ? 1 : 0, when, 0.008));
+    $("say").textContent = D.lanes[i].name + " from the next bar.";
+  },
+  key(e) { const i = +e.key - 1; if (i >= 0 && i < D.lanes.length) this.go(i); },
+  begin() { this.zero = nextAt; this.gains = D.lanes.map((l, i) => { const g = ctx.createGain(); g.gain.value = i === this.state ? 1 : 0; g.connect(master); return g; }); },
+  phrase(n, when) {
+    this.gains.forEach((to, li) => sound(li, 0, when, dur0(), 1, { to, in: 0.002, out: 0.002 }));
+    return { dur: dur0(), lanes: show([{ li: this.state, ci: 0, level: 1 }]), say: "" };
+  },
+};
+
+/* ---------- a pocket instrument ---------- */
+const toy = {
+  setup() {
+    this.held = new Set();
+    $("sub").textContent = "everything here came out of " + (D.note || "a few sounds");
+    const keys = "1234567890qwertyuiopasdfghjklzxcvbnm";
+    const pads = el("div", { class: "pads" });
+    this.pads = [];
+    D.lanes.forEach((lane, li) => lane.cells.forEach((cell, ci) => {
+      const loop = cell.len > barSec * 0.9;
+      const k = keys[this.pads.length] || "";
+      const name = lane.cells.length > 1 ? (cell.name || lane.name + " " + (ci + 1)) : (cell.name || lane.name);
+      const b = el("button", { class: "pad", on: { pointerdown: () => this.hit(n) } }, el("span", { text: (SUIT[lane.kind] || "◆") + " " + name }), el("kbd", { text: (k ? k.toUpperCase() + " · " : "") + (loop ? "loop" : "hit") }));
+      b.addEventListener("keydown", (e) => { if (e.key === "Enter") this.hit(n); });
+      if (loop) b.setAttribute("aria-pressed", "false");
+      const n = this.pads.length;
+      this.pads.push({ li, ci, loop, b, k });
+      pads.append(b);
+    }));
+    $("extra").replaceChildren(pads);
+    $("foot").textContent = "Loops join on the bar. Hits play at once.";
+  },
+  playLabel: "Start the clock",
+  async hit(i) {
+    const p = this.pads[i], cell = D.lanes[p.li].cells[p.ci];
+    if (p.loop) {
+      if (this.held.has(i)) this.held.delete(i); else this.held.add(i);
+      p.b.setAttribute("aria-pressed", String(this.held.has(i)));
+      if (!playing && this.held.size) await start();
+    } else {
+      await ctx.resume();
+      const t = ctx.currentTime + 0.005;
+      sound(p.li, p.ci, t, cell.len, 1);
+      history_.push({ t, dur: Math.max(0.5, cell.len), lanes: [{ kind: D.lanes[p.li].kind, env: cell.env, level: 0.9 }] });
+      p.b.classList.add("lit"); setTimeout(() => p.b.classList.remove("lit"), 120);
+    }
+  },
+  key(e) { const i = this.pads.findIndex((p) => p.k === e.key.toLowerCase()); if (i >= 0) this.hit(i); },
+  phrase(n, when) {
+    const picks = [...this.held].map((i) => ({ li: this.pads[i].li, ci: this.pads[i].ci, level: 1 }));
+    for (const p of picks) { const len = D.lanes[p.li].cells[p.ci].len, k = Math.max(1, Math.round(len / barSec)); sound(p.li, p.ci, when, barSec, 1, { offset: (n % k) * barSec, in: 0.003, out: 0.003 }); }
+    return { dur: barSec, lanes: picks.map((p) => { const c = D.lanes[p.li].cells[p.ci], k = Math.max(1, Math.round(c.len / barSec)), w = Math.max(1, Math.floor(c.env.length / k)); return { kind: D.lanes[p.li].kind, env: c.env.slice((n % k) * w, ((n % k) + 1) * w), level: 1 }; }), say: "" };
+  },
+};
+
+/* ---------- solitaire: the table you lay the cards on ---------- */
+const table = {
+  playLabel: "Play my row",
+  setup() {
+    this.cards = [];
+    D.lanes.forEach((lane, li) => lane.cells.forEach((c, ci) => this.cards.push({ n: c.number || this.cards.length + 1, li, ci, kind: lane.kind, env: c.env })));
+    this.cards.sort((a, b) => a.n - b.n);
+    this.row = store.get("row", null) || Array.from({ length: 8 }, () => []);
+    this.at = 0;
+    $("sub").textContent = "eight phrases, one card of a suit in each";
+    this.slots = el("div", { class: "slots" });
+    this.deck = el("div", { class: "cards" });
+    for (const c of this.cards) {
+      const art = el("canvas", { width: "80", height: "22" });
+      const b = el("button", { class: "card", "aria-label": "Card " + c.n + ", " + c.kind, on: { click: () => this.put(c) } }, el("span", {}, el("b", { text: c.n + " " }), document.createTextNode((SUIT[c.kind] || "◆") + " " + c.kind)), art);
+      const g = art.getContext("2d"); g.fillStyle = colour(c.kind); c.env.forEach((v, i) => g.fillRect((i * 80) / c.env.length, 22 - v * 20 - 2, 80 / c.env.length - 0.5, v * 20 + 2));
+      b.style.borderColor = colour(c.kind);
+      this.deck.append(b);
+    }
+    this.chosen = 0;
+    $("extra").replaceChildren(this.slots, el("p", { class: "say", text: "Pick a phrase, then tap cards into it. Tap a card in a phrase to take it back." }), this.deck);
+    $("controls").append(el("button", { text: "Deal me a row", on: { click: () => this.dealRow() } }), el("button", { text: "Clear", on: { click: () => { this.row = this.row.map(() => []); this.chosen = 0; this.draw(); } } }));
+    this.draw();
+  },
+  dealRow() {
+    const r = rng(Date.now() >>> 0);
+    this.row = this.row.map((_, i) => { const out = []; for (const kind of [...new Set(this.cards.map((c) => c.kind))]) { const of = this.cards.filter((c) => c.kind === kind); const want = i === 0 ? 0.45 : i === 4 ? 0.35 : 0.8; if (r() < want) out.push(of[Math.floor(r() * of.length)].n); } return out; });
+    this.draw();
+  },
+  put(c) {
+    const slot = this.row[this.chosen];
+    this.row[this.chosen] = slot.filter((n) => { const o = this.cards.find((x) => x.n === n); return o && o.kind !== c.kind; });
+    if (!slot.includes(c.n)) this.row[this.chosen].push(c.n);
+    this.draw();
+  },
+  draw() {
+    store.set("row", this.row);
+    this.slots.replaceChildren(...this.row.map((list, i) => {
+      const s = el("div", { class: "slot" + (i === this.chosen ? " on" : ""), role: "button", tabindex: "0", "aria-label": "Phrase " + (i + 1) }, el("span", { text: "Phrase " + (i + 1) }));
+      s.addEventListener("click", () => { this.chosen = i; this.draw(); });
+      s.addEventListener("keydown", (e) => { if (e.key === "Enter") { this.chosen = i; this.draw(); } });
+      for (const n of list) { const c = this.cards.find((x) => x.n === n); if (!c) continue;
+        const chip = el("button", { class: "chip", "aria-label": "Take card " + n + " back", text: (SUIT[c.kind] || "◆") + " " + n });
+        chip.style.background = COLOURS[c.kind] || "#40707a"; chip.style.border = "0"; chip.style.minHeight = "0";
+        chip.addEventListener("click", (e) => { e.stopPropagation(); this.row[i] = this.row[i].filter((x) => x !== n); this.draw(); });
+        s.append(chip); }
+      return s;
+    }));
+  },
+  begin() { if (this.row.every((s) => !s.length)) this.dealRow(); },
+  phrase(n, when) {
+    const last = this.row.reduce((a, s, i) => (s.length ? i : a), 0);
+    const i = n % (last + 1);
+    const picks = this.row[i].map((num) => this.cards.find((c) => c.n === num)).filter(Boolean).map((c) => ({ li: c.li, ci: c.ci, level: 1 }));
+    for (const p of picks) sound(p.li, p.ci, when, dur0(), 1);
+    return { dur: dur0(), lanes: show(picks), say: "Phrase " + (i + 1) };
+  },
+};
+
+mode = { living, slow, hour, twin, game, toy, table }[D.mode];
+size();
+mode.setup();
+load().then(() => {
+  $("play").disabled = false;
+  $("play").textContent = mode.playLabel || "Play";
+  window.__page = { ready: true, mode: D.mode, play: start, stop, ctx: () => ctx, master: () => master, shelf: () => shelf };
+}).catch((e) => { $("say").textContent = "This browser couldn't open the sounds: " + e.message; });
+requestAnimationFrame(paint);
+</script>
+</body>
+</html>

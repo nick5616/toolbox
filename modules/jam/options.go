@@ -12,7 +12,7 @@ type Options struct {
 	// "" | strip-back | filter-ride | call-and-answer.
 	Moves string `json:"moves"`
 	Stems bool   `json:"stems"`
-	Name    string `json:"name"`
+	Name  string `json:"name"`
 }
 
 // DefaultOptions are what a new step starts with.

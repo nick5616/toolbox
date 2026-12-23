@@ -368,4 +368,3 @@ func (m *Module) hookCut(ctx context.Context, job *core.JobContext, sum *StepSum
 	sum.Roles[out] = "hook"
 	return nil
 }
-
