@@ -1,6 +1,7 @@
 package horizon
 
 import (
+	"math"
 	"slices"
 	"sort"
 
@@ -94,6 +95,50 @@ func loudness(tracks map[string]*arrange.Track) map[string]float64 {
 		if t != nil {
 			out[id] = t.Loudness
 		}
+	}
+	return out
+}
+
+// breathe moves a voice's cuts outwards or inwards, a beat at a time and up to
+// a whole phrase, until both fall between lines: better early or late than
+// missing from the chorus.
+func (g *grower) breathe(others []arrange.Block, b arrange.Block) (arrange.Block, bool) {
+	b.Moves = []arrange.Move{}
+	set := append(append([]arrange.Block{}, others...), b)
+	for reach := 0.25; reach <= 8; reach += 0.25 {
+		for other := 0.0; other <= reach; other += 0.25 {
+			for _, d := range [][2]float64{{-reach, other}, {reach, other}, {-other, reach}, {other, reach}, {-reach, -other}, {reach, -other}, {-other, -reach}, {other, -reach}} {
+				start := math.Max(0, b.Bar+d[0])
+				end := math.Min(g.bars, b.Bar+b.Bars+d[1])
+				offset := b.Offset + start - b.Bar
+				if end-start < 4 || offset < 0 {
+					continue
+				}
+				c := b
+				c.Bar, c.Bars, c.Offset = start, end-start, offset
+				// the curves were drawn for the old length
+				c.Gain, c.Bloom = shiftCurve(b.Gain, start-b.Bar, c.Bars), shiftCurve(b.Bloom, start-b.Bar, c.Bars)
+				set[len(set)-1] = c
+				if g.check.Legal(set, len(set)-1) {
+					return c, true
+				}
+			}
+		}
+	}
+	return b, false
+}
+
+// shiftCurve keeps a curve's points on the same bars of the song when a block's
+// start moves by d bars.
+func shiftCurve(c []arrange.CurvePoint, d, bars float64) []arrange.CurvePoint {
+	out := []arrange.CurvePoint{}
+	for _, p := range c {
+		p.At = clamp(p.At-d, 0, bars)
+		if n := len(out); n > 0 && out[n-1].At == p.At {
+			out[n-1] = p
+			continue
+		}
+		out = append(out, p)
 	}
 	return out
 }

@@ -711,6 +711,9 @@ func (g *grower) build(points []arrange.Point) []arrange.Block {
 				g.edges(&b)
 				lo, hi := from, to
 				kept, ok := g.legalize(append(append([]arrange.Block{}, g.locked...), blocks...), b, lo, hi)
+				if !ok && g.banded && v.kind == kSung {
+					kept, ok = g.breathe(append(append([]arrange.Block{}, g.locked...), blocks...), b)
+				}
 				if !ok || g.covered(kept) {
 					continue
 				}
