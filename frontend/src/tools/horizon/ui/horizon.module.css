@@ -566,6 +566,18 @@
   flex: 1;
   min-width: 0;
 }
+.knobRow {
+  position: relative;
+  flex: none;
+}
+.knobRow span {
+  position: absolute;
+  left: 6px;
+  top: 1px;
+  color: var(--hz-ink-soft);
+  font: italic 11px var(--hz-serif);
+  pointer-events: none;
+}
 .knobCurve {
   display: block;
   width: 100%;

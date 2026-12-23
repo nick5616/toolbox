@@ -29,7 +29,10 @@ function KnobCurve({ block, fx, knob, name }: { block: Block; fx: Effect; knob: 
     put(Math.min(from, at), Math.max(from, at), Math.round(v * 100) / 100);
   };
   const pts = [0, ...curve.map((p) => p.at).filter((a) => a > 0 && a < len), len].map((a) => `${(a / len) * 100},${48 - valueAt(curve, a, still) * 44}`);
+  const words = `${name}, bars ${block.bar + fx.at + 1} to ${block.bar + fx.at + len}${curve.length ? "" : " (draw here)"}`;
   return (
+    <div className={s.knobRow}>
+    <span aria-hidden="true">{words}</span>
     <svg
       className={s.knobCurve}
       viewBox="0 0 100 50"
@@ -63,11 +66,8 @@ function KnobCurve({ block, fx, knob, name }: { block: Block; fx: Effect; knob: 
       }}
     >
       <polyline points={pts.join(" ")} fill="none" stroke="var(--hz-seal)" strokeWidth="2" vectorEffect="non-scaling-stroke" />
-      <text x="1" y="9" fontSize="8" fontStyle="italic" fill="var(--hz-ink-soft)">
-        {name}, bars {block.bar + fx.at + 1} to {block.bar + fx.at + len}
-        {curve.length ? "" : " (draw here)"}
-      </text>
     </svg>
+    </div>
   );
 }
 
