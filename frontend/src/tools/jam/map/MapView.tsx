@@ -291,7 +291,9 @@ export function MapView({ sessionId }: { sessionId: string }) {
   const playOver = async () => {
     flush();
     listen.stop();
-    await jamBoard().startPass(sessionId, (version.id ? version : asPlayed(perf.asPlayed as unknown as Move[])) as unknown as Jam.Version);
+    // "As played" never changes: a pass over it makes a new version of its own.
+    const under = version.id ? version : { ...asPlayed(perf.asPlayed as unknown as Move[]), id: newId("v"), name: `Version ${editing.versions.length + 1}` };
+    await jamBoard().startPass(sessionId, under as unknown as Jam.Version);
   };
 
   const shown = version.moves.filter((m) => !describe(m.target, m.control).hidden && !bookend(m, length));
@@ -367,7 +369,7 @@ export function MapView({ sessionId }: { sessionId: string }) {
               listen.seek(ms - removedBefore(version.cuts, ms));
             }}
           >
-            <canvas ref={canvas} style={{ width, height }} role="img" aria-label={`Long exposure of ${perf.info.name}: ${shown.length} moves`} />
+            <canvas ref={canvas} style={{ width, height }} aria-hidden />
             {scene?.bars?.map((b) => (
               <span key={b.bar} className={s.barNo} style={{ left: xOf(scene, b.ms) }} aria-hidden="true">
                 {b.bar}

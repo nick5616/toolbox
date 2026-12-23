@@ -55,5 +55,5 @@ export function Body() {
       body.dispose();
     };
   }, []);
-  return <canvas ref={ref} style={{ width: "100%", height: "100%", display: "block" }} role="img" aria-label="The sound as a living thing: one organ for each part that is playing" />;
+  return <canvas ref={ref} style={{ width: "100%", height: "100%", display: "block" }} aria-hidden />;
 }
