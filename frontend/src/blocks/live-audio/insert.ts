@@ -111,6 +111,7 @@ export class Insert {
       return;
     }
     if (name.startsWith("!")) {
+      this.idle = 0; // something may be about to sound, even switched off
       this.dev.trigger?.(name.slice(1), value);
       return;
     }
@@ -175,8 +176,13 @@ export class Insert {
       }
       b.p[k] = p.ramp.skip(n);
     }
+    const starting = this.fresh;
     this.fresh = false;
 
+    // A device that starts switched off has heard nothing, so it has no tail to
+    // ring out: a board full of them would otherwise all run for their whole
+    // tail (10 s for some) and starve the audio thread at the first play.
+    if (starting && want === 0) this.idle = Infinity;
     const g0 = this.on.value;
     const g1 = this.on.skip(n);
     if (g0 === 0 && g1 === 0) {

@@ -140,6 +140,9 @@ function create({ sampleRate: sr, seed }: { sampleRate: number; seed: number }):
     cut = cutTo = 600;
     dryGain = 1;
     wFreq = 55;
+    fryRate = 30;
+    fryDepth = 1;
+    plopF = 0;
     meterN = 0;
     sq.fill(0);
   }
