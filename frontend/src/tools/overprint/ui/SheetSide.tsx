@@ -101,11 +101,17 @@ export function SheetSide({ print, session, from, time }: { print: Print; sessio
           Pull another
         </button>
       </div>
-      <p className={s.reason}>
-        {print.reason}
-        {press?.breaks.length ? ` ${press.breaks[0]!.message}${press.breaks.length > 1 ? ` (and ${press.breaks.length - 1} more)` : ""}` : ""}
-        {press?.notes.length ? ` ${press.notes[0]}` : ""}
-      </p>
+      <details className={s.pattern}>
+        <summary>
+          About this print
+          {press?.breaks.length ? ` · ${press.breaks.length} to check` : ""}
+        </summary>
+        <p className={s.reason}>
+          {print.reason}
+          {press?.breaks.length ? ` ${press.breaks[0]!.message}${press.breaks.length > 1 ? ` (and ${press.breaks.length - 1} more)` : ""}` : ""}
+          {press?.notes.length ? ` ${press.notes[0]}` : ""}
+        </p>
+      </details>
     </>
   );
 }

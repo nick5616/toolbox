@@ -3,7 +3,7 @@ import { useEffect, useState, type DragEvent } from "react";
 import { FromLibraryButton } from "@/blocks/library-picker";
 import { songName } from "@/lib/songName";
 import { AUDIO_EXTS } from "../files";
-import { firstSound } from "../known";
+import { firstPhrase } from "../known";
 import { barMs, baseName, INK_IDS, inkHex, inkName, ROLES, type Group, type Study } from "../model";
 import { useOverprint, type Session } from "../session";
 import { OverprintService } from "@/lib/api";
@@ -26,7 +26,7 @@ const exts = AUDIO_EXTS;
 
 /** A stem is heard from its first sound, not from the silence before it. */
 function firstSoundSec(study: Study | undefined, g: Group, offsetMs: number): number {
-  const bar = study ? firstSound(study, 0) : -1;
+  const bar = study ? firstPhrase(study).bar : 0;
   return bar > 0 ? Math.max(0, (barMs(g.grid, bar) + offsetMs) / 1000) : 0;
 }
 

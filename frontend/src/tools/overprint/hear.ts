@@ -6,6 +6,7 @@
 import { create } from "zustand";
 import { MediaService } from "@/lib/api";
 import { toast } from "@/components";
+import { fetchAll } from "@/viz/analysis";
 
 export interface Hearing {
   /** What is being auditioned ("" = nothing). */
@@ -14,6 +15,25 @@ export interface Hearing {
 }
 
 export const useHearing = create<Hearing>(() => ({ key: "", loading: false }));
+
+/** Whole files kept for the next press of the same button. */
+const KEPT = 4;
+const kept = new Map<string, Promise<string>>();
+
+/** The file as a local URL: seeking in one is at once, over the media server it isn't. */
+function local(path: string): Promise<string> {
+  let p = kept.get(path);
+  if (p) kept.delete(path);
+  else p = MediaService.URLFor(path).then(async (url) => URL.createObjectURL(new Blob([(await fetchAll(url)) as Uint8Array<ArrayBuffer>])));
+  kept.set(path, p);
+  p.catch(() => kept.delete(path));
+  for (const [old, url] of kept)
+    if (kept.size > KEPT) {
+      kept.delete(old);
+      void url.then((u) => URL.revokeObjectURL(u));
+    }
+  return p;
+}
 
 let ctx: AudioContext | null = null;
 /** The element that is sounding. A media element streams, so a whole song starts at once. */
@@ -57,12 +77,11 @@ export async function hear(key: string, path: string, from = 0, sec = 0): Promis
   for (const stop of others) stop();
   useHearing.setState({ key, loading: true });
   try {
-    const url = await MediaService.URLFor(path);
+    const url = await local(path);
     if (mine !== asked) return;
     ctx ??= new AudioContext({ latencyHint: "interactive" });
     if (ctx.state === "suspended") void ctx.resume();
     const a = new Audio();
-    a.crossOrigin = "anonymous";
     a.preload = "auto";
     a.src = url;
     ctx.createMediaElementSource(a).connect(ctx.destination);
