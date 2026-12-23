@@ -124,7 +124,14 @@ export function Bed({ print: base, session, at, goTo }: { print: Print; session:
     const now = useOverprint.getState().selection;
     if (places.has(source) && now?.trackId !== source) useOverprint.setState({ selection: { trackId: source, from: 0, bars: now?.bars ?? 8 } });
   };
-  const edit = (fn: (p: Print) => Print, key?: string) => session.editPrint(fn, key);
+  /** What her hands make is meant: the craft floor doesn't argue with it. */
+  const edit = (fn: (p: Print) => Print, key?: string) =>
+    session.editPrint((p) => {
+      const next = fn(p);
+      if (next === p) return p;
+      const was = new Set(p.blocks);
+      return { ...next, blocks: next.blocks.map((b) => (was.has(b) || !places.has(b.source) ? b : { ...b, onPurpose: ["*"] as Data["onPurpose"] })) };
+    }, key);
   const chosen = (p: Print, ids: readonly string[]) => p.blocks.filter((b) => ids.includes(b.id));
 
   // ---------- zoom ----------
@@ -188,7 +195,11 @@ export function Bed({ print: base, session, at, goTo }: { print: Print; session:
       const on = useOverprint.getState().playing;
       const bar = on ? session.now() / barSec : at;
       const el = scroll.current;
-      if (head.current) head.current.style.transform = `translateX(${HEAD + Math.min(base.bars, bar) * px}px)`;
+      if (head.current) {
+        const x = Math.min(base.bars, bar) * px;
+        head.current.style.transform = `translateX(${HEAD + x}px)`;
+        head.current.hidden = !!el && x < el.scrollLeft - 1;
+      }
       if (el && on && zoom && !live.current) {
         const x = bar * px - el.scrollLeft;
         if (x > el.clientWidth - HEAD - 30 || x < 0) el.scrollLeft = bar * px - 40;
