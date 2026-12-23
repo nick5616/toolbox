@@ -35,6 +35,10 @@ type Spec struct {
 	Shift float64 `json:"shift"`
 	// Formant keeps a voice sounding like itself when it is shifted.
 	Formant bool `json:"formant"`
+	// From and To are the bars of Grid (folded to Tempo) worth stretching, so a
+	// long song with a little in use is quick. Both zero = the whole file.
+	From float64 `json:"from,omitempty"`
+	To   float64 `json:"to,omitempty"`
 }
 
 // Result is a warped file: steady at Spec.Tempo, bar 0 exactly at Grid.FirstMs.
@@ -68,6 +72,9 @@ func Name(s Spec) string {
 		for _, b := range g.BarsMs {
 			fmt.Fprintf(h, "|%.2f", b)
 		}
+	}
+	if s.To > s.From {
+		fmt.Fprintf(h, "|window %.3f %.3f", s.From, s.To)
 	}
 	return hex.EncodeToString(h.Sum(nil)[:10])
 }
@@ -175,10 +182,22 @@ func Run(ctx context.Context, t Tools, cacheDir, key string, s Spec, progress fu
 	defer os.RemoveAll(work)
 
 	in, out := filepath.Join(work, "in.wav"), filepath.Join(work, "out.wav")
+	// A window is cut out first: its own bar 0 is bar From of the song.
+	grid, trim := s.Grid, ""
+	if s.To > s.From {
+		grid, trim = excerpt(s)
+	}
 	decode := func(pad int64) (int64, error) {
 		args := []string{"-v", "error", "-nostdin", "-y", "-i", s.Path, "-map", "a:0", "-ac", "2", "-ar", strconv.Itoa(sampleRate)}
+		filters := []string{}
+		if trim != "" {
+			filters = append(filters, fmt.Sprintf("aresample=%d", sampleRate), trim)
+		}
 		if pad > 0 {
-			args = append(args, "-af", fmt.Sprintf("adelay=%dS:all=1", pad))
+			filters = append(filters, fmt.Sprintf("adelay=%dS:all=1", pad))
+		}
+		if len(filters) > 0 {
+			args = append(args, "-af", strings.Join(filters, ","))
 		}
 		args = append(args, "-c:a", "pcm_f32le", "-f", "wav", in)
 		if err := run(ctx, t.FFmpeg, args, nil); err != nil {
@@ -195,7 +214,7 @@ func Run(ctx context.Context, t Tools, cacheDir, key string, s Spec, progress fu
 	if err != nil {
 		return Result{}, err
 	}
-	p, err := TimeMap(s.Grid, s.Tempo, frames)
+	p, err := TimeMap(grid, s.Tempo, frames)
 	if err != nil {
 		return Result{}, err
 	}
@@ -250,6 +269,10 @@ func Run(ctx context.Context, t Tools, cacheDir, key string, s Spec, progress fu
 		Grid: arrange.Grid{BPM: s.Tempo, FirstMs: float64(p.Lead) * 1000 / float64(rate), Steady: true, Confirmed: true, Confidence: 1},
 		Sec:  float64(got) / float64(rate),
 	}
+	if s.To > s.From {
+		// Bar 0 of the song lies before this file starts.
+		res.Grid.FirstMs -= s.From * 240000 / s.Tempo
+	}
 	meta, err := json.Marshal(res)
 	if err != nil {
 		return Result{}, fmt.Errorf("warp record: %w", err)
@@ -262,6 +285,28 @@ func Run(ctx context.Context, t Tools, cacheDir, key string, s Spec, progress fu
 	}
 	progress(1)
 	return res, nil
+}
+
+// lead is how much of the song is kept before a window, for the first attack.
+const leadMs = 60.0
+
+// excerpt returns the grid of a spec's window as a file of its own, and the
+// FFmpeg filter that cuts it out.
+func excerpt(s Spec) (arrange.Grid, string) {
+	g, _ := Fold(s.Grid, s.Tempo)
+	start := int64(math.Max(0, math.Round((tracks.BarMs(g, s.From)-leadMs)*sampleRate/1000)))
+	// a bar past the end, for tails
+	end := int64(math.Round(tracks.BarMs(g, s.To+1) * sampleRate / 1000))
+	cut := float64(start) * 1000 / sampleRate
+	out := g
+	out.FirstMs = tracks.BarMs(g, s.From) - cut
+	if !g.Steady && len(g.BarsMs) > 1 {
+		out.BarsMs = []float64{}
+		for k := s.From; k <= s.To+1+1e-9; k++ {
+			out.BarsMs = append(out.BarsMs, tracks.BarMs(g, k)-cut)
+		}
+	}
+	return out, fmt.Sprintf("atrim=start_sample=%d:end_sample=%d,asetpts=PTS-STARTPTS", start, end)
 }
 
 func run(ctx context.Context, path string, args []string, onLine func(string)) error {
