@@ -184,7 +184,7 @@ type finish struct {
 var finishes = map[string]finish{
 	"clean":    {"acompressor=threshold=0.14:ratio=1.6:attack=25:release=250:knee=4", -14},
 	"club":     {"bass=g=1.5:f=90,acompressor=threshold=0.1:ratio=2.2:attack=15:release=160:knee=4", -10},
-	"hyperpop": {"treble=g=2:f=7000,acompressor=threshold=0.08:ratio=3.5:attack=5:release=90:knee=3,asoftclip=type=tanh", -8},
+	"hyperpop": {"treble=g=6:f=3500,acompressor=threshold=0.08:ratio=3.5:attack=5:release=90:knee=3,asoftclip=type=tanh", -8},
 }
 
 // ceiling is where true peaks are held, a shade under -1 dBTP.
