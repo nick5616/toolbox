@@ -7,14 +7,10 @@ import (
 	"toolbox/core"
 	"toolbox/core/arrange"
 	"toolbox/core/arrange/ask"
-	"toolbox/modules/overprint/angles"
 )
 
 // Ask for Overprint (SPEC "AI chat (optional)"): a suggestion arrives as one
 // more print beside yours, marked as from Ask. Nothing hangs until it's taken.
-
-// straight stands for the plain angle, whose ID is empty.
-const straight = "straight"
 
 // AskState is whether Ask is on and has a model. It never starts one.
 func (s *Service) AskState() ask.State { return ask.Read(s.m.cfg.StateDir, s.m.cfg.Text) }
@@ -48,15 +44,10 @@ func askPiece(doc Document, p Print, look Lookup) ask.Piece {
 	for _, h := range doc.Handshakes {
 		piece.Threads = append(piece.Threads, h.Why)
 	}
-	for _, a := range angles.All {
-		if a.ID == p.Angle {
-			continue
+	for _, k := range TwistKinds {
+		if !slices.ContainsFunc(p.Twists, func(t Twist) bool { return t.ID == k.ID && !t.Off }) {
+			piece.Angles = append(piece.Angles, ask.Angle{ID: k.ID, Name: k.Name, Line: k.Line})
 		}
-		id := a.ID
-		if id == angles.Plain {
-			id = straight
-		}
-		piece.Angles = append(piece.Angles, ask.Angle{ID: id, Name: a.Name, Line: a.Promise})
 	}
 	return piece
 }
@@ -77,16 +68,10 @@ func (s *Service) AskIdeas(ctx context.Context, doc Document, printID, wish stri
 	out.ID, out.Parents, out.State, out.Outside = newID("p"), []string{p.ID}, "hung", false
 	out.Blocks, out.Sections, out.Bars = got.Blocks, got.Sections, got.Bars
 	out.Shifts, out.Locked = slices.Clone(p.Shifts), slices.Clone(p.Locked)
+	out.Twists = slices.Clone(p.Twists)
 	if got.Angle != "" {
-		d := doc
-		d.Angle = got.Angle
-		if d.Angle == straight {
-			d.Angle = angles.Plain
-		}
-		if out, err = Pull(d, s.m.look, PrintOptions{Seed: p.Seed + 1, Words: s.m.words(ctx)}); err != nil {
-			return AskOffer{}, err
-		}
-		out.Parents = []string{p.ID}
+		out.Twists = slices.DeleteFunc(out.Twists, func(t Twist) bool { return t.ID == got.Angle })
+		out.Twists = append(out.Twists, twistsFor(got.Angle, p.Seed+1)...)
 	}
 	if err := ctx.Err(); err != nil {
 		return AskOffer{}, err

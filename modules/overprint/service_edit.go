@@ -11,7 +11,6 @@ import (
 	"toolbox/core/arrange"
 	"toolbox/core/arrange/tracks"
 	"toolbox/core/arrange/warp"
-	"toolbox/modules/overprint/angles"
 	"toolbox/modules/overprint/drums"
 )
 
@@ -43,14 +42,22 @@ func retold(reason string, p Print, advice string) string {
 
 // Menu is what there is to choose from.
 type Menu struct {
-	Angles []angles.Angle `json:"angles"`
-	Styles []drums.Style  `json:"styles"`
-	Twists []TwistKind    `json:"twists"`
+	// Angles is always empty: twists took their place.
+	Angles []Angle       `json:"angles"`
+	Styles []drums.Style `json:"styles"`
+	Twists []TwistKind   `json:"twists"`
 }
 
-// Menu returns the angles and drum styles.
+// Angle is what a print once was pulled by.
+type Angle struct {
+	ID      string `json:"id"`
+	Name    string `json:"name"`
+	Promise string `json:"promise"`
+}
+
+// Menu returns the twists and drum styles.
 func (s *Service) Menu() Menu {
-	return Menu{Angles: slices.Clone(angles.All), Styles: DrumStyles(), Twists: slices.Clone(TwistKinds)}
+	return Menu{Angles: []Angle{}, Styles: DrumStyles(), Twists: slices.Clone(TwistKinds)}
 }
 
 // LayDrums replaces a print's drum pattern.

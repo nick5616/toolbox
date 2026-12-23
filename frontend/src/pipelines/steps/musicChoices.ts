@@ -1,5 +1,5 @@
-// The choice lists of the music steps. The angles mirror
-// modules/overprint/angles (a Go test there fails if they drift); Cabinet's
+// The choice lists of the music steps. The twists mirror
+// modules/overprint/twists.go (a Go test there fails if they drift); Cabinet's
 // effects and presets come from the effects themselves.
 import { EFFECTS } from "@/blocks/cabinet/registry";
 
@@ -33,21 +33,19 @@ export const FORMS: Choice[] = [
 ];
 
 export const ANGLES: Choice[] = [
-  { value: "", label: "Straight over", line: "One song printed over another, and nothing clever." },
-  { value: "basslines-side", label: "The bassline’s side of the story", line: "The bass leads. Everything else only reacts." },
-  { value: "between-the-words", label: "Between the words", line: "Built from breaths, tails and room noise. The voice itself appears once." },
-  { value: "twenty-years-later", label: "Twenty years later", line: "Slower, fewer, faded. One thing is still perfectly clear." },
-  { value: "never-gets-there", label: "Never gets there", line: "The chorus is always about to arrive." },
-  { value: "one-word", label: "One word", line: "A single syllable becomes the whole band." },
-  { value: "the-other-person", label: "The other person", line: "The second voice is who the first one was singing to." },
-  { value: "next-door", label: "Next door", line: "The whole thing through a wall, until somebody opens the door." },
-  { value: "speedrun", label: "Speedrun", line: "Every good part, in sixty seconds." },
-  { value: "voicemail", label: "Voicemail", line: "Each line left after the tone, and nobody picks up." },
-  { value: "last-one-standing", label: "Last one standing", line: "Starts with everything. Loses somebody every time round." },
-  { value: "stuck-record", label: "Stuck record", line: "One bar won’t let go, and every pass it catches somewhere else." },
-  { value: "walking-backwards", label: "Walking backwards", line: "Told last thing first. It ends where it began." },
-  { value: "thrown", label: "Thrown to the echo", line: "Drums and bass hold still while single words are thrown into the room." },
-  { value: "lighthouse", label: "Lighthouse", line: "One thing keeps coming round, sooner each time." },
+  { value: "", label: "No twist", line: "One whole record from your songs, as it comes." },
+  { value: "bass-takes-over", label: "Bass takes over", line: "Every other section starts with only the bass and drums." },
+  { value: "through-the-wall", label: "Through the wall", line: "Muffled like next door, until the first chorus opens up." },
+  { value: "chop-vocals", label: "Chop the vocals", line: "Bits of words stutter on the beat." },
+  { value: "echo-word", label: "Echo the last word", line: "The end of a sung line rings away in echoes." },
+  { value: "call-and-answer", label: "Call and answer", line: "The voice sings, then the music answers on its own." },
+  { value: "build-ups", label: "Big build-ups", line: "The sound thins and the drums roll into each chorus." },
+  { value: "drop-everything", label: "Drop everything", line: "A moment of silence just before each chorus." },
+  { value: "half-time", label: "Half-time break", line: "Drums and bass go half speed for a stretch." },
+  { value: "record-stuck", label: "Record gets stuck", line: "The end of a section catches and repeats." },
+  { value: "telephone", label: "Telephone voice", line: "The voice comes down a phone line." },
+  { value: "strip-back", label: "Strip it back", line: "Loses a layer each time round, and all of it returns for the end." },
+  { value: "tape-stop", label: "Tape stop endings", line: "The music slows to a stop before each chorus and at the end." },
 ];
 
 export const JAM_ACTIONS: Choice[] = [

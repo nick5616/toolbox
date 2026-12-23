@@ -419,7 +419,8 @@ func (b *bench2) put(l *lane, x stretch, at float64) arrange.Block {
 	if bar < 0 {
 		from, bar = from-bar, 0
 	}
-	if to-from < 0.5 { // the breaths left nothing to say
+	said := len(l.phrases) == 0 || slices.ContainsFunc(l.phrases, func(p [2]float64) bool { return math.Min(p[1], to)-math.Max(p[0], from) >= 0.2 })
+	if to-from < 0.5 || isVoice(l.role) && !said { // the breaths left nothing to say
 		from, to, bar = float64(x.from), math.Min(float64(x.from+x.bars), l.length), at
 	}
 	blk := arrange.Block{
@@ -681,14 +682,14 @@ func (b *bench2) shuffle(l *lane, from, bars float64) (made, error) {
 			n := float64(max(1, x.bars))
 			roll := b.rng.IntN(100)
 			switch {
-			case x.bars >= 4 && roll < 18 && !isVoice(l.role): // one bar said twice at the end
+			case x.bars >= 4 && roll < 18 && !isVoice(l.role) && l.has(float64(x.from+x.bars-3)): // one bar said twice at the end
 				y, z := x, x
 				y.bars, z.from, z.bars = x.bars-2, x.from+x.bars-3, 1
 				b.put(l, y, pos)
 				b.put(l, z, pos+n-2)
 				b.put(l, z, pos+n-1)
 				trick = ", one bar said twice"
-			case x.bars >= 8 && roll < 18: // a line said twice
+			case x.bars >= 8 && roll < 18 && l.has(float64(x.from+x.bars-6)): // a line said twice
 				y, z := x, x
 				y.bars, z.from, z.bars = x.bars-4, x.from+x.bars-6, 2
 				b.put(l, y, pos)

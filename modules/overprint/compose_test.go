@@ -1,0 +1,165 @@
+package overprint
+
+import (
+	"fmt"
+	"math"
+	"reflect"
+	"slices"
+	"testing"
+
+	"toolbox/core/arrange"
+)
+
+// composed is the generated two-song sheet with a print on it.
+func composed(t *testing.T) (Document, Lookup, Print) {
+	t.Helper()
+	doc, look := sheet(t)
+	p, err := FirstPrint(doc, look, 3)
+	if err != nil {
+		t.Fatal(err)
+	}
+	doc.Prints = []Print{p}
+	return doc, look, p
+}
+
+// shape is a print's blocks without their new IDs.
+func shape(p Print) []string {
+	var out []string
+	for _, b := range p.Blocks {
+		out = append(out, fmt.Sprintf("%s %.3f %.3f %.3f %v", b.Source, b.Bar, b.Bars, b.Offset, b.Loop))
+	}
+	slices.Sort(out)
+	return out
+}
+
+func TestLanesAreTheSameBySeedKeepWhatIsLockedAndNeverPlaySilence(t *testing.T) {
+	doc, look, p := composed(t)
+	locked := p.Blocks[len(p.Blocks)/2]
+	doc.Prints[0].Locked = []string{locked.ID}
+	for _, g := range doc.Groups {
+		for _, tr := range g.Tracks {
+			l, err := readLane(doc, tr.ID, p.BPM, look)
+			if err != nil {
+				t.Fatal(err)
+			}
+			for seed := range int64(6) {
+				for _, how := range []string{"fill", "shuffle"} {
+					ask := LaneAsk{Source: tr.ID, How: how, Seed: seed, From: float64(8 * (seed % 3)), Bars: float64(8 * (seed % 3))}
+					a, err := laneIdea(doc, p.ID, ask, look)
+					if err != nil {
+						continue
+					}
+					b, _ := laneIdea(doc, p.ID, ask, look)
+					if !reflect.DeepEqual(shape(a.Doc.Prints[0]), shape(b.Doc.Prints[0])) || a.Said != b.Said {
+						t.Fatalf("%s %s %d isn't the same twice", tr.Role, how, seed)
+					}
+					got := a.Doc.Prints[0].Blocks
+					if !slices.ContainsFunc(got, func(x arrange.Block) bool {
+						return x.ID == locked.ID && x.Bar == locked.Bar && x.Offset == locked.Offset
+					}) {
+						t.Fatalf("%s %s %d moved the locked block", tr.Role, how, seed)
+					}
+					for _, x := range got {
+						if slices.ContainsFunc(p.Blocks, func(o arrange.Block) bool { return o.ID == x.ID }) || x.Source != tr.ID {
+							continue
+						}
+						if !slices.ContainsFunc(steps(x.Bars), func(k float64) bool { return l.has(math.Floor(x.Offset + k + 0.5)) }) {
+							t.Errorf("%s %s %d lays silence: %+v", tr.Role, how, seed, x)
+						}
+					}
+				}
+			}
+		}
+	}
+	if !reflect.DeepEqual(doc.Prints[0].Blocks, p.Blocks) {
+		t.Fatal("the document it was given changed")
+	}
+}
+
+func steps(bars float64) (out []float64) {
+	for k := 0.0; k < math.Max(1, bars); k++ {
+		out = append(out, k)
+	}
+	return out
+}
+
+func TestEveryOldAngleMapsToTwists(t *testing.T) {
+	for _, id := range []string{"basslines-side", "between-the-words", "twenty-years-later", "never-gets-there", "one-word", "the-other-person", "next-door",
+		"speedrun", "voicemail", "last-one-standing", "stuck-record", "walking-backwards", "thrown", "lighthouse"} {
+		got := twistsFor(id, 1)
+		if len(got) == 0 {
+			t.Errorf("%s maps to nothing", id)
+		}
+		for _, x := range got {
+			if _, ok := twistByID(x.ID); !ok {
+				t.Errorf("%s maps to %s, which isn't a twist", id, x.ID)
+			}
+		}
+	}
+	if len(twistsFor("", 1)) != 0 || len(TwistKinds) < 10 || len(TwistKinds) > 12 {
+		t.Fatal("no angle means no twist, and there are ten to twelve")
+	}
+}
+
+// soundsAt is everything a score does to one source at one moment.
+func soundsAt(b Built, source string, at float64) []string {
+	var out []string
+	for _, x := range b.Score.Blocks {
+		if x.Source != source || x.Muted || at < x.Bar || at >= x.Bar+x.Bars {
+			continue
+		}
+		speed := x.Speed
+		if speed <= 0 {
+			speed = 1
+		}
+		s := fmt.Sprintf("read %.3f at %g gain %.1f", x.Offset+(at-x.Bar)*speed, speed, x.GainDB)
+		for _, m := range x.Moves {
+			if at >= x.Bar+m.At && at < x.Bar+m.At+m.Bars {
+				s += fmt.Sprintf(" %s", m.Kind)
+			}
+		}
+		for _, e := range x.Effects {
+			if at >= x.Bar+e.At && (e.Bars <= 0 || at < x.Bar+e.At+e.Bars) {
+				s += " " + e.Effect
+			}
+		}
+		out = append(out, s)
+	}
+	slices.Sort(out)
+	return out
+}
+
+func TestTwistsChangeOnlyWhereTheyMarkAndNeverThePrint(t *testing.T) {
+	doc, look, p := composed(t)
+	plain := BuildScore(doc, p, look)
+	before := shape(p)
+	for _, k := range TwistKinds {
+		q := p
+		q.Twists = []Twist{{ID: k.ID, Amount: 0.6, Seed: 1}}
+		got := BuildScore(doc, q, look)
+		if !reflect.DeepEqual(shape(q), before) || !reflect.DeepEqual(plain.Score.Blocks, BuildScore(doc, p, look).Score.Blocks) {
+			t.Fatalf("%s changed the print's blocks", k.ID)
+		}
+		if len(got.Marks) == 0 {
+			t.Errorf("%s does nothing", k.ID)
+		}
+		changed := 0
+		for _, src := range plain.Score.Sources {
+			for at := 0.0625; at < p.Bars; at += 0.125 {
+				if reflect.DeepEqual(soundsAt(plain, src.ID, at), soundsAt(got, src.ID, at)) {
+					continue
+				}
+				changed++
+				if !slices.ContainsFunc(got.Marks, func(m Mark) bool {
+					return m.Source == src.ID && m.Twist == k.ID && at >= m.Bar-1e-6 && at < m.Bar+m.Bars+1e-6
+				}) {
+					t.Errorf("%s changes %s at bar %.2f, which it doesn't mark", k.ID, src.Role, at)
+					break
+				}
+			}
+		}
+		if changed == 0 {
+			t.Errorf("%s can't be heard", k.ID)
+		}
+	}
+}

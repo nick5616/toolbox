@@ -14,7 +14,6 @@ import (
 	"toolbox/core/arrange/plan"
 	"toolbox/core/arrange/taste"
 	"toolbox/core/arrange/warp"
-	"toolbox/modules/overprint/angles"
 	"toolbox/modules/overprint/breed"
 )
 
@@ -146,7 +145,7 @@ func cross(doc Document, look Lookup, a, b Print, seed int64, k, mutation int) (
 			bpm = math.Round(math.Sqrt(a.BPM * b.BPM))
 		}
 	}
-	records := a.Angle == angles.Plain && b.Angle == angles.Plain
+	records := a.Angle == "" && b.Angle == ""
 	var c breed.Child
 	if records {
 		role := map[string]arrange.Role{}
@@ -184,7 +183,6 @@ func cross(doc Document, look Lookup, a, b Print, seed int64, k, mutation int) (
 	}
 	m.p.Locked = append(m.p.Locked, lanes...)
 	if !records {
-		m.keepWithin(doc) // Keep only rations the strange angles
 	}
 	m.hearKeepsakes(doc, a, b)
 	m.tune(doc, look)

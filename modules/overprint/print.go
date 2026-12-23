@@ -1,7 +1,6 @@
 package overprint
 
 import (
-	"errors"
 	"fmt"
 	"math"
 	"slices"
@@ -13,17 +12,12 @@ import (
 	"toolbox/core/arrange"
 	"toolbox/core/arrange/plan"
 	"toolbox/core/arrange/tracks"
-	"toolbox/core/arrange/warp"
-	"toolbox/modules/overprint/angles"
 )
 
 // Pulling a print: an angle's recipe writes versions on symbols, the planner
 // picks the one that differs most from what already hangs on the wall, the keys
 // are chosen and the craft floor has its say. Pure and seeded: the same sheet
 // and seed give the same print.
-
-// versions is how many takes of an angle the planner chooses between.
-const versions = 16
 
 // PrintOptions are what a pull is asked for beyond the sheet itself.
 type PrintOptions struct {
@@ -62,92 +56,6 @@ func UsableGroups(doc Document, look Lookup) []SongGroup {
 		}
 	}
 	return out
-}
-
-// songOf is one group as the recipes see it, counted in the print's bars.
-func songOf(g SongGroup, bpm float64, look Lookup, words func(string) []arrange.Word) *angles.Song {
-	s := &angles.Song{ID: g.ID, Name: g.Name}
-	var whole []Track
-	part := func(t Track) (angles.Part, bool) {
-		tr := look(t.Path)
-		if tr == nil || tr.Silent {
-			return angles.Part{}, false
-		}
-		grid, f := warp.Fold(trackGrid(g, t), bpm)
-		return angles.Part{ID: t.ID, Role: t.Role, Track: warp.Refold(tr, grid, f), Bars: lengthBars(grid, tr.DurationMs)}, true
-	}
-	for _, t := range g.Tracks {
-		x, ok := part(t)
-		if !ok {
-			continue
-		}
-		switch t.Role {
-		case arrange.RoleLeadVocal:
-			s.Voice = append([]angles.Part{x}, s.Voice...)
-		case arrange.RoleBackingVocal:
-			s.Voice = append(s.Voice, x)
-		case arrange.RoleDrums:
-			s.Drums = append(s.Drums, x)
-		case arrange.RoleBass:
-			s.Bass = append(s.Bass, x)
-		case arrange.RoleMusic, arrange.RoleLead, arrange.RoleTexture:
-			s.Melody = append(s.Melody, x)
-		case arrange.RoleInstrumental, arrange.RoleFullMix:
-			whole = append(whole, t)
-		}
-	}
-	// An instrumental beats a full mix; either only stands in for missing parts.
-	slices.SortStableFunc(whole, func(a, b Track) int { return gridRank(b.Role) - gridRank(a.Role) })
-	if len(whole) > 0 {
-		if x, ok := part(whole[0]); ok {
-			s.Mix = []angles.Part{x}
-		}
-	}
-	if len(s.Voice) > 0 && words != nil {
-		for _, t := range g.Tracks {
-			if t.ID != s.Voice[0].ID {
-				continue
-			}
-			grid, _ := warp.Fold(trackGrid(g, t), bpm)
-			for _, w := range words(t.Path) {
-				s.Words = append(s.Words, [2]float64{tracks.MsBar(grid, w.StartMs), tracks.MsBar(grid, w.EndMs)})
-			}
-		}
-	}
-	return s
-}
-
-func fold(g SongGroup, bpm float64) float64 { return warp.Factor(g.Grid.BPM, bpm) }
-
-// material gathers what a recipe may use.
-func material(doc Document, usable []SongGroup, bpm float64, look Lookup, o PrintOptions, seed int64) *angles.Material {
-	m := &angles.Material{BPM: bpm, Keep: doc.Keep, Finish: doc.Finish, Host: doc.HostID, Seed: seed}
-	if m.Keep <= 0 {
-		m.Keep = DefaultKeep
-	}
-	byID := map[string]SongGroup{}
-	for _, g := range usable {
-		byID[g.ID] = g
-		m.Songs = append(m.Songs, songOf(g, bpm, look, o.Words))
-	}
-	for _, k := range doc.Keepsakes {
-		if g, ok := byID[k.Group]; ok {
-			f := fold(g, bpm)
-			m.Keepsakes = append(m.Keepsakes, angles.Keepsake{Song: g.ID, From: k.Bar * f, Bars: k.Bars * f})
-		}
-	}
-	if i := slices.IndexFunc(doc.Handshakes, func(h Handshake) bool { return h.ID == o.Handshake }); i >= 0 {
-		h := doc.Handshakes[i]
-		a, aok := byID[h.A]
-		b, bok := byID[h.B]
-		if aok && bok {
-			m.Anchor = &angles.Anchor{A: h.A, B: h.B, ABar: h.ABar * fold(a, bpm), BBar: h.BBar * fold(b, bpm), Bars: math.Max(2, h.Bars*fold(a, bpm))}
-		}
-	}
-	for _, s := range doc.Sounds {
-		m.Sounds = append(m.Sounds, angles.Loose{ID: s.ID, Kind: s.Kind, Hit: s.Hit, Use: s.Use})
-	}
-	return m
 }
 
 // songsIn are the groups whose files a set of blocks plays.
@@ -216,114 +124,17 @@ func FirstPrint(doc Document, look Lookup, seed int64) (Print, error) {
 	return Pull(doc, look, PrintOptions{Seed: seed})
 }
 
-// Pull makes a print. Every block it keeps passes the craft floor; what it had
-// to allow or leave out is said in Reason.
+// Pull makes a print: a whole record, with the twists the sheet asks for.
 func Pull(doc Document, look Lookup, o PrintOptions) (Print, error) {
-	usable := UsableGroups(doc, look)
-	if len(usable) == 0 {
+	if len(UsableGroups(doc, look)) == 0 {
 		return Print{}, why(doc, look)
 	}
-	angle, ok := angles.ByID(doc.Angle)
-	if !ok || angle.ID == angles.Plain {
-		return pullBeside(doc, look, o)
-	}
-	finish := doc.Finish
-	if finish == "" {
-		finish = "clean"
-	}
-	doc.Finish = finish
-	seed := o.Seed
-	id := newID("p")
-
-	// A first pass finds out who is in it, to choose the tempo.
-	sungAll := map[string]bool{}
-	for _, g := range usable {
-		sungAll[g.ID] = slices.ContainsFunc(g.Tracks, func(t Track) bool { return isVoice(t.Role) })
-	}
-	bpm := tempoFor(doc, usable, sungAll, angle.Tempo)
-	first, err := angles.Build(angle.ID, id, material(doc, usable, bpm, look, o, seed))
+	p, err := pullBeside(doc, look, o)
 	if err != nil {
-		return Print{}, explain(err)
+		return Print{}, err
 	}
-	if used, sung := songsIn(doc, first.Blocks); len(used) > 0 {
-		bpm = tempoFor(doc, used, sung, angle.Tempo)
-	}
-
-	if o.BPM > 0 {
-		bpm = o.BPM
-	}
-
-	// Several takes, and the planner picks one that differs from the wall.
-	var takes []angles.Sheet
-	var views []plan.Candidate
-	var of []int
-	for k := range versions {
-		sh, err := angles.Build(angle.ID, id, material(doc, usable, bpm, look, o, seed+int64(k)*7919))
-		if err != nil {
-			continue
-		}
-		p := Print{ID: id, BPM: bpm, Bars: sh.Bars, Blocks: sh.Blocks, Sections: sh.Sections, Finish: finish, Seed: seed}
-		takes = append(takes, sh)
-		if v, ok := View(doc, p, look); ok {
-			views, of = append(views, v), append(of, len(takes)-1)
-		}
-	}
-	if len(takes) == 0 {
-		return Print{}, explain(err)
-	}
-	sheet := takes[int(uint64(seed)%uint64(len(takes)))]
-	var wall []plan.Candidate
-	for _, p := range doc.Prints {
-		if v, ok := View(doc, p, look); ok && len(p.Blocks) > 0 {
-			wall = append(wall, v)
-		}
-	}
-	if len(wall) > 0 {
-		for i := range views {
-			views[i].Seed = seed + int64(i)
-		}
-		if picked := plan.PickBeside(wall, views, 1, plan.Neutral{}); len(picked) > 0 {
-			if i := slices.IndexFunc(views, func(v plan.Candidate) bool { return v.Seed == picked[0].Seed }); i >= 0 {
-				sheet = takes[of[i]]
-			}
-		}
-	}
-
-	m := &maker{seed: seed, p: Print{
-		ID: id, Name: shortened(doc, sheet.Name), Seed: seed, BPM: bpm, Bars: sheet.Bars, Finish: finish, Angle: angle.ID, State: "hung", Handshake: o.Handshake,
-		Parents: []string{}, Shifts: []Shift{}, Blocks: sheet.Blocks, Sections: sheet.Sections, Locked: []string{},
-	}}
-	m.count = len(sheet.Blocks)
-	notes := slices.Clone(sheet.Notes)
-	m.freeze(doc, o.Frozen, o.Lanes, o.Shifts)
-	m.tune(doc, look)
-	m.agree(doc)
-	notes = append(notes, m.legalise(doc, look)...)
-	if len(m.p.Blocks) == 0 {
-		return Print{}, core.ValidationError("Nothing in these songs could be printed", nil).WithHint(Suggest(doc, m.p, look))
-	}
-	if !slices.ContainsFunc(o.Frozen, func(b arrange.Block) bool { return isDrumBlock(b.ID) }) {
-		m.drum(doc, look)
-	}
-	m.everybody(doc, look)
-	if s := Suggest(doc, m.p, look); s != "" {
-		notes = append(notes, s)
-	}
-	m.p.BestBar = bestBar(doc, m.p)
-	m.p.Reason = describe(doc, m.p, sheet.Story, notes)
-	return m.p, nil
-}
-
-// explain turns a recipe's refusal into words a person can act on.
-func explain(err error) error {
-	var nv *angles.NeedsVoice
-	if errors.As(err, &nv) {
-		return core.ValidationError(nv.Error(), nil)
-	}
-	if err == nil {
-		return errNoSongs
-	}
-	return err
+	p.Twists = twistsFor(doc.Angle, o.Seed)
+	return p, nil
 }
 
 // agree shifts the second song of a handshake print the way the thread says

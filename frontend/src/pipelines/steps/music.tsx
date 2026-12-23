@@ -103,7 +103,7 @@ function OverprintEditor({ value, onChange, vars }: StepEditorProps<Overprint.Op
   const set = (p: Partial<Overprint.Options>) => onChange({ ...value, ...p });
   return (
     <div className={styles.stack}>
-      <Pick label="Angle" value={value.angle} choices={ANGLES} onChange={(angle) => set({ angle })} />
+      <Pick label="Twist" value={value.angle} choices={ANGLES} onChange={(angle) => set({ angle })} />
       <Pick label="Finish" value={value.finish} choices={FINISHES} onChange={(finish) => set({ finish })} />
       <Num label="Mutation" value={value.mutation} min={0} max={100} onChange={(mutation) => set({ mutation })} />
       <Num label="How much of the original to keep" value={value.keep} min={0.05} max={1} step={0.05} format={(v) => `${Math.round(v * 100)}%`} onChange={(keep) => set({ keep })} />
@@ -367,7 +367,7 @@ export const musicSteps: ReadonlyArray<StepUI<never>> = [
   },
   {
     type: "overprint", parse: parseOverprint, Editor: OverprintEditor,
-    params: { "/action": hidden("Action"), "/project": hidden("Sheet"), "/angle": choice("Angle", ANGLES), "/finish": choice("Finish", FINISHES), "/mutation": main("Mutation"), "/keep": main("Keep"), "/seed": plain("Seed"), "/stems": plain("Save stems"), "/askGrid": plain("Ask about unsure beats"), "/picture": plain("Print picture"), "/name": plain("Name") },
+    params: { "/action": hidden("Action"), "/project": hidden("Sheet"), "/angle": choice("Twist", ANGLES), "/finish": choice("Finish", FINISHES), "/mutation": main("Mutation"), "/keep": main("Keep"), "/seed": plain("Seed"), "/stems": plain("Save stems"), "/askGrid": plain("Ask about unsure beats"), "/picture": plain("Print picture"), "/name": plain("Name") },
   },
   {
     type: "jam", parse: parseJam, Editor: JamEditor,

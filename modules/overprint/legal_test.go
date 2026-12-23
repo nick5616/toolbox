@@ -11,7 +11,6 @@ import (
 
 	"toolbox/core/arrange"
 	"toolbox/core/arrange/plan"
-	"toolbox/modules/overprint/angles"
 )
 
 // A song that already rubs against its own backing may go on doing so, whether
@@ -89,9 +88,6 @@ func TestAWallsRecordsDifferByNameAndHaveNoHoles(t *testing.T) {
 			t.Errorf("two prints called %q", p.Name)
 		}
 		seen[p.Name] = true
-		if p.Angle != angles.Plain {
-			continue
-		}
 		var spans [][2]float64
 		for _, b := range BuildScore(d, p, look).Score.Blocks {
 			if !b.Muted {

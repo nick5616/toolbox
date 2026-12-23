@@ -12,12 +12,11 @@ import (
 	"toolbox/core/arrange"
 	"toolbox/core/arrange/plan"
 	"toolbox/core/arrange/warp"
-	"toolbox/modules/overprint/angles"
 	"toolbox/modules/overprint/breed"
 	"toolbox/modules/overprint/mash"
 )
 
-// Every print that isn't a hand-picked angle is a whole record made by the
+// Every print is a whole record made by the
 // mash engine: see modules/overprint/mash.
 
 // mashRequest is a sheet as the engine reads it.
@@ -84,7 +83,7 @@ func pullMash(doc Document, look Lookup, o PrintOptions, form string, lead int) 
 		finish = "clean"
 	}
 	m := &maker{seed: o.Seed, count: len(r.Blocks) + 1000, p: Print{
-		ID: req.ID, Name: r.Name, Seed: o.Seed, BPM: r.BPM, Bars: r.Bars, Finish: finish, Angle: angles.Plain, State: StateHung,
+		ID: req.ID, Name: r.Name, Seed: o.Seed, BPM: r.BPM, Bars: r.Bars, Finish: finish, State: StateHung,
 		Handshake: o.Handshake, Parents: []string{}, Shifts: []Shift{}, Blocks: r.Blocks, Sections: r.Sections, Locked: []string{}, BestBar: r.BestBar,
 	}}
 	for _, g := range doc.Groups {
@@ -205,68 +204,6 @@ func (m *maker) excuse(doc Document, look Lookup) {
 				}
 			}
 		}
-	}
-}
-
-// shortest a print may be, in seconds.
-const shortest = 60
-
-// everybody makes a hand-picked angle's print last and use every song: it goes
-// round again, and a song the angle left out gets a closing section of its own.
-func (m *maker) everybody(doc Document, look Lookup) {
-	if m.p.BPM <= 0 || m.p.Bars <= 0 {
-		return
-	}
-	once, blocks, sections := m.p.Bars, slices.Clone(m.p.Blocks), slices.Clone(m.p.Sections)
-	for k := 1; m.p.Bars*240/m.p.BPM < shortest; k++ {
-		for _, s := range sections {
-			s.ID, s.Bar = fmt.Sprintf("%s~%d", s.ID, k), s.Bar+once*float64(k)
-			m.p.Sections = append(m.p.Sections, s)
-		}
-		for _, b := range blocks {
-			m.count++
-			b.ID, b.Bar = fmt.Sprintf("%s-%d", m.p.ID, m.count), b.Bar+once*float64(k)
-			if b.Section != "" {
-				b.Section = fmt.Sprintf("%s~%d", b.Section, k)
-			}
-			m.p.Blocks = append(m.p.Blocks, b)
-		}
-		m.p.Bars = once * float64(k+1)
-	}
-	for _, g := range UsableGroups(doc, look) {
-		if slices.ContainsFunc(m.p.Blocks, func(b arrange.Block) bool { return g.has(b.Source) }) {
-			continue
-		}
-		at := math.Ceil(m.p.Bars)
-		sec := arrange.Section{ID: m.p.ID + "-coda-" + g.ID, Name: g.Name, Bar: at, Bars: 8}
-		for _, t := range g.Tracks {
-			tr := look(t.Path)
-			if tr == nil || tr.Silent {
-				continue
-			}
-			grid, f := warp.Fold(trackGrid(g, t), m.p.BPM)
-			x := warp.Refold(tr, grid, f)
-			bars := lengthBars(grid, x.DurationMs)
-			// the loudest eight bars on its own phrase grid
-			from, top := 0.0, -1.0
-			for b := 0; float64(b+8) <= bars; b += 8 {
-				sum := 0.0
-				for k := b; k < b+8 && k < len(x.Energy); k++ {
-					sum += float64(x.Energy[k])
-				}
-				if sum > top {
-					from, top = float64(b), sum
-				}
-			}
-			m.count++
-			m.p.Blocks = append(m.p.Blocks, arrange.Block{
-				ID: fmt.Sprintf("%s-%d", m.p.ID, m.count), Source: t.ID, Bar: at, Bars: math.Min(8, bars), Offset: from, Section: sec.ID,
-				Gain: []arrange.CurvePoint{}, Bloom: []arrange.CurvePoint{}, Moves: []arrange.Move{}, Effects: []arrange.EffectUse{},
-				OnPurpose: []arrange.Promise{arrange.PromiseAll},
-			})
-		}
-		m.p.Sections = append(m.p.Sections, sec)
-		m.p.Bars = at + 8
 	}
 }
 

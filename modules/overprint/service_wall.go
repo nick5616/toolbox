@@ -9,7 +9,6 @@ import (
 	"toolbox/core"
 	"toolbox/core/arrange/plan"
 	"toolbox/core/arrange/taste"
-	"toolbox/modules/overprint/angles"
 )
 
 // The wall (SPEC "The wall"): nine prints that differ, kept or torn, and the
@@ -84,38 +83,13 @@ func pullWall(doc Document, look Lookup, words PrintOptions, likes plan.Taste, s
 	rng := rand.New(rand.NewPCG(uint64(seed), 0x3a11))
 	bare := doc
 	bare.Prints = nil
-	bare.Angle = angles.Plain
+	bare.Angle = ""
 	takes, firstErr := wallTakes(bare, look, words, rng)
 	if len(takes) == 0 {
 		if firstErr == nil {
 			firstErr = errWall
 		}
 		return doc, nil, firstErr
-	}
-	// Two strange ones at most, and only on a full wall.
-	var strange []Print
-	if want >= 5 {
-		all := slices.Clone(angles.All[1:])
-		rng.Shuffle(len(all), func(i, j int) { all[i], all[j] = all[j], all[i] })
-		if i := slices.IndexFunc(all, func(a angles.Angle) bool { return a.ID == doc.Angle }); i > 0 {
-			all[0], all[i] = all[i], all[0]
-		}
-		for _, a := range all {
-			if len(strange) == 2 {
-				break
-			}
-			x := words
-			x.Seed = 1 + rng.Int64N(1<<30)
-			bare.Angle = a.ID
-			if p, err := Pull(bare, look, x); err == nil {
-				strange = append(strange, p)
-			}
-		}
-	}
-	for _, p := range strange {
-		if v, ok := View(doc, p, look); ok {
-			chosen = append(chosen, v)
-		}
 	}
 	// The records, each as unlike what is up as can be found.
 	var pool []plan.Candidate
@@ -127,7 +101,7 @@ func pullWall(doc Document, look Lookup, words PrintOptions, likes plan.Taste, s
 	}
 	var picked []Print
 	taken := map[int64]bool{}
-	for len(picked) < want-len(strange) {
+	for len(picked) < want {
 		left := slices.DeleteFunc(slices.Clone(pool), func(v plan.Candidate) bool { return taken[v.Seed] })
 		if len(left) == 0 {
 			break
@@ -151,7 +125,11 @@ func pullWall(doc Document, look Lookup, words PrintOptions, likes plan.Taste, s
 		picked = append(picked, p)
 	}
 	var added []string
-	for _, p := range append(picked, strange...) {
+	twisted := rng.Perm(len(picked))[:(len(picked)+1)/3]
+	for k, p := range picked {
+		if slices.Contains(twisted, k) {
+			p.Twists = someTwists(rng)
+		}
 		for _, l := range rng.Perm(len(layouts)) {
 			if name := layouts[l]; !usedLayout[name] {
 				p.Seed = seedFor(name, p.Seed)
@@ -248,7 +226,7 @@ func (s *Service) Reprint(doc Document, id string, seed int64) (Document, error)
 
 func reprint(doc Document, look Lookup, was Print, o PrintOptions) (Print, error) {
 	d := doc
-	d.Angle, d.Finish = was.Angle, was.Finish
+	d.Angle, d.Finish = "", was.Finish
 	d.Prints = nil
 	o.Handshake = was.Handshake
 	o.Frozen, o.Lanes = Locked(was)
@@ -267,5 +245,16 @@ func reprint(doc Document, look Lookup, was Print, o PrintOptions) (Print, error
 	}
 	p.ID, p.Name, p.Parents, p.State, p.Locked = was.ID, name, was.Parents, was.State, was.Locked
 	p.Seed = seedFor(layoutOf(was.Seed), o.Seed)
+	// what was laid over it stays on
+	p.Mix, p.Swing, p.SwingGrid, p.Twists = was.Mix, was.Swing, was.SwingGrid, was.Twists
 	return p, nil
+}
+
+// someTwists are one or two twists, so a wall shows what they do.
+func someTwists(rng *rand.Rand) []Twist {
+	var out []Twist
+	for _, i := range rng.Perm(len(TwistKinds))[:1+rng.IntN(2)] {
+		out = append(out, Twist{ID: TwistKinds[i].ID, Amount: 0.5, Seed: 1 + rng.Int64N(1<<30)})
+	}
+	return out
 }

@@ -16,7 +16,6 @@ import (
 	"toolbox/core/projectdocs"
 	"toolbox/modules/arrangework"
 	piece "toolbox/modules/loopkit/material"
-	"toolbox/modules/overprint/angles"
 )
 
 // Pipeline step "Pull a print": every song goes on one sheet. While a song's
@@ -45,13 +44,17 @@ func (m *Module) DescribeStep(options json.RawMessage) (core.StepInfo, error) {
 	if err != nil {
 		return core.StepInfo{}, err
 	}
-	name := "Straight over"
-	if o.Angle != "" {
-		a, ok := angles.ByID(o.Angle)
-		if !ok {
-			return core.StepInfo{}, core.ValidationError("Pick an angle", nil)
+	var picked []string
+	for _, t := range twistsFor(o.Angle, 0) {
+		k, _ := twistByID(t.ID)
+		picked = append(picked, k.Name)
+	}
+	name := strings.Join(picked, ", ")
+	if name == "" {
+		if o.Angle != "" {
+			return core.StepInfo{}, core.ValidationError("Pick a twist", nil)
 		}
-		name = a.Name
+		name = "No twist"
 	}
 	switch {
 	case o.Finish != "" && !slices.Contains([]string{"clean", "club", "hyperpop"}, o.Finish):

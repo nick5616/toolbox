@@ -4,13 +4,11 @@ import (
 	"testing"
 
 	"toolbox/core/arrange"
-
-	"toolbox/modules/overprint/angles"
 )
 
-func TestAskOffersEveryOtherAngle(t *testing.T) {
-	p := askPiece(NewDocument(), Print{Angle: angles.All[1].ID}, func(string) *arrange.Track { return nil })
-	if len(p.Angles) != len(angles.All)-1 || p.Angles[0].ID != straight {
+func TestAskOffersTheTwistsThatAreOff(t *testing.T) {
+	p := askPiece(NewDocument(), Print{Twists: []Twist{{ID: TwistWall}}}, func(string) *arrange.Track { return nil })
+	if len(p.Angles) != len(TwistKinds)-1 {
 		t.Fatal(p.Angles)
 	}
 }
