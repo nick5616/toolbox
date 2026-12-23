@@ -5,6 +5,9 @@
  */
 import { create } from "zustand";
 import type { SoundBody } from "@bindings/modules/arrangework/models";
+import type { Join } from "@bindings/modules/horizon/crossings/models";
+import type { Dealt } from "@bindings/modules/horizon/dares/models";
+import type { Branch } from "./forks/source";
 import { emptyDoc, type Doc } from "./model";
 
 export const HISTORY = 200;
@@ -25,6 +28,21 @@ export interface Arriving {
   /** 0..1 */
   progress: number;
   jobId: string;
+}
+
+export interface Forking {
+  atBar: number;
+  kind: "forks" | "endings";
+  seed: number;
+  /** null = being painted. */
+  branches: Branch[] | null;
+}
+
+export interface DealtDare {
+  card: Dealt;
+  /** The document it made: taking it back is only offered while it is still the one on screen. */
+  made: Doc | null;
+  kept: boolean;
 }
 
 export interface FileResult {
@@ -65,6 +83,19 @@ export interface HorizonState {
   overlay: "pieces" | "export" | null;
   results: FileResult[];
   jobs: string[];
+  /** Where the path is splitting, or null. */
+  forking: Forking | null;
+  /** The dare on the table. */
+  dare: DealtDare | null;
+  /** Places where neighbours don't belong together. */
+  joins: Join[];
+  /** The crossing slip that is open, by bar. */
+  crossingAt: number | null;
+  ghostsOpen: boolean;
+  /** "This turns a lot: stay longer?" (once a piece). */
+  lingerOffer: boolean;
+  /** A new stretch is drying from this bar on (with grewAt). */
+  grewFrom: number;
 
   edit(f: (d: Doc) => Doc): void;
   begin(): void;
@@ -113,6 +144,13 @@ export function firstState() {
     overlay: null,
     results: [] as FileResult[],
     jobs: [] as string[],
+    forking: null,
+    dare: null,
+    joins: [] as Join[],
+    crossingAt: null,
+    ghostsOpen: false,
+    lingerOffer: false,
+    grewFrom: 0,
   };
 }
 
@@ -150,7 +188,7 @@ export const useHorizon = create<HorizonState>((set, get) => ({
     if (next) set({ doc: next, past: push(past, doc), future: future.slice(1) });
   },
   open(projectId, name, doc) {
-    set({ projectId, name, doc, past: [], future: [], base: null, sel: null, solo: [], redraw: false, bloomPen: false, grewAt: null, growing: false, notes: [], problem: "", results: [], bar: 0, ready: true });
+    set({ projectId, name, doc, past: [], future: [], base: null, sel: null, solo: [], redraw: false, bloomPen: false, grewAt: null, growing: false, notes: [], problem: "", results: [], bar: 0, ready: true, forking: null, dare: null, joins: [], crossingAt: null, ghostsOpen: false, lingerOffer: false, grewFrom: 0 });
   },
   select(sel) {
     set({ sel, ...(sel ? {} : { bloomPen: false }) });

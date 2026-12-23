@@ -16,6 +16,10 @@ import {
   valueAt,
   DIAL_BLOOM,
 } from "./model";
+import { crossAt } from "./crossings/cross";
+import { dealDare, keepDare, takeBack } from "./dares/deal";
+import { openForks } from "./forks/open";
+import { linger } from "./ghosts/ghosts";
 import { pinPress } from "./pin";
 import { knock } from "./preview";
 import type { Session } from "./session";
@@ -61,10 +65,37 @@ export function handleKey(e: KeyboardEvent, session: Session): void {
     case "escape":
       done();
       if (st.overlay) st.set({ overlay: null });
+      else if (st.forking) {
+        session.unhear();
+        st.set({ forking: null });
+      } else if (st.dare) st.set({ dare: null });
+      else if (st.ghostsOpen) st.set({ ghostsOpen: false });
+      else if (st.crossingAt !== null) {
+        session.unhear();
+        st.set({ crossingAt: null });
+      }
+      else if (session.hearing) session.unhear();
       else if (st.bloomPen) st.set({ bloomPen: false });
       else if (st.redraw) st.set({ redraw: false });
       else if (st.blueprint) st.set({ blueprint: false });
       else st.select(null);
+      return;
+    case "d":
+      // with a stretch in hand, D is "duplicate"
+      if (st.sel?.block) break;
+      if (e.repeat) return;
+      done();
+      void dealDare(session);
+      return;
+    case "z":
+      if (!st.dare) return;
+      done();
+      takeBack();
+      return;
+    case "k":
+      if (!st.dare) return;
+      done();
+      keepDare();
       return;
     case "b":
       done();
@@ -87,6 +118,22 @@ export function handleKey(e: KeyboardEvent, session: Session): void {
     case "home":
       done();
       session.walk(0);
+      return;
+    case "g":
+      if (e.repeat || gathering(doc)) return;
+      done();
+      void linger(session, block ? block.bar : bar);
+      return;
+    case "x":
+      if (e.repeat || gathering(doc)) return;
+      done();
+      void crossAt(session, st.playing ? bar : block ? block.bar : bar);
+      return;
+    case "f":
+    case "e":
+      if (e.repeat || gathering(doc)) return;
+      done();
+      openForks(session, block ? block.bar + block.bars : st.playing ? bar + 4 : null, key === "f" ? "forks" : "endings");
       return;
     case "p":
       if (e.repeat) return;

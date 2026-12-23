@@ -1,0 +1,157 @@
+.stones {
+  position: absolute;
+  z-index: 2;
+  width: 44px;
+  height: 22px;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  gap: 2px;
+  border: 0;
+  padding: 0;
+  background: transparent;
+  cursor: pointer;
+}
+.stones i {
+  width: 11px;
+  height: 7px;
+  border-radius: 50% 55% 40% 45%;
+  background: radial-gradient(circle at 40% 30%, #c9c6b4, #5c6360 70%, #2c3133);
+  box-shadow: 0 2px 2px rgba(20, 20, 15, 0.45);
+  transition: transform 0.2s;
+}
+.stones i:nth-child(2) {
+  width: 14px;
+  height: 9px;
+}
+.stones:hover i,
+.stones:focus-visible i,
+.stonesOn i {
+  transform: translateY(-5px);
+  background: radial-gradient(circle at 40% 30%, #fff1bd, #c99a35 65%, #6f5424);
+}
+.stones:hover i:nth-child(2),
+.stonesOn i:nth-child(2) {
+  transform: translateY(-9px);
+}
+
+.slip {
+  position: absolute;
+  top: 26px;
+  right: 10px;
+  z-index: 4;
+  width: 258px;
+  max-height: calc(100% - 40px);
+  overflow: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 10px 12px;
+  border-radius: 3px;
+  background: var(--hz-grain), var(--hz-paper);
+  color: var(--hz-ink);
+  box-shadow: var(--hz-shadow);
+  --text: var(--hz-ink);
+  cursor: default;
+}
+.head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.head h2 {
+  margin: 0;
+  font: italic 600 16px var(--hz-serif);
+}
+.why,
+.foot {
+  margin: 0;
+  font: italic 12px/1.35 var(--hz-serif);
+  color: var(--hz-ink-soft);
+}
+.way {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 1px;
+  border: 1px solid var(--hz-line);
+  border-radius: 2px;
+  padding: 5px 8px;
+  background: transparent;
+  color: inherit;
+  text-align: left;
+  font: 12px/1.3 var(--hz-serif);
+  cursor: pointer;
+}
+.way strong {
+  font: italic 600 15px var(--hz-serif);
+}
+.wayOn,
+.way:hover {
+  border-color: var(--hz-seal);
+  box-shadow: inset 3px 0 0 var(--hz-seal);
+}
+
+.plotAt {
+  position: absolute;
+  z-index: 2;
+  height: 42px;
+}
+.plot {
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  border: 1.5px dashed color-mix(in srgb, var(--hz-silk-ink) 60%, transparent);
+  border-radius: 40% 6px 30% 8px / 30% 8px 30% 6px;
+  padding: 1px 8px;
+  background: color-mix(in srgb, var(--hz-paper) 55%, transparent);
+  color: var(--hz-silk-ink);
+  font: italic 11px/1.2 var(--hz-serif);
+  cursor: pointer;
+}
+.plot span {
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.plot:hover,
+.plot[data-over],
+.plot:global(.file-drop-target-active) {
+  border-color: var(--hz-seal);
+  background: var(--hz-paper);
+}
+.menu {
+  position: absolute;
+  left: 0;
+  bottom: 46px;
+  z-index: 5;
+  width: 230px;
+  max-height: 240px;
+  overflow: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 8px;
+  border-radius: 3px;
+  background: var(--hz-grain), var(--hz-paper);
+  color: var(--hz-ink);
+  box-shadow: var(--hz-shadow);
+}
+.menu p {
+  margin: 0 0 3px;
+  font: italic 12px var(--hz-serif);
+}
+.menu button {
+  border: 1px solid var(--hz-line);
+  border-radius: 2px;
+  padding: 2px 8px;
+  background: transparent;
+  color: inherit;
+  text-align: left;
+  font: 12px var(--hz-serif);
+  cursor: pointer;
+}
+.menu button:hover {
+  border-color: var(--hz-ink);
+}

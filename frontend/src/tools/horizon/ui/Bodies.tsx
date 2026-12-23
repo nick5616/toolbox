@@ -48,7 +48,7 @@ export function Body({ session, part, size, stage }: { session: Session; part: P
   };
 
   return (
-    <div className={cx(s.sound, chosen && s.soundOn, rest && s.soundRest)} data-part={part.id}>
+    <div className={cx(s.sound, chosen && s.soundOn, rest && s.soundRest)} data-part={part.id} data-stage={stage || undefined}>
       <SoundBody
         body={info?.body ?? null}
         name={part.name}
@@ -96,22 +96,6 @@ function Arriving() {
         </div>
       ))}
     </>
-  );
-}
-
-/** The bodies over the silk, before a horizon is drawn. */
-export function Stage({ session }: { session: Session }) {
-  const doc = useHorizon((x) => x.doc);
-  const redraw = useHorizon((x) => x.redraw);
-  if (!gathering(doc) || redraw || !doc.parts.length) return null;
-  return (
-    <div className={s.stage} role="group" aria-label="Sounds gathered" onPointerDown={(e) => e.stopPropagation()}>
-      {doc.parts.map((p, i) => (
-        <div key={p.id} className={s.float} style={{ animationDelay: `${-i * 1.7}s` }}>
-          <Body session={session} part={p} size={doc.parts.length > 6 ? 60 : 78} stage />
-        </div>
-      ))}
-    </div>
   );
 }
 

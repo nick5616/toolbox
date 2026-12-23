@@ -12,6 +12,8 @@ export type Bodies = Record<string, Arrange.Body | undefined>;
 export interface SceneOptions {
   /** 0..1 while the land is rising; undefined = dry. */
   growing?: number;
+  /** Only what starts at or after this bar is wet; the rest has dried. */
+  growingFrom?: number;
   solo?: readonly string[];
   /** A stretch being dragged, drawn where its weight has got to. */
   held?: { id: string; bar: number; bars: number } | null;
@@ -154,7 +156,8 @@ export function inkScene(d: Doc, bodies: Bodies, o: SceneOptions = {}): InkScene
     for (const layer of layers) {
       parts.push(layer);
       for (const b of own) {
-        const drying = o.growing === undefined ? undefined : Math.max(0, Math.min(1, o.growing * 1.7 - (b.bar / bars) * 0.7));
+        const wetFrom = o.growingFrom ?? 0;
+        const drying = o.growing === undefined || b.bar < wetFrom ? undefined : Math.max(0, Math.min(1, o.growing * 1.7 - ((b.bar - wetFrom) / Math.max(1, bars - wetFrom)) * 0.7));
         blocks.push(...inkBlocks(layer.id, b, drying !== undefined && drying >= 1 ? undefined : drying));
       }
     }
@@ -162,7 +165,6 @@ export function inkScene(d: Doc, bodies: Bodies, o: SceneOptions = {}): InkScene
   const scene: InkScene = { bars, parts, blocks, seed: Number(d.seed % 100000) || 1, paths: trails(d, bars) };
   if (d.pin && d.pin.bar >= 0 && d.pin.bar < bars) scene.pin = { bar: d.pin.bar + (d.pin.bars || 8) / 2 };
   if (!gathering(d)) {
-    scene.plots = d.plots.map((p) => ({ id: p.id, bar: p.bar, bars: p.bars, note: p.note }));
     // A sketch with nothing under it yet: your line, traced faintly as land.
     if (!parts.length) {
       const ghost: InkGhost = { name: "", energy: Float32Array.from({ length: 256 }, (_, i) => heightAt(d, (i / 255) * bars)), turns: [] };

@@ -144,6 +144,22 @@ export function blocksOf(d: Doc, id = d.activeId): Block[] {
   return walk(id, new Set());
 }
 
+/**
+ * A forked path cut loose from its parent: it holds every stretch it plays, so
+ * what was painted before the split can be taken hold of too.
+ */
+export function standAlone(d: Doc, id: string): Path {
+  const p = d.paths.find((x) => x.id === id) as Path;
+  if (!p.parentId) return p;
+  const seen = new Set<string>();
+  const blocks = blocksOf(d, id).map((b) => {
+    const own = seen.has(b.id) ? { ...b, id: newId("b") } : b;
+    seen.add(own.id);
+    return own;
+  });
+  return { ...p, parentId: "", blocks };
+}
+
 /** The song's length in bars. */
 export function songBars(d: Doc): number {
   const p = activePath(d);
@@ -412,3 +428,21 @@ export function branchForStroke(d: Doc): Doc {
 
 export const sameMusic = (a: Doc, b: Doc): boolean =>
   a.parts === b.parts && a.paths === b.paths && a.activeId === b.activeId && a.tempoBpm === b.tempoBpm && a.key === b.key && a.finish === b.finish;
+
+/**
+ * The active path's song replaced by another one (a dare, a crossing): it goes
+ * on a new path, so what was there stays as a trail.
+ */
+export function withSong(d: Doc, blocks: Block[], bars: number, kind: string, reason: string): Doc {
+  const old = activePath(d);
+  const next: Path = { ...old, id: newId("path"), parentId: "", atBar: 0, kind, bars, blocks, locked: [...old.locked], reason, sections: old.sections.filter((x) => x.bar < bars).map((x) => ({ ...x, bars: Math.min(x.bars, bars - x.bar) })) };
+  return { ...d, paths: [...d.paths, next], activeId: next.id };
+}
+
+/** The song as it would be with these blocks, for hearing and painting. Never saved. */
+export function trialDoc(d: Doc, blocks: Block[], bars: number): Doc {
+  return withPath(d, (p) => ({ ...p, parentId: "", atBar: 0, blocks, bars }));
+}
+
+/** The loudest, fullest end of a path's own song: where forks split. */
+export const songEnd = (d: Doc): number => (gathering(d) ? 0 : songBars(d));

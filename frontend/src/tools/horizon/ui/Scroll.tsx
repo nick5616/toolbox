@@ -8,6 +8,9 @@ import { createInk, hitInk, type InkHit, type InkRenderer, type InkScene } from 
 import { effect } from "@/blocks/cabinet/registry";
 import { toast } from "@/components";
 import { cx } from "@/components/cx";
+import { Plots, Stones } from "../crossings";
+import { Tracing } from "../ghosts";
+import { openForks } from "../forks/open";
 import { activePath, blockLocked, copyBlock, editBlock, gathering, moveBlock, snap, songBars, stretchBlock, type Block } from "../model";
 import { knock, preview, stopPreview } from "../preview";
 import { bodiesByPath, tone } from "../pictures";
@@ -148,7 +151,7 @@ export function Scroll({ session, children, onZoomIn }: { session: Session; chil
         current.current = { scene: st.doc, bodies: st.bodies, solo: st.solo };
         scene.current = inkScene(st.doc, bodiesByPath(st.bodies), {
           solo: st.solo,
-          ...(growing !== undefined && growing < 1 ? { growing } : {}),
+          ...(growing !== undefined && growing < 1 ? { growing, growingFrom: st.grewFrom } : {}),
           held: held.current,
         });
         r.setScene(scene.current);
@@ -497,6 +500,19 @@ export function Scroll({ session, children, onZoomIn }: { session: Session; chil
 
       {zoomed && <Ruler g={g} bars={bars} />}
 
+      {!gathering(doc) && !state.redraw && !sel && !state.dare && blocks.length > 0 && g.x(bars) < geo.w + 2 && g.x(bars) > geo.w * 0.3 && (
+        <button
+          type="button"
+          className={s.whereNext}
+          style={{ left: Math.min(geo.w - 112, g.x(bars) - 56), top: geo.h * 0.62 }}
+          onPointerDown={(e) => e.stopPropagation()}
+          onClick={() => openForks(session, null)}
+          data-tip="The path splits into three next stretches (F)"
+        >
+          <span aria-hidden="true">⑃</span> Where next?
+        </button>
+      )}
+
       {/* the chosen part's stretches, as brass rods with weights */}
       {sel && !state.redraw && (
         <div className={s.rail} role="group" aria-label={`Stretches of ${doc.parts.find((p) => p.id === sel.part)?.name ?? "the part"}`}>
@@ -525,6 +541,10 @@ export function Scroll({ session, children, onZoomIn }: { session: Session; chil
           })}
         </div>
       )}
+
+      <Tracing g={g} />
+      <Plots g={g} session={session} />
+      <Stones g={g} />
 
       {children?.(g)}
       {title && (

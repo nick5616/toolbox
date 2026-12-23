@@ -17,7 +17,12 @@ const (
 	builtinRate = 44100
 	builtinBPM  = 104.0
 	builtinBars = 4
+	builtinKey  = "D minor"
 )
+
+func (m *Module) builtin(path string) bool {
+	return m.cfg.StateDir != "" && filepath.Dir(path) == filepath.Join(m.cfg.StateDir, "horizon-sounds")
+}
 
 // Builtins writes the built-in sounds (once) and returns their paths.
 func (s *Service) Builtins() ([]string, error) {

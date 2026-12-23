@@ -9,6 +9,8 @@ import { toast } from "@/components";
 import { Arrange, ArrangeService, FilesService, HorizonService, JobStatus, LibraryService, LibrarySort, MediaService, OutputKind } from "@/lib/api";
 import { toAppError } from "@/lib/errors";
 import { useJobs, type JobView } from "@/state/jobs";
+import { maybeOfferLinger } from "./ghosts/ghosts";
+import { fillPlot, findJoins } from "./crossings/cross";
 import { isAudioPath } from "./files";
 import { activePath, addParts, branchForStroke, emptyDoc, gathering, normDoc, normPart, normPath, sameMusic, songBars, type Doc, type Point } from "./model";
 import { knock, stopPreview } from "./preview";
@@ -52,6 +54,13 @@ export class Session {
   private gone = false;
   private booting: Promise<void> | null = null;
   private pendingPlay = false;
+  /** A song being heard without being taken: what to plan instead, and the stretch that goes round. */
+  private trial: { doc: Doc; from: number; to: number } | null = null;
+  private back: { bar: number; playing: boolean } | null = null;
+  private joinTimer = 0;
+  /** Sounds on their way to a plot: path → plot. */
+  private forPlot = new Map<string, string>();
+  private landing: { als: string; files: string[]; partOf: Record<number, string>; notes: string[] } | null = null;
 
   private get s(): HorizonState {
     return useHorizon.getState();
@@ -104,6 +113,7 @@ export class Session {
       await this.hearBodies();
       this.pendingPlay = autoplay && doc.parts.length > 0;
       this.schedulePlan();
+      this.scheduleJoins();
     } catch (e) {
       say(e, "Couldn't open that piece");
       this.put({ ready: true });
@@ -152,6 +162,7 @@ export class Session {
     window.clearInterval(this.ticker);
     window.clearTimeout(this.planTimer);
     window.clearTimeout(this.thumbTimer);
+    window.clearTimeout(this.joinTimer);
     this.offs.forEach((f) => f());
     this.offs = [];
     stopPreview();
@@ -164,7 +175,10 @@ export class Session {
 
   private watch(s: HorizonState, p: HorizonState): void {
     if (s.doc !== p.doc || s.solo !== p.solo) {
-      if (s.doc === p.doc || !sameMusic(s.doc, p.doc)) this.schedulePlan();
+      if (s.doc === p.doc || !sameMusic(s.doc, p.doc)) {
+        this.schedulePlan();
+        this.scheduleJoins();
+      }
     }
     if ((s.doc !== p.doc || s.name !== p.name) && !s.base) this.scheduleSave();
     if (s.soundOff !== p.soundOff) {
@@ -172,6 +186,45 @@ export class Session {
       if (s.doc.soundOff !== s.soundOff) queueMicrotask(() => useHorizon.setState((x) => ({ doc: { ...x.doc, soundOff: s.soundOff } })));
     }
     if (s.base === null && p.base !== null) this.scheduleSave();
+  }
+
+  private scheduleJoins(): void {
+    window.clearTimeout(this.joinTimer);
+    this.joinTimer = window.setTimeout(() => void findJoins(), 900);
+  }
+
+  // ---------- plots ----------
+
+  /** Files dropped on the window, or on a plot of it. */
+  async drop(paths: string[], plot = ""): Promise<void> {
+    const sound = paths.find(isAudioPath);
+    if (!plot || !sound || paths.some((p) => /\.als$/i.test(p))) return this.add(paths);
+    const have = this.s.doc.parts.find((p) => p.path === sound);
+    if (have) return this.fill(plot, have.id);
+    this.forPlot.set(sound, plot);
+    await this.add([sound]);
+  }
+
+  /** One of the piece's sounds grows in a plot. */
+  fill(plot: string, partId: string): void {
+    const part = this.s.doc.parts.find((p) => p.id === partId);
+    const at = this.s.doc.plots.find((p) => p.id === plot);
+    if (!part || !at) return;
+    // a file as long as the song is a track's export: it reads at its own bar
+    const whole = part.bars >= songBars(this.s.doc) - 4;
+    this.s.edit((d) => fillPlot(d, plot, partId, whole));
+    this.put({ grewAt: performance.now(), grewFrom: at.bar });
+    knock(0.8);
+    this.walk(Math.max(0, at.bar - 2));
+  }
+
+  async chooseFor(plot: string): Promise<void> {
+    try {
+      const got = (await FilesService.PickWith("A sound for this plot", AUDIO_DOTS, false)) ?? [];
+      if (got.length) await this.drop(got, plot);
+    } catch {
+      // closing the chooser is not a mistake
+    }
   }
 
   // ---------- saving ----------
@@ -242,8 +295,55 @@ export class Session {
     this.schedulePlan();
   }
 
+  /**
+   * An Ableton set becomes land: its sounds are heard first (from the folder
+   * dropped with it, or one beside it), then its clips are laid out. A set is a
+   * whole piece, so it starts a new one.
+   */
+  private async readSet(als: string, beside: string[]): Promise<void> {
+    this.put({ problem: "", notes: ["Reading the set…"] });
+    try {
+      const set = await HorizonService.ReadSet(als, beside);
+      if (this.s.doc.parts.length || this.s.doc.horizon.length) await this.newPiece();
+      this.put({ name: set.name, ready: true });
+      const tracks = set.tracks ?? [];
+      const files = [...new Set(tracks.map((t) => t.file).filter(Boolean))];
+      this.landing = { als, files, partOf: Object.fromEntries(tracks.filter((t) => t.file).map((t) => [t.index, t.file])), notes: set.notes ?? [] };
+      this.s.edit((d) => ({ ...d, tempoBpm: Math.round(set.tempo * 100) / 100 }));
+      if (files.length) await this.add(files, { bpm: set.tempo });
+      else await this.landSet();
+    } catch (e) {
+      this.landing = null;
+      this.put({ notes: [] });
+      say(e, "Couldn't read that set");
+    }
+  }
+
+  private async landSet(): Promise<void> {
+    const land = this.landing;
+    if (!land) return;
+    this.landing = null;
+    const byPath = new Map(this.s.doc.parts.map((p) => [p.path, p.id]));
+    const partOf: Record<number, string> = {};
+    for (const [index, path] of Object.entries(land.partOf)) {
+      const id = byPath.get(path);
+      if (id) partOf[Number(index)] = id;
+    }
+    try {
+      const doc = normDoc(await HorizonService.LandSet(this.s.doc, land.als, partOf));
+      this.s.edit(() => doc);
+      this.put({ notes: land.notes, grewAt: performance.now(), grewFrom: 0, view: { from: -0.5, to: songBars(doc) + 0.5 } });
+      knock(1);
+      if (doc.parts.length) this.walk(0);
+    } catch (e) {
+      say(e, "Couldn't lay that set out");
+    }
+  }
+
   /** Files dropped, picked or handed over. */
   async add(paths: string[], o: { quiet?: boolean; bpm?: number } = {}): Promise<void> {
+    const als = paths.find((p) => /\.als$/i.test(p));
+    if (als) return this.readSet(als, paths.filter((p) => p !== als));
     const have = new Set([...this.s.doc.parts.map((p) => p.path), ...this.s.arriving.map((a) => a.path)]);
     const audio = paths.filter(isAudioPath);
     const fresh = [...new Set(audio.filter((p) => !have.has(p)))];
@@ -279,6 +379,8 @@ export class Session {
               else {
                 drop(inputs);
                 if (job.status === JobStatus.JobFailed) toast({ title: `Couldn't listen: ${job.error || "it didn't say why"}`, tone: "danger" });
+                // a set doesn't wait for a sound that couldn't be heard
+                if (this.landing && !this.s.arriving.some((a) => this.landing?.files.includes(a.path))) void this.landSet();
               }
             },
           });
@@ -300,11 +402,24 @@ export class Session {
       const bad = heard.filter((h) => h.problem);
       if (bad.length) this.put({ notes: bad.map((h) => `${h.part.name}: ${PROBLEMS[h.problem] ?? h.problem}`) });
       const before = this.s.doc;
-      const sketch = !gathering(before) && before.parts.length === 0;
+      const forPlots = paths.filter((x) => this.forPlot.has(x));
+      const sketch = !gathering(before) && before.parts.length === 0 && !forPlots.length;
       this.s.edit((d) => {
         // a moved file that was relinked keeps its place
         return addParts(d, parts);
       });
+      for (const path of forPlots) {
+        const plot = this.forPlot.get(path) ?? "";
+        this.forPlot.delete(path);
+        const part = this.s.doc.parts.find((x) => x.path === path);
+        if (part) this.fill(plot, part.id);
+      }
+      if (forPlots.length) return;
+      if (this.landing) {
+        // every sound of the set that could be heard is in
+        if (!this.s.arriving.some((a) => this.landing?.files.includes(a.path))) await this.landSet();
+        return;
+      }
       if (sketch) await this.grow(this.s.doc.horizon);
       else if (!gathering(before) && this.s.doc.parts.length > before.parts.length) {
         this.put({ notes: ["New sounds wait in the tray. Grow again to bring them in."] });
@@ -317,7 +432,7 @@ export class Session {
 
   async choose(): Promise<void> {
     try {
-      await this.add((await FilesService.PickWith("Choose sounds", AUDIO_DOTS, true)) ?? []);
+      await this.add((await FilesService.PickWith("Choose sounds, or an Ableton set", [...AUDIO_DOTS, ".als"], true)) ?? []);
     } catch {
       // closing the chooser is not a mistake
     }
@@ -388,9 +503,10 @@ export class Session {
         plots: res.plots ?? [],
         pin: res.pin ? { ...res.pin, parts: res.pin.parts ?? [] } : null,
       }));
-      this.put({ notes: res.notes ?? [], grewAt: performance.now(), view: { from: -0.5, to: (path.bars || songBars(this.s.doc)) + 0.5 }, sel: null });
+      this.put({ notes: res.notes ?? [], grewAt: performance.now(), grewFrom: 0, view: { from: -0.5, to: (path.bars || songBars(this.s.doc)) + 0.5 }, sel: null });
       knock(0.9);
       this.s.end();
+      window.setTimeout(() => void maybeOfferLinger(), GROW_MS);
     } catch (e) {
       this.s.cancel();
       say(e, "Nothing grew");
@@ -417,7 +533,9 @@ export class Session {
 
   private async replan(): Promise<void> {
     const seq = ++this.planSeq;
-    const { doc, solo, bodies } = this.s;
+    const { solo, bodies } = this.s;
+    const trial = this.trial;
+    const doc = trial?.doc ?? this.s.doc;
     // not everyone has been looked for yet: hearBodies plans again when they have
     if (doc.parts.some((p) => !bodies[p.path])) return;
     // a sound whose file has gone stays in the piece and out of the music
@@ -445,7 +563,9 @@ export class Session {
       } else await engine.update(plan);
       if (this.s.problem) this.put({ problem: "" });
       this.loop();
-      if (this.pendingPlay) {
+      if (trial && this.trial === trial) {
+        await this.play(trial.from);
+      } else if (this.pendingPlay) {
         this.pendingPlay = false;
         await this.play(0);
       }
@@ -482,9 +602,38 @@ export class Session {
     return 240 / (this.s.doc.tempoBpm || 120);
   }
 
+  // ---------- hearing without taking ----------
+
+  /** Plays another song from a bar, round and round to another, without changing the piece. */
+  hear(doc: Doc, from: number, to: number): void {
+    if (this.s.soundOff) return;
+    this.back ??= { bar: this.barNow(), playing: this.s.playing };
+    this.trial = { doc, from: Math.max(0, from), to };
+    window.clearTimeout(this.planTimer);
+    void this.replan();
+  }
+
+  /** Back to the piece. keep: carry on from where the trial is (it was taken). */
+  unhear(keep = false): void {
+    const back = this.back;
+    if (!back) return;
+    this.trial = null;
+    this.back = null;
+    if (!keep) {
+      if (!back.playing) this.stop();
+      this.put({ bar: back.bar });
+      if (back.playing) this.engine?.seek(back.bar * this.barSec());
+    }
+    this.schedulePlan();
+  }
+
+  get hearing(): boolean {
+    return this.trial !== null;
+  }
+
   /** Gathering goes round; a song ends. */
   private loop(): void {
-    this.engine?.set("master", "loop", gathering(this.s.doc) ? songBars(this.s.doc) * this.barSec() : 0);
+    this.engine?.set("master", "loop", !this.trial && gathering(this.s.doc) ? songBars(this.s.doc) * this.barSec() : 0);
   }
 
   async play(fromBar?: number): Promise<void> {
@@ -512,6 +661,7 @@ export class Session {
   }
 
   toggle(): void {
+    if (this.trial) return this.unhear();
     if (this.s.needsTouch) return this.wake();
     if (this.s.playing) this.stop();
     else void this.play();
@@ -558,6 +708,12 @@ export class Session {
     if (needsTouch !== this.s.needsTouch) this.put({ needsTouch });
     if (!this.s.playing) return;
     const bar = this.barNow();
+    const trial = this.trial;
+    if (trial) {
+      if (bar >= trial.to) e.seek(trial.from * this.barSec());
+      this.put({ bar });
+      return;
+    }
     const end = songBars(this.s.doc);
     if (!gathering(this.s.doc) && bar >= end + 1) {
       this.stop();

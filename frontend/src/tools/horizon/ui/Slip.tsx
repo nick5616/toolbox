@@ -29,6 +29,7 @@ import {
 import { knock } from "../preview";
 import type { Session } from "../session";
 import { useHorizon } from "../store";
+import { linger } from "../ghosts/ghosts";
 import s from "./horizon.module.css";
 
 const ROLES: Array<[string, string]> = [
@@ -128,7 +129,27 @@ export function Slip({ session }: { session: Session }) {
           ))}
         </select>
         <span className={s.line}>
-          {part.bars > 0 ? `${part.bars} bars` : "one-shot"}
+          {part.bars > 0 ? (
+            <>
+              <input
+                key={`${part.id}:${part.bars}`}
+                className={s.bars}
+                aria-label="How many bars long this sound is"
+                data-tip="If it was heard wrong, say how long it is"
+                inputMode="decimal"
+                defaultValue={Math.round(part.bars * 100) / 100}
+                onKeyDown={(e) => e.key === "Enter" && e.currentTarget.blur()}
+                onBlur={(e) => {
+                  const v = Number(e.target.value);
+                  if (v >= 0.25 && v <= 512 && Math.abs(v - part.bars) > 0.005) st().edit((d) => editPart(d, part.id, { bars: v }));
+                  else e.target.value = String(Math.round(part.bars * 100) / 100);
+                }}
+              />{" "}
+              bars
+            </>
+          ) : (
+            "one-shot"
+          )}
           {part.grid.bpm > 0 ? ` · ${Math.round(part.grid.bpm)}` : ""}
           {part.key ? ` · ${part.key}` : ""}
         </span>
@@ -253,6 +274,9 @@ export function Slip({ session }: { session: Session }) {
             </button>
             <button type="button" className={s.tab} data-tip="Cut at the walker (C)" disabled={!(bar > block.bar && bar < block.bar + block.bars)} onClick={() => st().edit((d) => splitBlock(d, block.id, bar))}>
               Cut here
+            </button>
+            <button type="button" className={s.tab} data-tip="Hold this idea twice as long while it slowly changes (G)" onClick={() => void linger(session, block.bar)}>
+              Linger here
             </button>
             <button type="button" className={s.tab} data-tip="Delete" disabled={lock || stretchLock} onClick={() => st().edit((d) => removeBlock(d, block.id))}>
               Remove

@@ -62,7 +62,7 @@ export function stageShape(stage: InkStage): { mask: number; height: number; pal
     case "seed":
       return { mask: 0, height: 0.5, pale: 0, lush: 0, flat: 0 };
     case "sprout":
-      return { mask: 0.24, height: 0.7, pale: 0.6, lush: 0, flat: 0 };
+      return { mask: 0.6, height: 0.7, pale: 0.64, lush: 0, flat: 0 };
     case "bud":
       return { mask: 0.9, height: 0.55, pale: 0.72, lush: 0, flat: 0 };
     case "bloom":

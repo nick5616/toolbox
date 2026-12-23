@@ -76,6 +76,7 @@ function Panel({ session, block, fx }: { session: Session; block: Block; fx: Eff
   const insert = `${block.id}:${fx.id}`;
   const [knob, setKnob] = useState("");
   const [plain, setPlain] = useState(false);
+  const turning = useRef(false);
   const controller = useMemo(
     () =>
       createEffectController(
@@ -101,9 +102,15 @@ function Panel({ session, block, fx }: { session: Session; block: Block; fx: Eff
           changed: (v, done) => {
             const params = Object.fromEntries(def.dsp.params.map((p) => [p.id, toNorm(p, v.params[p.id] ?? p.def)]));
             const st = useHorizon.getState();
-            if (!done) st.begin();
+            if (!done) {
+              turning.current = true;
+              st.begin();
+            }
             st.edit((d) => editEffect(d, block.id, fx.id, { params, preset: v.preset, seed: v.seed }));
-            if (done) st.end();
+            if (done) {
+              turning.current = false;
+              st.end();
+            }
           },
         },
       ),
@@ -111,7 +118,11 @@ function Panel({ session, block, fx }: { session: Session; block: Block; fx: Eff
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [def, insert],
   );
-  useEffect(() => () => useHorizon.getState().end(), []);
+  // a knob let go of by the window closing still counts as one step; a hand
+  // busy elsewhere (dragging a stretch) is not ours to end
+  useEffect(() => () => {
+    if (turning.current) useHorizon.getState().end();
+  }, []);
   const dials = def.dsp.params.filter((p) => p.scale !== "choice" && p.scale !== "toggle");
   const drawn = knob || dials[0]?.id || "";
   return (
