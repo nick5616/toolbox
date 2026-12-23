@@ -185,7 +185,7 @@ func Deal(in Input, stats map[string]Stat, recent []string) (Dealt, bool) {
 		}
 		st := stats[d.ID]
 		w := fit * fit * Weight(st)
-		if i := slices.Index(recent, d.ID); i >= 0 {
+		if i := lastIndex(recent, d.ID); i >= 0 {
 			// seen lately: the longer ago, the likelier again
 			w *= 0.02 + 0.6*float64(i)/float64(len(recent)+1)
 			if i >= len(recent)-1 {
@@ -205,6 +205,16 @@ func Deal(in Input, stats map[string]Stat, recent []string) (Dealt, bool) {
 		}
 	}
 	return all[len(all)-1].d, true
+}
+
+// lastIndex is where a card was seen most recently, or -1.
+func lastIndex(recent []string, id string) int {
+	for i := len(recent) - 1; i >= 0; i-- {
+		if recent[i] == id {
+			return i
+		}
+	}
+	return -1
 }
 
 // Weight is how much more often a card comes up for having been kept.

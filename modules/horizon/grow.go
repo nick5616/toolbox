@@ -132,6 +132,10 @@ type grower struct {
 	pinSet  []int // indexes into loops
 	star    int   // index into loops, -1
 	present [][]bool
+	banded  bool
+	// swell is how much louder than usual the whole stems are, bar by bar of
+	// the sound itself (dB).
+	swell []float64
 }
 
 // rnd is a repeatable number in [0,1) for one decision.
@@ -208,6 +212,10 @@ func Grow(doc Document, tracks map[string]*arrange.Track, pathID string, seed in
 	if g.bars < 48 {
 		g.ph = 4
 	}
+	together := len(doc.Parts) > 1 && len(doc.Parts[0].Friends) > 0
+	if together && g.bars >= 32 {
+		g.ph = 8
+	}
 	g.n = int(math.Ceil(g.bars / g.ph))
 	for i := range g.n {
 		from := float64(i) * g.ph
@@ -266,12 +274,17 @@ func Grow(doc Document, tracks map[string]*arrange.Track, pathID string, seed in
 
 	g.placePin()
 	g.choose()
+	if g.banded = g.band(); g.banded {
+		g.layers(loudness(bySource))
+		g.swell = swell(g.loops, bySource)
+	}
 	blocks := g.build(points)
 	g.hits(&blocks)
 
 	res.Path.Bars = g.bars
 	res.Path.Blocks = append(append([]arrange.Block{}, g.locked...), blocks...)
 	sort.SliceStable(res.Path.Blocks, func(i, j int) bool { return res.Path.Blocks[i].Bar < res.Path.Blocks[j].Bar })
+	g.silent(res.Path.Blocks)
 	res.Path.Sections = g.sections()
 	res.Plots = g.plots(res.Path.Blocks)
 	res.Notes = append(res.Notes, g.notes...)
@@ -447,6 +460,19 @@ func (g *grower) choose() {
 	}
 }
 
+// silent notes every loop that ended up nowhere and hasn't been explained: a
+// sound never goes missing from a song without a word.
+func (g *grower) silent(blocks []arrange.Block) {
+	for _, v := range g.loops {
+		if slices.ContainsFunc(blocks, func(b arrange.Block) bool { return b.Source == v.part.ID }) {
+			continue
+		}
+		if !slices.ContainsFunc(g.notes, func(n string) bool { return strings.Contains(n, "“"+v.part.Name+"”") }) {
+			g.note("“%s” never found room beside the others, so it was left out.", v.part.Name)
+		}
+	}
+}
+
 // why says what stops a part from ever playing.
 func (g *grower) why(v voice) string {
 	b := g.phraseBlock(v, 0)
@@ -550,7 +576,7 @@ func (g *grower) runs(k int) []segment {
 		to := math.Min(g.bars, from+g.ph)
 		pinned := g.pinAt >= 0 && i >= g.pinAt && i < g.pinEnd
 		// Not everything arrives or leaves on the same line.
-		if !pinned && v.kind != kBeat && g.ph >= 8 && others(i) > 0 {
+		if !pinned && !g.banded && v.kind != kBeat && g.ph >= 8 && others(i) > 0 {
 			if (i == 0 || !g.present[i-1][k]) && i > 0 && g.rnd("late", v.part.ID, i) < 0.3 {
 				from += g.ph / 2
 			} else if i+1 < g.n && !g.present[i+1][k] && g.rnd("early", v.part.ID, i) < 0.25 {
@@ -558,7 +584,7 @@ func (g *grower) runs(k int) []segment {
 			}
 		}
 		// With one or two sounds, change has to come from the sounds themselves.
-		if few && !pinned && i > 0 && i < g.n-1 && (v.kind == kBed || v.kind == kTexture || v.kind == kLead) &&
+		if few && !g.banded && !pinned && i > 0 && i < g.n-1 && (v.kind == kBed || v.kind == kTexture || v.kind == kLead) &&
 			(i%3 == 2 || g.rnd("odd", v.part.ID, i) < 0.15) {
 			stages := []arrange.Stage{arrange.StagePressed, arrange.StageRoots, arrange.StageGoneToSeed}
 			s := stages[(i/3+int(g.rnd("stage", v.part.ID)*3))%3]
@@ -588,7 +614,7 @@ func (g *grower) gainAt(points []arrange.Point, bar float64) float64 {
 // curves samples Bloom and level every half phrase across a block.
 func (g *grower) curves(v voice, points []arrange.Point, b *arrange.Block) {
 	step := g.ph / 2
-	few := len(g.loops) <= 2
+	few := len(g.loops) <= 2 && !g.banded
 	at := []float64{0}
 	for x := math.Floor(b.Bar/step+1) * step; x < b.Bar+b.Bars-1e-9; x += step {
 		at = append(at, x-b.Bar)
@@ -626,8 +652,23 @@ func (g *grower) curves(v voice, points []arrange.Point, b *arrange.Block) {
 			x = math.Min(x, 3) // nothing overgrows before the moment it's for
 		}
 		db := g.gainAt(points, bar)
+		if g.banded {
+			// Level follows the stroke; Bloom stays near the sound as made.
+			x = clamp(x, 2.4, 3.5)
+			// A whole stem has its own life, and growing stages of four
+			// minutes costs gigabytes: it plays as it was made.
+			if v.part.Bars >= longPart {
+				x = arrange.DialBloom
+			}
+			db = bandGain(h)
+		}
 		if pinFrom >= 0 && bar >= pinFrom && bar <= pinTo && b.Bar < pinTo && b.Bar+b.Bars > pinFrom {
 			x, db = arrange.DialBloom, 0 // exactly as you pinned it
+		}
+		if g.banded && v.part.Bars >= longPart {
+			// A song has its own quiet and loud stretches: even them out, so
+			// what you hear is your line.
+			db = math.Round((db-g.swellAt(b.Offset+a))*10) / 10
 		}
 		x = math.Round(x*20) / 20
 		if x != arrange.DialBloom {
@@ -684,6 +725,9 @@ func (g *grower) build(points []arrange.Point) []arrange.Block {
 				g.edges(&b)
 				lo, hi := from, to
 				kept, ok := g.legalize(append(append([]arrange.Block{}, g.locked...), blocks...), b, lo, hi)
+				if !ok && g.banded && v.kind == kSung {
+					kept, ok = g.breathe(append(append([]arrange.Block{}, g.locked...), blocks...), b)
+				}
 				if !ok || g.covered(kept) {
 					continue
 				}

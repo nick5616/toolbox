@@ -6,11 +6,12 @@
 import { createLiveEngine, type Engine } from "@/blocks/live-audio";
 import type { SoundPlan } from "@/blocks/live-audio/types";
 import { toast } from "@/components";
-import { Arrange, ArrangeService, FilesService, HorizonService, JobStatus, LibraryService, LibrarySort, MediaService, OutputKind } from "@/lib/api";
+import { Arrange, ArrangeService, FilesService, HorizonService, JobStatus, MediaService } from "@/lib/api";
 import { toAppError } from "@/lib/errors";
 import { useJobs, type JobView } from "@/state/jobs";
 import { maybeOfferLinger } from "./ghosts/ghosts";
 import { fillPlot, findJoins, keepPlot } from "./crossings/cross";
+import { followExports } from "./follow";
 import { isAudioPath } from "./files";
 import { activePath, addParts, branchForStroke, emptyDoc, gathering, normDoc, normPart, firstSong, normPath, regrown, sameMusic, songBars, type Doc, type Point } from "./model";
 import { knock, stopPreview } from "./preview";
@@ -22,8 +23,6 @@ export const PLAN_DELAY_MS = 70;
 export const SAVE_DELAY_MS = 800;
 export const THUMB_DELAY_MS = 2500;
 export const GROW_MS = 2600;
-/** The tempo modules/horizon/builtin.go writes its sounds at. */
-export const BUILTIN_BPM = 104;
 const LISTEN_WAIT_MS = 120_000;
 
 const say = (e: unknown, what: string) => toast({ title: `${what}: ${toAppError(e).message}`, tone: "danger" });
@@ -49,9 +48,14 @@ export class Session {
   private savedName = "";
   private watches = new Map<string, Watch>();
   private growingPaths = new Set<string>();
+  private warping = false;
+  /** Tempi whose stretching failed: not asked for again. */
+  private warpRefused = new Set<number>();
   private offs: Array<() => void> = [];
   private ticker = 0;
   private gone = false;
+  /** Which piece is on the table: what was asked for one never lands on another. */
+  private piece = 0;
   private booting: Promise<void> | null = null;
   private pendingPlay = false;
   /** A song being heard without being taken: what to plan instead, and the stretch that goes round. */
@@ -82,10 +86,11 @@ export class Session {
     this.offs.push(useHorizon.subscribe((s, p) => this.watch(s, p)));
     this.offs.push(useJobs.subscribe(() => this.follow()));
     this.ticker = window.setInterval(() => this.tick(), 100);
-    if (this.s.ready && this.s.doc.parts.length) {
+    if (this.s.ready && (this.s.doc.parts.length || this.s.arriving.length || this.s.doc.horizon.length)) {
       // the store outlived the window (it slept): carry on where it was
-      this.saved = this.s.doc;
+      this.saved = this.s.projectId ? this.s.doc : null;
       this.savedName = this.s.name;
+      this.pickUp();
       void this.hearBodies();
       this.schedulePlan();
       return;
@@ -94,7 +99,31 @@ export class Session {
     if (this.gone) return;
     const last = pieces[0];
     if (last) await this.openPiece(last.id, true);
-    else await this.fromLibrary();
+    else this.put({ ready: true });
+  }
+
+  /** Jobs still running when the window went away are watched again. */
+  private pickUp(): void {
+    const waiting = this.s.arriving.map((a) => a.path);
+    this.put({ arriving: [], growing: false });
+    // asking again is cheap: what has been heard since is in the cache
+    if (waiting.length) void this.listen(waiting);
+    const jobs = this.s.jobs;
+    if (!jobs.length) return;
+    this.put({ jobs: [] });
+    const byId = useJobs.getState().byId;
+    followExports(
+      this,
+      jobs.flatMap((id) => byId[id] ?? []),
+    );
+  }
+
+  /** Another piece is coming: nothing still on its way belongs to it. */
+  private leave(): void {
+    this.piece++;
+    this.forPlot.clear();
+    this.landing = null;
+    this.put({ arriving: [] });
   }
 
   async openPiece(id: string, autoplay = false): Promise<void> {
@@ -103,6 +132,7 @@ export class Session {
       const doc = normDoc(await HorizonService.Get(id));
       const info = ((await HorizonService.List()) ?? []).find((p) => p.id === id);
       this.stop();
+      this.leave();
       this.plan = null;
       this.loaded = false;
       this.saved = doc;
@@ -123,37 +153,12 @@ export class Session {
   async newPiece(): Promise<void> {
     await this.flush();
     this.stop();
+    this.leave();
     this.plan = null;
     this.loaded = false;
     this.saved = null;
     this.s.open("", "Untitled scroll", emptyDoc());
     this.put({ view: { from: -0.5, to: 128.5 }, overlay: null, bodies: {} });
-  }
-
-  /** Nothing saved yet: three sounds from the Library, already moving. */
-  private async fromLibrary(): Promise<void> {
-    let picks: string[] = [];
-    try {
-      const page = await LibraryService.Query({ moduleId: "", search: "", kinds: [OutputKind.KindAudio], exts: [], since: 0, until: 0, sort: LibrarySort.SortNewest, folder: "", limit: 40, cursor: "" });
-      const items = (page?.items ?? []).filter((o) => !o.missing && isAudioPath(o.path));
-      // stems of one song first: they were made to play together
-      const stem = /\((vocals|drums|bass|other|instrumental)\)/i;
-      const titles = new Map<string, string[]>();
-      for (const o of items) {
-        if (!stem.test(o.name)) continue;
-        const key = o.path.replace(stem, "");
-        titles.set(key, [...(titles.get(key) ?? []), o.path]);
-      }
-      const set = [...titles.values()].find((v) => v.length >= 3);
-      picks = set ? set.slice(0, 3) : items.filter((o) => o.moduleId !== "horizon" && o.moduleId !== "jam").slice(0, 3).map((o) => o.path);
-    } catch {
-      picks = [];
-    }
-    this.put({ ready: true });
-    if (picks.length && !this.gone) {
-      this.pendingPlay = true;
-      await this.add(picks, { quiet: true });
-    }
   }
 
   async dispose(): Promise<void> {
@@ -360,46 +365,66 @@ export class Session {
 
   /** bpm: what is already known about these files (0 = find out). */
   private async listen(paths: string[], bpm = 0): Promise<void> {
+    const piece = this.piece;
     this.put({ arriving: [...this.s.arriving.filter((a) => !paths.includes(a.path)), ...paths.map((path) => ({ path, progress: 0, jobId: "" }))] });
     const drop = (list: string[]) => this.put({ arriving: this.s.arriving.filter((a) => !list.includes(a.path)) });
     try {
       const groups = bpm ? [paths] : ((await ArrangeService.Groups(paths)) ?? paths.map((p) => [p]));
-      for (const g of groups) {
-        const list = (g ?? []).filter(Boolean);
-        if (!list.length) continue;
-        const jobs = (await ArrangeService.Prepare(
-          list.map((path) => ({ path, role: "" as Arrange.Role, words: [] })),
-          { bpm, group: list.length > 1, force: false },
-        )) ?? [];
-        for (const j of jobs) {
-          useJobs.getState().upsert(j);
-          const inputs = j.inputs ?? list;
-          this.put({ arriving: this.s.arriving.map((a) => (inputs.includes(a.path) ? { ...a, jobId: j.id } : a)) });
-          this.watches.set(j.id, {
-            onProgress: (job) => this.put({ arriving: this.s.arriving.map((a) => (inputs.includes(a.path) ? { ...a, progress: job.progress } : a)) }),
-            onDone: (job) => {
-              if (job.status === JobStatus.JobDone) void this.arrived(inputs);
-              else {
-                drop(inputs);
-                if (job.status === JobStatus.JobFailed) toast({ title: `Couldn't listen: ${job.error || "it didn't say why"}`, tone: "danger" });
-                // a set doesn't wait for a sound that couldn't be heard
-                if (this.landing && !this.s.arriving.some((a) => this.landing?.files.includes(a.path))) void this.landSet();
-              }
-            },
-          });
+      // one bad file never takes the rest with it: a group that is refused is asked for one by one
+      const queue = groups.map((g) => (g ?? []).filter(Boolean)).filter((g) => g.length);
+      for (let list = queue.shift(); list && piece === this.piece; list = queue.shift()) {
+        try {
+          await this.prepare(list, bpm);
+        } catch (e) {
+          if (list.length > 1) queue.unshift(...list.map((p) => [p]));
+          else {
+            drop(list);
+            toast({ title: toAppError(e).message, tone: "danger" });
+          }
         }
       }
       this.follow();
+      // a set doesn't wait for a sound that was refused
+      if (this.landing && !this.s.arriving.some((a) => this.landing?.files.includes(a.path))) await this.landSet();
     } catch (e) {
       drop(paths);
       this.put({ problem: toAppError(e).message });
     }
   }
 
+  private async prepare(list: string[], bpm: number): Promise<void> {
+    const piece = this.piece;
+    const drop = (gone: string[]) => this.put({ arriving: this.s.arriving.filter((a) => !gone.includes(a.path)) });
+    const jobs = (await ArrangeService.Prepare(
+      list.map((path) => ({ path, role: "" as Arrange.Role, words: [] })),
+      { bpm, group: list.length > 1, force: false },
+    )) ?? [];
+    for (const j of jobs) {
+      useJobs.getState().upsert(j);
+      const inputs = j.inputs ?? list;
+      this.put({ arriving: this.s.arriving.map((a) => (inputs.includes(a.path) ? { ...a, jobId: j.id } : a)) });
+      this.watches.set(j.id, {
+        onProgress: (job) => this.put({ arriving: this.s.arriving.map((a) => (inputs.includes(a.path) ? { ...a, progress: job.progress } : a)) }),
+        onDone: (job) => {
+          if (piece !== this.piece) return;
+          if (job.status === JobStatus.JobDone) void this.arrived(inputs);
+          else {
+            drop(inputs);
+            if (job.status === JobStatus.JobFailed) toast({ title: `Couldn't listen to ${inputs.map((p) => p.split(/[/\\]/).pop()).join(", ")}: ${job.error || "it didn't say why"}`, tone: "danger" });
+            // a set doesn't wait for a sound that couldn't be heard
+            if (this.landing && !this.s.arriving.some((a) => this.landing?.files.includes(a.path))) void this.landSet();
+          }
+        },
+      });
+    }
+  }
+
   private async arrived(paths: string[]): Promise<void> {
+    const piece = this.piece;
     try {
       const heard = (await HorizonService.Hear(paths)) ?? [];
       const bodies = await ArrangeService.Bodies(paths);
+      if (piece !== this.piece) return;
       this.put({ bodies: { ...this.s.bodies, ...(bodies as HorizonState["bodies"]) }, arriving: this.s.arriving.filter((a) => !paths.includes(a.path)) });
       const parts = heard.filter((h) => h.prepared).map((h) => normPart(h.part));
       const bad = heard.filter((h) => h.problem);
@@ -438,15 +463,6 @@ export class Session {
       await this.add((await FilesService.PickWith("Choose sounds, or an Ableton set", [...AUDIO_DOTS, ".als"], true)) ?? []);
     } catch {
       // closing the chooser is not a mistake
-    }
-  }
-
-  async builtins(): Promise<void> {
-    try {
-      this.pendingPlay = true;
-      await this.add((await HorizonService.Builtins()) ?? [], { bpm: BUILTIN_BPM });
-    } catch (e) {
-      say(e, "Couldn't make the built-in sounds");
     }
   }
 
@@ -495,7 +511,7 @@ export class Session {
     this.s.begin();
     const first = gathering(this.s.doc);
     try {
-      this.s.edit((d) => ({ ...branchForStroke(d), horizon: points }));
+      this.s.edit((d) => ({ ...branchForStroke(d), horizon: fitSong(points, d.tempoBpm) }));
       const doc = this.s.doc;
       const next = seed ?? (activePath(doc).seed || doc.seed) + 1;
       const res = await HorizonService.Grow(doc, doc.activeId, next);
@@ -560,6 +576,7 @@ export class Session {
       soften(plan);
       this.plan = plan;
       void this.growStages(res.missing ?? []);
+      void this.stretch(score);
       const engine = await this.ensureEngine();
       if (seq !== this.planSeq || this.gone) return;
       if (!this.loaded) {
@@ -600,6 +617,38 @@ export class Session {
     } catch (e) {
       want.forEach((p) => this.growingPaths.delete(p));
       say(e, "Couldn't grow the Bloom stages");
+    }
+  }
+
+  /** Sounds at another tempo or key are stretched once, then heard in their own pitch. */
+  private async stretch(score: Arrange.Score): Promise<void> {
+    if (this.warping || this.warpRefused.has(score.tempoBpm)) return;
+    this.warping = true;
+    const refused = (why: string) => {
+      this.warping = false;
+      this.warpRefused.add(score.tempoBpm);
+      this.put({ notes: [`Some sounds play faster or slower than they were made: they couldn't be stretched (${why}).`] });
+    };
+    try {
+      const jobs = (await ArrangeService.Warps(score)) ?? [];
+      if (!jobs.length) {
+        this.warping = false;
+        return;
+      }
+      for (const j of jobs) {
+        useJobs.getState().upsert(j);
+        this.watchJob(j.id, {
+          onDone: (job) => {
+            if (job.status === JobStatus.JobDone) {
+              this.warping = false;
+              this.schedulePlan();
+            } else if (job.status === JobStatus.JobFailed) refused(job.error || "it didn't say why");
+            else this.warping = false;
+          },
+        });
+      }
+    } catch (e) {
+      refused(toAppError(e).message);
     }
   }
 
@@ -732,6 +781,17 @@ export class Session {
   peek() {
     return { state: this.engine?.state() ?? null, master: this.engine?.levels("master") ?? null, context: this.engine?.context?.state ?? "none", lanes: this.plan?.lanes.map((l) => l.id) ?? [], seconds: this.plan?.seconds ?? 0 };
   }
+}
+
+/**
+ * A stroke across the whole silk at a slow tempo would be a five-minute song.
+ * A song is four minutes at most (as many bars as the tempo has beats), so a
+ * longer stroke is read more tightly.
+ */
+export function fitSong(points: Point[], tempoBpm: number): Point[] {
+  const end = points.reduce((m, p) => Math.max(m, p.bar), 0);
+  const most = Math.max(32, Math.floor((tempoBpm || 120) / 8) * 8);
+  return end <= most ? points : points.map((p) => ({ ...p, bar: (p.bar * most) / end }));
 }
 
 /** The score without the sounds that aren't there. */

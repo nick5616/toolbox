@@ -165,3 +165,16 @@ func TestKeptCardsComeUpMore(t *testing.T) {
 		t.Errorf("only %d different cards in 12", len(seen))
 	}
 }
+
+// A card seen twice lately counts from the last time, not the first.
+func TestTheLastCardIsNotDealtAgain(t *testing.T) {
+	in := typical()[0].in
+	for i := range 200 {
+		in.Seed = int64(i)
+		first, _ := Deal(in, nil, nil)
+		recent := []string{first.ID, "x", "y", first.ID}
+		if d, _ := Deal(in, nil, recent); d.ID == first.ID {
+			t.Fatalf("seed %d: %s came straight back", i, d.ID)
+		}
+	}
+}

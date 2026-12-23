@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import {
   addParts,
+  foldTempo,
   blocksOf,
   branchForStroke,
   copyBlock,
@@ -26,7 +27,7 @@ import {
 import { pinned } from "./pin";
 import { inkBlocks, inkScene, partOfInk } from "./scene";
 import { scoreOf } from "./score";
-import { playable, soften } from "./session";
+import { fitSong, playable, soften } from "./session";
 import { useHorizon, firstState } from "./store";
 import { horizonFrom, type Sample } from "./stroke";
 
@@ -201,4 +202,23 @@ it("plays the rest when a file has gone", () => {
   const score = playable(scoreOf(d), new Set([idOf(d, "bass")]));
   expect(score.sources!.map((x) => x.name)).toEqual(["drums", "chords"]);
   expect(score.blocks!.some((b) => b!.source === idOf(d, "bass"))).toBe(false);
+});
+
+it("reads a half-time loop at the piece's tempo, blocks and all", () => {
+  const d = three();
+  const id = idOf(d, "bass");
+  const slow = { ...d, tempoBpm: 120, parts: d.parts.map((p) => (p.id === id ? { ...p, bars: 2, grid: { ...p.grid, bpm: 68, steady: true } } : p)) };
+  const out = foldTempo(slow);
+  const p = out.parts.find((x) => x.id === id)!;
+  expect([p.bars, p.grid.bpm]).toEqual([4, 136]);
+  expect(foldTempo(out)).toBe(out);
+});
+
+it("reads a stroke across the silk as four minutes at most", () => {
+  const stroke = [
+    { bar: 0, height: 0.2, density: 1 },
+    { bar: 120, height: 0.8, density: 1 },
+  ];
+  expect(fitSong(stroke, 92).at(-1)!.bar).toBe(88);
+  expect(fitSong(stroke, 173)).toBe(stroke);
 });
