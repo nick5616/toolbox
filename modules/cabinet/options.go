@@ -1,5 +1,7 @@
 package cabinet
 
+import "toolbox/core/arrange"
+
 // Options are the module's job options, also the "Run through an effect" step's.
 type Options struct {
 	Effect string `json:"effect"`
@@ -13,6 +15,10 @@ type Options struct {
 	Name       string  `json:"name"`
 	// Rack runs a whole stack, in order, instead of the one effect above.
 	Rack []Slot `json:"rack,omitempty"`
+	// TempoBPM and Chords are the file's own, when the window has heard them, so
+	// the render keeps the time and key that were played (0 = 120, none).
+	TempoBPM float64              `json:"tempoBpm,omitempty"`
+	Chords   []arrange.SoundChord `json:"chords,omitempty"`
 }
 
 // DefaultOptions are what a new step starts with.

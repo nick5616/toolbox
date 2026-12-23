@@ -80,3 +80,19 @@
     grid-template-columns: 188px minmax(0, 1fr);
   }
 }
+
+.invite {
+  position: absolute;
+  right: 14px;
+  top: 14px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 14px;
+  border: 1.5px dashed var(--cab-brass-hi);
+  border-radius: 18px;
+  background: rgba(20, 13, 10, 0.82);
+  color: var(--cab-ivory);
+  font: italic 14px var(--cab-serif);
+  cursor: pointer;
+}

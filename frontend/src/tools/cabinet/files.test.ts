@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { readFile } from "./files";
+import { barChords, readFile, title } from "./files";
 
-vi.mock("@/lib/api", () => ({ MediaService: { URLFor: async (p: string) => `http://media/${p}` } }));
+vi.mock("@/lib/api", () => ({ ArrangeService: {}, JobStatus: {}, MediaService: { URLFor: async (p: string) => `http://media/${p}` } }));
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -25,5 +25,15 @@ describe("reading a file of your own", () => {
     );
     const { file } = await readFile("long.wav");
     expect(file.seconds).toBe(10);
+  });
+
+  it("names a song the way a person would", () => {
+    expect(title("/x/Band-Some song (Official Audio) [aB3dE_x91zQ].wav")).toBe("Band-Some song");
+    expect(title("/x/idea 2 173bpm.wav")).toBe("idea 2 173bpm");
+  });
+
+  it("times chords from the first downbeat", () => {
+    const labels = ["Am", "Am", "Am", "Am", "F", "F", "F", "F"];
+    expect(barChords(labels, 120, 0.5).map((c) => [c.sec, c.notes[0]])).toEqual([[0.5, 57], [2.5, 53]]);
   });
 });
