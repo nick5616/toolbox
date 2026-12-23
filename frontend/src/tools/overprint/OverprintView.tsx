@@ -88,7 +88,7 @@ export default function OverprintView(_: ToolViewProps) {
 
   const room = state.room;
   // files move while nobody is looking: look again on a new room or coming back
-  const { focused } = useAppWindow();
+  const focused = useAppWindow()?.focused ?? true;
   useEffect(() => {
     if (focused && session && useOverprint.getState().ready) void session.refresh();
   }, [session, room, focused]);
