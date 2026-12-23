@@ -3,80 +3,22 @@
  * to compose on with the mouse. Sections and who sits in them on top, the
  * pattern and loose sounds underneath.
  */
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent } from "react";
-import { factor, inkHex, rowsOf, trackIndex, type Block as Data, type Group, type Print, type Row } from "../model";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
+import { useWindowKey } from "@/lib/shortcuts";
+import { factor, rowsOf, trackIndex, type Block as Data, type Print, type Row } from "../model";
 import * as E from "../edit";
-import { seatOf, SEATS } from "../sections";
 import { useOverprint, type Session } from "../session";
-import { BedContext, HEAD, position, type BedApi, type Grab, type Item, type Lines } from "./bed";
+import { BedContext, HEAD, position, type BedApi, type Item, type Lines } from "./bed";
+import { dragged, near, type Gesture } from "./drag";
 import { Lane, type Offer } from "./Lane";
 import { LaneMenu } from "./LaneMenu";
 import { PatternLanes } from "./PatternLanes";
 import { SectionStrip } from "./SectionStrip";
+import { SongHead } from "./SongHead";
 import s from "./Bed.module.css";
 import o from "./Overprint.module.css";
 
-interface Gesture {
-  kind: Grab | "sweep";
-  block?: Data;
-  ids: string[];
-  source: string;
-  x: number;
-  y: number;
-  x2: number;
-  y2: number;
-  /** Where in the print the press was, in bars. */
-  bar: number;
-  moved: boolean;
-  copy: boolean;
-  add: boolean;
-  free: boolean;
-  stem: string;
-}
-
 let clipboard: Data[] = [];
-
-const near = (v: number, list: number[], within: number): number => list.reduce((best, x) => (Math.abs(x - v) < within && Math.abs(x - v) < Math.abs(best - v) ? x : best), Infinity);
-
-/** The print as a drag leaves it. */
-function dragged(base: Print, g: Gesture, px: number, snap: E.Snap, lines: (source: string) => Lines, lengthOf: E.LengthOf): Print {
-  const b = g.block;
-  if (!b || !g.moved) return base;
-  let n = 0;
-  const uid = () => `${g.stem}-${n++}`;
-  const d = (g.x2 - g.x) / px;
-  const how: E.Snap = g.free ? "off" : snap;
-  const lead = E.leadOf(b, lines(b.source));
-  switch (g.kind) {
-    case "move": {
-      const by = E.snapBar(b.bar + d, how, lead) - b.bar;
-      if (!g.copy) return E.moveBlocks(base, g.ids, by, uid, lengthOf);
-      if (Math.abs(by) < E.EPS) return base;
-      return E.copyBlocks(base, base.blocks.filter((x) => g.ids.includes(x.id)), by, uid, lengthOf).print;
-    }
-    case "slip": {
-      // the block stays; the sound slides, a first word landing on the beat
-      const by = how === "words" && lead > 0 ? E.snapBar(b.bar + lead + d, "beat") - b.bar - lead : E.snapBar(d, how === "words" ? "quarter" : how);
-      return E.slip(base, g.ids, by);
-    }
-    case "trimL":
-    case "trimR": {
-      const edge = (g.kind === "trimL" ? b.bar : b.bar + b.bars) + d;
-      // an edge catches where a line starts or ends
-      const marks = how === "off" || b.loop ? [] : lines(b.source).flatMap(([a, z]) => [a, z]).map((w) => b.bar + (w - b.offset) / (b.speed || 1));
-      const word = near(edge, marks, 6 / px);
-      const to = word < Infinity ? word : E.snapBar(edge, how === "words" ? "beat" : how);
-      return g.kind === "trimL" ? E.trimStart(base, b.id, to, uid, lengthOf) : E.trimEnd(base, b.id, to, uid, lengthOf);
-    }
-    case "fadeIn":
-    case "fadeOut": {
-      const v = Math.min(b.bars, Math.max(0, b[g.kind] + (g.kind === "fadeIn" ? d : -d)));
-      return E.patch(base, [b.id], { [g.kind]: v < 1 / 32 ? 0 : v });
-    }
-    default:
-      return base;
-  }
-}
 
 export function Bed({ print: base, session, at, goTo }: { print: Print; session: Session; at: number; goTo(bar: number): void }) {
   const doc = useOverprint((x) => x.history.present);
@@ -309,6 +251,7 @@ export function Bed({ print: base, session, at, goTo }: { print: Print; session:
     edit((p) => E.splitAt(p, ids, where, E.uidFor(p), lengthOf));
   };
   const cut = (ids: string[]) => {
+    root.current?.focus({ preventScroll: true });
     const made: string[] = [];
     edit((p) =>
       ids.reduce((q, id) => {
@@ -384,11 +327,14 @@ export function Bed({ print: base, session, at, goTo }: { print: Print; session:
     });
   };
 
-  const keys = (e: ReactKeyboardEvent) => {
-    if ((e.target as HTMLElement).closest("input, select")) return;
+  // the keys work over the bed without having to click into it first
+  useWindowKey("keydown", (e) => {
+    const t = e.target as HTMLElement;
+    if (t !== document.body && (!root.current?.contains(t) || t.closest("input, select"))) return;
     const k = e.key.toLowerCase();
     const h = hover.current;
     const ids = selected.size ? [...selected] : h.block ? [h.block] : [];
+    if (!ids.length && !["escape", "v", "a"].includes(k)) return;
     const step = E.stepOf(snap) || 1 / 16;
     if (e.ctrlKey || e.metaKey) {
       if (k === "c") copy(ids);
@@ -415,7 +361,7 @@ export function Bed({ print: base, session, at, goTo }: { print: Print; session:
     } else return;
     e.preventDefault();
     e.stopPropagation();
-  };
+  });
 
   // ---------- asking the engine ----------
 
@@ -476,7 +422,7 @@ export function Bed({ print: base, session, at, goTo }: { print: Print; session:
 
   return (
     <BedContext.Provider value={api}>
-      <div ref={root} className={`${o.paper} ${s.bed}`} role="group" aria-label="Separations on the press bed" tabIndex={-1} onKeyDown={keys}>
+      <div ref={root} className={`${o.paper} ${s.bed}`} role="group" aria-label="Separations on the press bed" tabIndex={-1}>
         <div className={s.tools}>
           <button type="button" className={s.tool} title="Blocks by number (B)" onClick={() => useOverprint.setState({ blueprint: true })}>
             Blueprint
@@ -601,27 +547,4 @@ function Marquee({ g, el }: { g: Gesture; el: HTMLElement }) {
   const x = (v: number) => v - r.left + el.scrollLeft;
   const y = (v: number) => v - r.top + el.scrollTop;
   return <div className={s.marquee} style={{ left: x(Math.min(g.x, g.x2)), top: y(Math.min(g.y, g.y2)), width: Math.abs(g.x2 - g.x), height: Math.abs(g.y2 - g.y) }} />;
-}
-
-/** The song over its lanes: bring its parts in, and pin what every new print must use. */
-function SongHead({ group, session }: { group: Group; session: Session }) {
-  const thinking = useOverprint((x) => x.thinking === `song:${group.id}`);
-  const parts = SEATS.filter((p) => group.tracks.some((t) => seatOf(t.role) === p.id));
-  const pinned = parts.length > 0 && parts.every((p) => group.must.includes(p.id));
-  return (
-    <div className={s.songHead} style={{ ["--ink" as string]: inkHex(group.ink) }}>
-      <b title={group.name}>{group.name}</b>
-      <span>
-        {thinking ? "Bringing it in…" : "Bring in the"}
-        {parts.map((p) => (
-          <button key={p.id} type="button" className={s.tool} disabled={thinking} aria-label={`Bring in the ${p.label.toLowerCase()} of ${group.name}`} onClick={() => void session.bringSong(group.id, [p.id])}>
-            {p.label.toLowerCase()}
-          </button>
-        ))}
-      </span>
-      <button type="button" className={s.pin} aria-pressed={pinned} title="Every new print has to use this song" onClick={() => session.editGroup(group.id, { must: pinned ? [] : parts.map((p) => p.id) })}>
-        {pinned ? "📌 Always used" : "Always use"}
-      </button>
-    </div>
-  );
 }

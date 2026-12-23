@@ -87,7 +87,7 @@ function HitLane({ sound }: { sound: Sound }) {
             data-muted={b.muted}
             aria-label={`${name} at ${position(b.bar)}: take it off`}
             title={`${position(b.bar)}. Click to take it off, drag to move`}
-            style={{ left: (b.bar + (drag?.id === b.id ? drag.by : 0)) * bed.px, width: Math.max(4, Math.min(b.bars, step) * bed.px - 1) }}
+            style={{ left: (b.bar + (drag?.id === b.id ? drag.by : 0)) * bed.px, width: Math.max(4, b.bars * bed.px - 1) }}
             onPointerDown={(e) => {
               if (e.button !== 0) return;
               e.currentTarget.setPointerCapture(e.pointerId);
