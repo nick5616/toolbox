@@ -37,7 +37,7 @@ export default function Decks() {
         </div>
         <Deck side="b" />
       </div>
-      <button type="button" className={s.help} aria-label="Keyboard map" data-tip="Keyboard map (?)" onClick={() => useKeyMap.setState((k) => ({ open: !k.open }))}>
+      <button type="button" className={s.help} aria-label="Keyboard map" data-tip="Keyboard map" onClick={() => useKeyMap.setState((k) => ({ open: !k.open }))}>
         ?
       </button>
     </div>

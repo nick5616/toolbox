@@ -1,4 +1,4 @@
-/** Every key Jam answers to, on one sheet. Opened with "?" from anywhere in Jam. */
+/** Every key Jam answers to, on one sheet. The app keeps "?" for its own list; this is opened from the decks' "?" button or from Start. */
 import { useEffect, useRef } from "react";
 import { create } from "zustand";
 import { KEY_HELP } from "./decks/keys";

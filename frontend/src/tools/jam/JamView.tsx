@@ -13,6 +13,7 @@ import { useFullscreen, useKeepAwake, useWindowDocument } from "@/desktop/window
 import { FilesService, JamService } from "@/lib/api";
 import { registerDropTarget } from "@/lib/dropTargets";
 import { useToolHandoff } from "@/lib/embed";
+import { useCommands } from "@/lib/commands";
 import { useWindowKey } from "@/lib/shortcuts";
 import type { ToolViewProps } from "../index";
 import { Controllers } from "./controllers/Controllers";
@@ -189,13 +190,19 @@ export default function JamView(_: ToolViewProps) {
   };
   const shownMap = mapId && sessions.some((x) => x.id === mapId) ? mapId : (sessions[0]?.id ?? "");
 
+  // What the app's "?" list and Start show for this window. The keys are bound below.
+  useCommands([
+    { id: "jam.play", title: "Play, stop", section: "Jam", icon: "play", shortcut: "Space", run: () => jamBoard().toggleTransport() },
+    { id: "jam.panic", title: "Panic: everything to rest on the beat", section: "Jam", icon: "square", shortcut: "Escape", run: panic },
+    { id: "jam.map", title: "Stage or performance map", section: "Jam", shortcut: "M", run: () => setMode((v) => (v === "map" ? "stage" : "map")) },
+    { id: "jam.plain", title: "Plain controls", section: "Jam", shortcut: "B", run: () => setPlain((v) => !v) },
+    { id: "jam.keys", title: "Every key Jam answers to", section: "Jam", run: () => useKeyMap.setState({ open: true }) },
+  ]);
+
   useWindowKey("keydown", (e) => {
     if (e.defaultPrevented || typing(e.target) || e.ctrlKey || e.metaKey || e.altKey || e.repeat) return;
     const key = e.key.toLowerCase();
-    if (key === "?") {
-      e.preventDefault();
-      useKeyMap.setState((k) => ({ open: !k.open }));
-    } else if (key === "escape" && useKeyMap.getState().open) {
+    if (key === "escape" && useKeyMap.getState().open) {
       e.preventDefault();
       useKeyMap.setState({ open: false });
     } else if (key === "m") {

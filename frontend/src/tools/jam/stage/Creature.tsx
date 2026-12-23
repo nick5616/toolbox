@@ -98,9 +98,12 @@ export function mute(id: string, name: string): void {
 
 export function Creature({ genome, still }: { genome: Genome | null; still: boolean }) {
   const [asked, setAsked] = useState<{ id: string; x: number; y: number } | null>(null);
+  /** Read by the drawing loop: no hover words over an offer that is waiting. */
+  const offering = useRef(false);
   const askedName = useJam((j) => shortName(j.channels.find((c) => c.id === asked?.id)?.name ?? ""));
   const askedMuted = useJam((j) => !!asked && (j.pending[`${asked.id}/mute`] ?? j.values[`${asked.id}/mute`] ?? 0) >= 0.5);
   useEffect(() => {
+    offering.current = !!asked;
     if (!asked) return;
     const t = window.setTimeout(() => setAsked(null), 4000);
     return () => window.clearTimeout(t);
@@ -280,7 +283,7 @@ export function Creature({ genome, still }: { genome: Genome | null; still: bool
           const stem = p && zone !== "water" ? body.hit(p.x, p.y) : null;
           const channel = stem ? state.channels.find((c) => c.id === stem) : null;
           el.style.cursor = hands.holding ? "grabbing" : zone === "water" ? "default" : "grab";
-          if (p && zone !== "water" && g) {
+          if (p && zone !== "water" && g && !offering.current) {
             tip.hidden = false;
             tip.style.transform = `translate(${Math.min(size.w - 190, p.x + 16)}px, ${Math.max(6, p.y - 44)}px)`;
             const name = channel ? `${shortName(channel.name)}: ${organWords(g, channel.id)}. ` : "";

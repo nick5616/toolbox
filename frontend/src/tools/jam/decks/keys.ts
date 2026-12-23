@@ -3,7 +3,7 @@ import { jamBoard, useJam, type Side } from "../store";
 import { JUMP_SIZES, LOOP_SIZES, useDeckSizes } from "./sizes";
 
 export const KEY_HELP: ReadonlyArray<{ title: string; keys: ReadonlyArray<readonly [string, string]> }> = [
-  { title: "Stage", keys: [["Space", "Play, stop"], ["Esc", "Panic: everything to rest on the beat (first closes Learn and panels)"], ["M", "Stage or performance map"], ["B", "Plain controls"], ["?", "This list"]] },
+  { title: "Stage", keys: [["Space", "Play, stop"], ["Esc", "Panic: everything to rest on the beat (first closes Learn and panels)"], ["M", "Stage or performance map"], ["B", "Plain controls"]] },
   { title: "The body (click it first)", keys: [["hold S  T", "Squeeze, stretch"], ["hold L  P  K", "Lift, pull apart, shake"], ["D", "Drop on the downbeat"], ["Shift", "Holds any of them down"], ["1 to 8", "Mute a part"]] },
   { title: "A part at the edge", keys: [["Enter", "Mute (it can be undone)"], ["up, down", "Its level"], ["left, right", "Change sides"], ["O", "Solo"]] },
   { title: "Deck A (Decks tray)", keys: [["Q W E R", "Hot cues 1 to 4 (Shift clears)"], ["A", "Loop, or exit"], ["S  D", "Halve, double the loop"], ["Z  X", "Beat jump back, forward"], ["F", "Beat sync"]] },
