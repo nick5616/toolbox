@@ -1362,3 +1362,13 @@ Collected from the seven builders' commits and code comments, plus the integrati
 - **Master instruments aren't in stem exports** (Tension, Freeze, Memory, instruments on the whole mix); the export says so.
 - **A running job is never overwritten by a stale "queued" copy** of itself in the window's job list.
 - 2026-12-23 — **Overprint makes whole records** (Nicole: "sparse trash that doesnt actually use everything"). Every print that is not a hand-picked angle comes from `modules/overprint/mash`: 2:30–4:00, every stem, whole sung sections over a backing chosen by harmony. Keep defaults to 1 (no limit) and only rations hand-picked angles, which now last at least a minute and use every song. The wall is seven or more records and at most two strange ones.
+
+## Phase 29 round 2 (2026-12-23, from Nicole's own session)
+
+- **No built-in sounds, anywhere.** No loops, no filling from the Library, nothing written to the Library by itself. This replaces the spec's "three sounds from the Library already moving". An empty tool invites a drop; the last piece reopens as it was.
+- **Overprint arranges whole songs from every stem by default** (`modules/overprint/mash`): 2:45-3:40, whole vocal sections, both songs' bands, every stem used or a sentence saying why not. This replaces the spec's Keep of 15 % and its rule that a remix holds no more than 15 % of the original: she built this for mashups and remixes that sound good. Keep defaults to 1 and only applies to strange angles picked by hand. A wall is seven records and two strange ones.
+- **Stretched stems are 16-bit FLAC** (the mixer's own precision), not 32-bit WAV: eight of them load as about 200 MB instead of 800.
+- **Wall previews are kept in the window's IndexedDB** (240 newest), so a reopened sheet answers the first hover.
+- **Test with full songs.** The media server answers 4 MiB at a time; every earlier check used files small enough to hide a reader that forgot to ask for the rest.
+- **Panic leaves the crossfader alone** (the spec says every control): centring it threw the second song in on top.
+- **Whole stems aren't put through Bloom** in Horizon (4 GB for a four-minute stem); they play as made.

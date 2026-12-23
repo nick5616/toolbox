@@ -13,7 +13,7 @@ import { DESKTOP_SHORTCUTS } from "./shortcuts";
 const files = import.meta.glob("../**/*.{ts,tsx}", { eager: true, query: "?raw", import: "default" }) as Record<string, string>;
 
 const ALLOWED = [/^lib\//, /^desktop\//, /^shell\//, /^components\/TooltipLayer\.tsx$/, /^views\/setup\//,
-  /^blocks\/cabinet\/SceneCanvas\.tsx$/, // on the focused picture itself, never on the window
+  /^blocks\/cabinet\/SceneCanvas\.tsx$/, /^tools\/jam\/deep\/Picture\.tsx$/, // on the focused picture itself, never on the window
   /^lab\//]; // dev-only studies in a page of their own
 
 /** Files W4a/W4b move to `useWindowKey` (§20); remove each entry as it is done. */
