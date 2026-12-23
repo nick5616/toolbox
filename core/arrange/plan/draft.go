@@ -655,12 +655,7 @@ var nudges = []float64{0, -0.25, 0.25, -0.5, 0.5, -1, 1, -2, 2}
 // legalize tries a block as it is (0), then gentler or trimmed (1), and says
 // when nothing works (2).
 func (s *session) legalize(others *[]arrange.Block, i int, b arrange.Block) (arrange.Block, int) {
-	try := func(c arrange.Block) bool {
-		*others = append(*others, c)
-		ok := s.check.Legal(*others, len(*others)-1)
-		*others = (*others)[:len(*others)-1]
-		return ok
-	}
+	try := func(c arrange.Block) bool { return s.legal(*others, c) }
 	if try(b) {
 		return b, 0
 	}
@@ -707,3 +702,70 @@ func shift(c []arrange.CurvePoint, by float64) []arrange.CurvePoint {
 }
 
 func clamp(v, lo, hi float64) float64 { return math.Max(lo, math.Min(hi, v)) }
+
+// legal is floor.Legal for c beside others, remembering the dear question: does
+// this melody fight that backing? Versions ask it about the same pairs over and
+// over.
+func (s *session) legal(others []arrange.Block, c arrange.Block) bool {
+	two := [2]arrange.Block{c, c}
+	if !s.check.Legal(two[:1], 0) {
+		return false
+	}
+	from, to := c.Bar, c.Bar+c.Bars
+	for i := range others {
+		o := &others[i]
+		if o.Bar >= to-1e-6 || o.Bar+o.Bars <= from+1e-6 || o.Source == c.Source {
+			continue
+		}
+		two[1] = *o
+		if !s.sings[c.Source] && !s.sings[o.Source] {
+			if !s.check.LegalAll(two[:]) {
+				return false
+			}
+			continue
+		}
+		key := [2]place{placeOf(&c), placeOf(o)}
+		ok, known := s.pairs.Load(key)
+		if !known {
+			ok = s.check.LegalAll(two[:])
+			s.pairs.Store(key, ok)
+		}
+		if ok != true {
+			return false
+		}
+	}
+	return true
+}
+
+// place is everything about a block that the promises between two blocks read.
+type place struct {
+	loopBars                       float64
+	source                         string
+	bar, bars, offset, speed, gain float64
+	shift                          float64
+	flags                          uint8
+	purpose                        string
+}
+
+func placeOf(b *arrange.Block) place {
+	p := place{source: b.Source, loopBars: b.LoopBars, bar: b.Bar, bars: b.Bars, offset: b.Offset, speed: b.Speed, gain: b.GainDB, shift: b.Shift}
+	if b.Loop {
+		p.flags |= 1
+	}
+	if b.Reverse {
+		p.flags |= 2
+	}
+	if b.Muted {
+		p.flags |= 4
+	}
+	for _, x := range b.OnPurpose {
+		p.purpose += string(x) + " "
+	}
+	// Words are judged per block too, and a drop-out or call can cut one.
+	for _, m := range b.Moves {
+		if m.Kind == arrange.MoveDropOut || m.Kind == arrange.MoveCallResponse {
+			p.purpose += string(m.Kind) + strconv.FormatFloat(m.At, 'g', -1, 64) + "/" + strconv.FormatFloat(m.Bars, 'g', -1, 64)
+		}
+	}
+	return p
+}

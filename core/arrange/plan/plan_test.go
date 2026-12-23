@@ -306,3 +306,33 @@ func TestSpeed(t *testing.T) {
 		legal(t, in, c)
 	}
 }
+
+// A stored print (blocks only) can still be bred from, and a saved Jam move
+// and a move registered for one call are used.
+func TestStoredPrintsAndExtraMoves(t *testing.T) {
+	in := opening(four(), "drums", "chords")
+	rec := Recipe{From: 8, Bars: 16}
+	picks := Pick(Grow(in, rec), 2, nil)
+	stored := func(c Candidate) Candidate { return Candidate{Blocks: c.Blocks, From: c.From, Bars: c.Bars} }
+	for seed := range int64(20) {
+		legal(t, in, Mutate(in, rec, stored(picks[0]), 1, seed))
+		legal(t, in, Cross(in, rec, stored(picks[0]), stored(picks[1]), seed))
+	}
+	in.Saved = []SavedMove{{ID: "g1", Name: "wobble", Bars: 2}}
+	saved := Grow(in, Recipe{From: 8, Bars: 16, Only: []string{"saved:g1"}})
+	if len(saved) == 0 || !slices.ContainsFunc(saved[0].Blocks, func(b arrange.Block) bool {
+		return slices.ContainsFunc(b.Moves, func(m arrange.Move) bool { return m.Kind == arrange.MoveSaved && m.Ref == "g1" })
+	}) {
+		t.Fatal("the saved move was never used")
+	}
+	extra := MoveDef{Name: "hush", Family: Slow, Often: 1, Say: 99, Apply: func(d *Draft, _ *rand.Rand) (string, bool) {
+		for p := range d.Phrases() {
+			d.Cell(0, p).Gain, d.Cell(0, p).GainTo = -12, -12
+		}
+		return "Shh.", true
+	}}
+	got := Grow(in, Recipe{From: 8, Bars: 16, Extra: []MoveDef{extra}, Only: []string{"hush"}})
+	if len(got) == 0 || got[0].Reason != "Shh." {
+		t.Fatal("the angle's own move was never used")
+	}
+}

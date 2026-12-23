@@ -84,6 +84,11 @@ type Recipe struct {
 	Weights map[string]float64
 	// MinMoves and MaxMoves per version (0 = chosen from the length).
 	MinMoves, MaxMoves int
+	// Hold asks Fit to count staying at the level already playing: a piece
+	// that has been level for a while can be left level. Leaps are exempt.
+	Hold bool
+	// Exact keeps the length: no move adds or removes bars.
+	Exact bool
 	// Abrupt lets every part change at the same bar.
 	Abrupt bool
 	Tries  int // versions to try (0 = 300)
@@ -182,24 +187,32 @@ func (s *session) run(tries int, one func(i int) (Candidate, bool)) []Candidate 
 }
 
 // FromBlocks reads an existing stretch (a stored print) back into a version
-// that Mutate and Cross can work on. It is read on the four-bar grid.
+// that Mutate and Cross can work on. It is read on the four-bar grid, so finer
+// cuts and long-sound positions are not kept.
 func FromBlocks(in Input, r Recipe, blocks []arrange.Block) Candidate {
 	s := newSession(in, r)
 	d := s.newDraft(r.Bars)
 	s.read(d, blocks, r.From)
 	d.phraseMoves(blocks, r.From)
-	c, _ := s.finish(d, in.Seed)
-	return c
+	s.enforce(d)
+	if c, ok := s.finish(d, in.Seed); ok {
+		return c
+	}
+	// It doesn't hold up as it is: keep the draft, so a child can still be made.
+	out := Candidate{Blocks: blocks, From: r.From, Bars: d.bars, Moves: []string{}, Fit: 1, draft: d}
+	out.sig = s.signature(blocks, d.bars, out.Moves)
+	out.Features = s.features(out.sig, blocks)
+	return out
 }
 
 // Mutate makes a child of a version: amount 0..1 says how wild. in and r are
 // the ones it was made with.
 func Mutate(in Input, r Recipe, c Candidate, amount float64, seed int64) Candidate {
+	in.Seed = seed
+	r.From, r.Bars = c.From, c.Bars
 	if c.draft == nil {
 		c = FromBlocks(in, r, c.Blocks)
 	}
-	in.Seed = seed
-	r.From, r.Bars = c.From, c.Bars
 	s := newSession(in, r)
 	rnd := newRand(seed, "mutate")
 	d := c.draft.clone(s)
@@ -216,14 +229,16 @@ func Mutate(in Input, r Recipe, c Candidate, amount float64, seed int64) Candida
 // Cross makes a child that takes stretches, sounds and moves from both
 // parents, which must come from the same Input and Recipe.
 func Cross(in Input, r Recipe, a, b Candidate, seed int64) Candidate {
+	in.Seed = seed
+	r.From, r.Bars = a.From, a.Bars
 	if a.draft == nil {
 		a = FromBlocks(in, r, a.Blocks)
 	}
 	if b.draft == nil {
-		b = FromBlocks(in, r, b.Blocks)
+		rb := r
+		rb.From, rb.Bars = b.From, b.Bars
+		b = FromBlocks(in, rb, b.Blocks)
 	}
-	in.Seed = seed
-	r.From, r.Bars = a.From, a.Bars
 	s := newSession(in, r)
 	rnd := newRand(seed, "cross")
 	d := a.draft.clone(s)
@@ -272,12 +287,15 @@ type session struct {
 	r      Recipe
 	parts  []partInfo
 	check  *floor.Checker
+	sings  map[string]bool // sources with a melody that could clash
+	pairs  sync.Map        // [2]place → bool
 	fixed  []arrange.Block // locked blocks in or across the stretch
 	before []arrange.Block // what plays before From
 	moves  []MoveDef
 	// context is the last phrase that sounded before From.
 	context []Cell
-	trailed bool // the piece had gone quiet before From
+	level   float64 // how much was playing lately (signature energy)
+	trailed bool    // the piece had gone quiet before From
 }
 
 func newSession(in Input, r Recipe) *session {
@@ -289,7 +307,9 @@ func newSession(in Input, r Recipe) *session {
 	score := in.Score
 	score.Blocks = nil
 	s.check = floor.NewChecker(score, in.Tracks)
+	s.sings = map[string]bool{}
 	for _, src := range in.Score.Sources {
+		s.sings[src.ID] = src.Role == arrange.RoleLeadVocal || src.Role == arrange.RoleBackingVocal || src.Role == arrange.RoleLead
 		if !slices.Contains(in.Without, src.ID) {
 			s.parts = append(s.parts, partOf(src, in))
 		}
@@ -306,6 +326,14 @@ func newSession(in Input, r Recipe) *session {
 	}
 	s.readContext()
 	s.moves = library(in, r)
+	if r.Hold && r.Kind != KindLeap && len(s.before) > 0 {
+		back := &session{in: s.in, r: s.r, parts: s.parts}
+		back.r.From = math.Max(0, r.From-16)
+		g := back.signature(s.before, r.From-back.r.From, nil)
+		for _, e := range g.energy {
+			s.level += float64(e) / float64(len(g.energy))
+		}
+	}
 	return s
 }
 
