@@ -48,7 +48,8 @@ export function toggleSeat(doc: Doc, print: Print, sectionId: string, seat: Seat
   const at = seats(doc);
   const mine = (b: Block) => at.get(b.source)?.seat === seat && at.get(b.source)?.group === group && inSection(b, sec);
   if (print.blocks.some((b) => mine(b) && !b.muted)) return { ...print, blocks: print.blocks.filter((b) => !mine(b)) };
-  return { ...print, blocks: [...print.blocks.filter((b) => !mine(b)), ...joining(print, sec, seat, group)] };
+  // chosen by hand: the craft floor doesn't argue with it
+  return { ...print, blocks: [...print.blocks.filter((b) => !mine(b)), ...joining(print, sec, seat, group).map((b) => ({ ...b, onPurpose: ["*"] as Block["onPurpose"] }))] };
 }
 
 /** The blocks a song brings to a seat in a section. */

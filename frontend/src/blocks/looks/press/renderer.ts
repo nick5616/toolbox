@@ -292,8 +292,9 @@ function marks(g: CanvasRenderingContext2D, print: PressPrint, W: number, state:
     g.font = `italic ${22 * s}px "Iowan Old Style","Palatino Linotype",Palatino,Georgia,serif`;
     g.fillText(`${1 + (seed % 29)}/30`, 76 * s, y + 6 * s);
     g.textAlign = "right";
-    const names = print.groups.map((x) => x.name ?? x.id).join("  ×  ");
-    if (!state.curl) g.fillText(names, 924 * s, y + 6 * s, 640 * s);
+    // a song printed in two colours is still named once
+    const names = [...new Set(print.groups.map((x) => x.name ?? x.id))].join("  ×  ");
+    if (!state.curl) g.fillText(names, 924 * s, y + 6 * s, 560 * s);
     // ink swatches, as on a proof
     print.groups.slice(0, 4).forEach((group, i) => {
       g.fillStyle = inkAt(group.ink).hex;
