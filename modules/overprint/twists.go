@@ -124,7 +124,7 @@ func twist(doc Document, p Print, b *Built) []Mark {
 	for _, s := range b.Score.Sources {
 		src[s.ID] = s
 	}
-	secs := (&bench2{p: p}).sections()
+	secs := (&desk{p: p}).sections()
 	for _, t := range p.Twists {
 		if _, ok := twistByID(t.ID); !ok || t.Off || len(secs) == 0 {
 			continue
@@ -441,7 +441,7 @@ func (x *twister) run() {
 	case TwistPhone:
 		at := 0.7 + 0.12*x.amount
 		x.over(0, 1e6, func(i int, a, z float64) {
-			if x.part(i) != "voice" || x.amount < 0.34 && (&bench2{p: Print{Sections: x.secs}}).sectionAt(a+0.5).Color == "pink" {
+			if x.part(i) != "voice" || x.amount < 0.34 && (&desk{p: Print{Sections: x.secs}}).sectionAt(a+0.5).Color == "pink" {
 				return
 			}
 			x.move(i, arrange.MoveFilterBuild, a, z, map[string]float64{"from": at, "to": at})

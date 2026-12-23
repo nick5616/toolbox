@@ -44,7 +44,7 @@ type change struct {
 }
 
 // playing are the lanes heard somewhere in [from, to).
-func (b *bench2) playing(from, to float64) (out []string) {
+func (b *desk) playing(from, to float64) (out []string) {
 	for _, x := range b.p.Blocks {
 		if !x.Muted && !b.locked(x) && x.Bar < to && x.Bar+x.Bars > from && !slices.Contains(out, x.Source) {
 			out = append(out, x.Source)
@@ -53,7 +53,7 @@ func (b *bench2) playing(from, to float64) (out []string) {
 	return out
 }
 
-func (b *bench2) nameOf(id string) string {
+func (b *desk) nameOf(id string) string {
 	l, err := readLane(b.doc, id, b.p.BPM, b.look)
 	if err != nil {
 		return "a track"
@@ -65,7 +65,7 @@ func (b *bench2) nameOf(id string) string {
 }
 
 // one makes one change of a kind, if it can.
-func (b *bench2) one(kind string, amount float64) (change, bool) {
+func (b *desk) one(kind string, amount float64) (change, bool) {
 	secs := b.sections()
 	if len(secs) == 0 {
 		return change{}, false

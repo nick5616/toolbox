@@ -302,7 +302,7 @@ func (l *lane) where(x stretch) string {
 
 // ---------- the print being worked on ----------
 
-type bench2 struct {
+type desk struct {
 	doc  Document
 	p    Print
 	look Lookup
@@ -310,8 +310,8 @@ type bench2 struct {
 	info map[string]arrange.Role
 }
 
-func workOn(doc Document, p Print, look Lookup, seed int64) *bench2 {
-	b := &bench2{doc: doc, p: p, look: look, rng: rand.New(rand.NewPCG(uint64(seed), 0x1a7e)), info: map[string]arrange.Role{}}
+func workOn(doc Document, p Print, look Lookup, seed int64) *desk {
+	b := &desk{doc: doc, p: p, look: look, rng: rand.New(rand.NewPCG(uint64(seed), 0x1a7e)), info: map[string]arrange.Role{}}
 	b.p.Blocks = slices.Clone(p.Blocks)
 	b.p.Shifts = slices.Clone(p.Shifts)
 	for _, g := range doc.Groups {
@@ -325,12 +325,12 @@ func workOn(doc Document, p Print, look Lookup, seed int64) *bench2 {
 	return b
 }
 
-func (b *bench2) locked(x arrange.Block) bool {
+func (b *desk) locked(x arrange.Block) bool {
 	return slices.Contains(b.p.Locked, x.ID) || slices.Contains(b.p.Locked, x.Source)
 }
 
 // sections are the print's, or eights when it has none.
-func (b *bench2) sections() []arrange.Section {
+func (b *desk) sections() []arrange.Section {
 	if len(b.p.Sections) > 0 {
 		s := slices.Clone(b.p.Sections)
 		slices.SortStableFunc(s, func(x, y arrange.Section) int { return int(x.Bar - y.Bar) })
@@ -343,7 +343,7 @@ func (b *bench2) sections() []arrange.Section {
 	return out
 }
 
-func (b *bench2) sectionAt(bar float64) arrange.Section {
+func (b *desk) sectionAt(bar float64) arrange.Section {
 	var out arrange.Section
 	for _, s := range b.sections() {
 		if s.Bar <= bar+1e-6 {
@@ -354,7 +354,7 @@ func (b *bench2) sectionAt(bar float64) arrange.Section {
 }
 
 // covered is how much of [from, to) the blocks that pass keep are heard on.
-func (b *bench2) covered(from, to float64, keep func(arrange.Block) bool) float64 {
+func (b *desk) covered(from, to float64, keep func(arrange.Block) bool) float64 {
 	var s spans
 	for _, x := range b.p.Blocks {
 		if x.Muted || !keep(x) {
@@ -370,7 +370,7 @@ func (b *bench2) covered(from, to float64, keep func(arrange.Block) bool) float6
 
 // clear takes the blocks that pass match off [from, to), leaving what lies
 // outside; locked blocks stay.
-func (b *bench2) clear(from, to float64, match func(arrange.Block) bool) {
+func (b *desk) clear(from, to float64, match func(arrange.Block) bool) {
 	var out []arrange.Block
 	for _, x := range b.p.Blocks {
 		end := x.Bar + x.Bars
@@ -422,7 +422,7 @@ func clipMoves(moves []arrange.Move, from, bars float64) []arrange.Move {
 }
 
 // shift gives a song that isn't on the print yet the key that sits best on it.
-func (b *bench2) shift(g SongGroup) {
+func (b *desk) shift(g SongGroup) {
 	if g.ID == "" || slices.ContainsFunc(b.p.Blocks, func(x arrange.Block) bool { return g.has(x.Source) }) {
 		return
 	}
@@ -447,7 +447,7 @@ func (b *bench2) shift(g SongGroup) {
 
 // level is the gain a new block of a lane takes: as its lane already has, else
 // as the same part has on the print.
-func (b *bench2) level(l *lane) float64 {
+func (b *desk) level(l *lane) float64 {
 	med := func(keep func(arrange.Block) bool) (float64, bool) {
 		var v []float64
 		for _, x := range b.p.Blocks {
@@ -471,7 +471,7 @@ func (b *bench2) level(l *lane) float64 {
 }
 
 // put lays one stretch of a lane at a print bar.
-func (b *bench2) put(l *lane, x stretch, at float64) arrange.Block {
+func (b *desk) put(l *lane, x stretch, at float64) arrange.Block {
 	from, to := float64(x.from), float64(x.from+x.bars)
 	if isVoice(l.role) && !l.loop {
 		from, to = l.whole(l.cut(from), l.cut(to))
@@ -504,7 +504,7 @@ func (b *bench2) put(l *lane, x stretch, at float64) arrange.Block {
 
 // pick chooses a stretch of n bars for the print bar at: the kind the section
 // there asks for, mostly, and never one of the offsets to avoid.
-func (b *bench2) pick(l *lane, n int, at float64, used map[int]int, avoid float64) (stretch, bool) {
+func (b *desk) pick(l *lane, n int, at float64, used map[int]int, avoid float64) (stretch, bool) {
 	list := l.stretches(n)
 	for len(list) == 0 && n > 1 {
 		n /= 2
@@ -537,7 +537,7 @@ func (b *bench2) pick(l *lane, n int, at float64, used map[int]int, avoid float6
 }
 
 // lay covers [from, to) with stretches of a lane, eights and fours.
-func (b *bench2) lay(l *lane, from, to float64) (first stretch, n int) {
+func (b *desk) lay(l *lane, from, to float64) (first stretch, n int) {
 	used := map[int]int{}
 	for at := from; at < to-0.5; {
 		left := int(math.Round(to - at))
@@ -572,7 +572,7 @@ type made struct {
 	from, bars float64
 }
 
-func (b *bench2) fill(l *lane, from, bars float64) (made, error) {
+func (b *desk) fill(l *lane, from, bars float64) (made, error) {
 	if len(l.stretches(1)) == 0 {
 		return made{}, errSilent
 	}
@@ -679,7 +679,7 @@ func (b *bench2) fill(l *lane, from, bars float64) (made, error) {
 	return out, nil
 }
 
-func (b *bench2) shuffle(l *lane, from, bars float64) (made, error) {
+func (b *desk) shuffle(l *lane, from, bars float64) (made, error) {
 	if len(l.stretches(1)) == 0 {
 		return made{}, errSilent
 	}
@@ -799,7 +799,7 @@ func (b *bench2) shuffle(l *lane, from, bars float64) (made, error) {
 
 // bring makes a song's parts plainly heard: in at least half the print they are
 // the band and the voice, and whoever had that part there makes room.
-func (b *bench2) bring(group string, parts []string) (made, error) {
+func (b *desk) bring(group string, parts []string) (made, error) {
 	i := slices.IndexFunc(b.doc.Groups, func(g SongGroup) bool { return g.ID == group })
 	if i < 0 {
 		return made{}, core.Errorf(core.CodeNotFound, "That song isn't on the sheet")
