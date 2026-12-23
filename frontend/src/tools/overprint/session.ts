@@ -17,11 +17,13 @@ import { newHistory, pushHistory, redo, undo, type History } from "@/lib/history
 import { muteWhenDone, useJobs, type JobView } from "@/state/jobs";
 import { CLICK, CLICK_DOWN, clickUrl } from "./click";
 import { Feed } from "./feed";
+import { hush, onHear } from "./hear";
+import { diffPlans, type Span } from "./known";
 import { nudgeVoice, swapSeat, type Seat } from "./sections";
 import { Previews, type Take } from "./wall/preview";
 import { barMs, baseName, beatsBetween, lay, moveBlock, normalize, removeBlock, resizeBlock, setMuted, toggleKeepsake, trackIndex, type Doc, type Fragment, type Grid, type Print, type Sound, type Study } from "./model";
 
-export type Room = "songs" | "register" | "angle" | "press" | "wall" | "match";
+export type Room = "songs" | "register" | "press" | "wall" | "match";
 
 export interface PressInfo {
   notes: string[];
@@ -31,6 +33,8 @@ export interface PressInfo {
   seconds: number;
   /** lane id -> source (track) id */
   lanes: { id: string; source: string }[];
+  /** Where the twists and the swing did something. */
+  marks: { source: string; bar: number; bars: number; twist: string }[];
 }
 
 export interface Exported {
@@ -65,6 +69,12 @@ export interface OverprintState {
   playing: boolean;
   /** Play was pressed and the songs are still being read. */
   cueing: boolean;
+  /** The sheet has changed and the engine hasn't been given it yet. */
+  feeding: boolean;
+  /** Where her last change sounds different, and whether she has been there since. */
+  change: { spans: Span[]; heard: boolean };
+  /** This print has been played since it went on the bed. */
+  played: boolean;
   needsTouch: boolean;
   solo: string[];
   selection: Selection | null;
@@ -115,6 +125,9 @@ const first = (): OverprintState => ({
   press: null,
   playing: false,
   cueing: false,
+  feeding: false,
+  change: { spans: [], heard: false },
+  played: false,
   needsTouch: false,
   solo: [],
   selection: null,
@@ -175,6 +188,11 @@ export class Session {
   private starting: Promise<void> | null = null;
   private saving: Promise<void> = Promise.resolve();
   private dirty = false;
+  /** The plan the engine holds, and of which print. */
+  private fed: LivePlan | null = null;
+  private fedPrint = "";
+  /** The plan from before a change that is still being made. */
+  private base: LivePlan | null = null;
   /** Set while the register room owns the engine. */
   private clicking = "";
   /** The grid as it was when the register room opened a song. */
@@ -212,6 +230,13 @@ export class Session {
   private async boot(): Promise<void> {
     useOverprint.setState(first());
     this.offs.push(useJobs.subscribe(() => this.follow()));
+    // an audition and the press never sound together
+    this.offs.push(
+      onHear(() => {
+        this.stop();
+        this.previews?.stop();
+      }),
+    );
     const projects = (await OverprintService.List()) ?? [];
     this.put({ projects, menu: await OverprintService.Menu() });
     if (projects[0]) await this.open(projects[0].id);
@@ -223,7 +248,7 @@ export class Session {
   /** An edit you can undo. Edits with the same key in quick succession are one step. */
   commit(next: Doc, key = ""): void {
     if (next === this.doc) return;
-    this.put({ history: pushHistory(this.s.history, next, key) });
+    this.put({ history: pushHistory(this.s.history, next, key), idea: null });
     this.changed();
   }
 
@@ -247,7 +272,7 @@ export class Session {
   undo(back = true): void {
     const h = back ? undo(this.s.history) : redo(this.s.history);
     if (h === this.s.history) return;
-    this.put({ history: h });
+    this.put({ history: h, idea: null });
     this.changed();
     void this.refresh();
   }
@@ -592,6 +617,7 @@ export class Session {
 
   private replan(): void {
     this.stale = true;
+    if (openPrint(this.doc) && !this.clicking && !this.audit) this.put({ feeding: true });
     window.clearTimeout(this.planTimer);
     this.planTimer = window.setTimeout(() => void this.plan(), PLAN_MS);
   }
@@ -602,23 +628,42 @@ export class Session {
     const doc = this.doc;
     const print = openPrint(doc);
     if (!print) {
-      this.put({ press: null });
+      this.put({ press: null, feeding: false });
       return;
+    }
+    if (print.id !== this.fedPrint) {
+      this.fed = this.base = null;
+      this.fedPrint = print.id;
+      this.put({ change: { spans: [], heard: false }, played: false });
     }
     const seq = ++this.planSeq;
     try {
       const got = await OverprintService.Plan(wire(doc), print.id);
       if (seq !== this.planSeq || this.gone || this.clicking || this.audit) return;
       const lanes = (got.lanes ?? []).map((l) => ({ id: l.id, source: l.source }));
-      this.put({ press: { notes: got.notes ?? [], breaks: got.breaks ?? [], missing: got.missing ?? [], waiting: got.waiting, seconds: got.plan.seconds, lanes } });
+      this.put({ press: { notes: got.notes ?? [], breaks: got.breaks ?? [], missing: got.missing ?? [], waiting: got.waiting, seconds: got.plan.seconds, lanes, marks: got.marks ?? [] } });
       // stretching starts at once; until it's done the engine plays at tape speed
       if (got.waiting > 0 && !this.s.warping.length) void this.warp(print.id);
       // a file that has gone missing since the sheet was read gets the banner
       if (got.missing?.some((m) => !this.s.missing.includes(m))) void this.refresh();
-      await this.give(got.plan as unknown as LivePlan);
+      const next = got.plan as unknown as LivePlan;
+      const was = this.fed;
+      await this.give(next);
       if (seq === this.planSeq) this.stale = false;
       this.applySolo();
+      if (print.id !== this.fedPrint) return;
+      // a new tempo moves every bar: stay at the same place in the music
+      const e = this.engine;
+      if (e && this.s.playing && was && was.tempoBpm !== next.tempoBpm) e.seek((e.state().sec * was.tempoBpm) / next.tempoBpm);
+      this.fed = next;
+      if (was && diffPlans(was, next).length) {
+        const before = this.base ?? was;
+        this.put({ change: { spans: diffPlans(before, next), heard: false } });
+        this.base = got.waiting > 0 ? before : null;
+      } else if (!got.waiting) this.base = null;
+      if (seq === this.planSeq) this.put({ feeding: false });
     } catch (e) {
+      this.put({ feeding: false });
       say(e, "Couldn't lay out the print");
     }
   }
@@ -638,6 +683,7 @@ export class Session {
     const e = await this.ensureEngine();
     if (!e) return;
     const seq = ++this.playSeq;
+    hush();
     if (e.context && e.context.state === "suspended") void e.context.resume();
     this.put({ cueing: true });
     try {
@@ -651,7 +697,7 @@ export class Session {
       const end = this.clicking ? 1e9 : (this.s.press?.seconds ?? 0);
       const at = fromSec ?? (e.state().sec >= end - 0.2 ? 0 : e.state().sec);
       await e.play(at);
-      this.put({ playing: true, needsTouch: e.context?.state !== "running" });
+      this.put({ playing: true, played: true, needsTouch: e.context?.state !== "running" });
     } finally {
       if (seq === this.playSeq) this.put({ cueing: false });
     }
@@ -677,7 +723,22 @@ export class Session {
     const s = this.engine?.state();
     if (!s) return 0;
     if (s.playing && !this.clicking && this.s.press && s.sec >= this.s.press.seconds + 0.3) this.stop();
+    const { change, press, feeding } = this.s;
+    if (s.playing && !change.heard && !feeding && !press?.waiting && change.spans.some(([a, b]) => s.sec >= a && s.sec < b)) this.put({ change: { ...change, heard: true } });
     return s.sec;
+  }
+
+  /** Plays from a bar of the print, once what's on the sheet is in the engine. */
+  async hearFrom(bar: number): Promise<void> {
+    const print = openPrint(this.doc);
+    if (!print) return;
+    const sec = (Math.max(0, bar) * 240) / (print.bpm || 120);
+    if (this.stale) {
+      window.clearTimeout(this.planTimer);
+      await this.plan();
+    }
+    if (this.s.playing) this.seek(sec);
+    else await this.play(sec);
   }
 
   private applySolo(): void {
@@ -870,6 +931,19 @@ export class Session {
     } catch (e) {
       say(e, "Couldn't export that track");
     }
+  }
+
+  /** Puts a saved moment on the open print at the playhead. */
+  layFragment(f: Fragment): void {
+    const print = openPrint(this.doc);
+    const placed = trackIndex(this.doc).get(f.track);
+    if (!print || !placed) return;
+    const at = Math.round((this.engine?.state().sec ?? 0) / (240 / (print.bpm || 120)));
+    this.editPrint((p) => lay(p, placed, at, f.bar, f.bars, `${p.id}-f${Date.now().toString(36)}`));
+    toast({ title: `On the track at bar ${at + 1}`, tone: "success", action: { label: "Undo", onClick: () => this.undo() } });
+  }
+  renameKeepsake(id: string, name: string): void {
+    this.commit({ ...this.doc, keepsakes: this.doc.keepsakes.map((k) => (k.id === id ? { ...k, name } : k)) }, `fav:${id}`);
   }
 
   keep(f: Fragment): void {
@@ -1146,7 +1220,6 @@ export class Session {
     const print = openPrint(this.doc);
     if (!print) return;
     try {
-      this.stop();
       this.replace(await OverprintService.Retune(wire(this.doc), print.id, bpm));
     } catch (e) {
       say(e, "Couldn't change the tempo");

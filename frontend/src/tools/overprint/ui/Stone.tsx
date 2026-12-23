@@ -1,93 +1,210 @@
-/** The recording behind the track you're holding: hear it, choose a stretch, lay it down. */
-import { useMemo, useRef, type PointerEvent as ReactPointerEvent } from "react";
-import { inkHex, roleLabel, trackIndex, type Row, type Study } from "../model";
-import { useOverprint, type Session } from "../session";
+/** The original recording behind the track you're holding: hear it, choose a stretch, put it on the track. */
+import { useEffect, useMemo, useRef, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent } from "react";
+import { Icon } from "@/components";
+import { hear, heardAt, hush, useHearing } from "../hear";
+import { firstPhrase, phrases, readingAt, silences, snapStretch, usedSpans } from "../known";
+import { barAt, barMs, factor, inkHex, roleLabel, trackIndex, type Row, type Study } from "../model";
+import { openPrint, useOverprint, type Session } from "../session";
 import { outline } from "./outline";
-import s from "./Overprint.module.css";
+import s from "./Stone.module.css";
 
-/** The whole of the separation you're holding: cut a stretch, keep it, set its level. */
+interface Drag {
+  kind: "draw" | "move" | "from" | "to";
+  /** Where the pointer went down, in own bars. */
+  at: number;
+  from: number;
+  bars: number;
+  moved: boolean;
+}
+
 export function Stone({ row, session, study, onLay, at }: { row: Row; session: Session; study: Study | undefined; onLay(): void; at: number }) {
   const selection = useOverprint((x) => x.selection);
   const doc = useOverprint((x) => x.history.present);
   const playing = useOverprint((x) => x.playing);
+  const print = openPrint(doc);
+  const placed = trackIndex(doc).get(row.trackId);
+  const track = placed?.track;
+  const grid = placed?.group.grid;
   const total = Math.max(1, Math.ceil(study?.bars ?? 1));
-  const from = Math.min(selection?.trackId === row.trackId ? selection.from : 0, total - 1);
-  const bars = Math.max(1, Math.min(selection?.trackId === row.trackId ? selection.bars : 8, total - from));
-  const track = trackIndex(doc).get(row.trackId)?.track;
-  const kept = doc.keepsakes.filter((k) => k.track === row.trackId);
-  const isKept = kept.some((k) => Math.abs(k.bar - from) < 0.5);
+  const f = factor(grid?.bpm ?? 0, print?.bpm ?? 0);
+  const chosen = selection?.trackId === row.trackId ? selection : null;
+  const first = useMemo(() => (study ? firstPhrase(study) : { bar: 0, bars: 8 }), [study]);
+  const wantFrom = Math.min(chosen ? chosen.from : first.bar, total - 1);
+  const wantBars = Math.max(1, Math.min(chosen ? chosen.bars : first.bars, total - wantFrom));
+  const sel = study ? snapStretch(study, wantFrom, wantBars) : { bar: wantFrom, bars: wantBars, silent: false };
+  const quiet = useMemo(() => (study ? silences(study) : []), [study]);
+  const used = useMemo(() => usedSpans(row.blocks, f, total), [row.blocks, f, total]);
   const d = useMemo(() => outline((i) => study?.energy[i] ?? 0, total * 4), [study, total]);
-  const anchor = useRef<number | null>(null);
-  const select = (a: number, n: number) => useOverprint.setState({ selection: { trackId: row.trackId, from: Math.max(0, Math.min(total - 1, a)), bars: Math.max(1, Math.min(total, n)) } });
+  const kept = doc.keepsakes.filter((k) => k.track === row.trackId);
+  const isKept = kept.some((k) => Math.abs(k.bar - sel.bar) < 0.5);
+  const part = roleLabel(row.role);
+  const said = `${part}, ${row.group}`;
+
+  /** Seconds into the file of one of the song's own bars. */
+  const secOf = (bar: number) => (grid ? (barMs(grid, bar) + (track?.offsetMs ?? 0)) / 1000 : 0);
+  const stretchKey = `stone:${row.trackId}:stretch`;
+  const fromKey = `stone:${row.trackId}:from`;
+  const hearing = useHearing((x) => (x.key === stretchKey || x.key === fromKey ? x.key : ""));
+  const hearStretch = () => track && void hear(stretchKey, track.path, secOf(sel.bar), secOf(sel.bar + sel.bars) - secOf(sel.bar));
+
+  // the two moving lines follow the sound without re-rendering
+  const reading = useRef<HTMLDivElement>(null);
+  const audition = useRef<HTMLDivElement>(null);
+  const words = useRef<HTMLSpanElement>(null);
+  useEffect(() => {
+    let frame = 0;
+    const place = (el: HTMLElement | null, bar: number | null) => {
+      if (!el) return;
+      el.hidden = bar === null;
+      if (bar !== null) el.style.left = `${Math.max(0, Math.min(100, (100 * bar) / total))}%`;
+    };
+    const tick = () => {
+      const on = useOverprint.getState().playing;
+      const t = on && print ? session.now() / (240 / (print.bpm || 120)) : -1;
+      const bar = t >= 0 ? readingAt(row.blocks, t, f, total) : null;
+      place(reading.current, bar);
+      if (words.current) words.current.textContent = !on ? "" : bar === null ? "Not in the print right now" : `The print is reading bar ${Math.floor(bar) + 1}`;
+      const key = useHearing.getState().key;
+      const sec = key === stretchKey || key === fromKey ? heardAt() : null;
+      place(audition.current, sec === null || !grid ? null : barAt(grid, sec * 1000 - (track?.offsetMs ?? 0)));
+      frame = requestAnimationFrame(tick);
+    };
+    tick();
+    return () => cancelAnimationFrame(frame);
+  }, [session, print, row.blocks, f, total, grid, track, stretchKey, fromKey]);
+
+  const select = (from: number, bars: number) => {
+    const a = Math.max(0, Math.min(total - 1, Math.round(from)));
+    useOverprint.setState({ selection: { trackId: row.trackId, from: a, bars: Math.max(1, Math.min(total - a, Math.round(bars))) } });
+  };
+  const drag = useRef<Drag | null>(null);
   const barUnder = (e: ReactPointerEvent) => {
     const r = e.currentTarget.getBoundingClientRect();
-    return Math.max(0, Math.min(total - 1, Math.floor(((e.clientX - r.left) / r.width) * total)));
+    return Math.max(0, Math.min(total - 0.01, ((e.clientX - r.left) / r.width) * total));
   };
+  const down = (e: ReactPointerEvent<HTMLDivElement>) => {
+    const b = barUnder(e);
+    const edge = (e.target as HTMLElement).dataset.edge as "from" | "to" | undefined;
+    const kind = edge ?? (b >= sel.bar && b < sel.bar + sel.bars ? "move" : "draw");
+    drag.current = { kind, at: b, from: sel.bar, bars: sel.bars, moved: false };
+    e.currentTarget.setPointerCapture(e.pointerId);
+  };
+  const move = (e: ReactPointerEvent) => {
+    const g = drag.current;
+    if (!g) return;
+    const b = barUnder(e);
+    const r = e.currentTarget.getBoundingClientRect();
+    if (!g.moved && Math.abs((b - g.at) / total) * r.width < 4) return;
+    g.moved = true;
+    const end = g.from + g.bars;
+    if (g.kind === "move") select(Math.min(total - g.bars, g.from + Math.round(b - g.at)), g.bars);
+    else if (g.kind === "from") select(Math.min(end - 1, Math.round(b)), end - Math.min(end - 1, Math.round(b)));
+    else if (g.kind === "to") select(g.from, Math.round(b) - g.from);
+    else select(Math.floor(Math.min(b, g.at)), Math.ceil(Math.max(b, g.at)) - Math.floor(Math.min(b, g.at)));
+  };
+  const up = () => {
+    const g = drag.current;
+    drag.current = null;
+    // a click hears from there, to the end of its line
+    if (!g || g.moved || g.kind === "from" || g.kind === "to" || !track) return;
+    hush();
+    void hear(fromKey, track.path, secOf(g.at), 0);
+  };
+  const keys = (e: ReactKeyboardEvent) => {
+    const step = e.key === "ArrowRight" ? 1 : e.key === "ArrowLeft" ? -1 : 0;
+    if (step) {
+      if (e.shiftKey) select(sel.bar, sel.bars + step);
+      else {
+        const lines = study ? phrases(study) : [];
+        const next = e.ctrlKey ? (step > 0 ? lines.find((p) => p.bar > sel.bar) : [...lines].reverse().find((p) => p.bar < sel.bar)) : undefined;
+        if (next) select(next.bar, next.bars);
+        else select(sel.bar + step, sel.bars);
+      }
+    } else if (e.key === " ") hearStretch();
+    else if (e.key === "Enter") lay();
+    else return;
+    e.preventDefault();
+    e.stopPropagation();
+  };
+  const lay = () => {
+    if (sel.silent) return;
+    useOverprint.setState({ selection: { trackId: row.trackId, from: sel.bar, bars: sel.bars } });
+    // laying reads the store, so it is set first
+    onLay();
+  };
+  const pct = (bar: number) => `${(100 * bar) / total}%`;
+
   return (
-    <div className={`${s.paper} ${s.stone}`} style={{ ["--ink" as string]: inkHex(row.ink) }}>
-      <div className={s.stoneHead}>
-        <b>
-          {row.group} · {roleLabel(row.role)}
-        </b>
-        <span className={s.dim}>
-          bars {from + 1}–{from + bars} of {total}
+    <div className={s.stone} style={{ ["--ink" as string]: inkHex(row.ink) }}>
+      <div className={s.head}>
+        <span className={s.swatch} aria-hidden />
+        <span className={s.what} title={track?.path}>
+          <small>The original recording</small>
+          <b>
+            {part}, {row.group}
+          </b>
         </span>
-        <span className={s.level}>
-          <label htmlFor="op-level" className={s.dim}>
-            Level
-          </label>
-          <input id="op-level" type="range" min={-18} max={6} step={1} value={track?.gainDb ?? 0} onChange={(e) => session.editTrack(row.trackId, { gainDb: Number(e.target.value) }, `gain:${row.trackId}`)} />
-          <span className={s.num}>{(track?.gainDb ?? 0) > 0 ? "+" : ""}{track?.gainDb ?? 0} dB</span>
-        </span>
-        <span style={{ marginLeft: "auto", display: "inline-flex", gap: 8 }}>
-          <button
-            type="button"
-            className={s.key}
-            aria-pressed={isKept}
-            data-tip={`Keepsakes: fragments a print should hang on to (${doc.keepsakes.length} of 3)`}
-            onClick={() => session.keep({ id: `k${Date.now().toString(36)}`, group: row.groupId, track: row.trackId, bar: from, bars, name: `${row.group} ${roleLabel(row.role)} bar ${from + 1}` })}
-          >
-            {isKept ? "Kept" : "Keep this"}
-          </button>
-          <button type="button" className={`${s.key} ${s.primary}`} onClick={onLay}>
-            Lay down at {playing ? "the playhead" : `bar ${at + 1}`}
-          </button>
-        </span>
+        <span ref={words} className={s.reading} />
+        <span className={s.range}>{sel.silent ? "Nothing plays here" : `Chosen: bars ${sel.bar + 1}–${sel.bar + sel.bars} (${sel.bars} ${sel.bars === 1 ? "bar" : "bars"})`}</span>
+        <button type="button" className={s.hear} disabled={sel.silent || !track} aria-pressed={hearing === stretchKey} onClick={hearStretch}>
+          <Icon name={hearing ? "square" : "play"} size={11} />
+          {hearing ? "Stop" : "Hear it"}
+        </button>
+        <button type="button" className={s.lay} disabled={sel.silent} onClick={lay}>
+          Put it on the track at {playing ? "the playhead" : `bar ${at + 1}`}
+        </button>
+        <button
+          type="button"
+          className={s.save}
+          aria-pressed={isKept}
+          disabled={sel.silent}
+          aria-label={isKept ? "Forget this moment" : "Save this moment"}
+          data-tip={isKept ? "A favourite moment: new prints are built around it" : "Save this moment. New prints are built around it."}
+          onClick={() => session.keep({ id: `k${Date.now().toString(36)}`, group: row.groupId, track: row.trackId, bar: sel.bar, bars: sel.bars, name: `${part}, bar ${sel.bar + 1}` })}
+        >
+          <Icon name="star" size={13} />
+        </button>
       </div>
       <div
-        className={s.whole}
+        className={s.tape}
         tabIndex={0}
         role="group"
-        aria-label={`The whole part. Chosen bars ${from + 1} to ${from + bars}. Arrows move the choice, shift and arrows change its length, Enter lays it down.`}
-        onPointerDown={(e) => {
-          anchor.current = barUnder(e);
-          e.currentTarget.setPointerCapture(e.pointerId);
-          select(anchor.current, anchor.current >= from && anchor.current < from + bars ? bars : 4);
-        }}
-        onPointerMove={(e) => {
-          if (anchor.current === null) return;
-          const b = barUnder(e);
-          if (b !== anchor.current) select(Math.min(b, anchor.current), Math.abs(b - anchor.current) + 1);
-        }}
-        onPointerUp={() => (anchor.current = null)}
-        onKeyDown={(e) => {
-          const step = e.key === "ArrowRight" ? 1 : e.key === "ArrowLeft" ? -1 : 0;
-          if (step) {
-            if (e.shiftKey) select(from, bars + step);
-            else select(from + step * (e.ctrlKey ? 4 : 1), bars);
-          } else if (e.key === "Enter") onLay();
-          else return;
-          e.preventDefault();
-        }}
+        aria-label={`${said}. Chosen bars ${sel.bar + 1} to ${sel.bar + sel.bars}. Arrows move, Ctrl and arrows by line, shift and arrows resize, space hears it, Enter puts it on the track. Click to hear from a place.`}
+        onPointerDown={down}
+        onPointerMove={move}
+        onPointerUp={up}
+        onPointerCancel={() => (drag.current = null)}
+        onKeyDown={keys}
       >
+        {used.map(([a, b]) => (
+          <span key={a} className={s.used} style={{ left: pct(a), width: pct(Math.min(total, b) - a) }} />
+        ))}
         <svg viewBox={`0 0 ${total * 4} 1`} preserveAspectRatio="none" aria-hidden>
           <path d={d} />
         </svg>
-        {study?.sung.map(([a, b], i) => <span key={i} className={s.sung} style={{ left: `${(100 * a!) / total}%`, width: `${(100 * (b! - a!)) / total}%` }} />)}
-        {kept.map((k) => (
-          <span key={k.id} className={s.kept} style={{ left: `${(100 * k.bar) / total}%`, width: `${(100 * k.bars) / total}%` }} />
+        {quiet.map(([a, b]) => (
+          <span key={a} className={s.quiet} style={{ left: pct(a), width: pct(Math.min(total, b) - a) }} />
         ))}
-        <div className={s.chosen} style={{ left: `${(100 * from) / total}%`, width: `${(100 * bars) / total}%` }} />
+        {study?.sung.map(([a, b], i) => <span key={i} className={s.sung} style={{ left: pct(a!), width: pct(b! - a!) }} />)}
+        {kept.map((k) => (
+          <span key={k.id} className={s.kept} style={{ left: pct(k.bar), width: pct(k.bars) }} />
+        ))}
+        <div className={s.chosen} data-silent={sel.silent} style={{ left: pct(sel.bar), width: pct(sel.bars) }}>
+          <span className={s.edge} data-edge="from" />
+          <span className={s.edge} data-edge="to" />
+        </div>
+        <div ref={reading} className={s.now} hidden />
+        <div ref={audition} className={s.aud} hidden />
+      </div>
+      <div className={s.legend}>
+        <span>
+          <i className={s.kUsed} /> in the print
+        </span>
+        <span>
+          <i className={s.kQuiet} /> silence
+        </span>
+        <span>Click to hear from there · drag to choose</span>
+        <span className={s.end}>{total} bars</span>
       </div>
     </div>
   );

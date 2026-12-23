@@ -1,0 +1,90 @@
+/** Things done to the whole print. They stack, each has an amount, and any can be taken off. */
+import { useState } from "react";
+import { Icon } from "@/components";
+import type { Print } from "../model";
+import { useOverprint, type Session } from "../session";
+import s from "./Sheet.module.css";
+
+export function Twists({ print, session }: { print: Print; session: Session }) {
+  const kinds = useOverprint((x) => x.menu?.twists) ?? [];
+  const marks = useOverprint((x) => x.press?.marks) ?? [];
+  const [open, setOpen] = useState(false);
+  const on = print.twists.filter((t) => !t.off);
+  if (!kinds.length) return null;
+
+  const set = (id: string, amount: number | null, key = "") => {
+    const rest = print.twists.filter((t) => t.id !== id);
+    const was = print.twists.find((t) => t.id === id);
+    session.setTwists(amount === null ? rest : [...rest, { id, amount, seed: was?.seed ?? 1 + Math.floor(Math.random() * 1e6), off: false }], key);
+  };
+  const jump = async (id: string) => {
+    const at = session.now();
+    const found = () => (useOverprint.getState().press?.marks ?? []).filter((m) => m.twist === id).sort((a, b) => a.bar - b.bar);
+    const barSec = 240 / (print.bpm || 120);
+    const next = found().find((m) => m.bar * barSec >= at - 0.5) ?? found()[0];
+    // a bar before, so it arrives
+    if (next) await session.hearFrom(Math.max(0, Math.floor(next.bar) - 1));
+  };
+  const name = (id: string) => kinds.find((k) => k.id === id)?.name ?? id;
+
+  return (
+    <>
+      <div className={s.twistBar}>
+        <button type="button" className={s.mini} aria-expanded={open} onClick={() => setOpen(!open)}>
+          <Icon name="wand-sparkles" size={12} /> Twists
+        </button>
+        {on.map((t) => (
+          <span key={t.id} className={s.chip}>
+            <button type="button" aria-label={`Hear ${name(t.id)}`} data-tip={`Jump to where ${name(t.id)} is heard`} onClick={() => void jump(t.id)}>
+              {name(t.id)}
+            </button>
+            <button type="button" aria-label={`Take off ${name(t.id)}`} onClick={() => set(t.id, null)}>
+              ✕
+            </button>
+          </span>
+        ))}
+      </div>
+      {open && (
+        <div className={s.drawer} role="dialog" aria-label="Twists">
+          <div className={s.drawerHead}>
+            <h3>Twists</h3>
+            <button type="button" className={s.mini} onClick={() => setOpen(false)}>
+              Done
+            </button>
+          </div>
+          <ul>
+            {kinds.map((k) => {
+              const t = on.find((x) => x.id === k.id);
+              const heard = marks.some((m) => m.twist === k.id);
+              return (
+                <li key={k.id} data-on={!!t}>
+                  <button type="button" role="switch" aria-checked={!!t} className={s.twist} onClick={() => set(k.id, t ? null : 0.6)}>
+                    <span className={s.lamp} aria-hidden />
+                    <span>
+                      <b>{k.name}</b>
+                      <small>{k.line}</small>
+                    </span>
+                  </button>
+                  {t && (
+                    <div className={s.amount}>
+                      {k.low && (
+                        <>
+                          <small>{k.low}</small>
+                          <input type="range" min={0.05} max={1} step={0.05} value={t.amount} aria-label={`How much ${k.name}`} onChange={(e) => set(k.id, Number(e.target.value), `twist:${k.id}`)} />
+                          <small>{k.high}</small>
+                        </>
+                      )}
+                      <button type="button" className={s.mini} disabled={!heard} onClick={() => void jump(k.id)}>
+                        <Icon name="play" size={10} /> Hear it
+                      </button>
+                    </div>
+                  )}
+                </li>
+              );
+            })}
+          </ul>
+        </div>
+      )}
+    </>
+  );
+}
