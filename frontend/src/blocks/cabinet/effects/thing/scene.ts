@@ -240,6 +240,7 @@ export function createThingScene(canvas: HTMLCanvasElement, host: SceneHost): Ca
   const voices = THROATS.map(() => new Spring(0, 110, 15));
   const phases = THROATS.map((_, i) => i * 1.7);
   const mouth = new Spring(0.12, 190, 19);
+  let before = 0;
   const lunge = new Spring(0, 130, 13);
   const lampX = new Spring(-0.35, 30, 10);
   const lampY = new Spring(0.45, 30, 10);
@@ -453,6 +454,9 @@ export function createThingScene(canvas: HTMLCanvasElement, host: SceneHost): Ca
         voices[i]!.step(v, dt, still);
         phases[i] = phases[i]! + live * (0.22 + Math.max(0, voices[i]!.x) * (i === 0 ? 2.6 : i === 4 ? 9 : 4.6));
       });
+      // a hit in the sound makes every eye jerk to the lamp at once
+      const hit = !still && said - before > 0.18;
+      before = said;
       const open = Math.max(0, mouth.step(Math.min(1.35, 0.04 + said * (0.55 + 0.35 * hunger) + pk * 1.25), dt, still));
       const leap = lunge.step(pk > 0.55 ? 1 : 0, dt, still);
       const breathe = still ? 0 : Math.sin(clock * 0.9) * 0.6 + Math.sin(clock * 0.37 + 2) * 0.4;
@@ -477,7 +481,7 @@ export function createThingScene(canvas: HTMLCanvasElement, host: SceneHost): Ca
       eyes.forEach((e, i) => {
         const st = eyeState[i]!;
         st.next -= live;
-        if (st.next <= 0 || still) {
+        if (st.next <= 0 || still || (hit && i % 2 === 0)) {
           st.next = 0.25 + rnd() * rnd() * 2.6;
           const to = unit(sub(rnd() < 0.82 ? lamp : CAMERA, e.c));
           st.want = unit(add(add(scale(e.f, 0.55), scale(to, 0.8)), [(rnd() - 0.5) * 0.12, (rnd() - 0.5) * 0.12, 0]));
