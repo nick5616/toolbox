@@ -112,7 +112,7 @@ export function buildBody(input: BodyInput, w: number, h: number, detail = 1): B
 
   const R = Math.min(h * form.size, w * form.size * 0.82);
   const cx = w / 2 + pose.x * R;
-  const cy = h * form.middle + pose.y * R - pose.lift * R * 0.55 + Math.sin(time * 0.9) * R * 0.03;
+  const cy = h * form.middle + pose.y * R - pose.lift * R * 0.4 + Math.sin(time * 0.9) * R * 0.03;
   const squeeze = 1 - pose.squeeze * 0.3;
   const sq = pose.impact * 0.3;
   const sx = squeeze * (1 + sq);

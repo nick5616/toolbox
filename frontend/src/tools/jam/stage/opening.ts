@@ -23,7 +23,8 @@ export function pickStems(paths: string[]): string[] {
 
 async function fromLibrary(): Promise<string[]> {
   const page = await LibraryService.Query({ moduleId: "", search: "", kinds: [], exts: AUDIO_EXTS, since: 0, until: 0, sort: LibrarySort.SortNewest, folder: "", limit: 200, cursor: "" });
-  return pickStems((page.items ?? []).filter((o) => !o.missing).map((o) => o.path));
+  // the stage's own loops come from builtInLoops, all four of them
+  return pickStems((page.items ?? []).filter((o) => !o.missing && !fileName(o.path).startsWith("Jam loop ")).map((o) => o.path));
 }
 
 function base64(data: Float32Array): string {

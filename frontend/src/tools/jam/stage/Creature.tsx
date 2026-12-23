@@ -10,7 +10,7 @@ import { useWindowKey } from "@/lib/shortcuts";
 import { jamBoard, useJam, type Channel } from "../store";
 import { BODY_INSERT, HAND_CONTROLS, type HandControl } from "./controls";
 import { quantise, zoneAt, ZONE_HINT } from "./hands";
-import { stage } from "./shared";
+import { stage, shortName } from "./shared";
 import { drawThreads, Trail } from "./trail";
 import { kindOf } from "./useGenome";
 import s from "./stage.module.css";
@@ -104,6 +104,7 @@ export function Creature({ genome, still, onOrgan }: { genome: Genome | null; st
     const saved = window.localStorage.getItem("jam.quality");
     const body = createBody(el, { quality: saved === null ? "auto" : Number(saved) });
     bodyRef.current = body;
+    stage.mesh = () => body.mesh();
     let size = { w: 0, h: 0 };
     const observer = new ResizeObserver(([e]) => {
       size = { w: e!.contentRect.width, h: e!.contentRect.height };
@@ -228,7 +229,8 @@ export function Creature({ genome, still, onOrgan }: { genome: Genome | null; st
       const pose: BodyPose = {
         ...REST,
         x: hands.x,
-        y: hands.y,
+        // lifting already raises it; adding the whole drag would carry it off the stage
+        y: Math.max(0, hands.y),
         squeeze: amount("squeeze"),
         stretch: reduced ? amount("stretch") * 0.5 : amount("stretch"),
         axis: hands.axis,
@@ -263,7 +265,7 @@ export function Creature({ genome, still, onOrgan }: { genome: Genome | null; st
           if (p && zone !== "water" && g) {
             tip.hidden = false;
             tip.style.transform = `translate(${Math.min(size.w - 190, p.x + 16)}px, ${Math.max(6, p.y - 44)}px)`;
-            const name = channel ? `${channel.name}: ${organWords(g, channel.id)}. ` : "";
+            const name = channel ? `${shortName(channel.name)}: ${organWords(g, channel.id)}. ` : "";
             const text = `${name}${ZONE_HINT[zone]}`;
             if (tip.textContent !== text) tip.textContent = text;
           } else tip.hidden = true;
@@ -284,6 +286,7 @@ export function Creature({ genome, still, onOrgan }: { genome: Genome | null; st
       stage.focus = "";
       body.dispose();
       bodyRef.current = null;
+      stage.mesh = null;
     };
   }, []);
 
@@ -321,6 +324,7 @@ export function Creature({ genome, still, onOrgan }: { genome: Genome | null; st
         className={s.creature}
         tabIndex={0}
         role="application"
+        data-tip-off=""
         aria-label={`${label} Drag it to lift, squeeze, stretch or pull apart. Keys: hold S to squeeze, T to stretch, L to lift, P to pull apart, K to shake, D to drop, numbers to mute. Shift holds them down.`}
         onPointerDown={(e) => {
           if (e.button !== 0) return;

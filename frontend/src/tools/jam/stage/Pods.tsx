@@ -10,7 +10,7 @@ import { organWords, type Genome, type Palette, type RGB, type SystemKind } from
 import { IconButton } from "@/components";
 import { control, format } from "../controls";
 import { jamBoard, useJam, type Channel } from "../store";
-import { stage } from "./shared";
+import { stage, shortName } from "./shared";
 import type { Heard } from "./useGenome";
 import s from "./stage.module.css";
 
@@ -48,8 +48,8 @@ function Pod({ c, genome, heard, index }: { c: Channel; genome: Genome | null; h
         }}
         className={s.vessel}
         aria-pressed={muted}
-        aria-label={`${c.name}, ${organ || "not grown yet"}. ${muted ? "Muted. " : ""}${format(def, gain)}. Side ${c.side.toUpperCase()}. Enter mutes, up and down set the level, left and right the side, O solos.`}
-        data-tip={`${c.name}${organ ? ` is ${organ}` : ""}. Click to mute, drag up or down for level (${format(def, gain)}), drag across to side ${other.toUpperCase()} (ends the take).`}
+        aria-label={`${shortName(c.name)}, ${organ || "not grown yet"}. ${muted ? "Muted. " : ""}${format(def, gain)}. Side ${c.side.toUpperCase()}. Enter mutes, up and down set the level, left and right the side, O solos.`}
+        data-tip={`${shortName(c.name)}${organ ? ` is ${organ}` : ""}. Click to mute, drag up or down for level (${format(def, gain)}), drag across to side ${other.toUpperCase()} (ends the take).`}
         onPointerEnter={() => (stage.focus = c.id)}
         onPointerLeave={() => (stage.focus = "")}
         onFocus={(e) => {
@@ -106,7 +106,7 @@ function Pod({ c, genome, heard, index }: { c: Channel; genome: Genome | null; h
         <span aria-hidden="true" className={s.podNum}>
           {index + 1}
         </span>
-        {c.name}
+        {shortName(c.name)}
         {solo ? " · solo" : ""}
         {c.missing ? " · file missing" : ""}
       </span>
@@ -115,7 +115,7 @@ function Pod({ c, genome, heard, index }: { c: Channel; genome: Genome | null; h
           Off the stage?
         </button>
       ) : (
-        <IconButton className={s.podRemove} icon="x" size="sm" variant="ghost" label={`Take ${c.name} off the stage (ends the take)`} onClick={() => setAsking(true)} />
+        <IconButton className={s.podRemove} icon="x" size="sm" variant="ghost" label={`Take ${shortName(c.name)} off the stage (ends the take)`} onClick={() => setAsking(true)} />
       )}
     </li>
   );

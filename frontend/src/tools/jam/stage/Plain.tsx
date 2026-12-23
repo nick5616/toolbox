@@ -5,6 +5,7 @@ import { jamBoard, useJam } from "../store";
 import { HAND_CONTROLS, type HandControl } from "./controls";
 import { drop } from "./Creature";
 import s from "./stage.module.css";
+import { shortName } from "./shared";
 
 const NAMES: Record<HandControl, string> = { squeeze: "Squeeze", stretch: "Stretch", lift: "Lift", apart: "Pull apart", shake: "Shake" };
 
@@ -44,10 +45,10 @@ export function Plain({ genome }: { genome: Genome | null }) {
             const off = (values[`${c.id}/mute`] ?? 0) >= 0.5;
             return (
               <tr key={c.id}>
-                <td>{c.name}</td>
+                <td>{shortName(c.name)}</td>
                 <td>{genome ? organWords(genome, c.id) : "—"}</td>
                 <td>
-                  <button type="button" aria-pressed={off} aria-label={`Mute ${c.name}`} onClick={() => jamBoard().toggle(c.id, "mute")}>
+                  <button type="button" aria-pressed={off} aria-label={`Mute ${shortName(c.name)}`} onClick={() => jamBoard().toggle(c.id, "mute")}>
                     {off ? "muted" : "playing"}
                   </button>
                 </td>
