@@ -186,8 +186,8 @@ registerControl({ ...master, id: "tension", label: "tension", family: "filter", 
 const freeze = (param: string) => ({ id: "freeze", device: "freeze", param, params: {}, order: 80 });
 registerControl({ ...master, ...onoff, id: "freeze.hold", label: "freeze", family: "space", morph: false, insert: freeze("hold"), tip: "Holds the sound of this instant." });
 registerControl({ ...master, kind: "step", id: "freeze.note", label: "freeze note", family: "space", min: -12, max: 12, neutral: 0, morph: false, insert: freeze("note"), format: (v) => `${v > 0 ? "+" : ""}${Math.round(v)} st`, tip: "Plays the held sound higher or lower." });
-registerControl({ ...master, id: "freeze.level", label: "freeze level", family: "space", min: 0, max: 1, neutral: 0.75, morph: false, insert: freeze("level"), tip: "How loud the held sound is." });
-registerControl({ ...master, id: "freeze.over", label: "freeze over", family: "space", min: 0, max: 1, neutral: 0.3, morph: false, insert: freeze("over"), tip: "How far the held sound pushes the music aside." });
+registerControl({ ...master, id: "freeze.level", label: "freeze level", family: "space", min: 0, max: 1, neutral: 0.95, morph: false, insert: freeze("level"), tip: "How loud the held sound is." });
+registerControl({ ...master, id: "freeze.over", label: "freeze over", family: "space", min: 0, max: 1, neutral: 0.7, morph: false, insert: freeze("over"), tip: "How far the held sound pushes the music aside." });
 
 /** Channel names for sentences ("Music groove from Drums"); the board keeps them current. */
 export const channelNames: string[] = [];

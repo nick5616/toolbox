@@ -119,7 +119,7 @@ function create({ sampleRate: sr }: { sampleRate: number; seed: number }): DspDe
         let alive = false;
         for (let k = 0; k < 7; k++) {
           const x = t - k * every;
-          const g = amount * Math.pow(0.66, k);
+          const g = 1.8 * amount * Math.pow(0.7, k);
           if (x < len) alive = true;
           if (x < 0 || x >= len) continue;
           const side = k & 1 ? 0.35 : 1;

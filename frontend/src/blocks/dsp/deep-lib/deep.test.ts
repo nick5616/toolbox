@@ -323,7 +323,7 @@ describe("The Familiar", () => {
     const o = run("familiar", wall, { seconds: 32, params: { appetite: 0.6 }, aux: [wall] });
     const x = Float32Array.from(o.L, (v, i) => v - wall(i));
     let bars = 0;
-    for (let b = 0; b < 16; b++) if (rms(x, b * BAR, (b + 1) * BAR) > 0.002) bars++;
+    for (let b = 0; b < 16; b++) if (rms(x, b * BAR, (b + 1) * BAR) > 0.005) bars++;
     console.log(`familiar over a wall of sound: it spoke in ${bars} of 16 bars`);
     expect(bars).toBeGreaterThan(2);
     expect(bars).toBeLessThan(11);

@@ -33,8 +33,8 @@ const def: DspDef = {
   params: [
     { id: "hold", label: "Hold", min: 0, max: 1, def: 0, scale: "toggle", tip: "Keep the sound of this instant ringing." },
     { id: "note", label: "Note", min: -12, max: 12, def: 0, scale: "int", tip: "Play the held sound higher or lower." },
-    { id: "level", label: "Level", min: 0, max: 1, def: 0.75, tip: "How loud the held sound is." },
-    { id: "over", label: "Over", min: 0, max: 1, def: 0.3, tip: "How far the held sound pushes the music aside." },
+    { id: "level", label: "Level", min: 0, max: 1, def: 0.95, tip: "How loud the held sound is." },
+    { id: "over", label: "Over", min: 0, max: 1, def: 0.7, tip: "How far the held sound pushes the music aside." },
   ],
   meters: [...Array.from({ length: FREEZE_BANDS }, (_, i) => `band${i}`), "held"],
   tailSec: 1,
