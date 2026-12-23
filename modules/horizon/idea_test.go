@@ -36,9 +36,9 @@ func TestPartsOfOneIdeaShareOneGrid(t *testing.T) {
 func TestShortNames(t *testing.T) {
 	for in, want := range map[string]string{
 		"/a/Band-Song (Lyrics) [abc123] - Vocals.flac": "Vocals",
-		"/a/drums.wav":                            "Drums",
+		"/a/drums.wav": "Drums",
 		"/a/Band - Song (Official Audio) [x].wav": "Band - Song",
-		"/a/idea 1 173bpm.wav":                    "idea 1 173bpm",
+		"/a/idea 1 173bpm.wav":                    "idea 1",
 		"/a/brass.wav":                            "brass",
 	} {
 		if got := shortName(in); got != want {

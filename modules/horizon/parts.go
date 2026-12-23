@@ -1,7 +1,6 @@
 package horizon
 
 import (
-
 	"toolbox/core"
 	"toolbox/core/arrange"
 	"toolbox/core/arrange/tracks"

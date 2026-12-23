@@ -53,4 +53,3 @@ func TestOldUploadsAreSweptAway(t *testing.T) {
 		t.Fatal("an upload from two days ago is still there")
 	}
 }
-

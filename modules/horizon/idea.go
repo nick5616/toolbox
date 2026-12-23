@@ -153,7 +153,8 @@ func shortName(path string) string {
 	if m := stemTail.FindStringSubmatch(name); m != nil {
 		return strings.ToUpper(m[2][:1]) + strings.ToLower(m[2][1:])
 	}
-	if clean := strings.TrimSpace(nameJunk.ReplaceAllString(name, "")); clean != "" {
+	// the tempo is on the header already
+	if clean := strings.Trim(nameBPM.ReplaceAllString(nameJunk.ReplaceAllString(name, ""), ""), " -_"); clean != "" {
 		return clean
 	}
 	return name
