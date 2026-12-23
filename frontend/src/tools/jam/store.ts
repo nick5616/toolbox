@@ -312,7 +312,7 @@ export class JamBoard {
     });
     const bindings = doc.bindings?.length ? doc.bindings : await defaultBindings();
     const deep = doc.deep?.length ? doc.deep : oldPlaced(id);
-    this.put({ deep, bindings, projectId: id, name: info ? info.name : "Jam", channels, tempoBpm: doc.tempoBpm || 120, snap: (doc.snap || "beat") as Snap, values: standing(deep), pending: {}, hotCues, scenes, sections: { a: [], b: [] }, songKey: doc.key ?? "" });
+    this.put({ deep, bindings, projectId: id, name: info ? info.name : "Jam", channels, tempoBpm: doc.tempoBpm || 120, snap: (doc.snap || "beat") as Snap, values: { ...standing(deep), ...(SIDES.every((x) => channels.some((c) => c.side === x)) ? { "master/xfade": -1 } : {}) }, pending: {}, hotCues, scenes, sections: { a: [], b: [] }, songKey: doc.key ?? "" });
     await this.measure(channels.map((c) => c.path));
     await this.reload();
   }
@@ -889,7 +889,8 @@ export class JamBoard {
       for (const def of controlsOn(placeOf(target))) {
         const v = held[keyOf(target, def.id)];
         // Devices stay switched in, so their tails ring out.
-        if (v === undefined || def.hidden || def.kind === "jump" || def.id === "play") continue;
+        // The crossfader stays: centring it would throw the other song in on top.
+        if (v === undefined || def.hidden || def.kind === "jump" || def.id === "play" || def.id === "xfade") continue;
         const rest = restOf(board, target, def);
         if (Math.abs(v - rest) < 1e-9) continue;
         values[keyOf(target, def.id)] = rest;
