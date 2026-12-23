@@ -98,7 +98,7 @@ func (in *Input) bridge(bar float64, a, z side) (Way, bool) {
 	b.Effects = append(b.Effects, arrange.EffectUse{ID: b.ID + "-room", Effect: "reverb", Params: map[string]float64{}, Curves: map[string][]arrange.CurvePoint{}, Seed: in.Seed})
 	b.OnPurpose = []arrange.Promise{arrange.PromiseLowEnd, arrange.PromiseClash, arrange.PromiseWords}
 	blocks := append(clone(in.Blocks), b)
-	return Way{Bridge, "Bridge", fmt.Sprintf("%s holds a %s that both sides know.", who.Name, noteNames[best]), blocks}, in.legal(blocks)
+	return Way{Bridge, "Bridge", fmt.Sprintf("%s holds %s %s that both sides know.", who.Name, article(noteNames[best]), noteNames[best]), blocks}, in.legal(blocks)
 }
 
 func (in *Input) river(bar float64) (Way, bool) {
@@ -257,4 +257,12 @@ func (in *Input) ways(bar float64, a, z side, all bool) []Way {
 		add(in.cliff(bar))
 	}
 	return out
+}
+
+// article is the one a note's name takes when said aloud: an F, a G.
+func article(note string) string {
+	if strings.ContainsRune("AEF", []rune(note)[0]) {
+		return "an"
+	}
+	return "a"
 }
