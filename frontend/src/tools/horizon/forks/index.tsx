@@ -19,11 +19,6 @@ import s from "./forks.module.css";
 
 const TITLES: Record<string, string> = { stay: "Stay", turn: "Turn", leap: "Leap" };
 
-/**
- * A stretch is painted taller than its row and stands on the row's foot, so its
- * sky (which is clear) lies over the row above and no summit is cut off.
- */
-const TALL = 1.4;
 /** Room for the words, beside the painting and never over it. */
 const tagWidth = (pane: number) => Math.round(Math.min(230, Math.max(150, pane * 0.3)));
 
@@ -174,8 +169,8 @@ function Split({ session }: { session: Session }) {
                 onFocus={() => focus !== i && choose(i)}
                 onClick={() => walk(session, b)}
               >
-                <span className={s.land} style={{ width: paneW - tagWidth(paneW), height: rowH * TALL }}>
-                  <Painting scene={scenes[i] as InkScene} from={from} to={b.path.bars + 0.5} width={paneW - tagWidth(paneW)} height={Math.round(rowH * TALL)} />
+                <span className={s.land} style={{ width: paneW - tagWidth(paneW), height: rowH }}>
+                  <Painting scene={scenes[i] as InkScene} from={from} to={b.path.bars + 0.5} width={paneW - tagWidth(paneW)} height={rowH} />
                   {hearing && <Walker session={session} from={from} to={b.path.bars + 0.5} />}
                 </span>
                 {hearing && bar < b.path.atBar && <span className={s.lead}>…four bars back</span>}

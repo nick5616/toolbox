@@ -285,6 +285,14 @@ export function ReadSet(path: string, beside: string[] | null): $CancellableProm
 }
 
 /**
+ * RecordChoice is told whenever a path is picked over others: a fork walked
+ * into, an ending, a suggestion taken, a dare kept.
+ */
+export function RecordChoice(kind: string, p: $models.Path): $CancellablePromise<void> {
+    return $Call.ByID(1489154889, kind, p);
+}
+
+/**
  * Save replaces a project's name and document.
  */
 export function Save(id: string, name: string, doc: $models.Document): $CancellablePromise<core$0.ProjectInfo> {
