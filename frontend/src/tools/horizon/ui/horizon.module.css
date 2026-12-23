@@ -223,30 +223,6 @@
 
 /* ---------- gathered sounds ---------- */
 
-.stage {
-  position: absolute;
-  left: 8%;
-  right: 8%;
-  top: 7%;
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  align-items: flex-start;
-  gap: 10px 26px;
-  pointer-events: none;
-}
-.float {
-  pointer-events: auto;
-  animation: bob 9s ease-in-out infinite;
-}
-.float:nth-child(odd) {
-  margin-top: 22px;
-}
-@keyframes bob {
-  50% {
-    transform: translateY(-7px);
-  }
-}
 .sound {
   position: relative;
   display: flex;
@@ -257,7 +233,7 @@
   max-width: 108px;
   font-size: 12px;
 }
-.stage .sound {
+.sound[data-stage] {
   color: var(--hz-ink);
   padding: 6px 4px 2px;
   border-radius: 50% 50% 40% 40%;
@@ -491,6 +467,16 @@
   width: 56px;
   height: 34px;
 }
+.bars {
+  width: 4ch;
+  border: 0;
+  border-bottom: 1px dashed var(--hz-line);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: right;
+}
+
 .line {
   margin: 0;
   font-size: 12px;

@@ -129,7 +129,27 @@ export function Slip({ session }: { session: Session }) {
           ))}
         </select>
         <span className={s.line}>
-          {part.bars > 0 ? `${part.bars} bars` : "one-shot"}
+          {part.bars > 0 ? (
+            <>
+              <input
+                key={`${part.id}:${part.bars}`}
+                className={s.bars}
+                aria-label="How many bars long this sound is"
+                data-tip="If it was heard wrong, say how long it is"
+                inputMode="decimal"
+                defaultValue={Math.round(part.bars * 100) / 100}
+                onKeyDown={(e) => e.key === "Enter" && e.currentTarget.blur()}
+                onBlur={(e) => {
+                  const v = Number(e.target.value);
+                  if (v >= 0.25 && v <= 512 && Math.abs(v - part.bars) > 0.005) st().edit((d) => editPart(d, part.id, { bars: v }));
+                  else e.target.value = String(Math.round(part.bars * 100) / 100);
+                }}
+              />{" "}
+              bars
+            </>
+          ) : (
+            "one-shot"
+          )}
           {part.grid.bpm > 0 ? ` · ${Math.round(part.grid.bpm)}` : ""}
           {part.key ? ` · ${part.key}` : ""}
         </span>

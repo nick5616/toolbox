@@ -82,6 +82,8 @@ export function DareCard({ session }: { session: Session }) {
 
 /** The deck, waiting on the table. */
 export function Deck({ session }: { session: Session }) {
+  const any = useHorizon((x) => x.doc.parts.length > 0);
+  if (!any) return null;
   return (
     <button type="button" className={s.deck} aria-label="Deal a dare" data-tip="Stuck? Take a dare. It does itself (D)" onClick={() => void dealDare(session)}>
       <span aria-hidden="true" />
