@@ -532,7 +532,7 @@ export class Session {
         curvesJson: "",
         seed: live[0]!.seed,
         tail,
-        name: "{name} ({effect})",
+        name: `${source.file.name} ({effect})`,
         rack: live.map((s) => ({ ...s })),
         tempoBpm: source.file.bpm,
         chords: source.file.chords,

@@ -139,3 +139,18 @@
     transition: none;
   }
 }
+
+/* a short window: all seven still fit, without scrolling to find the last */
+@media (max-height: 660px) {
+  .grid {
+    grid-auto-rows: minmax(64px, 1fr);
+    gap: 5px;
+  }
+  .plate {
+    margin: 0 0 5px;
+  }
+  .open {
+    padding: 4px 4px 3px;
+    gap: 2px;
+  }
+}
