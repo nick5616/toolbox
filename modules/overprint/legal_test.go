@@ -62,9 +62,9 @@ func TestPrintTitlesStayShortAndApart(t *testing.T) {
 	if a != "The Glass Harbour Ensemble - Everything We Left On The Boardwalk" {
 		t.Errorf("name %q", a)
 	}
-	doc := Document{Groups: []SongGroup{{Name: a}, {Name: b}}}
+	doc := Document{Groups: []SongGroup{{ID: "a", Name: a}, {ID: "b", Name: b}}}
 	got := shortened(doc, a+" over "+b+", next door")
-	if got != "Everything…Boardwalk over Everything…Pier, next door" && got != "Everyt…oardwalk over Everything…Pier, next door" {
+	if got != "Boardwalk over Pier, next door" {
 		t.Errorf("title %q", got)
 	}
 }

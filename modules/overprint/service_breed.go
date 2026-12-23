@@ -283,8 +283,9 @@ func inherited(doc Document, p, a, b Print, notes []string) string {
 func childName(doc Document, p Print, k int) string {
 	used, _ := songsIn(doc, p.Blocks)
 	var names []string
+	nick := nicknames(doc)
 	for _, g := range used {
-		names = append(names, nickname(g.Name))
+		names = append(names, nick[g.ID])
 	}
 	gen := 0
 	for _, q := range p.Parents {
@@ -296,7 +297,8 @@ func childName(doc Document, p Print, k int) string {
 			born++
 		}
 	}
-	return fmt.Sprintf("%s, %d%c", strings.Join(names[:min(2, len(names))], " × "), gen+1, 'a'+(born+k)%26)
+	// The part that tells children apart goes first: a caption cuts the end off.
+	return fmt.Sprintf("%d%c · %s", gen+1, 'a'+(born+k)%26, strings.Join(names[:min(2, len(names))], " × "))
 }
 
 // litterOf makes the four children: many are conceived, and the four least like

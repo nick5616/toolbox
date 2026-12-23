@@ -216,10 +216,12 @@ func freeName(doc Document, title string) string {
 	return name
 }
 
+// fits is how long a song's name may be inside a print's title.
+const fits = 18
+
 // nickname is a song's name cut down to fit a print's title: the artist goes
 // first, then the middle, so that names which differ at either end still do.
 func nickname(name string) string {
-	const fits = 18
 	if utf8.RuneCountInString(name) <= fits {
 		return name
 	}
@@ -240,14 +242,46 @@ func nickname(name string) string {
 	return strings.TrimSpace(string(r[:fits/2])) + "…" + strings.TrimSpace(string(r[len(r)-fits/2+1:]))
 }
 
+// nicknames are every song's on the sheet, by group. Long names that all
+// start with the same words lose them: those words tell nothing apart.
+func nicknames(doc Document) map[string]string {
+	var shared []string
+	long := 0
+	for _, g := range doc.Groups {
+		if utf8.RuneCountInString(g.Name) <= fits {
+			continue
+		}
+		words := strings.Fields(g.Name)
+		if long++; long == 1 {
+			shared = words
+			continue
+		}
+		n := 0
+		for n < len(shared) && n < len(words) && strings.EqualFold(shared[n], words[n]) {
+			n++
+		}
+		shared = shared[:n]
+	}
+	out := map[string]string{}
+	for _, g := range doc.Groups {
+		name := g.Name
+		if words := strings.Fields(name); long > 1 && len(shared) > 1 && utf8.RuneCountInString(name) > fits && len(words) > len(shared) {
+			name = strings.Join(words[len(shared):], " ")
+		}
+		out[g.ID] = nickname(name)
+	}
+	return out
+}
+
 // shortened swaps every song's full name in a title for its nickname.
 func shortened(doc Document, title string) string {
+	nick := nicknames(doc)
 	groups := slices.Clone(doc.Groups)
 	slices.SortStableFunc(groups, func(a, b SongGroup) int { return len(b.Name) - len(a.Name) })
 	var pairs []string
 	for _, g := range groups {
 		if g.Name != "" {
-			pairs = append(pairs, g.Name, nickname(g.Name))
+			pairs = append(pairs, g.Name, nick[g.ID])
 		}
 	}
 	return strings.NewReplacer(pairs...).Replace(title)

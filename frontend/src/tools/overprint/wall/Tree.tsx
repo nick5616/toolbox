@@ -65,7 +65,7 @@ export function Tree({ session, onClose, onBreed }: { session: Session; onClose(
       </header>
       <div ref={scroll} className={s.tree} tabIndex={-1}>
         <div style={{ width, height, position: "relative", margin: "0 auto" }}>
-          <svg className={s.threads} width={width} height={height} aria-hidden>
+          <svg className={s.threads} data-crowded={family.nodes.length > 12} width={width} height={height} aria-hidden>
             {family.nodes.flatMap((n) =>
               n.print.parents.map((q, i) => {
                 const from = at.get(q);
