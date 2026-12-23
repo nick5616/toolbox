@@ -14,8 +14,9 @@ describe("diffPlans", () => {
 });
 
 describe("ears", () => {
-  const f: Facts = { playing: true, sec: 10, feeding: false, waiting: 0, progress: 0, spans: [[16, 20]], heard: false };
-  it("is making while copies are stretched", () => expect(ears({ ...f, waiting: 2, progress: 0.4 })).toEqual({ state: "making", percent: 40 }));
+  const f: Facts = { playing: true, sec: 10, feeding: false, making: "", progress: 0, spans: [[16, 20]], heard: false };
+  it("is making while copies are stretched", () => expect(ears({ ...f, making: "old", progress: 0.4 })).toEqual({ state: "making", percent: 40 }));
+  it("says rough when it is heard bent to tempo", () => expect(ears({ ...f, making: "rough" })).toEqual({ state: "rough", percent: 0 }));
   it("coming, then now, then behind or quiet", () => {
     expect(ears(f)).toEqual({ state: "coming", sec: 16 });
     expect(ears({ ...f, sec: 17 })).toEqual({ state: "now" });

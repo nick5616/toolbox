@@ -18,7 +18,7 @@ import { muteWhenDone, useJobs, type JobView } from "@/state/jobs";
 import { CLICK, CLICK_DOWN, clickUrl } from "./click";
 import { Feed } from "./feed";
 import { hush, onHear } from "./hear";
-import { diffPlans, type Span } from "./known";
+import { diffPlans, isRough, type Span } from "./known";
 import { nudgeVoice, swapSeat, type Seat } from "./sections";
 import { Previews, type Take } from "./wall/preview";
 import { barMs, baseName, beatsBetween, lay, moveBlock, normalize, removeBlock, resizeBlock, setMuted, toggleKeepsake, trackIndex, type Doc, type Fragment, type Grid, type Print, type Sound, type Study } from "./model";
@@ -73,6 +73,8 @@ export interface OverprintState {
   feeding: boolean;
   /** Where her last change sounds different, and whether she has been there since. */
   change: { spans: Span[]; heard: boolean };
+  /** Copies her last change needs: "old" plays until they're made, "rough" is heard bent meanwhile. */
+  making: "" | "old" | "rough";
   /** This print has been played since it went on the bed. */
   played: boolean;
   needsTouch: boolean;
@@ -127,6 +129,7 @@ const first = (): OverprintState => ({
   cueing: false,
   feeding: false,
   change: { spans: [], heard: false },
+  making: "",
   played: false,
   needsTouch: false,
   solo: [],
@@ -193,6 +196,8 @@ export class Session {
   private fedPrint = "";
   /** The plan from before a change that is still being made. */
   private base: LivePlan | null = null;
+  /** The sheet was edited since the last plan went in. */
+  private edited = false;
   /** Set while the register room owns the engine. */
   private clicking = "";
   /** The grid as it was when the register room opened a song. */
@@ -264,6 +269,7 @@ export class Session {
 
   private changed(): void {
     this.dirty = true;
+    this.edited = true;
     window.clearTimeout(this.saveTimer);
     this.saveTimer = window.setTimeout(() => void this.save(), SAVE_MS);
     this.replan();
@@ -634,7 +640,7 @@ export class Session {
     if (print.id !== this.fedPrint) {
       this.fed = this.base = null;
       this.fedPrint = print.id;
-      this.put({ change: { spans: [], heard: false }, played: false });
+      this.put({ change: { spans: [], heard: false }, making: "", played: false });
     }
     const seq = ++this.planSeq;
     try {
@@ -656,11 +662,21 @@ export class Session {
       const e = this.engine;
       if (e && this.s.playing && was && was.tempoBpm !== next.tempoBpm) e.seek((e.state().sec * was.tempoBpm) / next.tempoBpm);
       this.fed = next;
+      const edited = this.edited;
+      this.edited = false;
       if (was && diffPlans(was, next).length) {
         const before = this.base ?? was;
-        this.put({ change: { spans: diffPlans(before, next), heard: false } });
-        this.base = got.waiting > 0 ? before : null;
-      } else if (!got.waiting) this.base = null;
+        const rough = got.waiting > 0 && isRough(before, next);
+        this.put({ change: { spans: diffPlans(before, next), heard: false }, making: rough ? "rough" : "" });
+        this.base = rough ? before : null;
+      } else if (!got.waiting) {
+        this.base = null;
+        this.put({ making: "" });
+      } else if (was && edited) {
+        // nothing of it is in the plan until the copies are made
+        this.base = was;
+        this.put({ making: "old" });
+      }
       if (seq === this.planSeq) this.put({ feeding: false });
     } catch (e) {
       this.put({ feeding: false });
@@ -723,8 +739,8 @@ export class Session {
     const s = this.engine?.state();
     if (!s) return 0;
     if (s.playing && !this.clicking && this.s.press && s.sec >= this.s.press.seconds + 0.3) this.stop();
-    const { change, press, feeding } = this.s;
-    if (s.playing && !change.heard && !feeding && !press?.waiting && change.spans.some(([a, b]) => s.sec >= a && s.sec < b)) this.put({ change: { ...change, heard: true } });
+    const { change, feeding } = this.s;
+    if (s.playing && !change.heard && !feeding && !this.s.making && change.spans.some(([a, b]) => s.sec >= a && s.sec < b)) this.put({ change: { ...change, heard: true } });
     return s.sec;
   }
 

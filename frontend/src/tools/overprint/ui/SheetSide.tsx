@@ -19,6 +19,12 @@ export function SheetSide({ print, session, from, time }: { print: Print; sessio
   const warping = useOverprint((x) => x.warping);
   useJobs((j) => (warping.length ? j.byId : null));
   const heard = useEars(session);
+  // copies being made that no change of hers is waiting on
+  const warming = useOverprint((x) => !x.making && !!x.press?.waiting && x.warping.length > 0);
+  const jobs = useJobs.getState().byId;
+  const percent = warping.length ? Math.round((100 * warping.reduce((a, id) => a + (jobs[id]?.progress ?? 0), 0)) / warping.length) : 0;
+  const unheard = useOverprint((x) => x.change.spans.length > 0 && !x.change.heard);
+  const first = useOverprint((x) => x.change.spans[0]?.[0] ?? 0);
   const barSec = 240 / (print.bpm || 120);
   const bar = (sec: number) => Math.floor(sec / barSec + 1e-6);
 
@@ -29,15 +35,15 @@ export function SheetSide({ print, session, from, time }: { print: Print; sessio
       : playing
         ? "Stop"
         : heard.state === "making"
-          ? "Play (old take)"
-          : heard.state === "replay"
+          ? "Making it…"
+          : heard.state === "replay" || (heard.state === "rough" && unheard)
             ? played
               ? "Play again to hear it"
               : "Play to hear it"
             : "Play";
   const start = () => {
     // a change she hasn't heard is played from just before it
-    if (heard.state === "replay") void session.hearFrom(Math.max(0, bar(heard.sec) - 1));
+    if (heard.state === "replay" || (heard.state === "rough" && unheard)) void session.hearFrom(Math.max(0, bar(first) - 1));
     else void session.play(from);
   };
 
@@ -51,12 +57,24 @@ export function SheetSide({ print, session, from, time }: { print: Print; sessio
           {clock(from)}
         </span>
       </div>
-      <div className={k.state} data-state={heard.state} role="status" aria-live="polite">
+      <div className={k.state} data-state={heard.state === "quiet" && warming ? "rough" : heard.state} role="status" aria-live="polite">
         {heard.state === "making" && (
           <>
             <span className={k.bar} style={{ ["--p" as string]: `${heard.percent}%` }} />
             Your change is being made{heard.percent > 0 ? ` ${heard.percent}%` : "…"}
             {playing ? " You hear the old one until then." : ""}
+          </>
+        )}
+        {heard.state === "rough" && (
+          <>
+            <span className={k.bar} style={{ ["--p" as string]: `${heard.percent}%` }} />
+            {playing ? "You hear it roughly." : "Plays roughly for now."} The clean version is being made {heard.percent}%
+          </>
+        )}
+        {heard.state === "quiet" && warming && (
+          <>
+            <span className={k.bar} style={{ ["--p" as string]: `${percent}%` }} />
+            Getting the songs ready {percent}%
           </>
         )}
         {heard.state === "now" && <>You’re hearing your change.</>}

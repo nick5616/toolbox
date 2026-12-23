@@ -16,6 +16,7 @@ import { useWindowKey } from "@/lib/shortcuts";
 import { useJobs } from "@/state/jobs";
 import { DepsGate } from "../_kit";
 import type { ToolViewProps } from "../index";
+import { hush } from "./hear";
 import { AUDIO_EXTS, chooseSound, isAudioPath } from "./files";
 import { baseName } from "./model";
 import { openPrint, Session, useOverprint, type Room } from "./session";
@@ -93,6 +94,9 @@ export default function OverprintView(_: ToolViewProps) {
   useEffect(() => {
     if (focused && session && useOverprint.getState().ready) void session.refresh();
   }, [session, room, focused]);
+
+  // an audition belongs to the room it was started in
+  useEffect(() => () => hush(), [room]);
 
   // the register room owns the sound while you are in it
   const group = state.group || doc.groups[0]?.id || "";

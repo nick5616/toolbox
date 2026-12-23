@@ -144,7 +144,6 @@ export function Stone({ row, session, study, onLay, at }: { row: Row; session: S
             {part}, {row.group}
           </b>
         </span>
-        <span ref={words} className={s.reading} />
         <span className={s.range}>{sel.silent ? "Nothing plays here" : `Chosen: bars ${sel.bar + 1}–${sel.bar + sel.bars} (${sel.bars} ${sel.bars === 1 ? "bar" : "bars"})`}</span>
         <button type="button" className={s.hear} disabled={sel.silent || !track} aria-pressed={hearing === stretchKey} onClick={hearStretch}>
           <Icon name={hearing ? "square" : "play"} size={11} />
@@ -204,6 +203,7 @@ export function Stone({ row, session, study, onLay, at }: { row: Row; session: S
           <i className={s.kQuiet} /> silence
         </span>
         <span>Click to hear from there · drag to choose</span>
+        <span ref={words} className={s.reading} />
         <span className={s.end}>{total} bars</span>
       </div>
     </div>

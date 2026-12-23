@@ -15,9 +15,8 @@ export function useEars(session: Session): Ears {
       const x = useOverprint.getState();
       const jobs = useJobs.getState().byId;
       const progress = x.warping.length ? x.warping.reduce((a, id) => a + (jobs[id]?.progress ?? 0), 0) / x.warping.length : 0;
-      const waiting = x.press?.waiting && x.warping.length ? x.press.waiting : 0;
-      let next = ears({ playing: x.playing, sec: x.playing ? session.now() : 0, feeding: x.feeding, waiting, progress, spans: x.change.spans, heard: x.change.heard });
-      if (next.state === "making" && !waiting) {
+      let next = ears({ playing: x.playing, sec: x.playing ? session.now() : 0, feeding: x.feeding, making: x.making, progress, spans: x.change.spans, heard: x.change.heard });
+      if (next.state === "making" && x.making !== "old") {
         since ||= Date.now();
         if (Date.now() - since < SLOW_MS) return;
       } else since = 0;

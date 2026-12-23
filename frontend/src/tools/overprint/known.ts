@@ -50,8 +50,11 @@ export interface Facts {
   sec: number;
   /** The sheet has changed and the engine hasn't been given it yet. */
   feeding: boolean;
-  /** Copies still being stretched or swung, and how far along (0..1). */
-  waiting: number;
+  /**
+   * The last change needs copies that aren't made yet: "old" = none of it can
+   * be heard until they are, "rough" = it is heard, bent to tempo until then.
+   */
+  making: "" | "old" | "rough";
   progress: number;
   /** Where the last change sounds different. Empty = nothing to hear. */
   spans: Span[];
@@ -62,6 +65,7 @@ export interface Facts {
 export type Ears =
   | { state: "quiet" }
   | { state: "making"; percent: number }
+  | { state: "rough"; percent: number }
   /** Playing, and what sounds now has the change. */
   | { state: "now" }
   | { state: "coming"; sec: number }
@@ -70,13 +74,21 @@ export type Ears =
   | { state: "replay"; sec: number };
 
 export function ears(f: Facts): Ears {
-  if (f.feeding || f.waiting > 0) return { state: "making", percent: Math.round(100 * Math.min(1, Math.max(0, f.progress))) };
+  const percent = Math.round(100 * Math.min(1, Math.max(0, f.progress)));
+  if (f.feeding || f.making === "old") return { state: "making", percent };
+  if (f.making === "rough") return { state: "rough", percent };
   if (!f.spans.length) return { state: "quiet" };
   if (!f.playing) return f.heard ? { state: "quiet" } : { state: "replay", sec: f.spans[0]![0] };
   if (f.spans.some(([a, b]) => f.sec >= a && f.sec < b)) return { state: "now" };
   if (f.heard) return { state: "quiet" };
   const ahead = f.spans.find(([a]) => a > f.sec);
   return ahead ? { state: "coming", sec: ahead[0] } : { state: "behind", sec: f.spans[0]![0] };
+}
+
+/** Whether what's new in a plan is played bent to tempo (its stretched copy isn't made yet). */
+export function isRough(was: SoundPlan, now: SoundPlan): boolean {
+  const before = new Set(was.lanes.flatMap((l) => l.clips ?? []).map(without));
+  return now.lanes.some((l) => (l.clips ?? []).some((c) => Math.abs(c.rate - 1) > 1e-3 && !before.has(without(c))));
 }
 
 // ---------- where a song has sound ----------
