@@ -38,6 +38,7 @@ import { Welcome } from "./ui/Welcome";
 import s from "./ui/horizon.module.css";
 
 const DROP = "horizon-drop:";
+const MOMENT_MS = 5200;
 
 const time = (sec: number) => `${Math.floor(sec / 60)}:${String(Math.floor(sec % 60)).padStart(2, "0")}`;
 
@@ -196,6 +197,25 @@ const KINDS: Record<string, string> = { drawn: "Drawn", stay: "Stayed", turn: "T
 
 const pathName = (p: { kind: string; atBar: number }, i: number): string => `${KINDS[p.kind] ?? "Path"} ${p.atBar > 0 ? `at ${Math.round(p.atBar) + 1}` : i + 1}`;
 
+/** A first time, marked: it rises, is read, and goes. */
+function Moment() {
+  const line = useHorizon((x) => x.moment);
+  useEffect(() => {
+    if (!line) return;
+    const t = window.setTimeout(() => useHorizon.getState().set({ moment: "" }), MOMENT_MS);
+    return () => window.clearTimeout(t);
+  }, [line]);
+  return (
+    <div role="status">
+      {line && (
+        <p key={line} className={s.moment}>
+          {line}
+        </p>
+      )}
+    </div>
+  );
+}
+
 /** Offered once: long flat ground can be beautiful. */
 function LingerOffer({ session }: { session: Session }) {
   const offer = useHorizon((x) => x.lingerOffer);
@@ -334,6 +354,7 @@ export default function HorizonView(_: ToolViewProps) {
             <Pin session={session} />
             <Trails />
             <Banners session={session} />
+            <Moment />
             {!growing && !pen && <EffectDrawer session={session} />}
             <Slip session={session} />
             <CrossSlip session={session} />
