@@ -705,6 +705,8 @@
   box-shadow: var(--hz-shadow);
   font-size: 13px;
   --text: var(--hz-ink);
+  --text-muted: var(--hz-ink-soft);
+  z-index: 4;
 }
 
 .sheet {
