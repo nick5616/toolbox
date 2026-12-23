@@ -9,6 +9,7 @@ import (
 
 	"toolbox/core"
 	"toolbox/core/arrange"
+	"toolbox/core/arrange/floor"
 	"toolbox/core/arrange/tracks"
 	"toolbox/core/arrange/warp"
 	"toolbox/modules/overprint/mash"
@@ -86,12 +87,36 @@ func readLane(doc Document, id string, bpm float64, look Lookup) (*lane, error) 
 			grid, f := warp.Fold(own, bpm)
 			l := &lane{id: id, name: nick[g.ID], role: t.Role, group: g, grid: grid, factor: f, track: warp.Refold(tr, grid, f)}
 			l.length = lengthBars(grid, tr.DurationMs)
-			l.sects, _ = mash.Read(mash.Song{ID: g.ID, Stems: []mash.Stem{{ID: t.ID, Role: t.Role, Grid: own, Track: tr}}}, bpm)
+			// the whole song says where its verses and choruses are
+			song := mash.Song{ID: g.ID}
+			for _, x := range g.Tracks {
+				if tx := look(x.Path); tx != nil {
+					song.Stems = append(song.Stems, mash.Stem{ID: x.ID, Role: x.Role, Grid: trackGrid(g, x), Track: tx})
+				}
+			}
+			l.sects, _ = mash.Read(song, bpm)
 			if isVoice(t.Role) {
 				for _, p := range l.track.Phrases {
 					l.phrases = append(l.phrases, [2]float64{tracks.MsBar(grid, p.StartMs), tracks.MsBar(grid, p.EndMs)})
 				}
+				for _, w := range l.track.Words {
+					if len(l.track.Phrases) > 0 {
+						break
+					}
+					l.phrases = append(l.phrases, [2]float64{tracks.MsBar(grid, w.StartMs), tracks.MsBar(grid, w.EndMs)})
+				}
 				slices.SortFunc(l.phrases, func(a, b [2]float64) int { return int(math.Copysign(1, a[0]-b[0])) })
+				// lines closer than a breath are one line
+				gap := floor.GapMs / (240000 / grid.BPM)
+				var merged [][2]float64
+				for _, p := range l.phrases {
+					if n := len(merged); n > 0 && p[0]-merged[n-1][1] < gap {
+						merged[n-1][1] = math.Max(merged[n-1][1], p[1])
+						continue
+					}
+					merged = append(merged, p)
+				}
+				l.phrases = merged
 			}
 			return l, nil
 		}
@@ -170,6 +195,43 @@ func (l *lane) cut(bar float64) float64 {
 		gap(at, math.Max(at, l.length)+2)
 	}
 	return math.Max(0, best)
+}
+
+// whole moves a voice's cut out of the middle of a line: a line that starts
+// just before comes along, one that runs over the end is let out or left out.
+func (l *lane) whole(from, to float64) (float64, float64) {
+	inside := func(at float64) ([2]float64, bool) {
+		for _, p := range l.phrases {
+			if at > p[0]+0.01 && at < p[1]-0.01 {
+				return p, true
+			}
+		}
+		return [2]float64{}, false
+	}
+	for range 3 {
+		if p, ok := inside(from); ok {
+			if from-p[0] <= 2 {
+				from = math.Max(0, p[0]-0.03)
+			} else {
+				from = p[1] + 0.02
+			}
+		}
+		if p, ok := inside(to); ok {
+			if p[1]-to <= 1 || p[0]-from < 1 {
+				to = p[1] + 0.03
+			} else {
+				to = p[0] - 0.02
+			}
+		}
+	}
+	return from, math.Min(to, l.length)
+}
+
+// clean reports whether a stretch starts and ends between lines.
+func (l *lane) clean(x stretch) bool {
+	a, z := l.cut(float64(x.from)), l.cut(float64(x.from+x.bars))
+	b, c := l.whole(a, z)
+	return math.Abs(b-a) < 0.05 && math.Abs(c-z) < 0.05
 }
 
 // stretch is a whole musical stretch of a lane.
@@ -412,7 +474,7 @@ func (b *bench2) level(l *lane) float64 {
 func (b *bench2) put(l *lane, x stretch, at float64) arrange.Block {
 	from, to := float64(x.from), float64(x.from+x.bars)
 	if isVoice(l.role) && !l.loop {
-		from, to = l.cut(from), l.cut(to)
+		from, to = l.whole(l.cut(from), l.cut(to))
 	}
 	to = math.Min(to, l.length)
 	bar := at + from - float64(x.from)
@@ -433,6 +495,8 @@ func (b *bench2) put(l *lane, x stretch, at float64) arrange.Block {
 	}
 	if isVoice(l.role) {
 		blk.FadeIn, blk.FadeOut = 0.02, 0.05
+		// cut in breaths here, by the song's own bar lines
+		blk.OnPurpose = append(blk.OnPurpose, arrange.PromiseWords)
 	}
 	b.p.Blocks = append(b.p.Blocks, blk)
 	return blk
@@ -458,6 +522,9 @@ func (b *bench2) pick(l *lane, n int, at float64, used map[int]int, avoid float6
 			s += 1
 		}
 		s += l.share(float64(x.from), x.bars)
+		if isVoice(l.role) && l.clean(x) {
+			s += 2.5
+		}
 		s -= 1.5 * float64(used[x.from])
 		if avoid >= 0 && math.Abs(float64(x.from)-avoid) < 1.5 {
 			s -= 20

@@ -38,7 +38,14 @@ func phrasesOf(doc Document, source string, look Lookup, words func(string) []ar
 				return out
 			}
 			if !isVoice(t.Role) {
-				sects, _ := mash.Read(mash.Song{ID: g.ID, Stems: []mash.Stem{{ID: t.ID, Role: t.Role, Grid: grid, Track: tr}}}, grid.BPM)
+				// the whole song says where its verses and choruses are
+				song := mash.Song{ID: g.ID}
+				for _, x := range g.Tracks {
+					if tx := look(x.Path); tx != nil {
+						song.Stems = append(song.Stems, mash.Stem{ID: x.ID, Role: x.Role, Grid: trackGrid(g, x), Track: tx})
+					}
+				}
+				sects, _ := mash.Read(song, grid.BPM)
 				for _, x := range sects {
 					label := map[string]string{mash.Intro: "Intro", mash.Verse: "Verse", mash.Chorus: "Chorus", mash.Break: "Break", mash.Outro: "Ending"}[x.Kind]
 					out = append(out, Phrase{Bar: float64(x.Bar), Bars: float64(x.Len), Label: label})

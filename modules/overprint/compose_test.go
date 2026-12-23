@@ -203,3 +203,27 @@ func TestBringingASongInMakesItPlain(t *testing.T) {
 		}
 	}
 }
+
+func TestMessingWithItReadsAsWellAndKeepsWhatIsLocked(t *testing.T) {
+	doc, look, p := composed(t)
+	locked := p.Blocks[1]
+	doc.Prints[0].Locked = []string{locked.ID}
+	req := mashRequest(doc, look)
+	for seed := range int64(5) {
+		got, err := messWith(doc, p.ID, float64(seed)/4, seed, look)
+		if err != nil {
+			t.Fatal(err)
+		}
+		q := got.Doc.Prints[0]
+		if reads(req, q) < reads(req, p)-1e-9 || got.Said == "" {
+			t.Errorf("seed %d reads worse: %s", seed, got.Said)
+		}
+		if !slices.ContainsFunc(q.Blocks, func(x arrange.Block) bool { return x.ID == locked.ID && x.Bar == locked.Bar && x.Offset == locked.Offset }) {
+			t.Errorf("seed %d moved the locked block: %s", seed, got.Said)
+		}
+		again, _ := messWith(doc, p.ID, float64(seed)/4, seed, look)
+		if again.Said != got.Said || !reflect.DeepEqual(shape(again.Doc.Prints[0]), shape(q)) {
+			t.Errorf("seed %d isn't the same twice", seed)
+		}
+	}
+}
