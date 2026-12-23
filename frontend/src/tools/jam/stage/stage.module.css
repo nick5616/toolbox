@@ -1,0 +1,98 @@
+/* ── the body ── */
+.creature, .over { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.creature { touch-action: none; outline: none; }
+.creature:focus-visible { box-shadow: inset 0 0 0 2px var(--jam-focus); }
+.over { pointer-events: none; }
+.hint { position: absolute; left: 0; top: 0; max-width: 230px; padding: 3px 9px; border-radius: 999px; background: var(--jam-scrim); color: var(--jam-ink); font-size: 11px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; pointer-events: none; z-index: 2; }
+
+/* ── the channels, standing at the edges ── */
+.pods { position: absolute; top: 40px; bottom: 30px; width: 76px; margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; justify-content: center; gap: 6px; pointer-events: none; z-index: 1; }
+.pods[data-side="a"] { left: 6px; }
+.pods[data-side="b"] { right: 6px; }
+.sideName { text-align: center; font: 600 11px/1 ui-serif, Georgia, serif; letter-spacing: 0.3em; text-indent: 0.3em; color: var(--jam-side-a); opacity: 0.75; }
+.pods[data-side="b"] .sideName { color: var(--jam-side-b); }
+.pod { position: relative; display: flex; flex-direction: column; align-items: center; gap: 2px; min-height: 0; pointer-events: auto; }
+.vessel {
+  position: relative; width: 50px; height: 50px; flex: none; display: grid; place-items: center; padding: 0; border-radius: 50%; cursor: pointer; touch-action: none;
+  border: 1px solid color-mix(in srgb, var(--organ) 45%, transparent);
+  background: radial-gradient(circle at 35% 28%, rgba(255, 255, 255, 0.16), rgba(12, 12, 24, 0.85) 62%);
+  box-shadow: 0 0 14px color-mix(in srgb, var(--organ) 30%, transparent), inset 0 -6px 12px color-mix(in srgb, var(--organ) 22%, transparent);
+}
+.vessel:focus-visible { outline: 2px solid var(--jam-focus); outline-offset: 2px; }
+.vessel canvas { border-radius: 50%; pointer-events: none; }
+.vesselLevel { position: absolute; inset: -4px; border-radius: 50%; pointer-events: none; background: conic-gradient(from 225deg, var(--organ) calc(var(--level) * 270deg), transparent 0); mask: radial-gradient(farthest-side, transparent calc(100% - 2px), #000 calc(100% - 2px)); opacity: 0.8; }
+.pod[data-muted] .vessel { box-shadow: none; border-style: dashed; }
+.pod[data-muted] .vesselLevel { opacity: 0.2; }
+.pod[data-muted] .podName { text-decoration: line-through; }
+.pod[data-missing] .vessel { border-color: var(--jam-voice); }
+.podName { max-width: 74px; font-size: 10px; line-height: 1.2; color: var(--jam-ink-dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-shadow: 0 1px 3px var(--jam-ground-deep); }
+.podNum { margin-right: 3px; opacity: 0.55; }
+.podRemove { position: absolute; top: -4px; right: 0; opacity: 0; color: var(--jam-ink-dim); }
+.pod:hover .podRemove, .podRemove:focus-visible { opacity: 1; }
+.podConfirm { position: absolute; top: 14px; border: 1px solid var(--jam-voice); border-radius: 4px; background: var(--jam-scrim); color: var(--jam-voice); font-size: 10px; padding: 3px 5px; cursor: pointer; z-index: 2; }
+
+/* more than three a side: smaller, so eight channels still fit */
+.pods:has(> li:nth-child(5)) .vessel { width: 34px; height: 34px; }
+.pods:has(> li:nth-child(5)) .vessel canvas { width: 28px !important; height: 28px !important; }
+.pods:has(> li:nth-child(5)) { gap: 3px; }
+
+/* ── effects standing on the floor ── */
+.stands { position: absolute; left: 92px; bottom: 30px; display: flex; gap: 6px; margin: 0; padding: 0; list-style: none; z-index: 2; }
+.stand { display: inline-flex; align-items: center; gap: 6px; padding: 5px 11px; border-radius: 999px 999px 6px 6px; border: 1px solid var(--jam-rail-line); background: var(--jam-scrim); color: var(--jam-ink); font-size: 11px; cursor: pointer; }
+.stand[aria-expanded="true"] { border-color: var(--jam-focus); }
+.stand:focus-visible { outline: 2px solid var(--jam-focus); }
+.standGlow { width: 8px; height: 8px; border-radius: 50%; background: var(--fx-accent, var(--jam-other)); box-shadow: 0 0 10px var(--fx-accent, var(--jam-other)); }
+.fx { position: absolute; right: 90px; top: 40px; bottom: 30px; width: min(380px, 46%); display: flex; z-index: 3; }
+.fxPanel { flex: 1; min-height: 0; border-radius: 10px; overflow: hidden; box-shadow: 0 12px 40px rgba(0, 0, 0, 0.6); }
+
+/* ── plain view ── */
+.plain { position: absolute; left: 90px; right: 90px; top: 40px; bottom: 26px; overflow: auto; padding: 10px 14px; border-radius: 8px; background: var(--jam-rail); color: var(--jam-rail-ink); font-size: 12px; z-index: 3; }
+.plain p { margin: 0 0 8px; }
+.plainRow { display: grid; grid-template-columns: 80px 1fr 40px; align-items: center; gap: 8px; margin-bottom: 3px; }
+.plain table { width: 100%; margin-top: 8px; border-collapse: collapse; }
+.plain th, .plain td { text-align: left; padding: 3px 6px 3px 0; border-bottom: 1px solid var(--jam-rail-line); }
+.plain td button { border: 1px solid var(--jam-rail-line); border-radius: 4px; background: none; color: inherit; font-size: 11px; cursor: pointer; }
+
+/* ── tray tabs: three materials ── */
+.tabs { display: flex; gap: 4px; }
+.tab { height: 28px; padding: 0 14px; border-radius: 6px; font-size: 12px; font-weight: 600; cursor: pointer; border: 1px solid var(--jam-rail-line); color: var(--jam-rail-ink); }
+.tab:focus-visible { outline: 2px solid var(--jam-focus); outline-offset: 1px; }
+.tab[data-tray="decks"] { background: repeating-linear-gradient(90deg, rgba(255, 255, 255, 0.05) 0 1px, transparent 1px 3px), linear-gradient(var(--jam-metal-hi), var(--jam-metal)); box-shadow: 0 2px 0 var(--jam-metal-lo); }
+.tab[data-tray="bend"] { background: linear-gradient(160deg, rgba(140, 220, 255, 0.34), rgba(150, 120, 255, 0.12) 55%, rgba(255, 160, 220, 0.26)); border-color: rgba(170, 210, 255, 0.45); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.35); }
+.tab[data-tray="deep"] { background: radial-gradient(ellipse at 50% 120%, #1d5a66, #07121c 70%); color: #d8f4f0; border-color: #1f4a55; }
+.tab[aria-selected="true"] { outline: 1px solid var(--jam-focus); outline-offset: -3px; }
+
+.tray { position: relative; display: flex; flex-direction: column; flex: none; max-height: 46cqh; min-height: 0; }
+.tray[data-full] { flex: 1; max-height: none; }
+.trayTools { position: absolute; right: 4px; top: 4px; display: flex; gap: 2px; z-index: 2; color: var(--jam-rail-ink); }
+.trayBody { flex: 1; min-height: 0; overflow: auto; }
+.tray[data-tray="decks"] { background: var(--jam-rail); }
+.tray[data-tray="bend"] { background: radial-gradient(ellipse at 30% 0%, rgba(110, 190, 255, 0.22), transparent 60%), radial-gradient(ellipse at 80% 100%, rgba(255, 130, 210, 0.18), transparent 55%), #0e0d1c; color: var(--jam-ink); box-shadow: inset 0 1px 0 rgba(200, 225, 255, 0.35); }
+.tray[data-tray="deep"] { background: radial-gradient(ellipse at 50% 140%, #14424e, #050b12 72%); color: #d8f4f0; }
+.tray[data-tray="bend"] .trayTools, .tray[data-tray="deep"] .trayTools { color: var(--jam-ink); }
+
+.deep { padding: 8px 12px 12px; }
+.quiet { margin: 4px 0 8px; font-size: 12px; opacity: 0.7; padding-right: 60px; }
+.shelf { display: grid; grid-template-columns: repeat(auto-fill, minmax(172px, 1fr)); gap: 8px; margin: 0; padding: 0; list-style: none; }
+.shelf button { display: flex; flex-direction: column; gap: 3px; width: 100%; height: 100%; padding: 8px 10px; text-align: left; border-radius: 8px; border: 1px solid rgba(140, 220, 220, 0.2); background: rgba(255, 255, 255, 0.04); color: inherit; cursor: pointer; }
+.shelf button:hover { background: rgba(255, 255, 255, 0.09); }
+.shelf button:focus-visible { outline: 2px solid var(--jam-focus); }
+.shelf button[aria-pressed="true"] { border-color: var(--jam-focus); }
+.shelf strong { font-size: 12px; }
+.shelf span { font-size: 11px; opacity: 0.7; line-height: 1.3; }
+
+@container jam (max-width: 1050px) {
+  .pods { width: 68px; }
+  .stands { left: 80px; }
+  .plain { left: 76px; right: 76px; }
+  .tab { padding: 0 9px; }
+}
+
+/* a tray is open on a small window: the vessels shrink so none is cut off */
+@container jamroom (max-height: 380px) {
+  .pods { top: 36px; bottom: 4px; gap: 1px; }
+  .vessel { width: 30px; height: 30px; }
+  .pods .vessel canvas { width: 24px !important; height: 24px !important; }
+  .podName { display: none; }
+  .fx { top: 4px; bottom: 4px; }
+}

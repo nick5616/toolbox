@@ -173,11 +173,15 @@ func (s *Service) KeepSession(id string) (KeepResult, error) {
 	return KeepResult{info, file}, err
 }
 
-// ExportRecording copies the untouched recording.
+// ExportRecording puts the untouched recording in the Library (once).
 func (s *Service) ExportRecording(id string) (File, error) {
 	f, _, err := s.m.load(id)
 	if err != nil {
 		return File{}, err
+	}
+	// A kept take's recording is already that file in the Library.
+	if f.Session.Kept {
+		return s.m.register(context.Background(), f.Session.Recording)
 	}
 	dir, err := s.m.exportDir(f.Session.Name)
 	if err != nil {

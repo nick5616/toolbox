@@ -1,5 +1,7 @@
+import type { Genome } from "./genome";
+
 /**
- * Jam's living thing: the input. One organ per stem, lit from inside. The
+ * Jam's living thing: the input. One organ system per stem, lit from inside. The
  * gestures arrive as numbers the host animates; the renderer only draws.
  */
 export type BodyStemKind = "bass" | "drums" | "vocals" | "music" | "other";
@@ -18,6 +20,8 @@ export interface BodyStem {
   /** Level over the last few seconds, newest first (any length; 64 is plenty). */
   history: ArrayLike<number>;
   muted?: boolean;
+  /** 0..1 how much of its organ there is, so a host can grow or dissolve it; default 1 (0 when muted). */
+  grow?: number;
 }
 
 export interface BodyPose {
@@ -52,4 +56,8 @@ export interface BodyInput {
   /** Beat position (whole beats + fraction): shaken fragments return on it. */
   beat: number;
   seed: number;
+  /** What the animal is made like (genome.ts); without one it is grown from the stems' names. */
+  genome?: Genome;
+  /** Dim everything but this stem's organ. */
+  focus?: string;
 }

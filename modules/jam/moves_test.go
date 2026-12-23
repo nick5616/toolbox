@@ -256,6 +256,9 @@ func TestCrashKeepsTheRecording(t *testing.T) {
 	if err != nil || !kept.Session.Kept || !strings.Contains(kept.File.Path, "Jams") {
 		t.Fatalf("keep: %v %+v", err, kept)
 	}
+	if again, err := NewService(m2).ExportRecording(take.ID); err != nil || again.Path != kept.File.Path {
+		t.Errorf("a kept recording was copied a second time: %v %q", err, again.Path)
+	}
 	if n := m2.PruneSessions(time.Now().Add(30 * 24 * time.Hour)); n != 0 {
 		t.Error("pruned a kept session")
 	}

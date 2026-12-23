@@ -92,7 +92,8 @@ func peaks(path string, n int) ([]float32, error) {
 		}
 		if next := (i + 1) * n / frames; next != at || i == frames-1 {
 			rms := float32(math.Min(1, math.Sqrt(sum/float64(max(1, count)))*1.8))
-			for ; at < min(n, max(next, at+1)); at++ {
+			// fixed before the loop, or "at least one" moves along with at and fills everything
+			for end := min(n, max(next, at+1)); at < end; at++ {
 				out[at] = rms
 			}
 			sum, count = 0, 0
