@@ -160,7 +160,9 @@ func TestTemplatesShape(t *testing.T) {
 		TplReadItToMe, TplAudiobook, TplTightLecture, TplPodcastPolish, TplCameraRoll, TplShopShots, TplStoryboard,
 		TplMeetingMinutes, TplLinkToNotes, TplHighlightReel, TplReactionGIF, TplNarratedSlideshow, TplSongEverything, TplVerticalCut, TplSendToMyComputer,
 		TplMusicSession, TplPomodoro, TplDeepWork, TplSampleAndMake, TplProofsToPicks, TplPhotoStopMotion, TplGlamPartyPack, TplFeatureInbox,
-		TplInboxZero, TplVoiceMemoToNote, TplArchiveWhatIRead, TplWeeklyReview, TplProgressTimelaps}
+		TplInboxZero, TplVoiceMemoToNote, TplArchiveWhatIRead, TplWeeklyReview, TplProgressTimelaps,
+		TplEDMRemix, TplPopBanger, TplLivingSong, TplEvilTwin, TplOneSound, TplScoreKit, TplGraveyard,
+		TplExplodedView, TplMusicBox, TplSlowLetter, TplSolitaire, TplFieldGuide, TplBlindDate, TplSameHands}
 	tpls := Templates()
 	if len(tpls) != len(want) {
 		t.Fatalf("%d templates, want %d", len(tpls), len(want))

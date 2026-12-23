@@ -54,6 +54,7 @@ func Templates() []core.PipelineTemplate {
 		sendToMyComputer(), musicSession(), pomodoro(), morningDeepWork(), sampleThenMake(), proofsToPicks(), photoStopMotion(), glamPartyPack(), featureInbox(),
 		inboxZero(), voiceMemoToNote(), archiveWhatIRead(), weeklyReview(), progressTimelapse(),
 	}
+	all = append(all, musicTemplates()...)
 	for i := range all {
 		all[i].Group = templateGroups[all[i].ID]
 	}
@@ -79,6 +80,11 @@ var templateGroups = map[string]string{
 	TplSampleAndMake: core.TemplateGroupCool, TplFeatureInbox: core.TemplateGroupPractical,
 	TplInboxZero: core.TemplateGroupPractical, TplVoiceMemoToNote: core.TemplateGroupPractical, TplArchiveWhatIRead: core.TemplateGroupPractical,
 	TplWeeklyReview: core.TemplateGroupPractical, TplProgressTimelaps: core.TemplateGroupCool,
+	TplEDMRemix: core.TemplateGroupCool, TplPopBanger: core.TemplateGroupCool, TplLivingSong: core.TemplateGroupCool,
+	TplEvilTwin: core.TemplateGroupCool, TplOneSound: core.TemplateGroupCool, TplScoreKit: core.TemplateGroupCool,
+	TplGraveyard: core.TemplateGroupCool, TplExplodedView: core.TemplateGroupCool, TplMusicBox: core.TemplateGroupCool,
+	TplSlowLetter: core.TemplateGroupCool, TplSolitaire: core.TemplateGroupCool, TplFieldGuide: core.TemplateGroupCool,
+	TplBlindDate: core.TemplateGroupCool, TplSameHands: core.TemplateGroupCool,
 }
 
 // NewStepID returns 8 random characters from [a-z0-9].
