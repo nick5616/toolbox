@@ -1,0 +1,124 @@
+/* Decks' material: machined metal. Everything here is drawn from Jam's tokens. */
+
+.knob { --d: 40px; display: flex; flex-direction: column; align-items: center; gap: 2px; min-width: 0; }
+.knob[data-size="s"] { --d: 28px; }
+.knob[data-size="l"] { --d: 56px; }
+.dial {
+  position: relative; width: var(--d); height: var(--d); border-radius: 50%;
+  cursor: ns-resize; touch-action: none; outline: none; flex: none;
+}
+.dial:focus-visible { box-shadow: 0 0 0 2px var(--jam-focus); }
+/* the printed scale, and the lit arc from where it rests */
+.scale {
+  position: absolute; inset: 0; border-radius: 50%;
+  background:
+    conic-gradient(from 225deg, transparent var(--from), var(--hue, var(--jam-ink)) var(--from) var(--to), transparent var(--to)),
+    conic-gradient(from 225deg, var(--jam-slot) 270deg, transparent 0);
+  mask: radial-gradient(closest-side, transparent calc(100% - 3px), #000 calc(100% - 2.4px));
+}
+/* knurled skirt */
+.body {
+  position: absolute; inset: 4px; border-radius: 50%;
+  background:
+    conic-gradient(from 20deg, var(--jam-mill-hi), var(--jam-mill-lo) 18%, var(--jam-mill-mid) 34%, var(--jam-mill-hi) 50%, var(--jam-mill-lo) 68%, var(--jam-mill-mid) 84%, var(--jam-mill-hi)),
+    var(--jam-mill-mid);
+  box-shadow: 0 3px 5px var(--jam-shadow), 0 1px 1px var(--jam-shadow);
+}
+.body::after {
+  content: ""; position: absolute; inset: 0; border-radius: 50%;
+  background: repeating-conic-gradient(rgba(0, 0, 0, 0.45) 0 3deg, rgba(255, 255, 255, 0.14) 3deg 6deg, transparent 6deg 9deg);
+  mask: radial-gradient(closest-side, transparent 80%, #000 82%);
+}
+/* turned face */
+.face {
+  position: absolute; inset: 8px; border-radius: 50%;
+  background:
+    repeating-radial-gradient(circle, rgba(255, 255, 255, 0.05) 0 0.6px, rgba(0, 0, 0, 0.06) 0.6px 1.4px),
+    conic-gradient(from -40deg, var(--jam-face-hi), var(--jam-face) 22%, var(--jam-face-hi) 48%, var(--jam-face) 74%, var(--jam-face-hi));
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.12), 0 0 0 1px var(--jam-mill-lo);
+}
+.knob[data-size="s"] .face { inset: 6px; }
+.knob[data-size="s"] .body { inset: 3px; }
+.mark { position: absolute; inset: 0; display: block; }
+.mark::after {
+  content: ""; position: absolute; left: 50%; top: -3px; width: 2px; height: calc(var(--d) * 0.24); margin-left: -1px; border-radius: 1px;
+  background: var(--jam-rail-ink);
+}
+.dial[data-moved] .mark::after { background: var(--hue, var(--jam-hot)); box-shadow: 0 0 6px var(--hue, var(--jam-hot)); }
+.dial[data-waiting] .scale { animation: blink 0.5s steps(2, start) infinite; }
+.name { font-size: 9px; font-weight: 650; letter-spacing: 0.09em; line-height: 1.1; color: var(--jam-rail-dim); white-space: nowrap; text-transform: uppercase; }
+.value {
+  border: 0; background: none; padding: 0 3px; font-size: 10px; line-height: 1.3; font-variant-numeric: tabular-nums;
+  color: var(--jam-rail-ink); border-radius: 3px; cursor: text; white-space: nowrap;
+}
+.value:hover { background: var(--jam-slot); }
+.value:focus-visible { outline: 2px solid var(--jam-focus); }
+.typing { width: 52px; font-size: 11px; text-align: center; border: 1px solid var(--jam-focus); border-radius: 3px; background: var(--jam-metal-lo); color: var(--jam-rail-ink); }
+
+.fader { position: relative; display: flex; touch-action: none; outline: none; cursor: grab; border-radius: 4px; }
+.fader:active { cursor: grabbing; }
+.fader:focus-visible { box-shadow: 0 0 0 2px var(--jam-focus); }
+.fader[data-axis="y"] { width: 40px; height: 100%; justify-content: center; padding: 11px 0; box-sizing: border-box; }
+.fader[data-axis="x"] { width: 100%; height: 26px; align-items: center; padding: 0 12px; box-sizing: border-box; }
+.track { position: relative; display: block; flex: none; }
+[data-axis="y"] > .track { width: 100%; height: 100%; }
+[data-axis="x"] > .track { width: 100%; height: 100%; }
+.slot { position: absolute; border-radius: 3px; background: var(--jam-slot); box-shadow: inset 0 1px 3px var(--jam-shadow), 0 1px 0 var(--jam-edge); }
+[data-axis="y"] .slot { left: 50%; top: 0; bottom: 0; width: 5px; margin-left: -2.5px; }
+[data-axis="x"] .slot { top: 50%; left: 0; right: 0; height: 5px; margin-top: -2.5px; }
+.tick { position: absolute; pointer-events: none; }
+[data-axis="y"] .tick { left: 3px; width: 8px; height: 1px; background: var(--jam-rail-line); }
+[data-axis="x"] .tick { top: 2px; height: 6px; width: 1px; background: var(--jam-rail-line); }
+.tick i { position: absolute; display: none; font-style: normal; font-size: 8px; color: var(--jam-rail-dim); }
+/* the cap: a brushed block with grooves and one lit line */
+.cap {
+  position: absolute; box-sizing: border-box; border-radius: 3px; pointer-events: none;
+  background:
+    linear-gradient(var(--groove), transparent 0 42%, var(--hue, var(--jam-rail-ink)) 44% 56%, transparent 58%),
+    repeating-linear-gradient(var(--groove), rgba(0, 0, 0, 0.32) 0 1px, rgba(255, 255, 255, 0.1) 1px 2px, transparent 2px 3.6px),
+    linear-gradient(var(--groove), var(--jam-face-hi), var(--jam-face) 30%, var(--jam-mill-lo) 50%, var(--jam-face-hi) 70%, var(--jam-mill-mid));
+  box-shadow: 0 3px 7px var(--jam-shadow), inset 0 0 0 1px rgba(255, 255, 255, 0.14);
+}
+[data-axis="y"] .cap { --groove: 180deg; left: 50%; width: 32px; height: 20px; margin: 0 0 -10px -16px; }
+[data-axis="x"] .cap { --groove: 90deg; top: 50%; width: 22px; height: 24px; margin: -12px 0 0 -11px; }
+
+.meter { position: relative; display: block; border-radius: 2px; background: var(--jam-slot); overflow: hidden; }
+.meter[data-axis="y"] { width: 6px; height: 100%; }
+.meter[data-axis="x"] { width: 100%; height: 4px; }
+.level { position: absolute; inset: 0; clip-path: inset(100% 0 0 0); background: linear-gradient(0deg, var(--jam-meter-low), var(--jam-meter-mid) 72%, var(--jam-meter-top) 94%); }
+.meter[data-axis="x"] .level { clip-path: inset(0 100% 0 0); background: linear-gradient(90deg, var(--jam-meter-low), var(--jam-meter-mid) 72%, var(--jam-meter-top) 94%); }
+.peak { position: absolute; background: var(--jam-rail-ink); opacity: 0; }
+.meter[data-axis="y"] .peak { left: 0; right: 0; height: 1.5px; }
+.meter[data-axis="x"] .peak { top: 0; bottom: 0; width: 1.5px; }
+.meter[data-hot] .peak { background: var(--jam-hot); }
+
+@keyframes blink { 50% { opacity: 0.25; } }
+@media (prefers-reduced-motion: reduce) { .dial[data-waiting] .scale { animation: none; } }
+
+/* the material's own colours, on top of Jam's */
+.mat {
+  --jam-slot: rgba(0, 0, 0, 0.55);
+  --jam-edge: rgba(255, 255, 255, 0.07);
+  --jam-shadow: rgba(0, 0, 0, 0.55);
+  --jam-mill-hi: #8d879e;
+  --jam-mill-mid: #443e54;
+  --jam-mill-lo: #15121d;
+  --jam-face-hi: #5a536d;
+  --jam-face: #2a2537;
+  --jam-meter-low: #3fbf9b;
+  --jam-meter-mid: #ffc24e;
+  --jam-meter-top: #ff5d62;
+}
+:global(:root[data-theme="light"]) .mat {
+  --jam-slot: rgba(40, 32, 62, 0.2);
+  --jam-edge: rgba(255, 255, 255, 0.9);
+  --jam-shadow: rgba(40, 32, 62, 0.28);
+  --jam-mill-hi: #ffffff;
+  --jam-mill-mid: #c2bcd0;
+  --jam-mill-lo: #8a839d;
+  --jam-face-hi: #ffffff;
+  --jam-face: #d8d4e2;
+  --jam-meter-low: #14866a;
+  --jam-meter-mid: #a86a00;
+  --jam-meter-top: #c22832;
+}
