@@ -562,5 +562,1389 @@
     "seed": 1
    }
   ]
+ },
+ {
+  "id": "weather",
+  "name": "Weather",
+  "params": [
+   {
+    "id": "wind",
+    "label": "Wind",
+    "min": 0,
+    "max": 1,
+    "def": 0.3,
+    "scale": "lin"
+   },
+   {
+    "id": "rain",
+    "label": "Rain",
+    "min": 0,
+    "max": 1,
+    "def": 0.35,
+    "scale": "lin"
+   },
+   {
+    "id": "fog",
+    "label": "Fog",
+    "min": 0,
+    "max": 1,
+    "def": 0.25,
+    "scale": "lin"
+   },
+   {
+    "id": "press",
+    "label": "Pressure",
+    "min": 0,
+    "max": 1,
+    "def": 0.5,
+    "scale": "lin"
+   },
+   {
+    "id": "storm",
+    "label": "Storm",
+    "min": 0,
+    "max": 1,
+    "def": 0.55,
+    "scale": "lin"
+   },
+   {
+    "id": "lean",
+    "label": "Wind from",
+    "min": -1,
+    "max": 1,
+    "def": -0.6,
+    "scale": "lin"
+   },
+   {
+    "id": "front",
+    "label": "Front",
+    "min": 0,
+    "max": 1,
+    "def": 0.35,
+    "scale": "lin"
+   },
+   {
+    "id": "bar",
+    "label": "Storm at bar",
+    "min": 0,
+    "max": 256,
+    "def": 0,
+    "scale": "int"
+   }
+  ],
+  "presets": [
+   {
+    "id": "front-coming",
+    "name": "A front over the valley",
+    "params": {
+     "wind": 0.3,
+     "rain": 0.3,
+     "fog": 0.25,
+     "press": 0.5,
+     "storm": 0.65,
+     "lean": -0.6,
+     "front": 0.45,
+     "bar": 0
+    },
+    "seed": 1
+   },
+   {
+    "id": "clear-morning",
+    "name": "Clear morning at the ford",
+    "params": {
+     "wind": 0.12,
+     "rain": 0.05,
+     "fog": 0.12,
+     "press": 0.48,
+     "storm": 0,
+     "lean": -0.5,
+     "front": 0,
+     "bar": 0
+    },
+    "seed": 1
+   },
+   {
+    "id": "mountain-fog",
+    "name": "Fog on the high pass",
+    "params": {
+     "wind": 0.2,
+     "rain": 0.2,
+     "fog": 0.85,
+     "press": 0.42,
+     "storm": 0.05,
+     "lean": -0.3,
+     "front": 0.1,
+     "bar": 0
+    },
+    "seed": 1
+   },
+   {
+    "id": "the-storm",
+    "name": "The storm breaks",
+    "params": {
+     "wind": 0.65,
+     "rain": 0.6,
+     "fog": 0.35,
+     "press": 0.68,
+     "storm": 1,
+     "lean": -0.8,
+     "front": 1,
+     "bar": 0
+    },
+    "seed": 1
+   },
+   {
+    "id": "spring-rain",
+    "name": "Spring rain on the tiles",
+    "params": {
+     "wind": 0.2,
+     "rain": 0.72,
+     "fog": 0.2,
+     "press": 0.5,
+     "storm": 0.1,
+     "lean": 0.4,
+     "front": 0.3,
+     "bar": 0
+    },
+    "seed": 1
+   },
+   {
+    "id": "typhoon-ferry",
+    "name": "The last ferry before the typhoon",
+    "params": {
+     "wind": 1,
+     "rain": 0.45,
+     "fog": 0.3,
+     "press": 0.6,
+     "storm": 0.75,
+     "lean": 1,
+     "front": 0.7,
+     "bar": 0
+    },
+    "seed": 1
+   },
+   {
+    "id": "heavy-air",
+    "name": "Heavy air in August",
+    "params": {
+     "wind": 0.05,
+     "rain": 0.08,
+     "fog": 0.4,
+     "press": 0.92,
+     "storm": 0.35,
+     "lean": -0.4,
+     "front": 0.5,
+     "bar": 0
+    },
+    "seed": 1
+   },
+   {
+    "id": "thin-cold",
+    "name": "Thin cold on the summit",
+    "params": {
+     "wind": 0.7,
+     "rain": 0.05,
+     "fog": 0.15,
+     "press": 0.12,
+     "storm": 0,
+     "lean": -1,
+     "front": 0,
+     "bar": 0
+    },
+    "seed": 1
+   },
+   {
+    "id": "night-river",
+    "name": "Night on the wide river",
+    "params": {
+     "wind": 0.25,
+     "rain": 0.15,
+     "fog": 0.65,
+     "press": 0.66,
+     "storm": 0.2,
+     "lean": 0.7,
+     "front": 0.4,
+     "bar": 0
+    },
+    "seed": 1
+   },
+   {
+    "id": "hail-orchard",
+    "name": "Hail in the orchard",
+    "params": {
+     "wind": 0.5,
+     "rain": 0.95,
+     "fog": 0.1,
+     "press": 0.45,
+     "storm": 0.55,
+     "lean": 0.3,
+     "front": 0.8,
+     "bar": 0
+    },
+    "seed": 1
+   },
+   {
+    "id": "far-thunder",
+    "name": "Thunder two valleys off",
+    "params": {
+     "wind": 0.3,
+     "rain": 0.15,
+     "fog": 0.55,
+     "press": 0.55,
+     "storm": 0.8,
+     "lean": -0.7,
+     "front": 0.55,
+     "bar": 0
+    },
+    "seed": 1
+   },
+   {
+    "id": "monsoon",
+    "name": "The monsoon gate",
+    "params": {
+     "wind": 0.45,
+     "rain": 1,
+     "fog": 0.45,
+     "press": 0.62,
+     "storm": 0.7,
+     "lean": 0.6,
+     "front": 1,
+     "bar": 0
+    },
+    "seed": 1
+   },
+   {
+    "id": "kite-day",
+    "name": "A good day for kites",
+    "params": {
+     "wind": 0.9,
+     "rain": 0,
+     "fog": 0.05,
+     "press": 0.4,
+     "storm": 0,
+     "lean": -0.9,
+     "front": 0,
+     "bar": 0
+    },
+    "seed": 1
+   }
+  ]
+ },
+ {
+  "id": "misprint",
+  "name": "Misprint",
+  "params": [
+   {
+    "id": "shift",
+    "label": "Shift",
+    "min": 0,
+    "max": 1,
+    "def": 0.24,
+    "scale": "lin"
+   },
+   {
+    "id": "pitch",
+    "label": "Pitch",
+    "min": -12,
+    "max": 12,
+    "def": 0.12,
+    "scale": "lin"
+   },
+   {
+    "id": "dots",
+    "label": "Dot size",
+    "min": 0,
+    "max": 1,
+    "def": 0.2,
+    "scale": "lin"
+   },
+   {
+    "id": "ink",
+    "label": "Ink",
+    "min": 0,
+    "max": 1,
+    "def": 0.35,
+    "scale": "lin"
+   },
+   {
+    "id": "plate",
+    "label": "Second plate",
+    "min": 0,
+    "max": 1,
+    "def": 0.85,
+    "scale": "lin"
+   },
+   {
+    "id": "reprint",
+    "label": "Reprint",
+    "min": 0,
+    "max": 0.8,
+    "def": 0,
+    "scale": "lin"
+   }
+  ],
+  "presets": [
+   {
+    "id": "slightly-off",
+    "name": "Slightly off",
+    "params": {
+     "shift": 0.24,
+     "pitch": 0.12,
+     "dots": 0.2,
+     "ink": 0.35,
+     "plate": 0.85,
+     "reprint": 0
+    },
+    "seed": 1
+   },
+   {
+    "id": "cheap-paper",
+    "name": "The cheap paper shop",
+    "params": {
+     "shift": 0.33,
+     "pitch": 0,
+     "dots": 0.72,
+     "ink": 0.75,
+     "plate": 0.75,
+     "reprint": 0
+    },
+    "seed": 1
+   },
+   {
+    "id": "fifth-colour",
+    "name": "A fifth colour",
+    "params": {
+     "shift": 0.52,
+     "pitch": 7,
+     "dots": 0.22,
+     "ink": 0.4,
+     "plate": 0.9,
+     "reprint": 0
+    },
+    "seed": 1
+   },
+   {
+    "id": "basement-press",
+    "name": "The basement press",
+    "params": {
+     "shift": 0.4,
+     "pitch": -12,
+     "dots": 0.35,
+     "ink": 0.65,
+     "plate": 0.9,
+     "reprint": 0
+    },
+    "seed": 1
+   },
+   {
+    "id": "stacked-twice",
+    "name": "Printed twice by mistake",
+    "params": {
+     "shift": 0.62,
+     "pitch": 0,
+     "dots": 0.15,
+     "ink": 0.3,
+     "plate": 0.8,
+     "reprint": 0.45
+    },
+    "seed": 1
+   },
+   {
+    "id": "stairs-up",
+    "name": "Up the back stairs",
+    "params": {
+     "shift": 0.7,
+     "pitch": 5,
+     "dots": 0.18,
+     "ink": 0.2,
+     "plate": 0.85,
+     "reprint": 0.6
+    },
+    "seed": 1
+   },
+   {
+    "id": "stairs-down",
+    "name": "Down to the archive",
+    "params": {
+     "shift": 0.77,
+     "pitch": -3,
+     "dots": 0.3,
+     "ink": 0.4,
+     "plate": 0.9,
+     "reprint": 0.62
+    },
+    "seed": 1
+   },
+   {
+    "id": "fax-machine",
+    "name": "A fax from 1993",
+    "params": {
+     "shift": 0.18,
+     "pitch": -0.2,
+     "dots": 0.9,
+     "ink": 0.55,
+     "plate": 1,
+     "reprint": 0
+    },
+    "seed": 1
+   },
+   {
+    "id": "kiosk",
+    "name": "Kiosk at the bus station",
+    "params": {
+     "shift": 0.3,
+     "pitch": 12,
+     "dots": 0.5,
+     "ink": 0.5,
+     "plate": 0.6,
+     "reprint": 0
+    },
+    "seed": 1
+   },
+   {
+    "id": "newsprint",
+    "name": "Yesterday's newsprint",
+    "params": {
+     "shift": 0.12,
+     "pitch": -0.08,
+     "dots": 0.55,
+     "ink": 0.85,
+     "plate": 0.7,
+     "reprint": 0
+    },
+    "seed": 1
+   },
+   {
+    "id": "poster-wall",
+    "name": "The poster wall",
+    "params": {
+     "shift": 0.46,
+     "pitch": 3,
+     "dots": 0.4,
+     "ink": 0.9,
+     "plate": 0.85,
+     "reprint": 0.2
+    },
+    "seed": 1
+   },
+   {
+    "id": "off-by-a-bar",
+    "name": "Off by a whole bar",
+    "params": {
+     "shift": 1,
+     "pitch": -5,
+     "dots": 0.1,
+     "ink": 0.25,
+     "plate": 0.9,
+     "reprint": 0.3
+    },
+    "seed": 1
+   },
+   {
+    "id": "clean-proof",
+    "name": "The clean proof",
+    "params": {
+     "shift": 0.08,
+     "pitch": 0,
+     "dots": 0,
+     "ink": 0.1,
+     "plate": 0.9,
+     "reprint": 0
+    },
+    "seed": 1
+   },
+   {
+    "id": "riot-zine",
+    "name": "Riot zine, issue 4",
+    "params": {
+     "shift": 0.55,
+     "pitch": -7,
+     "dots": 0.65,
+     "ink": 1,
+     "plate": 0.8,
+     "reprint": 0.35
+    },
+    "seed": 1
+   }
+  ]
+ },
+ {
+  "id": "laser-box",
+  "name": "Laser Box",
+  "params": [
+   {
+    "id": "aim",
+    "label": "Aim",
+    "min": -75,
+    "max": 75,
+    "def": -23,
+    "scale": "lin"
+   },
+   {
+    "id": "height",
+    "label": "Height",
+    "min": 0,
+    "max": 1,
+    "def": 0.72,
+    "scale": "lin"
+   },
+   {
+    "id": "turn1",
+    "label": "Mirror 1",
+    "min": 0,
+    "max": 180,
+    "def": 40,
+    "scale": "lin"
+   },
+   {
+    "id": "turn2",
+    "label": "Mirror 2",
+    "min": 0,
+    "max": 180,
+    "def": 148,
+    "scale": "lin"
+   },
+   {
+    "id": "turn3",
+    "label": "Mirror 3",
+    "min": 0,
+    "max": 180,
+    "def": 150,
+    "scale": "lin"
+   },
+   {
+    "id": "prismX",
+    "label": "Prism across",
+    "min": 0,
+    "max": 1,
+    "def": 0.37,
+    "scale": "lin"
+   },
+   {
+    "id": "prismY",
+    "label": "Prism down",
+    "min": 0,
+    "max": 1,
+    "def": 0.4,
+    "scale": "lin"
+   },
+   {
+    "id": "size",
+    "label": "Box size",
+    "min": 0.125,
+    "max": 4,
+    "def": 0.75,
+    "scale": "log"
+   },
+   {
+    "id": "bounces",
+    "label": "Bounces",
+    "min": 1,
+    "max": 64,
+    "def": 18,
+    "scale": "int"
+   },
+   {
+    "id": "gloss",
+    "label": "Gloss",
+    "min": 0,
+    "max": 1,
+    "def": 0.62,
+    "scale": "lin"
+   },
+   {
+    "id": "heat",
+    "label": "Heat",
+    "min": 0,
+    "max": 1,
+    "def": 0.2,
+    "scale": "lin"
+   },
+   {
+    "id": "snap",
+    "label": "Snap to beat",
+    "min": 0,
+    "max": 1,
+    "def": 1,
+    "scale": "toggle"
+   }
+  ],
+  "presets": [
+   {
+    "id": "mirror-hall",
+    "name": "Mirror hall",
+    "params": {
+     "aim": -23,
+     "height": 0.72,
+     "turn1": 40,
+     "turn2": 148,
+     "turn3": 150,
+     "prismX": 0.326,
+     "prismY": 0.428,
+     "size": 0.75,
+     "bounces": 18,
+     "gloss": 0.62,
+     "heat": 0.2,
+     "snap": 1
+    },
+    "seed": 1
+   },
+   {
+    "id": "security-system",
+    "name": "The museum at night",
+    "params": {
+     "aim": -31,
+     "height": 0.86,
+     "turn1": 22,
+     "turn2": 118,
+     "turn3": 64,
+     "prismX": 0.293,
+     "prismY": 0.479,
+     "size": 0.25,
+     "bounces": 48,
+     "gloss": 0.82,
+     "heat": 0.45,
+     "snap": 1
+    },
+    "seed": 1
+   },
+   {
+    "id": "slow-lighthouse",
+    "name": "Slow lighthouse",
+    "params": {
+     "aim": 9,
+     "height": 0.3,
+     "turn1": 95,
+     "turn2": 70,
+     "turn3": 12,
+     "prismX": 0.36,
+     "prismY": 0.411,
+     "size": 2.5,
+     "bounces": 10,
+     "gloss": 0.8,
+     "heat": 0.1,
+     "snap": 0
+    },
+    "seed": 1
+   },
+   {
+    "id": "disco-cellar",
+    "name": "Disco in the cellar",
+    "params": {
+     "aim": -38,
+     "height": 0.9,
+     "turn1": 162,
+     "turn2": 37,
+     "turn3": 111,
+     "prismX": 0.257,
+     "prismY": 0.443,
+     "size": 0.5,
+     "bounces": 32,
+     "gloss": 0.74,
+     "heat": 0.55,
+     "snap": 1
+    },
+    "seed": 1
+   },
+   {
+    "id": "one-bounce",
+    "name": "One polite slapback",
+    "params": {
+     "aim": 0,
+     "height": 0.5,
+     "turn1": 40,
+     "turn2": 148,
+     "turn3": 150,
+     "prismX": 0.4,
+     "prismY": 0,
+     "size": 0.5,
+     "bounces": 2,
+     "gloss": 0.4,
+     "heat": 0,
+     "snap": 1
+    },
+    "seed": 1
+   },
+   {
+    "id": "quarter-gallery",
+    "name": "The quarter-note gallery",
+    "params": {
+     "aim": 0,
+     "height": 0.5,
+     "turn1": 90,
+     "turn2": 90,
+     "turn3": 90,
+     "prismX": 0.9,
+     "prismY": 0.95,
+     "size": 1,
+     "bounces": 8,
+     "gloss": 0.6,
+     "heat": 0.15,
+     "snap": 1
+    },
+    "seed": 1
+   },
+   {
+    "id": "dotted-vault",
+    "name": "The dotted vault",
+    "params": {
+     "aim": -17,
+     "height": 0.62,
+     "turn1": 55,
+     "turn2": 135,
+     "turn3": 20,
+     "prismX": 0.344,
+     "prismY": 0.399,
+     "size": 0.75,
+     "bounces": 24,
+     "gloss": 0.7,
+     "heat": 0.25,
+     "snap": 1
+    },
+    "seed": 1
+   },
+   {
+    "id": "rattle-stairwell",
+    "name": "Rattling stairwell",
+    "params": {
+     "aim": 58,
+     "height": 0.12,
+     "turn1": 4,
+     "turn2": 96,
+     "turn3": 176,
+     "prismX": 0.2,
+     "prismY": 0.8,
+     "size": 0.125,
+     "bounces": 40,
+     "gloss": 0.78,
+     "heat": 0.35,
+     "snap": 0
+    },
+    "seed": 1
+   },
+   {
+    "id": "rainbow-room",
+    "name": "The rainbow room",
+    "params": {
+     "aim": -12,
+     "height": 0.6,
+     "turn1": 70,
+     "turn2": 120,
+     "turn3": 45,
+     "prismX": 0.355,
+     "prismY": 0.444,
+     "size": 1.5,
+     "bounces": 30,
+     "gloss": 0.85,
+     "heat": 0.05,
+     "snap": 0
+    },
+    "seed": 1
+   },
+   {
+    "id": "loose-mirrors",
+    "name": "Loose mirrors",
+    "params": {
+     "aim": 27,
+     "height": 0.18,
+     "turn1": 131,
+     "turn2": 17,
+     "turn3": 77,
+     "prismX": 0.31,
+     "prismY": 0.516,
+     "size": 0.4,
+     "bounces": 28,
+     "gloss": 0.68,
+     "heat": 0.3,
+     "snap": 0
+    },
+    "seed": 1
+   },
+   {
+    "id": "long-corridor",
+    "name": "The long corridor",
+    "params": {
+     "aim": 4,
+     "height": 0.46,
+     "turn1": 91,
+     "turn2": 3,
+     "turn3": 89,
+     "prismX": 0.85,
+     "prismY": 0.05,
+     "size": 4,
+     "bounces": 12,
+     "gloss": 0.9,
+     "heat": 0,
+     "snap": 1
+    },
+    "seed": 1
+   },
+   {
+    "id": "overheated",
+    "name": "Overheated at closing time",
+    "params": {
+     "aim": -44,
+     "height": 0.83,
+     "turn1": 103,
+     "turn2": 52,
+     "turn3": 139,
+     "prismX": 0.36,
+     "prismY": 0.3,
+     "size": 0.375,
+     "bounces": 36,
+     "gloss": 0.72,
+     "heat": 0.9,
+     "snap": 1
+    },
+    "seed": 1
+   },
+   {
+    "id": "black-forest",
+    "name": "Deep in the glass forest",
+    "params": {
+     "aim": 33,
+     "height": 0.25,
+     "turn1": 148,
+     "turn2": 66,
+     "turn3": 33,
+     "prismX": 0.283,
+     "prismY": 0.66,
+     "size": 0.66,
+     "bounces": 56,
+     "gloss": 0.88,
+     "heat": 0.2,
+     "snap": 0
+    },
+    "seed": 1
+   }
+  ]
+ },
+ {
+  "id": "thing",
+  "name": "The Thing in the Well",
+  "params": [
+   {
+    "id": "weight",
+    "label": "Weight",
+    "min": 0,
+    "max": 1,
+    "def": 0.45,
+    "scale": "lin"
+   },
+   {
+    "id": "growl",
+    "label": "Growl",
+    "min": 0,
+    "max": 1,
+    "def": 0.5,
+    "scale": "lin"
+   },
+   {
+    "id": "gurgle",
+    "label": "Gurgle",
+    "min": 0,
+    "max": 1,
+    "def": 0.25,
+    "scale": "lin"
+   },
+   {
+    "id": "whisper",
+    "label": "Whisper",
+    "min": 0,
+    "max": 1,
+    "def": 0.3,
+    "scale": "lin"
+   },
+   {
+    "id": "shriek",
+    "label": "Shriek",
+    "min": 0,
+    "max": 1,
+    "def": 0.12,
+    "scale": "lin"
+   },
+   {
+    "id": "choir",
+    "label": "Choir",
+    "min": 0,
+    "max": 1,
+    "def": 0.35,
+    "scale": "lin"
+   },
+   {
+    "id": "hunger",
+    "label": "Hunger",
+    "min": 0,
+    "max": 1,
+    "def": 0.45,
+    "scale": "lin"
+   },
+   {
+    "id": "well",
+    "label": "Depth",
+    "min": 0,
+    "max": 1,
+    "def": 0.35,
+    "scale": "lin"
+   }
+  ],
+  "presets": [
+   {
+    "id": "it-wakes",
+    "name": "It wakes",
+    "params": {
+     "weight": 0.45,
+     "growl": 0.5,
+     "gurgle": 0.25,
+     "whisper": 0.3,
+     "shriek": 0.12,
+     "choir": 0.35,
+     "hunger": 0.45,
+     "well": 0.35
+    },
+    "seed": 1
+   },
+   {
+    "id": "whispers-below",
+    "name": "Whispers from below",
+    "params": {
+     "weight": 0.2,
+     "growl": 0.05,
+     "gurgle": 0.15,
+     "whisper": 0.95,
+     "shriek": 0.05,
+     "choir": 0.75,
+     "hunger": 0.8,
+     "well": 0.6
+    },
+    "seed": 1
+   },
+   {
+    "id": "feeding-time",
+    "name": "Feeding time",
+    "params": {
+     "weight": 0.95,
+     "growl": 1,
+     "gurgle": 0.8,
+     "whisper": 0.4,
+     "shriek": 0.75,
+     "choir": 0.5,
+     "hunger": 0.95,
+     "well": 0.3
+    },
+    "seed": 1
+   },
+   {
+    "id": "under-floorboards",
+    "name": "Under the floorboards",
+    "params": {
+     "weight": 0.8,
+     "growl": 0.3,
+     "gurgle": 0,
+     "whisper": 0.55,
+     "shriek": 0,
+     "choir": 0.1,
+     "hunger": 0.55,
+     "well": 0.12
+    },
+    "seed": 1
+   },
+   {
+    "id": "drain-three",
+    "name": "Drain number three",
+    "params": {
+     "weight": 0.2,
+     "growl": 0.15,
+     "gurgle": 1,
+     "whisper": 0.1,
+     "shriek": 0,
+     "choir": 0.1,
+     "hunger": 0.85,
+     "well": 0.4
+    },
+    "seed": 1
+   },
+   {
+    "id": "chapel-cistern",
+    "name": "The chapel cistern",
+    "params": {
+     "weight": 0.3,
+     "growl": 0,
+     "gurgle": 0.1,
+     "whisper": 0.25,
+     "shriek": 0,
+     "choir": 1,
+     "hunger": 0.6,
+     "well": 0.85
+    },
+    "seed": 1
+   },
+   {
+    "id": "something-scratching",
+    "name": "Something scratching",
+    "params": {
+     "weight": 0,
+     "growl": 0.25,
+     "gurgle": 0.3,
+     "whisper": 1,
+     "shriek": 0.45,
+     "choir": 0,
+     "hunger": 0.7,
+     "well": 0.2
+    },
+    "seed": 1
+   },
+   {
+    "id": "low-tide",
+    "name": "Low tide at the sea wall",
+    "params": {
+     "weight": 0.65,
+     "growl": 0.2,
+     "gurgle": 0.7,
+     "whisper": 0.45,
+     "shriek": 0,
+     "choir": 0.45,
+     "hunger": 0.5,
+     "well": 0.55
+    },
+    "seed": 1
+   },
+   {
+    "id": "night-shift",
+    "name": "Night shift at the pumps",
+    "params": {
+     "weight": 0.5,
+     "growl": 0.85,
+     "gurgle": 0.2,
+     "whisper": 0,
+     "shriek": 0.1,
+     "choir": 0,
+     "hunger": 0.75,
+     "well": 0.25
+    },
+    "seed": 1
+   },
+   {
+    "id": "it-remembers",
+    "name": "It remembers your name",
+    "params": {
+     "weight": 0.15,
+     "growl": 0.1,
+     "gurgle": 0.2,
+     "whisper": 0.8,
+     "shriek": 0.3,
+     "choir": 0.85,
+     "hunger": 1,
+     "well": 0.65
+    },
+    "seed": 1
+   },
+   {
+    "id": "the-shriek",
+    "name": "Somebody opened the hatch",
+    "params": {
+     "weight": 0.35,
+     "growl": 0.4,
+     "gurgle": 0,
+     "whisper": 0.2,
+     "shriek": 1,
+     "choir": 0.3,
+     "hunger": 0.8,
+     "well": 0.45
+    },
+    "seed": 1
+   },
+   {
+    "id": "deep-asleep",
+    "name": "Fast asleep, mostly",
+    "params": {
+     "weight": 1,
+     "growl": 0.1,
+     "gurgle": 0.35,
+     "whisper": 0.2,
+     "shriek": 0,
+     "choir": 0.25,
+     "hunger": 0.25,
+     "well": 0.3
+    },
+    "seed": 1
+   },
+   {
+    "id": "just-watching",
+    "name": "Just watching",
+    "params": {
+     "weight": 0.15,
+     "growl": 0.12,
+     "gurgle": 0.1,
+     "whisper": 0.2,
+     "shriek": 0,
+     "choir": 0.2,
+     "hunger": 0.1,
+     "well": 0.25
+    },
+    "seed": 1
+   },
+   {
+    "id": "sunday-feeding",
+    "name": "The Sunday choir practice",
+    "params": {
+     "weight": 0.55,
+     "growl": 0.45,
+     "gurgle": 0.45,
+     "whisper": 0.45,
+     "shriek": 0.35,
+     "choir": 0.65,
+     "hunger": 0.65,
+     "well": 0.7
+    },
+    "seed": 1
+   }
+  ]
+ },
+ {
+  "id": "no-far-side",
+  "name": "No Far Side",
+  "params": [
+   {
+    "id": "far",
+    "label": "Depth",
+    "min": 0,
+    "max": 1,
+    "def": 0.55,
+    "scale": "lin"
+   },
+   {
+    "id": "sink",
+    "label": "Sinking",
+    "min": 0,
+    "max": 200,
+    "def": 40,
+    "scale": "lin"
+   },
+   {
+    "id": "memory",
+    "label": "Memory",
+    "min": 0,
+    "max": 1,
+    "def": 0.6,
+    "scale": "lin"
+   },
+   {
+    "id": "dread",
+    "label": "Dread",
+    "min": 0,
+    "max": 1,
+    "def": 0.4,
+    "scale": "lin"
+   },
+   {
+    "id": "light",
+    "label": "Light",
+    "min": 0,
+    "max": 1,
+    "def": 0.45,
+    "scale": "lin"
+   },
+   {
+    "id": "mix",
+    "label": "Distance",
+    "min": 0,
+    "max": 1,
+    "def": 0.55,
+    "scale": "lin"
+   },
+   {
+    "id": "hold",
+    "label": "Hold this moment",
+    "min": 0,
+    "max": 1,
+    "def": 0,
+    "scale": "toggle"
+   }
+  ],
+  "presets": [
+   {
+    "id": "first-look",
+    "name": "Looking over the edge",
+    "params": {
+     "far": 0.55,
+     "sink": 40,
+     "memory": 0.6,
+     "dread": 0.4,
+     "light": 0.45,
+     "mix": 0.55,
+     "hold": 0
+    },
+    "seed": 1
+   },
+   {
+    "id": "well-stair",
+    "name": "The stair inside the well",
+    "params": {
+     "far": 0.2,
+     "sink": 15,
+     "memory": 0.45,
+     "dread": 0.2,
+     "light": 0.55,
+     "mix": 0.45,
+     "hold": 0
+    },
+    "seed": 1
+   },
+   {
+    "id": "cistern",
+    "name": "The drowned cistern",
+    "params": {
+     "far": 0.45,
+     "sink": 8,
+     "memory": 0.75,
+     "dread": 0.25,
+     "light": 0.2,
+     "mix": 0.6,
+     "hold": 0
+    },
+    "seed": 1
+   },
+   {
+    "id": "mine-shaft",
+    "name": "Shaft number nine",
+    "params": {
+     "far": 0.35,
+     "sink": 90,
+     "memory": 0.55,
+     "dread": 0.5,
+     "light": 0.35,
+     "mix": 0.5,
+     "hold": 0
+    },
+    "seed": 1
+   },
+   {
+    "id": "bell-tower",
+    "name": "Down through the bell tower",
+    "params": {
+     "far": 0.4,
+     "sink": 0,
+     "memory": 0.7,
+     "dread": 0.05,
+     "light": 0.85,
+     "mix": 0.55,
+     "hold": 0
+    },
+    "seed": 1
+   },
+   {
+    "id": "long-fall",
+    "name": "A very long way down",
+    "params": {
+     "far": 0.85,
+     "sink": 70,
+     "memory": 0.8,
+     "dread": 0.55,
+     "light": 0.45,
+     "mix": 0.65,
+     "hold": 0
+    },
+    "seed": 1
+   },
+   {
+    "id": "it-wakes",
+    "name": "Something turns over",
+    "params": {
+     "far": 0.7,
+     "sink": 55,
+     "memory": 0.65,
+     "dread": 1,
+     "light": 0.3,
+     "mix": 0.55,
+     "hold": 0
+    },
+    "seed": 1
+   },
+   {
+    "id": "ice-rift",
+    "name": "A crack in the ice shelf",
+    "params": {
+     "far": 0.6,
+     "sink": 5,
+     "memory": 0.6,
+     "dread": 0.15,
+     "light": 1,
+     "mix": 0.6,
+     "hold": 0
+    },
+    "seed": 1
+   },
+   {
+    "id": "lift-cable",
+    "name": "The lift with its cable cut",
+    "params": {
+     "far": 0.3,
+     "sink": 180,
+     "memory": 0.7,
+     "dread": 0.6,
+     "light": 0.5,
+     "mix": 0.6,
+     "hold": 0
+    },
+    "seed": 1
+   },
+   {
+    "id": "library",
+    "name": "The library that goes down",
+    "params": {
+     "far": 0.5,
+     "sink": 25,
+     "memory": 0.35,
+     "dread": 0.3,
+     "light": 0.4,
+     "mix": 0.35,
+     "hold": 0
+    },
+    "seed": 1
+   },
+   {
+    "id": "black-water",
+    "name": "Black water, much too deep",
+    "params": {
+     "far": 0.9,
+     "sink": 35,
+     "memory": 0.9,
+     "dread": 0.7,
+     "light": 0.1,
+     "mix": 0.75,
+     "hold": 0
+    },
+    "seed": 1
+   },
+   {
+    "id": "cathedral",
+    "name": "A cathedral turned inside out",
+    "params": {
+     "far": 1,
+     "sink": 12,
+     "memory": 0.85,
+     "dread": 0.35,
+     "light": 0.65,
+     "mix": 0.8,
+     "hold": 0
+    },
+    "seed": 1
+   },
+   {
+    "id": "last-floor",
+    "name": "Past the last numbered floor",
+    "params": {
+     "far": 0.75,
+     "sink": 130,
+     "memory": 0.85,
+     "dread": 0.85,
+     "light": 0.25,
+     "mix": 0.7,
+     "hold": 0
+    },
+    "seed": 1
+   }
+  ]
  }
 ]
