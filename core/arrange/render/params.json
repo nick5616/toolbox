@@ -1,5 +1,5 @@
 {
- "source": "26e75e5af97c986ee677117ac5081f896875617a957ccd61a434273c1173aa08",
+ "source": "bbd3581672d9da45b5d3beb5c8cb358e966bcf104e9b21c4f3e4a7cb6a113b05",
  "devices": {
   "black-hole": {
    "params": [
@@ -37,6 +37,52 @@
      "max": 1,
      "def": 0.55,
      "scale": "lin"
+    }
+   ]
+  },
+  "couples": {
+   "params": [
+    {
+     "id": "a",
+     "min": -1,
+     "max": 7,
+     "def": -1,
+     "scale": "int"
+    },
+    {
+     "id": "b",
+     "min": -1,
+     "max": 7,
+     "def": -1,
+     "scale": "int"
+    },
+    {
+     "id": "room",
+     "min": 0,
+     "max": 1,
+     "def": 0,
+     "scale": "lin"
+    },
+    {
+     "id": "stick",
+     "min": -1,
+     "max": 1,
+     "def": 0,
+     "scale": "lin"
+    },
+    {
+     "id": "turns",
+     "min": 0,
+     "max": 1,
+     "def": 0,
+     "scale": "toggle"
+    },
+    {
+     "id": "lane",
+     "min": 0,
+     "max": 7,
+     "def": 0,
+     "scale": "int"
     }
    ]
   },
@@ -135,6 +181,17 @@
     }
    ]
   },
+  "familiar": {
+   "params": [
+    {
+     "id": "appetite",
+     "min": 0,
+     "max": 1,
+     "def": 0,
+     "scale": "lin"
+    }
+   ]
+  },
   "filter": {
    "params": [
     {
@@ -227,6 +284,31 @@
      "max": 0.05,
      "def": 0.004,
      "scale": "log"
+    }
+   ]
+  },
+  "gearbox": {
+   "params": [
+    {
+     "id": "gear",
+     "min": 0,
+     "max": 4,
+     "def": 2,
+     "scale": "choice",
+     "choices": [
+      "Reverse",
+      "Half-time",
+      "Straight",
+      "Triplet",
+      "Double-time"
+     ]
+    },
+    {
+     "id": "clutch",
+     "min": 0,
+     "max": 1,
+     "def": 0,
+     "scale": "toggle"
     }
    ]
   },
@@ -653,6 +735,17 @@
     }
    ]
   },
+  "seance": {
+   "params": [
+    {
+     "id": "dim",
+     "min": 0,
+     "max": 1,
+     "def": 0,
+     "scale": "lin"
+    }
+   ]
+  },
   "shed": {
    "params": [
     {
@@ -664,6 +757,45 @@
     }
    ]
   },
+  "skin-swap": {
+   "params": [
+    {
+     "id": "body",
+     "min": -1,
+     "max": 7,
+     "def": -1,
+     "scale": "int"
+    },
+    {
+     "id": "skin",
+     "min": -1,
+     "max": 7,
+     "def": -1,
+     "scale": "int"
+    },
+    {
+     "id": "wet",
+     "min": 0,
+     "max": 1,
+     "def": 1,
+     "scale": "lin"
+    },
+    {
+     "id": "pieces",
+     "min": 0,
+     "max": 1,
+     "def": 0.4,
+     "scale": "lin"
+    },
+    {
+     "id": "lane",
+     "min": 0,
+     "max": 7,
+     "def": 0,
+     "scale": "int"
+    }
+   ]
+  },
   "smear": {
    "params": [
     {
@@ -671,6 +803,24 @@
      "min": 0,
      "max": 1,
      "def": 0,
+     "scale": "lin"
+    }
+   ]
+  },
+  "spill": {
+   "params": [
+    {
+     "id": "tilt",
+     "min": -1,
+     "max": 1,
+     "def": 0,
+     "scale": "lin"
+    },
+    {
+     "id": "bounce",
+     "min": 0,
+     "max": 1,
+     "def": 0.55,
      "scale": "lin"
     }
    ]
@@ -753,6 +903,38 @@
      "max": 2,
      "def": 0.25,
      "scale": "log"
+    }
+   ]
+  },
+  "telephone": {
+   "params": [
+    {
+     "id": "who",
+     "min": -1,
+     "max": 7,
+     "def": -1,
+     "scale": "int"
+    },
+    {
+     "id": "gen",
+     "min": 0,
+     "max": 8,
+     "def": 0,
+     "scale": "int"
+    },
+    {
+     "id": "chain",
+     "min": 0,
+     "max": 1,
+     "def": 0,
+     "scale": "toggle"
+    },
+    {
+     "id": "lane",
+     "min": 0,
+     "max": 7,
+     "def": 0,
+     "scale": "int"
     }
    ]
   },
@@ -859,6 +1041,61 @@
     }
    ]
   },
+  "undertow": {
+   "params": [
+    {
+     "id": "beats",
+     "min": 1,
+     "max": 8,
+     "def": 4,
+     "scale": "int"
+    },
+    {
+     "id": "depth",
+     "min": 0,
+     "max": 1,
+     "def": 0.7,
+     "scale": "lin"
+    }
+   ]
+  },
+  "washing-line": {
+   "params": [
+    {
+     "id": "who",
+     "min": -1,
+     "max": 7,
+     "def": -1,
+     "scale": "int"
+    },
+    {
+     "id": "amount",
+     "min": 0,
+     "max": 1,
+     "def": 0.7,
+     "scale": "lin"
+    },
+    {
+     "id": "every",
+     "min": 0,
+     "max": 2,
+     "def": 1,
+     "scale": "choice",
+     "choices": [
+      "1/8",
+      "dotted 1/8",
+      "1/4"
+     ]
+    },
+    {
+     "id": "lane",
+     "min": 0,
+     "max": 7,
+     "def": 0,
+     "scale": "int"
+    }
+   ]
+  },
   "weather": {
    "params": [
     {
@@ -939,6 +1176,17 @@
      "id": "spread",
      "min": 0,
      "max": 1,
+     "def": 0,
+     "scale": "lin"
+    }
+   ]
+  },
+  "wrong-door": {
+   "params": [
+    {
+     "id": "walk",
+     "min": 0,
+     "max": 4,
      "def": 0,
      "scale": "lin"
     }

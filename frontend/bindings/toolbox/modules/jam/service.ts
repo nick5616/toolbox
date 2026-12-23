@@ -45,10 +45,25 @@ export function BeginSession(spec: $models.BeginSpec): $CancellablePromise<$mode
 }
 
 /**
+ * ControlNames are what the person calls their hardware controls, by
+ * "<device>|<message>".
+ */
+export function ControlNames(): $CancellablePromise<{ [_ in string]?: string } | null> {
+    return $Call.ByID(2345127101);
+}
+
+/**
  * Create stores a new project.
  */
 export function Create(name: string, doc: $models.Document): $CancellablePromise<core$0.ProjectInfo> {
     return $Call.ByID(261618894, name, doc);
+}
+
+/**
+ * DefaultBindings are the person's bindings (empty when nothing was learned).
+ */
+export function DefaultBindings(): $CancellablePromise<$models.Binding[] | null> {
+    return $Call.ByID(111122529);
 }
 
 /**
@@ -192,6 +207,20 @@ export function RenameSession(id: string, name: string): $CancellablePromise<voi
  */
 export function Save(id: string, name: string, doc: $models.Document): $CancellablePromise<core$0.ProjectInfo> {
     return $Call.ByID(1229923111, id, name, doc);
+}
+
+/**
+ * SaveControlNames replaces them.
+ */
+export function SaveControlNames(names: { [_ in string]?: string } | null): $CancellablePromise<void> {
+    return $Call.ByID(2851274888, names);
+}
+
+/**
+ * SaveDefaultBindings replaces them.
+ */
+export function SaveDefaultBindings(list: $models.Binding[] | null): $CancellablePromise<void> {
+    return $Call.ByID(619727270, list);
 }
 
 /**

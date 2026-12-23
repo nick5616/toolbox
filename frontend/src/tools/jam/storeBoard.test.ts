@@ -7,7 +7,7 @@ import type { LoggedEvent, PcmBuffer, SoundPlan } from "@/blocks/live-audio/type
 import { control, controls, controlsOn, engineControl, placeOf } from "./controls";
 import { controlTable, planOf, targetsOf, type Board } from "./storePlan";
 import { sectionsOf } from "./storeSections";
-import { follow, restClocks, sidePos } from "./storeTransport";
+import { follow, Odometer, restClocks, sidePos } from "./storeTransport";
 
 const SR = 48000;
 const names = ["drums", "bass", "music", "vocals"];
@@ -157,7 +157,9 @@ describe("the board", () => {
 
 describe("side playheads", () => {
   it("follows a side's jumps and loops as the mixer makes them", () => {
-    const core = new BoardCore(SR, { onLog: (e) => (clocks = follow(clocks, e.target, e.control, e.value, e.sec)) });
+    // The mixer's own log, against how far the master has travelled.
+    const travel = new Odometer();
+    const core = new BoardCore(SR, { onLog: (e) => (clocks = follow(clocks, e.target, e.control, e.value, travel.apply(e.target, e.control, e.value, e.sec))) });
     let clocks = restClocks();
     core.setPlan(planOf(board), sounds());
     core.play();
@@ -168,17 +170,17 @@ describe("side playheads", () => {
     run(1);
     core.set("a", "jump", 5);
     run(1);
-    expect(sidePos(clocks.a, core.position)).toBeCloseTo(6, 3);
+    expect(sidePos(clocks.a, travel.see(core.position))).toBeCloseTo(6, 3);
     core.set("a", "loop", 0.5);
     run(1.3);
-    expect(sidePos(clocks.a, core.position)).toBeCloseTo(6.3, 2);
+    expect(sidePos(clocks.a, travel.see(core.position))).toBeCloseTo(6.3, 2);
     core.set("a", "loop", 0);
     run(1);
-    expect(sidePos(clocks.a, core.position)).toBeCloseTo(7.3, 2);
-    expect(sidePos(clocks.b, core.position)).toBeCloseTo(core.position, 6);
+    expect(sidePos(clocks.a, travel.see(core.position))).toBeCloseTo(7.3, 2);
+    expect(sidePos(clocks.b, travel.see(core.position))).toBeCloseTo(core.position, 6);
     core.set("master", "jump", 2);
     run(0.5);
-    expect(sidePos(clocks.a, core.position)).toBeCloseTo(2.5, 2);
+    expect(sidePos(clocks.a, travel.see(core.position))).toBeCloseTo(2.5, 2);
   });
 });
 

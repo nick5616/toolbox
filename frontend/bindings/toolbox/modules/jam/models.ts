@@ -227,7 +227,8 @@ export interface KeepResult {
  */
 export interface Options {
     /**
-     * Action is "replay" (the pipeline step) or an internal job of the tool.
+     * Action is what the pipeline step does: "replay" a performance, or "stage"
+     * the files as a new Jam with hot cues.
      */
     "action": string;
     "project": string;
@@ -237,6 +238,12 @@ export interface Options {
      * "" = the performance as it was played
      */
     "version": string;
+
+    /**
+     * Moves is a ready-made set of moves to replay instead of a saved session:
+     * "" | strip-back | filter-ride | call-and-answer.
+     */
+    "moves": string;
     "stems": boolean;
     "name": string;
 }

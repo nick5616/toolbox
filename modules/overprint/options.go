@@ -31,6 +31,7 @@ type ExportChoices struct {
 	DryStems    bool     `json:"dryStems"`
 	StemFormat  string   `json:"stemFormat"`
 	MIDI        bool     `json:"midi"`
+	Ableton     bool     `json:"ableton"` // also a Live Set (experimental)
 	// Pictures are PNGs the window drew, to go beside the sound.
 	Pictures []string `json:"pictures"`
 }

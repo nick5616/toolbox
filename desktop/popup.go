@@ -81,7 +81,8 @@ func (p *popup) create() {
 		HideOnEscape:     true,
 		DisableResize:    true,
 		BackgroundColour: popupBackground(dark),
-		Windows:          application.WindowsWindow{HiddenOnTaskbar: true},
+		Permissions:      secondaryPermissions(),
+		Windows:          secondaryWindows(application.WindowsWindow{HiddenOnTaskbar: true}),
 	})
 	// Follow theme changes (the popup is hidden most of the time).
 	p.s.o.Settings.OnChange(func(old, new core.Settings) {

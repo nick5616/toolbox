@@ -265,7 +265,7 @@ export interface Options {
     "bars": number;
 
     /**
-     * rise | wave | flat | valley | cliff | ghost
+     * rise | wave | flat | valley | cliff | drawn | ghost
      */
     "shape": string;
 
@@ -273,6 +273,27 @@ export interface Options {
      * a song whose shape to follow ("" = Shape)
      */
     "ghost": string;
+
+    /**
+     * Stroke is a drawn horizon as heights, left to right ("0.2 0.6 0.9 0.4").
+     * used when Shape is "drawn"
+     */
+    "stroke": string;
+
+    /**
+     * Form builds an arrangement instead of following a shape: "" | edm | pop.
+     */
+    "form": string;
+
+    /**
+     * Twin also writes the piece with its horizon upside down.
+     */
+    "twin": boolean;
+
+    /**
+     * Pick keeps only the sounds that fit each other best (0 = all of them).
+     */
+    "pick": number;
 
     /**
      * clean | club | hyperpop

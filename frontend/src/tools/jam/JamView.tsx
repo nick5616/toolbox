@@ -13,8 +13,12 @@ import { useFullscreen, useKeepAwake, useWindowDocument } from "@/desktop/window
 import { FilesService, JamService } from "@/lib/api";
 import { registerDropTarget } from "@/lib/dropTargets";
 import { useToolHandoff } from "@/lib/embed";
+import { useCommands } from "@/lib/commands";
 import { useWindowKey } from "@/lib/shortcuts";
 import type { ToolViewProps } from "../index";
+import { Controllers } from "./controllers/Controllers";
+import { setLearning, useControllers } from "./controllers/store";
+import { KeyMap, useKeyMap } from "./KeyMap";
 import { MapView } from "./map/MapView";
 import { renderVersion } from "./map/render";
 import { clock, SessionList, useSessions } from "./session/SessionList";
@@ -65,16 +69,14 @@ function Recording() {
 
 /**
  * Starts the stage playing when the window was opened by hand (browsers allow
- * sound then), or at the first touch otherwise. A take that began by itself and
- * was never touched is only the loop, so it is thrown away.
+ * sound then), or at the first touch otherwise. The board throws such a take
+ * away again if nothing in it was touched.
  */
 function useOpensWithSound(root: React.RefObject<HTMLDivElement | null>) {
   const ready = useJam((j) => j.ready);
   const count = useJam((j) => j.channels.length);
   const busy = useJam((j) => j.busy);
-  const last = useJam((j) => j.last);
   const done = useRef(false);
-  const own = useRef<{ touched: boolean } | null>(null);
 
   useEffect(() => {
     if (done.current || !ready || !count || busy) return;
@@ -82,8 +84,7 @@ function useOpensWithSound(root: React.RefObject<HTMLDivElement | null>) {
       if (done.current) return;
       done.current = true;
       if (useJam.getState().playing || useJam.getState().session) return;
-      own.current = { touched: false };
-      void jamBoard().play();
+      void jamBoard().play({ auto: true });
     };
     const activation = (navigator as Navigator & { userActivation?: { hasBeenActive: boolean } }).userActivation;
     if (activation?.hasBeenActive) return begin();
@@ -95,24 +96,6 @@ function useOpensWithSound(root: React.RefObject<HTMLDivElement | null>) {
     el?.addEventListener("pointerdown", first);
     return () => el?.removeEventListener("pointerdown", first);
   }, [ready, count, busy, root]);
-
-  useEffect(
-    () =>
-      useJam.subscribe((now, was) => {
-        if (own.current && now.values !== was.values && Object.keys(now.values).length) own.current.touched = true;
-      }),
-    [],
-  );
-
-  useEffect(() => {
-    const take = own.current;
-    if (!last || !take) return;
-    own.current = null;
-    if (take.touched) return;
-    void JamService.DeleteSession(last.id)
-      .then(() => useJam.setState((j) => ({ last: null, stamp: j.stamp + 1 })))
-      .catch(() => {});
-  }, [last]);
 }
 
 export default function JamView(_: ToolViewProps) {
@@ -125,11 +108,13 @@ export default function JamView(_: ToolViewProps) {
   const [full, setFull] = useState(false);
   const [plain, setPlain] = useState(false);
   const [takes, setTakes] = useState(false);
+  const [controllers, setControllers] = useState(false);
   const [studio, setStudio] = useFullscreen();
   const channels = useJam((j) => j.channels);
   const playing = useJam((j) => j.playing);
   const pass = useJam((j) => j.pass);
   const busy = useJam((j) => j.busy);
+  const listening = useJam((j) => j.listening);
   const problem = useJam((j) => j.problem);
   const ready = useJam((j) => j.ready);
   const name = useJam((j) => j.name);
@@ -205,10 +190,22 @@ export default function JamView(_: ToolViewProps) {
   };
   const shownMap = mapId && sessions.some((x) => x.id === mapId) ? mapId : (sessions[0]?.id ?? "");
 
+  // What the app's "?" list and Start show for this window. The keys are bound below.
+  useCommands([
+    { id: "jam.play", title: "Play, stop", section: "Jam", icon: "play", shortcut: "Space", run: () => jamBoard().toggleTransport() },
+    { id: "jam.panic", title: "Panic: everything to rest on the beat", section: "Jam", icon: "square", shortcut: "Escape", run: panic },
+    { id: "jam.map", title: "Stage or performance map", section: "Jam", shortcut: "M", run: () => setMode((v) => (v === "map" ? "stage" : "map")) },
+    { id: "jam.plain", title: "Plain controls", section: "Jam", shortcut: "B", run: () => setPlain((v) => !v) },
+    { id: "jam.keys", title: "Every key Jam answers to", section: "Jam", run: () => useKeyMap.setState({ open: true }) },
+  ]);
+
   useWindowKey("keydown", (e) => {
     if (e.defaultPrevented || typing(e.target) || e.ctrlKey || e.metaKey || e.altKey || e.repeat) return;
     const key = e.key.toLowerCase();
-    if (key === "m") {
+    if (key === "escape" && useKeyMap.getState().open) {
+      e.preventDefault();
+      useKeyMap.setState({ open: false });
+    } else if (key === "m") {
       e.preventDefault();
       setMode((v) => (v === "map" ? "stage" : "map"));
     } else if (mode === "stage") {
@@ -219,7 +216,9 @@ export default function JamView(_: ToolViewProps) {
         e.preventDefault();
         setPlain((v) => !v);
       } else if (key === "escape") {
-        if (takes) setTakes(false);
+        if (useControllers.getState().learning) setLearning(false);
+        else if (controllers) setControllers(false);
+        else if (takes) setTakes(false);
         else if (playing || session) panic();
         else if (studio) setStudio(false);
         else return;
@@ -267,6 +266,9 @@ export default function JamView(_: ToolViewProps) {
             void jamBoard().newProject();
           }}
         />
+        <Button size="sm" variant="ghost" aria-expanded={controllers} onClick={() => setControllers(!controllers)} data-tip="MIDI controllers and Learn">
+          Controllers
+        </Button>
       </ToolHeader>
 
       {mode === "map" ? (
@@ -292,13 +294,14 @@ export default function JamView(_: ToolViewProps) {
             <Pods genome={genome} heard={heard} />
             <Standing />
             {plain && <Plain genome={genome} />}
+            <Controllers open={controllers} onClose={() => setControllers(false)} />
             <div className={s.corner}>
               <Button size="sm" variant="ghost" icon="history" aria-expanded={takes} onClick={() => setTakes(!takes)} data-tip="Every take, with its length and drawing">
                 Takes{sessions.length ? ` ${sessions.length}` : ""}
               </Button>
-              {busy && (
+              {(busy || listening) && (
                 <span className={s.busy} role="status">
-                  {busy}…
+                  {busy || "Finding the beat"}…
                 </span>
               )}
             </div>
@@ -378,6 +381,7 @@ export default function JamView(_: ToolViewProps) {
           <Tray open={tray} full={full} onFull={setFull} onFold={() => openTray(null)} />
         </main>
       )}
+      <KeyMap />
       {problem && (
         <div className={s.problem} role="alert">
           <Icon name="triangle-alert" size={14} />

@@ -14,6 +14,7 @@ import (
 
 	"toolbox/core"
 	"toolbox/core/arrange"
+	"toolbox/core/arrange/als"
 	"toolbox/core/arrange/export"
 	"toolbox/core/deps"
 	"toolbox/modules/arrangework"
@@ -132,12 +133,22 @@ func (m *Module) write(ctx context.Context, job *core.JobContext, doc Document, 
 		names[g.ID] = g.Name
 	}
 	res, err := export.Run(ctx, job.Scoped(0.6, 0.98), in, m.cfg.Host, ffmpeg, export.Options{
-		Dir: job.OutputDir, Name: name, Mix: c.Mix, Stems: c.Stems, SourceStems: c.SourceStems, DryStems: c.DryStems,
+		Dir: job.OutputDir, Name: name, Mix: c.Mix, Stems: c.Stems || c.Ableton, SourceStems: c.SourceStems, DryStems: c.DryStems,
 		StemFormat: c.StemFormat, MIDI: c.MIDI, Sheet: true, AskUsed: doc.AskUsed, GroupNames: names,
 		TargetLUFS: m.hostLoudness(doc),
 	})
 	if err != nil {
 		return none, nil, err
+	}
+	if c.Ableton {
+		// The set is a bonus: the stems are already written and stay written.
+		if set, err := als.AddToExport(m.cfg.StateDir, res, in.Score); err != nil {
+			res.Notes = append(res.Notes, "No Live Set: "+err.Error())
+		} else if _, err := job.OutputFrom(set.Path, job.Inputs...); err != nil {
+			return none, nil, err
+		} else {
+			res.Files = append(res.Files, set)
+		}
 	}
 	for _, pic := range c.Pictures {
 		if !m.staged(pic) {

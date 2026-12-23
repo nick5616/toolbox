@@ -62,6 +62,22 @@ export function AskState(): $CancellablePromise<ask$0.State> {
 }
 
 /**
+ * Breed gives two prints four children. They wait off the wall until they are
+ * hung, and both parents are learned from.
+ */
+export function Breed(doc: $models.Document, aID: string, bID: string): $CancellablePromise<$models.Hanging> {
+    return $Call.ByID(2426118449, doc, aID, bID);
+}
+
+/**
+ * Choose keeps, tears, takes down or hangs back a print: "keep", "hang",
+ * "tear" or "drawer".
+ */
+export function Choose(doc: $models.Document, id: string, what: string): $CancellablePromise<$models.Document> {
+    return $Call.ByID(2705530880, doc, id, what);
+}
+
+/**
  * Create stores a new project.
  */
 export function Create(name: string, doc: $models.Document): $CancellablePromise<core$0.ProjectInfo> {
@@ -111,6 +127,15 @@ export function Export(doc: $models.Document, id: string, name: string, c: $mode
 }
 
 /**
+ * FindMatch weighs every Library song against one on the sheet. Songs already
+ * listened to are ranked at once; the rest are listed with what hearing them
+ * would cost.
+ */
+export function FindMatch(doc: $models.Document, group: string): $CancellablePromise<$models.Matches> {
+    return $Call.ByID(71253611, doc, group);
+}
+
+/**
  * FirstPrint makes a print from the songs on the sheet, hangs it and opens it.
  */
 export function FirstPrint(doc: $models.Document, seed: number): $CancellablePromise<$models.Pulled> {
@@ -129,6 +154,14 @@ export function Get(id: string): $CancellablePromise<$models.Document> {
  */
 export function Handshakes(doc: $models.Document): $CancellablePromise<$models.Threads> {
     return $Call.ByID(614741647, doc);
+}
+
+/**
+ * HearLibrary queues listening to some Library songs, a job each, so other work
+ * gets in between them.
+ */
+export function HearLibrary(songs: (string[] | null)[] | null): $CancellablePromise<core$0.Job[] | null> {
+    return $Call.ByID(3199364464, songs);
 }
 
 /**
@@ -169,6 +202,13 @@ export function Listen(doc: $models.Document, groups: string[] | null): $Cancell
 }
 
 /**
+ * Meet lays out the audition of one thread between a song and a candidate.
+ */
+export function Meet(doc: $models.Document, group: string, files: string[] | null, why: string): $CancellablePromise<$models.Press> {
+    return $Call.ByID(1767689238, doc, group, files, why);
+}
+
+/**
  * Menu returns the angles and drum styles.
  */
 export function Menu(): $CancellablePromise<$models.Menu> {
@@ -187,6 +227,14 @@ export function Moment(doc: $models.Document, id: string): $CancellablePromise<$
  */
 export function NewDocument(): $CancellablePromise<$models.Document> {
     return $Call.ByID(3184155272);
+}
+
+/**
+ * NineMore takes down what isn't kept and hangs new prints in its place. With
+ * fill it takes nothing down and only fills the empty places.
+ */
+export function NineMore(doc: $models.Document, seed: number, fill: boolean): $CancellablePromise<$models.Hanging> {
+    return $Call.ByID(3960644656, doc, seed, fill);
 }
 
 /**
@@ -232,6 +280,14 @@ export function Relink(doc: $models.Document, $from: string, to: string): $Cance
 }
 
 /**
+ * Reprint makes the print again. Locked layers and blocks stay exactly as they
+ * are, at the same tempo and in the same key; everything else is pulled anew.
+ */
+export function Reprint(doc: $models.Document, id: string, seed: number): $CancellablePromise<$models.Document> {
+    return $Call.ByID(2310414903, doc, id, seed);
+}
+
+/**
  * Retune chooses the print's tempo again (0) or sets it, keeping every block on
  * the music it was on, and chooses the shifts again.
  */
@@ -259,6 +315,14 @@ export function SetKey(doc: $models.Document, id: string, key: string): $Cancell
  */
 export function StagePicture(kind: string, data: string): $CancellablePromise<string> {
     return $Call.ByID(2924899089, kind, data);
+}
+
+/**
+ * StartSheet makes a new sheet of the two songs with a first print built round
+ * the thread.
+ */
+export function StartSheet(doc: $models.Document, group: string, files: string[] | null, why: string): $CancellablePromise<$models.Pulled> {
+    return $Call.ByID(2854886210, doc, group, files, why);
 }
 
 /**

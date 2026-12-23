@@ -1014,7 +1014,7 @@ export class Session {
     }
   }
 
-  async exportPrint(name: string, choices: { mix: string[]; stems: boolean; sourceStems: boolean; dryStems: boolean; midi: boolean }, pictures: { kind: "print" | "cover"; data: string }[]): Promise<void> {
+  async exportPrint(name: string, choices: { mix: string[]; stems: boolean; sourceStems: boolean; dryStems: boolean; midi: boolean; ableton: boolean }, pictures: { kind: "print" | "cover"; data: string }[]): Promise<void> {
     const print = openPrint(this.doc);
     if (!print) return;
     try {

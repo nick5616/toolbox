@@ -53,6 +53,7 @@ export function takeBack(quiet = false): void {
     return;
   }
   if (dare.made === st.doc) {
+    void HorizonService.RecordChoice("dare-undone", st.doc, activePath(st.doc), []);
     st.undo();
     knock(0.3);
   } else if (!quiet) {
@@ -68,7 +69,7 @@ export function keepDare(): void {
   void HorizonService.KeepDare(dare.card.id);
   st.edit((d) => ({ ...d, dares: d.dares.map((x, i) => (i === d.dares.length - 1 ? { ...x, kept: true } : x)) }));
   const path = activePath(useHorizon.getState().doc);
-  void HorizonService.RecordChoice("dare", path);
+  void HorizonService.RecordChoice("dare", useHorizon.getState().doc, path, []);
   useHorizon.getState().set({ dare: null });
   knock(1);
 }

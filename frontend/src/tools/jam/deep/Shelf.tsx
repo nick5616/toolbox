@@ -3,7 +3,7 @@ import { useEffect, useRef } from "react";
 import { effect } from "@/blocks/cabinet/registry";
 import { alpha, blob, glow, rng, TAU } from "@/blocks/deep/kit";
 import type { DeepFrame } from "@/blocks/deep/types";
-import { place, usePlaced } from "../stage/Deep";
+import { place, usePlaced, useStanding } from "../stage/Deep";
 import { useJam } from "../store";
 import { drop, useFloor } from "./floor";
 import { frameOf, hostFor } from "./host";
@@ -83,7 +83,7 @@ function Guest({ id }: { id: "black-hole" | "weather" }) {
 
 export function Shelf() {
   const items = useFloor((f) => f.items);
-  const standing = usePlaced((p) => p.ids);
+  const standing = useStanding();
   return (
     <ul className={s.shelf} aria-label="The Deep End">
       {INSTRUMENTS.map((inst) => (

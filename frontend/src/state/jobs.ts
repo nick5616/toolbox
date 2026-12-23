@@ -85,6 +85,7 @@ export const useJobs = create<JobsState>((set, get) => ({
       // copy must not bring it back to life (a retry is a newer attempt and does).
       const prev = s.byId[job.id];
       if (prev && !isActive(prev) && isActive(job) && (job.attempt ?? 0) <= (prev.attempt ?? 0)) return s;
+      if (prev?.status === JobStatus.JobRunning && job.status === JobStatus.JobQueued && (job.attempt ?? 0) <= (prev.attempt ?? 0)) return s;
       return { byId: { ...s.byId, [job.id]: normalizeJob(job) } };
     }),
   applyProgress: (p) =>

@@ -83,6 +83,6 @@ export function walk(session: Session, chosen: Branch): void {
   session.unhear(true);
   st.set({ moment: WALKED[chosen.path.kind] ?? "", forking: null, grewAt: performance.now(), grewFrom: chosen.path.atBar, view: { from: -0.5, to: chosen.path.bars + 0.5 } });
   knock(0.9);
-  void HorizonService.RecordChoice(chosen.path.kind, chosen.path);
+  void HorizonService.RecordChoice(chosen.path.kind, st.doc, chosen.path, kept.filter((p) => p.id !== chosen.path.id));
   if (!hearing) session.walk(chosen.from);
 }

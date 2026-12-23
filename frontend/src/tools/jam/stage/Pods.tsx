@@ -10,6 +10,7 @@ import { organWords, type Genome, type Palette, type RGB, type SystemKind } from
 import { IconButton } from "@/components";
 import { control, format } from "../controls";
 import { jamBoard, useJam, type Channel } from "../store";
+import { mute } from "./Creature";
 import { stage, shortName } from "./shared";
 import type { Heard } from "./useGenome";
 import s from "./stage.module.css";
@@ -75,7 +76,7 @@ function Pod({ c, genome, heard, index }: { c: Channel; genome: Genome | null; h
           drag.current = null;
           e.currentTarget.style.transform = "";
           if (!d) return;
-          if (!d.moved) return void board.toggle(c.id, "mute");
+          if (!d.moved) return mute(c.id, shortName(c.name));
           const width = e.currentTarget.closest(`.${s.room}`)?.clientWidth ?? 800;
           const dx = (e.clientX - d.x) * (c.side === "a" ? 1 : -1);
           if (d.moved === "side" && dx > width * 0.4) void board.setSide(c.id, other);
@@ -86,7 +87,7 @@ function Pod({ c, genome, heard, index }: { c: Channel; genome: Genome | null; h
         }}
         onClick={(e) => {
           // the keyboard's way in; the pointer is handled above
-          if (e.detail === 0) board.toggle(c.id, "mute");
+          if (e.detail === 0) mute(c.id, shortName(c.name));
         }}
         onDoubleClick={() => setGain(board.rest(c.id, "gain"))}
         onKeyDown={(e) => {

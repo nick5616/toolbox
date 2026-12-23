@@ -40,6 +40,31 @@ export interface AskOffer {
 }
 
 /**
+ * Candidate is a Library song weighed against the chosen one.
+ */
+export interface Candidate {
+    /**
+     * Key names it for the next calls: its first file.
+     */
+    "key": string;
+    "name": string;
+    "files": string[] | null;
+
+    /**
+     * the roles it has
+     */
+    "parts": string[] | null;
+    "bpm": number;
+    "songKey": string;
+    "score": number;
+
+    /**
+     * Threads are why, rarest first.
+     */
+    "threads": Handshake[] | null;
+}
+
+/**
  * Document is an Overprint sheet (projectdocs kind "overprint"). Frozen.
  */
 export interface Document {
@@ -106,6 +131,11 @@ export interface ExportChoices {
     "midi": boolean;
 
     /**
+     * also a Live Set (experimental)
+     */
+    "ableton": boolean;
+
+    /**
      * Pictures are PNGs the window drew, to go beside the sound.
      */
     "pictures": string[] | null;
@@ -168,6 +198,14 @@ export interface Handshake {
 }
 
 /**
+ * Hanging is what a change to the wall did.
+ */
+export interface Hanging {
+    "doc": Document;
+    "added": string[] | null;
+}
+
+/**
  * Hit is one drum or note onset.
  */
 export interface Hit {
@@ -181,6 +219,28 @@ export interface Hit {
 export interface Layout {
     "score": arrange$0.Score;
     "bodies": { [_ in string]?: arrange$0.Body | null } | null;
+}
+
+/**
+ * Matches is the Library heard against one song.
+ */
+export interface Matches {
+    "ready": Candidate[] | null;
+
+    /**
+     * Waiting are songs not yet listened to.
+     */
+    "waiting": Candidate[] | null;
+
+    /**
+     * Cost says what listening to them would take ("" = nothing to do).
+     */
+    "cost": string;
+
+    /**
+     * More: there were too many files to look through them all.
+     */
+    "more": boolean;
 }
 
 /**
@@ -219,6 +279,17 @@ export interface Options {
     "seed": number;
     "stems": boolean;
     "name": string;
+
+    /**
+     * AskGrid makes the pipeline step wait in Needs you while a song's beat grid
+     * is a guess; off = print with the guess.
+     */
+    "askGrid": boolean;
+
+    /**
+     * Picture also saves the print as a two-ink picture.
+     */
+    "picture": boolean;
 
     /**
      * Doc, Print and Export describe what the "export" action writes.

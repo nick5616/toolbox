@@ -12,6 +12,9 @@ import (
 // A sound that isn't prepared is planned from what the document knows.
 func (s *Service) planning(d *Document) Planning {
 	with := Planning{Tracks: map[string]*arrange.Track{}}
+	if s.m.cfg.Taste != nil {
+		with.Taste = s.m.cfg.Taste.Taste()
+	}
 	work := s.m.cfg.Work
 	if work == nil {
 		return with

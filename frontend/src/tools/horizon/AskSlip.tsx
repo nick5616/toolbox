@@ -88,7 +88,7 @@ export function AskSlip({ session }: { session: Session }) {
         st.edit((d) => ({ ...withPath(d, v.path), askUsed: true }));
         st.set({ grewAt: performance.now(), grewFrom: v.from, view: { from: -0.5, to: v.path.bars + 0.5 } });
         knock(0.9);
-        void HorizonService.RecordChoice("ask", v.path);
+        void HorizonService.RecordChoice("ask", useHorizon.getState().doc, v.path, []);
       },
     }),
     [session],

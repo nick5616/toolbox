@@ -43,6 +43,11 @@ function create({ sampleRate: sr, seed }: { sampleRate: number; seed: number }):
   const panL = new Float64Array(MODES);
   const panR = new Float64Array(MODES);
   const gain = new Float64Array(MODES); // weight of this mode in the sum
+  // Worked out once a block from the four above, so the sample loops multiply less.
+  const turnC = new Float64Array(MODES);
+  const turnS = new Float64Array(MODES);
+  const sumLW = new Float64Array(MODES);
+  const sumRW = new Float64Array(MODES);
   const notes = new Float32Array(CRYSTALS);
   const scratch = new Int32Array(12);
   const boost = new Float64Array(CRYSTALS);
@@ -194,6 +199,13 @@ function create({ sampleRate: sr, seed }: { sampleRate: number; seed: number }):
     }
 
     // ---- sound ----
+    for (let m = 0; m < MODES; m++) {
+      turnC[m] = rad[m]! * cos[m]!;
+      turnS[m] = rad[m]! * sin[m]!;
+      sumLW[m] = gain[m]! * panL[m]!;
+      sumRW[m] = gain[m]! * panR[m]!;
+    }
+
     const aHp = 1 - Math.exp((-2 * Math.PI * cutLo) / sr);
     const aLp = 1 - Math.exp((-2 * Math.PI * Math.min(cutHi, sr * 0.45)) / sr);
     const wet = Math.sin((crack * Math.PI) / 2);
@@ -225,18 +237,18 @@ function create({ sampleRate: sr, seed }: { sampleRate: number; seed: number }):
       lpR2 += aLp * (lpR - lpR2);
       let sumL = 0;
       let sumR = 0;
+      const inL = lpL2;
+      const inR = lpR2;
       for (let m = 0; m < MODES; m++) {
-        const e = (m & 1 ? lpR2 : lpL2) * gin[m]!;
         const xm = x[m]!;
         const ym = y[m]!;
-        const rm = rad[m]!;
-        const nx = rm * (cos[m]! * xm - sin[m]! * ym) + e;
-        const ny = rm * (sin[m]! * xm + cos[m]! * ym);
-        x[m] = nx;
+        const c = turnC[m]!;
+        const q = turnS[m]!;
+        const ny = q * xm + c * ym;
+        x[m] = c * xm - q * ym + (m & 1 ? inR : inL) * gin[m]!;
         y[m] = ny;
-        const v = ny * gain[m]!;
-        sumL += v * panL[m]!;
-        sumR += v * panR[m]!;
+        sumL += ny * sumLW[m]!;
+        sumR += ny * sumRW[m]!;
       }
       let kL = 0;
       let kR = 0;
@@ -244,9 +256,8 @@ function create({ sampleRate: sr, seed }: { sampleRate: number; seed: number }):
         for (let m = 0; m < MODES; m++) {
           const xm = sx[m]!;
           const ym = sy[m]!;
-          const rm = rad[m]!;
-          const ny = rm * (sin[m]! * xm + cos[m]! * ym);
-          sx[m] = rm * (cos[m]! * xm - sin[m]! * ym);
+          const ny = turnS[m]! * xm + turnC[m]! * ym;
+          sx[m] = turnC[m]! * xm - turnS[m]! * ym;
           sy[m] = ny;
           kL += ny * panL[m]!;
           kR += ny * panR[m]!;

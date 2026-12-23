@@ -11,6 +11,7 @@ import { useUI } from "@/state/ui";
 import type { JamPalette } from "../ui/palette";
 import { printPicture } from "./picture";
 import { exportAudio, renderStem, renderVersion, upload } from "./render";
+import { masterOnly } from "./stems";
 import s from "./map.module.css";
 
 export interface ExportBarProps {
@@ -33,6 +34,7 @@ export function ExportBar({ session, version, describe, tempo, palette, onKept }
   const v = version as unknown as Jam.Version;
   const label = version.id ? version.name : "";
 
+  const missing = masterOnly(version.moves);
   const run = async (what: string, fn: () => Promise<Done>) => {
     setBusy(what);
     try {
@@ -142,6 +144,11 @@ export function ExportBar({ session, version, describe, tempo, palette, onKept }
           {busy}
         </span>
       </div>
+      {missing.length > 0 && (
+        <p className={s.stemNote}>
+          Stems leave out what was done to the whole mix: {missing.join(", ")}. The mix has it; it can't be split back into the parts.
+        </p>
+      )}
       {done && (
         <LastExport
           path={done.path}

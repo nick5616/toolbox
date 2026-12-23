@@ -4,12 +4,13 @@
  * read back from the mixer's own meters, so picture and sound share a clock and
  * a replayed take moves the animal as it moved.
  */
-import { useEffect, useRef } from "react";
+import { useState, useEffect, useRef } from "react";
 import { createBody, describeGenome, organWords, REST, type BodyPose, type BodyStem, type Genome } from "@/blocks/looks/body";
 import { useWindowKey } from "@/lib/shortcuts";
 import { jamBoard, useJam, type Channel } from "../store";
 import { BODY_INSERT, HAND_CONTROLS, type HandControl } from "./controls";
 import { quantise, zoneAt, ZONE_HINT } from "./hands";
+import { toast } from "@/components";
 import { stage, shortName } from "./shared";
 import { drawThreads, Trail } from "./trail";
 import { kindOf } from "./useGenome";
@@ -84,7 +85,29 @@ interface Alive {
   born: number;
 }
 
-export function Creature({ genome, still, onOrgan }: { genome: Genome | null; still: boolean; onOrgan?: (id: string) => void }) {
+/**
+ * Muting from the body takes two goes: a click says which part that is and
+ * offers to mute it; the offer is what mutes, and it can be taken back.
+ */
+export function mute(id: string, name: string): void {
+  const board = jamBoard();
+  const was = board.held(id, "mute");
+  board.toggle(id, "mute");
+  toast({ title: was >= 0.5 ? `${name} is back` : `${name} muted`, action: { label: "Undo", onClick: () => jamBoard().set(id, "mute", was) } });
+}
+
+export function Creature({ genome, still }: { genome: Genome | null; still: boolean }) {
+  const [asked, setAsked] = useState<{ id: string; x: number; y: number } | null>(null);
+  /** Read by the drawing loop: no hover words over an offer that is waiting. */
+  const offering = useRef(false);
+  const askedName = useJam((j) => shortName(j.channels.find((c) => c.id === asked?.id)?.name ?? ""));
+  const askedMuted = useJam((j) => !!asked && (j.pending[`${asked.id}/mute`] ?? j.values[`${asked.id}/mute`] ?? 0) >= 0.5);
+  useEffect(() => {
+    offering.current = !!asked;
+    if (!asked) return;
+    const t = window.setTimeout(() => setAsked(null), 4000);
+    return () => window.clearTimeout(t);
+  }, [asked]);
   const canvas = useRef<HTMLCanvasElement>(null);
   const over = useRef<HTMLCanvasElement>(null);
   const hint = useRef<HTMLDivElement>(null);
@@ -94,8 +117,6 @@ export function Creature({ genome, still, onOrgan }: { genome: Genome | null; st
   calm.current = still;
   const pointer = useRef<{ x: number; y: number } | null>(null);
   const bodyRef = useRef<ReturnType<typeof createBody> | null>(null);
-  const organ = useRef(onOrgan);
-  organ.current = onOrgan;
 
   useEffect(() => {
     const el = canvas.current;
@@ -262,7 +283,7 @@ export function Creature({ genome, still, onOrgan }: { genome: Genome | null; st
           const stem = p && zone !== "water" ? body.hit(p.x, p.y) : null;
           const channel = stem ? state.channels.find((c) => c.id === stem) : null;
           el.style.cursor = hands.holding ? "grabbing" : zone === "water" ? "default" : "grab";
-          if (p && zone !== "water" && g) {
+          if (p && zone !== "water" && g && !offering.current) {
             tip.hidden = false;
             tip.style.transform = `translate(${Math.min(size.w - 190, p.x + 16)}px, ${Math.max(6, p.y - 44)}px)`;
             const name = channel ? `${shortName(channel.name)}: ${organWords(g, channel.id)}. ` : "";
@@ -300,10 +321,7 @@ export function Creature({ genome, still, onOrgan }: { genome: Genome | null; st
     if (out.tap) {
       const id = bodyRef.current?.hit(out.tap.x, out.tap.y);
       const zone = bodyRef.current?.mesh() ? zoneAt(bodyRef.current.mesh()!, out.tap.x, out.tap.y) : "water";
-      if (id && zone !== "water") {
-        jamBoard().toggle(id, "mute");
-        organ.current?.(id);
-      }
+      setAsked(id && zone !== "water" ? { id, x: out.tap.x, y: out.tap.y } : null);
     } else if (out.drop) drops.release(out.drop);
   };
 
@@ -325,12 +343,13 @@ export function Creature({ genome, still, onOrgan }: { genome: Genome | null; st
         tabIndex={0}
         role="application"
         data-tip-off=""
-        aria-label={`${label} Drag it to lift, squeeze, stretch or pull apart. Keys: hold S to squeeze, T to stretch, L to lift, P to pull apart, K to shake, D to drop, numbers to mute. Shift holds them down.`}
+        aria-label={`${label} Drag it to lift, squeeze, stretch or pull apart; click a part to be offered its mute. Keys: hold S to squeeze, T to stretch, L to lift, P to pull apart, K to shake, D to drop, numbers to mute. Shift holds them down.`}
         onPointerDown={(e) => {
           if (e.button !== 0) return;
           const mesh = bodyRef.current?.mesh();
           const p = at(e);
           e.currentTarget.focus({ preventScroll: true });
+          setAsked(null);
           if (!mesh) return;
           const zone = zoneAt(mesh, p.x, p.y);
           if (zone === "water" && !e.shiftKey) return;
@@ -377,6 +396,19 @@ export function Creature({ genome, still, onOrgan }: { genome: Genome | null; st
       />
       <canvas ref={over} className={s.over} aria-hidden="true" />
       <div ref={hint} className={s.hint} hidden aria-hidden="true" />
+      {asked && askedName && (
+        <button
+          type="button"
+          className={s.muteAsk}
+          style={{ left: asked.x, top: asked.y }}
+          onClick={() => {
+            mute(asked.id, askedName);
+            setAsked(null);
+          }}
+        >
+          {askedMuted ? "Bring back" : "Mute"} {askedName}
+        </button>
+      )}
     </>
   );
 }

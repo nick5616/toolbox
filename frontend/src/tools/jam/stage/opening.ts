@@ -36,32 +36,32 @@ function base64(data: Float32Array): string {
   return btoa(s);
 }
 
-/** The built-in loops as files (made once, then found again in the Library). */
+/** Writes one loop into the Library and says where it went. */
+async function file(loop: (typeof LOOPS)[number], name: string): Promise<string> {
+  const sound = builtin(loopPath(loop.id))!;
+  const id = await CabinetService.RecordStart(RATE);
+  const size = 64_000;
+  for (let from = 0; from < sound.L.length; from += size) {
+    const n = Math.min(size, sound.L.length - from);
+    const piece = new Float32Array(n * 2);
+    for (let i = 0; i < n; i++) {
+      piece[i * 2] = sound.L[from + i]!;
+      piece[i * 2 + 1] = sound.R[from + i]!;
+    }
+    await CabinetService.RecordChunk(id, base64(piece));
+  }
+  return (await CabinetService.RecordStop(id, name)).path;
+}
+
+/** The built-in loops as files (made once, then found again in the Library). All four at once: the stage is waiting. */
 export async function builtInLoops(): Promise<string[]> {
   const had = await library("Jam loop ");
-  const out: string[] = [];
-  for (const loop of LOOPS) {
-    const name = `Jam loop ${loop.label.toLowerCase()}`;
-    const found = had.find((p) => fileName(p).startsWith(`${name} `));
-    if (found) {
-      out.push(found);
-      continue;
-    }
-    const sound = builtin(loopPath(loop.id))!;
-    const id = await CabinetService.RecordStart(RATE);
-    const size = 64_000;
-    for (let from = 0; from < sound.L.length; from += size) {
-      const n = Math.min(size, sound.L.length - from);
-      const piece = new Float32Array(n * 2);
-      for (let i = 0; i < n; i++) {
-        piece[i * 2] = sound.L[from + i]!;
-        piece[i * 2 + 1] = sound.R[from + i]!;
-      }
-      await CabinetService.RecordChunk(id, base64(piece));
-    }
-    out.push((await CabinetService.RecordStop(id, name)).path);
-  }
-  return out;
+  return Promise.all(
+    LOOPS.map((loop) => {
+      const name = `Jam loop ${loop.label.toLowerCase()}`;
+      return had.find((p) => fileName(p).startsWith(`${name} `)) ?? file(loop, name);
+    }),
+  );
 }
 
 let opening: Promise<void> | null = null;

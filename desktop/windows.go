@@ -90,7 +90,8 @@ func (m *windowManager) popOut(req core.PopOutRequest) error {
 		URL:              "/?" + req.Query + "&key=" + req.Key,
 		EnableFileDrop:   true,
 		BackgroundColour: windowBackground(dark),
-		Windows:          application.WindowsWindow{Theme: windowTheme(dark)},
+		Permissions:      secondaryPermissions(),
+		Windows:          secondaryWindows(application.WindowsWindow{Theme: windowTheme(dark)}),
 	}
 	if hasBounds {
 		opts.X, opts.Y, opts.Width, opts.Height = b.X, b.Y, b.Width, b.Height

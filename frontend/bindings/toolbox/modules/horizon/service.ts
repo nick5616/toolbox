@@ -286,10 +286,11 @@ export function ReadSet(path: string, beside: string[] | null): $CancellableProm
 
 /**
  * RecordChoice is told whenever a path is picked over others: a fork walked
- * into, an ending, a suggestion taken, a dare kept.
+ * into, an ending, a suggestion taken, a dare kept ("dare") or undone
+ * ("dare-undone"). passed are the ones left behind.
  */
-export function RecordChoice(kind: string, p: $models.Path): $CancellablePromise<void> {
-    return $Call.ByID(1489154889, kind, p);
+export function RecordChoice(kind: string, doc: $models.Document, chosen: $models.Path, passed: $models.Path[] | null): $CancellablePromise<void> {
+    return $Call.ByID(1489154889, kind, doc, chosen, passed);
 }
 
 /**

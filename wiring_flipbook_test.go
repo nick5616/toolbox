@@ -3,6 +3,7 @@ package main
 import (
 	"os"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"strings"
 	"testing"
@@ -53,8 +54,11 @@ func TestMainWindowGetsCameraAndMicOnly(t *testing.T) {
 	}
 }
 
-// Pop-outs and the popup keep Wails' defaults: only main.go's main window
-// calls allowCameraAndMic, and no other window sets Permissions.
+// Only main.go's main window calls allowCameraAndMic, and nothing in desktop/
+// or api/ grants the camera, the microphone or MIDI. (Pop-outs and popups must
+// deny them out loud: secondary_permissions_test.go.)
+var grants = regexp.MustCompile(`Permission(Camera|Microphone):\s+application\.PermissionAllow|PermissionKind\(11\):\s+\S*Allow`)
+
 func TestOnlyTheMainWindowSetsPermissions(t *testing.T) {
 	for _, dir := range []string{"desktop", "api"} {
 		entries, err := os.ReadDir(dir)
@@ -69,8 +73,8 @@ func TestOnlyTheMainWindowSetsPermissions(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if strings.Contains(string(b), "Permissions") || strings.Contains(string(b), "allowCameraAndMic") {
-				t.Errorf("%s/%s touches window permissions", dir, e.Name())
+			if strings.Contains(string(b), "allowCameraAndMic") || grants.Match(b) {
+				t.Errorf("%s/%s grants a window the camera, the microphone or MIDI", dir, e.Name())
 			}
 		}
 	}

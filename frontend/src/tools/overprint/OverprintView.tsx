@@ -4,6 +4,7 @@
  * where a print is made by hand, and the wall it hangs on.
  */
 import { useEffect, useRef, useState } from "react";
+import { OverprintAsk } from "@/blocks/ask/OverprintAsk";
 import { Button, Icon, MenuButton, toast, ToolHeader } from "@/components";
 import { useKeepAwake, useWindowDocument } from "@/desktop/window/hooks";
 import { LastExport } from "@/editor/export/LastExport";
@@ -17,6 +18,7 @@ import type { ToolViewProps } from "../index";
 import { AUDIO_EXTS, chooseSound, isAudioPath } from "./files";
 import { baseName } from "./model";
 import { openPrint, Session, useOverprint, type Room } from "./session";
+import { normalize } from "./model";
 import { AngleRoom } from "./ui/AngleRoom";
 import { ExportSheet } from "./ui/ExportSheet";
 import { PressRoom } from "./ui/PressRoom";
@@ -41,6 +43,7 @@ const ROOMS: { id: Room; label: string }[] = [
 const typing = (t: EventTarget | null) => t instanceof HTMLElement && (t.isContentEditable || t.tagName === "TEXTAREA" || t.tagName === "SELECT" || (t.tagName === "INPUT" && !["range", "checkbox"].includes((t as HTMLInputElement).type)));
 
 export default function OverprintView(_: ToolViewProps) {
+  const [asking, setAsking] = useState(false);
   const [session, setSession] = useState<Session | null>(null);
   const [exporting, setExporting] = useState(false);
   const held = useRef<Session | null>(null);
@@ -151,6 +154,7 @@ export default function OverprintView(_: ToolViewProps) {
         <Button size="sm" variant="primary" icon="download" disabled={!print} onClick={() => setExporting(true)}>
           Export
         </Button>
+        {print && <Button size="sm" variant="ghost" icon="message-square" aria-label="Ask" aria-pressed={asking} data-tip="Ask the local model for another print (optional)" onClick={() => setAsking((a) => !a)} />}
       </ToolHeader>
 
       <DepsGate moduleId="overprint" />
@@ -224,6 +228,14 @@ export default function OverprintView(_: ToolViewProps) {
         </div>
       )}
 
+      {asking && session && print && (
+        <OverprintAsk
+          doc={state.history.present}
+          printId={print.id}
+          onClose={() => setAsking(false)}
+          onTake={(p) => session.commit({ ...session.doc, prints: [...session.doc.prints, normalize({ ...session.doc, prints: [p] }).prints[0]!], openId: p.id, askUsed: true })}
+        />
+      )}
       {exporting && session && print && <ExportSheet session={session} onClose={() => setExporting(false)} />}
     </div>
   );

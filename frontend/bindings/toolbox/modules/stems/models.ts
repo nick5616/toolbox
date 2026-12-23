@@ -21,6 +21,12 @@ export enum Format {
 export interface Options {
     "preset": Preset;
     "format": Format;
+
+    /**
+     * SkipReady (pipeline step) passes files that are already stems, by their
+     * names ("song (Vocals).wav", "drums.wav"), through unsplit.
+     */
+    "skipReady"?: boolean;
 }
 
 /**

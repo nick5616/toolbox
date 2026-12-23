@@ -17,14 +17,40 @@ import s from "./stage.module.css";
 // Read at once, not lazily: an instrument's controls must be registered before the mixer is built.
 const slot = import.meta.glob<{ default: ComponentType; Floor?: ComponentType; SHELVED?: ReadonlySet<string> }>("../deep/index.tsx", { eager: true });
 
-interface Placed {
-  ids: string[];
-  open: string;
-}
-const storeKey = (project: string) => `jam.placed.${project || "new"}`;
-/** Which effects stand on the stage (remembered per stage, until Jam's document holds them). */
-export const usePlaced = create<Placed>(() => ({ ids: [], open: "" }));
+/** Which effect's picture is open (what stands on the stage is in the document). */
+export const usePlaced = create<{ open: string }>(() => ({ open: "" }));
 const controllers = new Map<string, EffectController>();
+/** Set while a controller is being brought up to date: it must not send that back. */
+let following = false;
+
+const standing = () => useJam.getState().deep.filter((p) => p.id.startsWith("fx-") && effect(p.id.slice(3)));
+
+/** Keeps an effect's settings with the stage. */
+function keep(id: string, params: Record<string, number>): void {
+  const deep = useJam.getState().deep;
+  const at = fxId(id);
+  if (!deep.some((p) => p.id === at)) return;
+  jamBoard().setDeep(deep.map((p) => (p.id === at ? { ...p, params } : p)));
+}
+
+/** Panic, a morph or a take being replayed moved the board: the open pictures follow. */
+function follow(): void {
+  const { values, pending } = useJam.getState();
+  following = true;
+  for (const [id, c] of controllers) {
+    const at = (name: string) => pending[`master/${fxId(id)}.${name}`] ?? values[`master/${fxId(id)}.${name}`];
+    const changed: Record<string, number> = {};
+    for (const p of c.effect.dsp.params) {
+      const v = at(p.id) ?? p.def;
+      // only what the board has said something about, or had and let go of
+      if (at(p.id) !== undefined && Math.abs(v - c.get(p.id)) > 1e-9) changed[p.id] = v;
+    }
+    if (Object.keys(changed).length) c.apply(changed, "", c.values().seed);
+    const off = at("off");
+    if (off !== undefined && c.values().off !== off >= 0.5) c.setOff(off >= 0.5);
+  }
+  following = false;
+}
 
 function controllerFor(id: string): EffectController | null {
   const def = effect(id);
@@ -45,6 +71,7 @@ function controllerFor(id: string): EffectController | null {
     { params, off: at("off") !== 0 },
     {
       send(control, value) {
+        if (following) return;
         jamBoard().set("master", control.startsWith("!") ? `${insert}${control}` : `${insert}.${control}`, value);
       },
       levels() {
@@ -52,6 +79,9 @@ function controllerFor(id: string): EffectController | null {
         return { in: l, out: l };
       },
       meters: () => jamBoard().engine?.meters(`master/${insert}`) ?? null,
+      changed(v, gesture) {
+        if (gesture && !following && !useJam.getState().pass) keep(id, { ...v.params, off: v.off ? 1 : 0 });
+      },
       clock() {
         const st = jamBoard().engine?.state();
         return { t: st?.sec ?? 0, playing: useJam.getState().playing, beat: st?.beat ?? 0, bpm: st?.bpm || useJam.getState().tempoBpm };
@@ -63,10 +93,10 @@ function controllerFor(id: string): EffectController | null {
 }
 
 export function place(id: string): void {
-  const project = useJam.getState().projectId;
-  const ids = [...usePlaced.getState().ids.filter((x) => x !== id), id];
-  usePlaced.setState({ ids, open: id });
-  window.localStorage.setItem(storeKey(project), JSON.stringify(ids));
+  const at = fxId(id);
+  const deep = useJam.getState().deep;
+  if (!deep.some((p) => p.id === at)) jamBoard().setDeep([...deep, { id: at, device: id, targets: ["master"], params: { off: 0 }, x: 0.5, y: 0.5, seed: 1, plain: false }]);
+  usePlaced.setState({ open: id });
   const c = controllerFor(id);
   const first = c?.effect.presets[0];
   if (!c || !first) return;
@@ -77,25 +107,26 @@ export function place(id: string): void {
 function remove(id: string): void {
   controllers.get(id)?.setOff(true);
   controllers.delete(id);
-  const ids = usePlaced.getState().ids.filter((x) => x !== id);
-  usePlaced.setState({ ids, open: "" });
-  window.localStorage.setItem(storeKey(useJam.getState().projectId), JSON.stringify(ids));
+  jamBoard().setDeep(useJam.getState().deep.filter((p) => p.id !== fxId(id)));
+  usePlaced.setState({ open: "" });
 }
+
+/** Ids of the Cabinet effects standing on the stage. */
+export const useStanding = () => {
+  const deep = useJam((j) => j.deep);
+  return useMemo(() => standing().map((p) => p.id.slice(3)), [deep]);
+};
 
 /** The stands on the stage floor, and the one that is open. */
 export function Standing() {
   const project = useJam((j) => j.projectId);
-  const { ids, open } = usePlaced();
+  const ids = useStanding();
+  const open = usePlaced((p) => p.open);
   useEffect(() => {
-    let kept: string[] = [];
-    try {
-      kept = JSON.parse(window.localStorage.getItem(storeKey(project)) ?? "[]") as string[];
-    } catch {
-      // nothing was standing
-    }
     controllers.clear();
-    usePlaced.setState({ ids: kept.filter((id) => effect(id)), open: "" });
+    usePlaced.setState({ open: "" });
   }, [project]);
+  useEffect(() => useJam.subscribe((n, w) => (n.values !== w.values || n.pending !== w.pending ? follow() : undefined)), []);
   const c = useMemo(() => (open ? controllerFor(open) : null), [open]);
   const Floor = slot["../deep/index.tsx"]?.Floor;
   if (!ids.length) return Floor ? <Floor /> : null;
@@ -136,7 +167,7 @@ export function Standing() {
 }
 
 export default function Deep() {
-  const ids = usePlaced((p) => p.ids);
+  const ids = useStanding();
   // read when drawn: ../deep imports from this file, so it may not be there yet at load
   const Extra = slot["../deep/index.tsx"]?.default;
   const shelved = slot["../deep/index.tsx"]?.SHELVED;
