@@ -236,6 +236,7 @@ func stepDocument(heard []Heard, o Options, track func(string) *arrange.Track) (
 			break
 		}
 	}
+	foldTempo(&d)
 	return d, byID, nil
 }
 

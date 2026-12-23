@@ -78,3 +78,22 @@ func ScoreOf(d *Document) arrange.Score {
 	}
 	return s
 }
+
+// foldTempo reads every part's grid in the octave that stretches it least at
+// the piece's tempo: a loop heard at half time would otherwise play at nearly
+// twice its speed. For a document without blocks yet. The window's twin is
+// foldTempo in frontend/src/tools/horizon/model.ts.
+func foldTempo(d *Document) {
+	for i := range d.Parts {
+		p := &d.Parts[i]
+		if p.Bars <= 0 || p.Grid.BPM <= 0 || d.TempoBPM <= 0 || !p.Grid.Steady {
+			continue
+		}
+		for p.Grid.BPM*math.Sqrt2 < d.TempoBPM {
+			p.Grid.BPM, p.Bars = p.Grid.BPM*2, p.Bars*2
+		}
+		for p.Grid.BPM > d.TempoBPM*math.Sqrt2 {
+			p.Grid.BPM, p.Bars = p.Grid.BPM/2, p.Bars/2
+		}
+	}
+}

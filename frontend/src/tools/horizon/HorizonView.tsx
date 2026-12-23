@@ -19,7 +19,7 @@ import { DareCard, Deck } from "./dares/Card";
 import Forks from "./forks";
 import { openForks } from "./forks/open";
 import { handleKey } from "./keys";
-import { gathering, songBars } from "./model";
+import { foldTempo, gathering, songBars } from "./model";
 import { pinPress } from "./pin";
 import { disposePreview } from "./preview";
 import { Session } from "./session";
@@ -63,7 +63,7 @@ function Header({ session }: { session: Session }) {
   const commitTempo = () => {
     const v = Number(tempo);
     setTempo(null);
-    if (v >= 40 && v <= 240 && v !== doc.tempoBpm) st().edit((d) => ({ ...d, tempoBpm: v }));
+    if (v >= 40 && v <= 240 && v !== doc.tempoBpm) st().edit((d) => foldTempo({ ...d, tempoBpm: v }));
   };
   return (
     <ToolHeader aria-label="Horizon">

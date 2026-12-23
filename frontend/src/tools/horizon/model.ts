@@ -245,6 +245,34 @@ export function tempoFrom(parts: Part[], fallback: number): number {
   return best ? Math.round(best.grid.bpm * 10) / 10 : fallback;
 }
 
+/**
+ * A loop heard at half or double time would play at nearly twice its speed, so
+ * every part's grid is read in the octave that stretches it least at the
+ * piece's tempo. Bars counted inside the sound follow. Go: foldTempo.
+ */
+export function foldTempo(d: Doc): Doc {
+  const by = new Map<string, number>();
+  const parts = d.parts.map((p) => {
+    let k = 1;
+    if (p.bars > 0 && p.grid.bpm > 0 && d.tempoBpm > 0 && p.grid.steady !== false) {
+      while (p.grid.bpm * k * Math.SQRT2 < d.tempoBpm) k *= 2;
+      while (p.grid.bpm * k > d.tempoBpm * Math.SQRT2) k /= 2;
+    }
+    if (k === 1) return p;
+    by.set(p.id, k);
+    return { ...p, bars: p.bars * k, grid: { ...p.grid, bpm: p.grid.bpm * k } };
+  });
+  if (!by.size) return d;
+  const paths = d.paths.map((path) => ({
+    ...path,
+    blocks: path.blocks.map((b) => {
+      const k = by.get(b.source);
+      return k ? { ...b, offset: b.offset * k, loopBars: b.loopBars * k } : b;
+    }),
+  }));
+  return { ...d, parts, paths };
+}
+
 /** New sounds arrive. Gathering, loops start playing at once (one kit, one bass). */
 export function addParts(d: Doc, incoming: Array<Omit<Part, "id" | "color">>): Doc {
   const have = new Set(d.parts.map((p) => p.path));
@@ -275,7 +303,7 @@ export function addParts(d: Doc, incoming: Array<Omit<Part, "id" | "color">>): D
     }
     next = setBlocks(next, blocks);
   }
-  return next;
+  return foldTempo(next);
 }
 
 export function removePart(d: Doc, partId: string): Doc {

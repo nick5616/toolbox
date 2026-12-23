@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import {
   addParts,
+  foldTempo,
   blocksOf,
   branchForStroke,
   copyBlock,
@@ -201,4 +202,14 @@ it("plays the rest when a file has gone", () => {
   const score = playable(scoreOf(d), new Set([idOf(d, "bass")]));
   expect(score.sources!.map((x) => x.name)).toEqual(["drums", "chords"]);
   expect(score.blocks!.some((b) => b!.source === idOf(d, "bass"))).toBe(false);
+});
+
+it("reads a half-time loop at the piece's tempo, blocks and all", () => {
+  const d = three();
+  const id = idOf(d, "bass");
+  const slow = { ...d, tempoBpm: 120, parts: d.parts.map((p) => (p.id === id ? { ...p, bars: 2, grid: { ...p.grid, bpm: 68, steady: true } } : p)) };
+  const out = foldTempo(slow);
+  const p = out.parts.find((x) => x.id === id)!;
+  expect([p.bars, p.grid.bpm]).toEqual([4, 136]);
+  expect(foldTempo(out)).toBe(out);
 });
