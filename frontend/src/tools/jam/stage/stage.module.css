@@ -81,11 +81,18 @@
 .shelf strong { font-size: 12px; }
 .shelf span { font-size: 11px; opacity: 0.7; line-height: 1.3; }
 
-.room { position: relative; }
-
 @container jam (max-width: 1050px) {
   .pods { width: 68px; }
   .stands { left: 80px; }
   .plain { left: 76px; right: 76px; }
   .tab { padding: 0 9px; }
+}
+
+/* a tray is open on a small window: the vessels shrink so none is cut off */
+@container jamroom (max-height: 380px) {
+  .pods { top: 36px; bottom: 4px; gap: 1px; }
+  .vessel { width: 30px; height: 30px; }
+  .pods .vessel canvas { width: 24px !important; height: 24px !important; }
+  .podName { display: none; }
+  .fx { top: 4px; bottom: 4px; }
 }

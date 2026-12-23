@@ -6,10 +6,9 @@
  */
 import { builtin, LOOPS, loopPath, RATE } from "@/blocks/loops";
 import { CabinetService, LibraryService, LibrarySort } from "@/lib/api";
-import { AUDIO_EXTS, jamBoard, urlFor, useJam } from "../store";
+import { AUDIO_EXTS, jamBoard, useJam } from "../store";
 
 const STEM = /(^|[^a-z])(drums?|beat|bass|808|vocals?|voice|vox|other|music|inst(rumental)?)([^a-z]|$)/i;
-const KEPT = "jam.loops";
 const fileName = (p: string) => p.split(/[\\/]/).pop() ?? p;
 const folder = (p: string) => p.slice(0, p.length - fileName(p).length);
 
@@ -21,11 +20,14 @@ export function pickStems(paths: string[]): string[] {
   return set ? set.slice(0, 4) : paths.slice(0, 3);
 }
 
-async function fromLibrary(): Promise<string[]> {
-  const page = await LibraryService.Query({ moduleId: "", search: "", kinds: [], exts: AUDIO_EXTS, since: 0, until: 0, sort: LibrarySort.SortNewest, folder: "", limit: 200, cursor: "" });
-  // the stage's own loops come from builtInLoops, all four of them
-  return pickStems((page.items ?? []).filter((o) => !o.missing && !fileName(o.path).startsWith("Jam loop ")).map((o) => o.path));
+/** Audio files in the Library that are still there, newest first. */
+async function library(search: string): Promise<string[]> {
+  const page = await LibraryService.Query({ moduleId: "", search, kinds: [], exts: AUDIO_EXTS, since: 0, until: 0, sort: LibrarySort.SortNewest, folder: "", limit: 200, cursor: "" });
+  return (page.items ?? []).filter((o) => !o.missing).map((o) => o.path);
 }
+
+// the stage's own loops come from builtInLoops, all four of them
+const fromLibrary = async () => pickStems((await library("")).filter((p) => !fileName(p).startsWith("Jam loop ")));
 
 function base64(data: Float32Array): string {
   const bytes = new Uint8Array(data.buffer, data.byteOffset, data.byteLength);
@@ -34,21 +36,17 @@ function base64(data: Float32Array): string {
   return btoa(s);
 }
 
-async function there(path: string): Promise<boolean> {
-  try {
-    const r = await fetch(await urlFor(path), { headers: { Range: "bytes=0-3" } });
-    return r.ok;
-  } catch {
-    return false;
-  }
-}
-
-/** The built-in loops as files (made once, then found again). */
+/** The built-in loops as files (made once, then found again in the Library). */
 export async function builtInLoops(): Promise<string[]> {
-  const had = JSON.parse(window.localStorage.getItem(KEPT) ?? "[]") as string[];
-  if (had.length === LOOPS.length && (await Promise.all(had.map(there))).every(Boolean)) return had;
+  const had = await library("Jam loop ");
   const out: string[] = [];
   for (const loop of LOOPS) {
+    const name = `Jam loop ${loop.label.toLowerCase()}`;
+    const found = had.find((p) => fileName(p).startsWith(`${name} `));
+    if (found) {
+      out.push(found);
+      continue;
+    }
     const sound = builtin(loopPath(loop.id))!;
     const id = await CabinetService.RecordStart(RATE);
     const size = 64_000;
@@ -61,9 +59,8 @@ export async function builtInLoops(): Promise<string[]> {
       }
       await CabinetService.RecordChunk(id, base64(piece));
     }
-    out.push((await CabinetService.RecordStop(id, `Jam loop ${loop.label.toLowerCase()}`)).path);
+    out.push((await CabinetService.RecordStop(id, name)).path);
   }
-  window.localStorage.setItem(KEPT, JSON.stringify(out));
   return out;
 }
 

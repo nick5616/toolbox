@@ -3,7 +3,7 @@
 .map { display: flex; flex-direction: column; min-width: 0; min-height: 0; overflow: auto; }
 
 .stage { display: flex; flex-direction: column; flex: 1; min-height: 0; }
-.room { position: relative; flex: 1; min-height: 190px; overflow: hidden; }
+.room { position: relative; flex: 1; min-height: 190px; overflow: hidden; container: jamroom / size; }
 .stage[data-full] .room { display: none; }
 
 .corner { position: absolute; left: 8px; top: 8px; display: flex; align-items: center; gap: 8px; z-index: 2; }

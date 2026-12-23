@@ -181,7 +181,7 @@ export function Inspector({ moves, describe, tempo, snap, playheadMs, edit, sele
               setNaming(null);
             }}
           >
-            <input autoFocus aria-label="Name of the move" value={naming} onChange={(e) => setNaming(e.target.value)} onKeyDown={(e) => e.key === "Escape" && setNaming(null)} />
+            <input autoFocus onFocus={(e) => e.target.select()} aria-label="Name of the move" value={naming} onChange={(e) => setNaming(e.target.value)} onKeyDown={(e) => e.key === "Escape" && setNaming(null)} />
             <Button size="sm" variant="primary" type="submit">
               Save
             </Button>

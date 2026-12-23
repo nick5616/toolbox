@@ -21,7 +21,7 @@ import { clock, SessionList, useSessions } from "./session/SessionList";
 // The stage's controls join the registry before anything builds a sound plan.
 import "./stage/controls";
 import { Creature, panic } from "./stage/Creature";
-import { Standing } from "./stage/Deep";
+import { Standing, usePlaced } from "./stage/Deep";
 import { fillStage } from "./stage/opening";
 import { Plain } from "./stage/Plain";
 import { Pods } from "./stage/Pods";
@@ -163,6 +163,14 @@ export default function JamView(_: ToolViewProps) {
     if (!id) setFull(false);
     window.localStorage.setItem(TRAY_KEY, id ?? "");
   };
+
+  // An effect's picture wants the room; its shelf folds away.
+  const opened = usePlaced((p) => p.open);
+  useEffect(() => {
+    if (!opened) return;
+    setTray((t) => (t === "deep" ? null : t));
+    setFull(false);
+  }, [opened]);
 
   // A pass over the map ends back on the map.
   useEffect(() => {

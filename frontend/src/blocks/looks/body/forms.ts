@@ -247,7 +247,7 @@ function star(g: Genome, m: Motion): Form {
     closed: true,
     tilt: 0.16,
     sway: 0.6,
-    size: 0.215,
+    size: 0.2,
     middle: 0.45,
     at,
     heart: [0, 0, 0],
