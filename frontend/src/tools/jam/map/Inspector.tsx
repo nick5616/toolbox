@@ -44,7 +44,8 @@ function NumberField({ label, value, step, unit, onCommit }: { label: string; va
         }}
         onBlur={commit}
         onKeyDown={(e) => {
-          if (e.key === "Enter") commit();
+          // Enter is done with the field, so the keys (undo, arrows) are the map's again.
+          if (e.key === "Enter") e.currentTarget.blur();
           if (e.key === "Escape") setTyping(false);
         }}
       />

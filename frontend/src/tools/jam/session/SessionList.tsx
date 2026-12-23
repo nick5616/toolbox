@@ -35,7 +35,7 @@ export function useSessions(): Jam.SessionInfo[] {
 const due = (s: Jam.SessionInfo): string => {
   if (s.kept) return "Kept";
   const days = Math.max(1, Math.ceil((s.startedAt + s.lengthMs + 7 * DAY - Date.now()) / DAY));
-  return days === 1 ? "Goes tomorrow" : `Goes in ${days} days`;
+  return days === 1 ? "Deleted tomorrow" : `Deleted in ${days} days`;
 };
 
 export function SessionList({ sessions, selected, onOpen }: { sessions: Jam.SessionInfo[]; selected?: string; onOpen: (id: string) => void }) {

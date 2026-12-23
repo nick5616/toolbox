@@ -46,12 +46,18 @@ export interface Scene {
   scale?: number;
 }
 
+/**
+ * Starting and ending the take are logged like any control, so the map can be
+ * rendered again; they aren't moves anyone made.
+ */
+export const bookend = (m: Move, lengthMs: number): boolean => m.control === "play" && (m.startMs < 20 || (m.to < 0.5 && m.startMs > lengthMs - 500));
+
 /** Which families a performance used, sharing the height; never fewer than three bands. */
 export function lanesFor(moves: readonly Move[], describe: Describe, height: number, top = 0): Lane[] {
   const used = new Set<Family>();
   for (const m of moves) {
     const c = describe(m.target, m.control);
-    if (!c.hidden) used.add(c.family);
+    if (!c.hidden && !(m.control === "play" && m.startMs < 20)) used.add(c.family);
   }
   for (const f of ["filter", "level", "time"] as Family[]) if (used.size < 3) used.add(f);
   const list = FAMILIES.filter((f) => used.has(f.id));
@@ -115,16 +121,18 @@ function cloud(ctx: Ctx, s: Scene): void {
   ctx.globalCompositeOperation = "lighter";
   ctx.fillStyle = s.palette.cloud;
   const step = Math.max(2, Math.round(3 * k));
-  for (const [reach, alpha] of [
-    [0.5, 0.035],
-    [0.32, 0.05],
-    [0.16, 0.06],
-  ] as const) {
-    ctx.globalAlpha = alpha;
+  // Loud against quiet, so the song's shape shows: a mix never gets near full scale's difference.
+  let top = 0;
+  for (let i = 0; i < n; i++) top = Math.max(top, s.peaks[i] ?? 0);
+  const shape = (x: number) => (top > 0 ? (at(x) / top) ** 1.6 : 0);
+  // many faint skins, one inside the other, so the cloud has no edge
+  ctx.globalAlpha = 0.019;
+  for (let skin = 1; skin <= 10; skin++) {
+    const reach = 0.035 * skin;
     ctx.beginPath();
     ctx.moveTo(0, mid);
-    for (let x = 0; x <= s.width; x += step) ctx.lineTo(x, mid - Math.sqrt(at(x)) * reach * s.height);
-    for (let x = s.width; x >= 0; x -= step) ctx.lineTo(x, mid + Math.sqrt(at(x)) * reach * s.height);
+    for (let x = 0; x <= s.width; x += step) ctx.lineTo(x, mid - shape(x) * reach * s.height);
+    for (let x = s.width; x >= 0; x -= step) ctx.lineTo(x, mid + shape(x) * reach * s.height);
     ctx.closePath();
     ctx.fill();
   }
@@ -132,12 +140,12 @@ function cloud(ctx: Ctx, s: Scene): void {
   ctx.strokeStyle = s.palette.cloud;
   ctx.lineWidth = Math.max(0.5, 0.8 * k);
   for (let x = 0, i = 0; x < s.width; x += step, i++) {
-    const v = Math.sqrt(at(x));
+    const v = shape(x);
     if (v <= 0.02) continue;
     const r = hash(i);
     const len = v * s.height * (0.08 + 0.4 * r);
     const off = (hash(i + 7919) - 0.5) * v * s.height * 0.3;
-    ctx.globalAlpha = 0.04 + 0.1 * hash(i + 104729);
+    ctx.globalAlpha = 0.07 + 0.16 * hash(i + 104729);
     ctx.beginPath();
     ctx.moveTo(x, mid + off - len / 2);
     ctx.lineTo(x, mid + off + len / 2);
@@ -202,6 +210,7 @@ export function drawExposure(ctx: Ctx, s: Scene): void {
     const lane = laneOf.get(info.family);
     if (info.hidden || !lane) continue;
     list.forEach((m, i) => {
+      if (bookend(m, s.lengthMs)) return;
       const selected = s.selected?.has(m.id) ?? false;
       const strength = m.off ? 0.22 : selected ? 1.7 : 1;
       const x0 = xOf(s, m.startMs);

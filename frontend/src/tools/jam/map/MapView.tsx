@@ -3,7 +3,7 @@
  * light is a move you can take hold of.
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { drawExposure, lanesFor, moveBox, msOf, xOf, yOf, vOf, type Lane, type Scene } from "@/blocks/performance/draw";
+import { drawExposure, bookend, lanesFor, moveBox, msOf, xOf, yOf, vOf, type Lane, type Scene } from "@/blocks/performance/draw";
 import { copyMove, moveTo, resize, resizeFromStart, retarget, restore, reverse, smooth, snapMs, barAt, msAtBeat, beatAt, removedBefore, newId, type Snap } from "@/blocks/performance/path";
 import { moveName, sentence } from "@/blocks/performance/sentences";
 import type { Move, TempoPoint, Version } from "@/blocks/performance/types";
@@ -206,7 +206,7 @@ export function MapView({ sessionId }: { sessionId: string }) {
         update(key === "y" || e.shiftKey ? redo : undo);
       } else if (key === "a") {
         e.preventDefault();
-        setSelected(version.moves.filter((m) => !describe(m.target, m.control).hidden).map((m) => m.id));
+        setSelected(version.moves.filter((m) => !describe(m.target, m.control).hidden && !bookend(m, length)).map((m) => m.id));
       }
       return;
     }
@@ -294,7 +294,7 @@ export function MapView({ sessionId }: { sessionId: string }) {
     await jamBoard().startPass(sessionId, (version.id ? version : asPlayed(perf.asPlayed as unknown as Move[])) as unknown as Jam.Version);
   };
 
-  const shown = version.moves.filter((m) => !describe(m.target, m.control).hidden);
+  const shown = version.moves.filter((m) => !describe(m.target, m.control).hidden && !bookend(m, length));
   const removed = version.cuts.reduce((n, c) => n + (c.endMs - c.startMs), 0);
 
   return (

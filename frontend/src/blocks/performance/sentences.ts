@@ -48,7 +48,7 @@ export function mapText(name: string, v: Version, describe: Describe, tempo: rea
   const lines = [name, v.name, ""];
   for (const m of [...v.moves].sort((a, b) => a.startMs - b.startMs)) {
     const c = describe(m.target, m.control);
-    if (c.hidden) continue;
+    if (c.hidden || (m.control === "play" && m.startMs < 20)) continue;
     lines.push(`${sentence(m, c, tempo)}${m.layer ? ` [pass ${m.layer + 1}]` : ""}`);
   }
   if (v.cuts.length) {

@@ -24,6 +24,8 @@ export interface Gap {
   layer: number;
   /** The control's resting value, 0..1, by control id. */
   neutral(control: string): number;
+  /** Where the moves being replaced left a control: what follows still expects it. */
+  after(control: string): number;
 }
 
 const line = (...v: Array<[number, number]>): Point[] => v.map(([t, value]) => ({ t, v: value }));
@@ -36,8 +38,8 @@ function held(g: Gap, control: string, value: number, startMs: number, durationM
   return { id: newId("s"), control, target: g.target, startMs, durationMs, from: g.neutral(control), to: value, curve: line([0, value]), raw: line([0, value]), seed: 0, layer: g.layer, off: false };
 }
 
-/** Puts a knob back to rest the moment the gap ends. */
-const home = (g: Gap, control: string): Move => knob(g, control, line([0, g.neutral(control)]), g.startMs + g.durationMs, 0);
+/** Puts a knob, the moment the gap ends, where the replaced moves had left it. */
+const home = (g: Gap, control: string, from: number): Move => ({ ...knob(g, control, line([0, g.after(control)]), g.startMs + g.durationMs, 0), from });
 
 export const RECIPES: readonly Recipe[] = [
   {
@@ -45,14 +47,14 @@ export const RECIPES: readonly Recipe[] = [
     label: "Filter closes",
     tip: "The highs drain away, then everything returns",
     targets: ["channel", "master"],
-    build: (g) => [knob(g, "filter", line([0, 0.5], [0.6, 0.27], [1, 0.08])), home(g, "filter")],
+    build: (g) => [knob(g, "filter", line([0, 0.5], [0.6, 0.27], [1, 0.08])), home(g, "filter", 0.08)],
   },
   {
     id: "filter-rise",
     label: "Filter rises",
     tip: "The low end lifts off, then lands",
     targets: ["channel", "master"],
-    build: (g) => [knob(g, "filter", line([0, 0.5], [0.6, 0.7], [1, 0.93])), home(g, "filter")],
+    build: (g) => [knob(g, "filter", line([0, 0.5], [0.6, 0.7], [1, 0.93])), home(g, "filter", 0.93)],
   },
   {
     id: "echo-out",
@@ -62,7 +64,7 @@ export const RECIPES: readonly Recipe[] = [
     build: (g) => {
       const beat = Math.min(g.beatMs, g.durationMs / 2);
       const end = g.startMs + g.durationMs;
-      return [knob(g, "echo", line([0, 0], [1, 1]), end - beat * 2, beat), held(g, "mute", 1, end - beat, beat), knob(g, "echo", line([0, 0]), end, 0)];
+      return [knob(g, "echo", line([0, 0], [1, 1]), end - beat * 2, beat), held(g, "mute", 1, end - beat, beat), { ...knob(g, "echo", line([0, g.after("echo")]), end, 0), from: 1 }];
     },
   },
   {
@@ -70,14 +72,14 @@ export const RECIPES: readonly Recipe[] = [
     label: "Volume fade",
     tip: "Down to silence, then back",
     targets: ["channel", "side", "master"],
-    build: (g) => [knob(g, "gain", line([0, g.neutral("gain")], [0.5, g.neutral("gain") * 0.75], [1, 0])), home(g, "gain")],
+    build: (g) => [knob(g, "gain", line([0, g.neutral("gain")], [0.5, g.neutral("gain") * 0.75], [1, 0])), home(g, "gain", 0)],
   },
   {
     id: "bass-out",
     label: "Bass out",
     tip: "Takes the low band away for the gap",
     targets: ["channel"],
-    build: (g) => [knob(g, "eq.low", line([0, g.neutral("eq.low")], [0.15, 0])), home(g, "eq.low")],
+    build: (g) => [knob(g, "eq.low", line([0, g.neutral("eq.low")], [0.15, 0])), home(g, "eq.low", 0)],
   },
   {
     id: "drop-beat",
@@ -115,6 +117,7 @@ export function swap(moves: readonly Move[], chosen: readonly string[], recipe: 
     beatMs,
     layer: Math.max(...picked.map((m) => m.layer)),
     neutral: (c) => neutral(target, c),
+    after: (c) => picked.filter((m) => m.control === c).sort((a, b) => a.startMs + a.durationMs - (b.startMs + b.durationMs)).at(-1)?.to ?? neutral(target, c),
   });
   return { moves: [...moves.filter((m) => !chosen.includes(m.id)), ...added].sort((a, b) => a.startMs - b.startMs), added: added.map((m) => m.id) };
 }
