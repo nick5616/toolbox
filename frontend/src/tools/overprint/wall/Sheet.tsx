@@ -213,7 +213,7 @@ export function Sheet(p: SheetProps) {
   };
 
   return (
-    <div ref={hanger} className={s.hanger} data-sheet={p.id} data-kept={p.kept} data-over={p.over} data-marked={p.marked} data-playing={playing}>
+    <div ref={hanger} className={s.hanger} data-tip-off data-sheet={p.id} data-kept={p.kept} data-over={p.over} data-marked={p.marked} data-playing={playing}>
       <span className={p.kept ? s.tack : s.peg} aria-hidden />
       <button
         type="button"

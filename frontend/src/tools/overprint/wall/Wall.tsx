@@ -80,7 +80,6 @@ export function layoutWall(w: number, h: number): { cols: number; sheet: number 
 export function Wall({ session }: { session: Session }) {
   const doc = useOverprint((x) => x.history.present);
   const busy = useOverprint((x) => x.wallBusy);
-  const inking = useOverprint((x) => x.inking);
   const brood = useOverprint((x) => x.brood);
   const taste = useOverprint((x) => x.taste);
   const unheard = useOverprint((x) => x.unheard.length + x.listening.length);
@@ -112,9 +111,9 @@ export function Wall({ session }: { session: Session }) {
     if (bare && usable && !unheard) void session.nineMore(true);
   }, [bare, usable, unheard, session]);
 
-  // previews are made ahead, one at a time, once a print is on the paper
+  // previews are made ahead, one at a time, while the ink is still going on
   useEffect(() => {
-    for (const p of shown) if (!inking.includes(p.id)) void preview.make(session.previewKey(p), p.id).catch(() => {});
+    for (const p of shown) void preview.make(session.previewKey(p), p.id).catch(() => {});
   });
 
   useWindowKey("keydown", (e) => {
