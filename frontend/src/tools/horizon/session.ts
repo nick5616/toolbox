@@ -6,7 +6,7 @@
 import { createLiveEngine, type Engine } from "@/blocks/live-audio";
 import type { SoundPlan } from "@/blocks/live-audio/types";
 import { toast } from "@/components";
-import { Arrange, ArrangeService, FilesService, HorizonService, JobStatus, LibraryService, LibrarySort, MediaService, OutputKind } from "@/lib/api";
+import { Arrange, ArrangeService, FilesService, HorizonService, JobStatus, MediaService, OutputKind } from "@/lib/api";
 import { toAppError } from "@/lib/errors";
 import { useJobs, type JobView } from "@/state/jobs";
 import { maybeOfferLinger } from "./ghosts/ghosts";
@@ -23,8 +23,6 @@ export const PLAN_DELAY_MS = 70;
 export const SAVE_DELAY_MS = 800;
 export const THUMB_DELAY_MS = 2500;
 export const GROW_MS = 2600;
-/** The tempo modules/horizon/builtin.go writes its sounds at. */
-export const BUILTIN_BPM = 104;
 const LISTEN_WAIT_MS = 120_000;
 
 const say = (e: unknown, what: string) => toast({ title: `${what}: ${toAppError(e).message}`, tone: "danger" });
@@ -101,7 +99,7 @@ export class Session {
     if (this.gone) return;
     const last = pieces[0];
     if (last) await this.openPiece(last.id, true);
-    else await this.fromLibrary();
+    else this.put({ ready: true });
   }
 
   /** Jobs still running when the window went away are watched again. */
@@ -161,32 +159,6 @@ export class Session {
     this.saved = null;
     this.s.open("", "Untitled scroll", emptyDoc());
     this.put({ view: { from: -0.5, to: 128.5 }, overlay: null, bodies: {} });
-  }
-
-  /** Nothing saved yet: three sounds from the Library, already moving. */
-  private async fromLibrary(): Promise<void> {
-    let picks: string[] = [];
-    try {
-      const page = await LibraryService.Query({ moduleId: "", search: "", kinds: [OutputKind.KindAudio], exts: [], since: 0, until: 0, sort: LibrarySort.SortNewest, folder: "", limit: 40, cursor: "" });
-      const items = (page?.items ?? []).filter((o) => !o.missing && isAudioPath(o.path));
-      // stems of one song first: they were made to play together
-      const stem = /\((vocals|drums|bass|other|instrumental)\)/i;
-      const titles = new Map<string, string[]>();
-      for (const o of items) {
-        if (!stem.test(o.name)) continue;
-        const key = o.path.replace(stem, "");
-        titles.set(key, [...(titles.get(key) ?? []), o.path]);
-      }
-      const set = [...titles.values()].find((v) => v.length >= 3);
-      picks = set ? set.slice(0, 3) : items.filter((o) => o.moduleId !== "horizon" && o.moduleId !== "jam").slice(0, 3).map((o) => o.path);
-    } catch {
-      picks = [];
-    }
-    this.put({ ready: true });
-    if (picks.length && !this.gone) {
-      this.pendingPlay = true;
-      await this.add(picks, { quiet: true });
-    }
   }
 
   async dispose(): Promise<void> {
@@ -491,15 +463,6 @@ export class Session {
       await this.add((await FilesService.PickWith("Choose sounds, or an Ableton set", [...AUDIO_DOTS, ".als"], true)) ?? []);
     } catch {
       // closing the chooser is not a mistake
-    }
-  }
-
-  async builtins(): Promise<void> {
-    try {
-      this.pendingPlay = true;
-      await this.add((await HorizonService.Builtins()) ?? [], { bpm: BUILTIN_BPM });
-    } catch (e) {
-      say(e, "Couldn't make the built-in sounds");
     }
   }
 

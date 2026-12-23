@@ -120,11 +120,11 @@ export function Table({ session, children }: { session: Session; children?: Reac
   );
 }
 
-export function FromLibrary({ session, primary }: { session: Session; primary?: boolean }) {
+function FromLibrary({ session }: { session: Session }) {
   return (
     <Button
       size="sm"
-      variant={primary ? "secondary" : "ghost"}
+      variant="ghost"
       icon="history"
       onClick={() => void pickFromLibrary({ title: "Sounds from the Library", exts: AUDIO_EXTS, multiple: true }).then((p) => session.add(p))}
       data-tip="Sounds Toolbox already made"

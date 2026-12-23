@@ -54,22 +54,3 @@ func TestOldUploadsAreSweptAway(t *testing.T) {
 	}
 }
 
-func TestBuiltinSoundsAreWrittenOnce(t *testing.T) {
-	s := &Service{m: &Module{cfg: Config{StateDir: t.TempDir()}}}
-	first, err := s.Builtins()
-	if err != nil {
-		t.Fatal(err)
-	}
-	if len(first) != 4 {
-		t.Fatalf("want four sounds, got %v", first)
-	}
-	for _, p := range first {
-		if info, err := os.Stat(p); err != nil || info.Size() < 100_000 {
-			t.Fatalf("%s is missing or empty", p)
-		}
-	}
-	again, err := s.Builtins()
-	if err != nil || len(again) != 4 || again[0] != first[0] {
-		t.Fatalf("second ask gave %v, %v", again, err)
-	}
-}

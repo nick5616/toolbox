@@ -1,8 +1,7 @@
-/** Bare silk: what to do, in two lines and three buttons. */
+/** Bare silk: one line, and a way to choose files for those who don't drop. */
 import { Button } from "@/components";
 import type { Session } from "../session";
 import { useHorizon } from "../store";
-import { FromLibrary } from "./Bodies";
 import s from "./horizon.module.css";
 
 export function Welcome({ session }: { session: Session }) {
@@ -11,14 +10,10 @@ export function Welcome({ session }: { session: Session }) {
   return (
     <div className={s.welcome}>
       <h1>Bare silk.</h1>
-      <p>Drop a few sounds on it. They will play together. Or drag across and draw the horizon first: sounds can come later.</p>
+      <p>Drop your sounds on it, or draw a horizon across it.</p>
       <div onPointerDown={(e) => e.stopPropagation()}>
         <Button variant="primary" icon="plus" onClick={() => void session.choose()}>
           Add sounds
-        </Button>
-        <FromLibrary session={session} primary />
-        <Button icon="sparkles" onClick={() => void session.builtins()} data-tip="Four made here: drums, bass, chords, a whistle">
-          Lend me some
         </Button>
       </div>
     </div>

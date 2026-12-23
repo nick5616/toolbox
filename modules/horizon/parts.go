@@ -38,16 +38,12 @@ func (s *Service) Hear(paths []string) ([]Heard, error) {
 			h.Part.Grid, h.Part.Key, h.Part.Bars = t.Grid, t.Key, tracks.Length(t)
 			h.Part.Role = roleOf(p, t)
 		}
-		if s.m.builtin(p) && h.Prepared {
-			// what they are is known, not heard: we wrote them
-			h.Part.Grid.BPM, h.Part.Grid.FirstMs, h.Part.Grid.Problem, h.Problem = builtinBPM, 0, "", ""
-			h.Part.Bars, h.Part.Key = builtinBars, builtinKey
-		}
 		if h.Part.Role == "" {
 			h.Part.Role = arrange.RoleMusic
 		}
 		out[i] = h
 	}
+	oneIdea(out)
 	return out, nil
 }
 
