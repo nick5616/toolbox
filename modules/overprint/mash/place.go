@@ -161,7 +161,7 @@ func (m *maker) pair(sl slot) (vbar, dbar, mbar int) {
 			worst, sum := m.times(sl.lead, partVoice, v.bar, n)
 			base = 3*sung/float64(n) + 1.2*wants(v, want) - 0.8*float64(sum)/float64(n) - 20*float64(max(0, worst-2)) + m.keepsake(sl.lead, partVoice, v.bar, n)
 			// the song's own order: earlier verses come first
-			base -= 0.15 * float64(v.bar) / float64(s.bars)
+			base -= 0.8 * float64(v.bar) / float64(s.bars)
 			if thread != nil {
 				base += near(v.bar, n, m.threadBar(sl.lead, thread))
 			}
