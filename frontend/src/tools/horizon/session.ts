@@ -239,6 +239,7 @@ export class Session {
     // a part whose cache was pruned is heard again, quietly
     const again = paths.filter((p) => got?.[p] && !got[p]?.prepared && !got[p]?.missing);
     if (again.length) await this.listen(again);
+    this.schedulePlan();
   }
 
   /** Files dropped, picked or handed over. */
@@ -416,8 +417,11 @@ export class Session {
 
   private async replan(): Promise<void> {
     const seq = ++this.planSeq;
-    const { doc, solo } = this.s;
-    const score = scoreOf(doc, solo);
+    const { doc, solo, bodies } = this.s;
+    // not everyone has been looked for yet: hearBodies plans again when they have
+    if (doc.parts.some((p) => !bodies[p.path])) return;
+    // a sound whose file has gone stays in the piece and out of the music
+    const score = playable(scoreOf(doc, solo), new Set(doc.parts.filter((p) => bodies[p.path]?.missing).map((p) => p.id)));
     if (!score.blocks?.length) {
       if (this.plan) this.stop();
       this.plan = null;
@@ -439,6 +443,7 @@ export class Session {
         this.loaded = true;
         await engine.load(plan, (p) => MediaService.URLFor(p) as Promise<string>);
       } else await engine.update(plan);
+      if (this.s.problem) this.put({ problem: "" });
       this.loop();
       if (this.pendingPlay) {
         this.pendingPlay = false;
@@ -566,6 +571,12 @@ export class Session {
   peek() {
     return { state: this.engine?.state() ?? null, master: this.engine?.levels("master") ?? null, context: this.engine?.context?.state ?? "none", lanes: this.plan?.lanes.map((l) => l.id) ?? [], seconds: this.plan?.seconds ?? 0 };
   }
+}
+
+/** The score without the sounds that aren't there. */
+export function playable(score: Arrange.Score, gone: ReadonlySet<string>): Arrange.Score {
+  if (!gone.size) return score;
+  return { ...score, sources: (score.sources ?? []).filter((x) => !gone.has(x.id)), blocks: (score.blocks ?? []).filter((b) => !gone.has(b.source)) };
 }
 
 /**

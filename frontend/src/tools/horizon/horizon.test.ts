@@ -26,7 +26,7 @@ import {
 import { pinned } from "./pin";
 import { inkBlocks, inkScene, partOfInk } from "./scene";
 import { scoreOf } from "./score";
-import { soften } from "./session";
+import { playable, soften } from "./session";
 import { useHorizon, firstState } from "./store";
 import { horizonFrom, type Sample } from "./stroke";
 
@@ -194,4 +194,11 @@ it("never hands the engine a clip with no fade at all", () => {
   soften(plan);
   expect(plan.lanes[0]!.clips[0]!.fadeIn).toBeGreaterThan(0);
   expect(plan.lanes[0]!.clips[0]!.fadeOut).toBe(0.02);
+});
+
+it("plays the rest when a file has gone", () => {
+  const d = three();
+  const score = playable(scoreOf(d), new Set([idOf(d, "bass")]));
+  expect(score.sources!.map((x) => x.name)).toEqual(["drums", "chords"]);
+  expect(score.blocks!.some((b) => b!.source === idOf(d, "bass"))).toBe(false);
 });
