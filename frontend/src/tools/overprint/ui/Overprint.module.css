@@ -358,8 +358,8 @@ button.empty:hover { color: var(--op-ink); border-color: var(--op-ink); }
 .rank { grid-row: span 2; font: 900 30px/1 var(--op-type); text-align: center; }
 .foundName { display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px; min-width: 0; }
 .foundName b { font: 900 17px/1.15 var(--op-type); text-transform: uppercase; overflow-wrap: anywhere; }
-.threadList { grid-column: 2; list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 3px; }
-.threadList button { display: flex; gap: 8px; align-items: baseline; width: 100%; text-align: left; padding: 2px 4px; border: 0; border-bottom: 1.5px dashed var(--op-pencil); background: transparent; color: inherit; font: inherit; cursor: pointer; }
-.threadList button:hover, .threadList button[aria-pressed="true"] { background: rgba(255, 119, 178, 0.2); }
+.meetList { grid-column: 2; list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 3px; }
+.meetList button { display: flex; gap: 8px; align-items: baseline; width: 100%; text-align: left; padding: 2px 4px; border: 0; border-bottom: 1.5px dashed var(--op-pencil); background: transparent; color: inherit; font: inherit; cursor: pointer; }
+.meetList button:hover, .meetList button[aria-pressed="true"] { background: rgba(255, 119, 178, 0.2); }
 .waiting { display: flex; flex-direction: column; gap: 8px; padding: 12px 14px; }
 .waiting ul { margin: 0; padding: 0; list-style: none; display: flex; flex-wrap: wrap; gap: 4px 14px; max-height: 96px; overflow: auto; color: var(--op-on-paper-dim); }

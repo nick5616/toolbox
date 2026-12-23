@@ -65,7 +65,7 @@ export function MatchRoom({ session, onChoose }: { session: Session; onChoose():
             <button type="button" className={`${s.key} ${s.primary}`} data-tip="A new sheet with both songs and a first print" onClick={() => void session.startSheet(group, files(c), c.threads?.[0]?.why ?? "")}>
               Start a sheet
             </button>
-            <ul className={s.threadList}>
+            <ul className={s.meetList}>
               {(c.threads ?? []).length === 0 && <li className={s.dim}>Nothing in common yet.</li>}
               {(c.threads ?? []).map((t) => {
                 const key = `${c.key}|${t.why}`;
