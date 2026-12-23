@@ -27,7 +27,7 @@ func (s *Service) Hear(paths []string) ([]Heard, error) {
 	}
 	out := make([]Heard, len(paths))
 	for i, p := range paths {
-		name := strings.TrimSuffix(filepath.Base(p), filepath.Ext(p))
+		name := shortName(p)
 		h := Heard{Part: Part{Path: p, Name: name, Role: tracks.GuessRole(p), Friends: []string{}}}
 		t, err := s.m.cfg.Work.Tracks().Track(p)
 		switch {

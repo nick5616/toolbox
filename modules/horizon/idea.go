@@ -7,6 +7,7 @@ import (
 	"regexp"
 	"slices"
 	"strconv"
+	"strings"
 
 	"toolbox/core/arrange"
 )
@@ -138,4 +139,22 @@ func befriend(d *Document) {
 			}
 		}
 	}
+}
+
+var (
+	nameJunk = regexp.MustCompile(`(?i)\s*(\[[^\]]*\]|\((official[^)]*|lyrics?[^)]*|audio|video|hd)\))`)
+	stemTail = regexp.MustCompile(`(?i)(^|\s*[-_(\[]\s*)(lead vocals?|backing vocals?|vocals?|drums|bass|other|instrumental)[\])]?$`)
+)
+
+// shortName is what a part is called on the silk: a stem by what it is, anything
+// else by its file name without the download's leftovers.
+func shortName(path string) string {
+	name := strings.TrimSuffix(filepath.Base(path), filepath.Ext(path))
+	if m := stemTail.FindStringSubmatch(name); m != nil {
+		return strings.ToUpper(m[2][:1]) + strings.ToLower(m[2][1:])
+	}
+	if clean := strings.TrimSpace(nameJunk.ReplaceAllString(name, "")); clean != "" {
+		return clean
+	}
+	return name
 }
