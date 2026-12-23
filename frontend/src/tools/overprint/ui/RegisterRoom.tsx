@@ -32,7 +32,7 @@ export function RegisterRoom({ session }: { session: Session }) {
         {doc.groups.map((x) => (
           <button key={x.id} type="button" className={s.plate} style={{ "--ink": inkHex(x.ink) } as React.CSSProperties} aria-current={x.id === g.id} onClick={() => useOverprint.setState({ group: x.id })}>
             <b>{x.name}</b>
-            <span className={`${s.stamp} ${x.grid.confirmed ? "" : s.stampOut}`}>{x.grid.confirmed ? "In register" : "Out of register"}</span>
+            <span className={`${s.stamp} ${x.grid.confirmed ? "" : s.stampOut}`}>{x.grid.confirmed ? "Beat checked" : "Beat found by ear"}</span>
           </button>
         ))}
       </nav>
@@ -143,7 +143,7 @@ function Bench({ group: g, session, heard }: { group: Group; session: Session; h
     <div className={s.bench}>
       <div className={s.benchHead}>
         <h2 className={s.wood}>{g.name}</h2>
-        <span className={`${s.stamp} ${grid.confirmed ? "" : s.stampOut}`}>{grid.confirmed ? "In register" : "Out of register"}</span>
+        <span className={`${s.stamp} ${grid.confirmed ? "" : s.stampOut}`}>{grid.confirmed ? "Beat checked" : "Beat found by ear"}</span>
         <p className={s.hint}>Slide the dark beats onto the {" "}coloured hits, at the start and far along. They turn one colour when they meet.</p>
       </div>
       {windows && data ? (
@@ -206,7 +206,7 @@ function Bench({ group: g, session, heard }: { group: Group; session: Session; h
           </button>
         </span>
         <button type="button" className={`${s.key} ${grid.confirmed ? "" : s.primary}`} style={{ marginLeft: "auto" }} onClick={() => session.confirmGrid(g.id, !grid.confirmed)}>
-          {grid.confirmed ? "Take it out of register" : "It’s in register"}
+          {grid.confirmed ? "Not right after all" : "The beat is right"}
         </button>
       </div>
     </div>

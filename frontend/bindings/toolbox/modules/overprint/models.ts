@@ -378,16 +378,6 @@ export interface Options {
 }
 
 /**
- * Phrase is one line of a voice, or one section of anything else, in the bars
- * of its own song.
- */
-export interface Phrase {
-    "bar": number;
-    "bars": number;
-    "label": string;
-}
-
-/**
  * Press is a print laid out for the mixer, and what's wrong with it.
  */
 export interface Press {
@@ -690,4 +680,16 @@ export interface TwistKind {
      */
     "low": string;
     "high": string;
+}
+
+/**
+ * Wave is a file's peaks: one byte, 0..255, for each 1/Rate second.
+ */
+export interface Wave {
+    "rate": number;
+
+    /**
+     * base64
+     */
+    "peaks": string;
 }

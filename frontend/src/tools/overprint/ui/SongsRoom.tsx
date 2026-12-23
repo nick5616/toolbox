@@ -203,7 +203,7 @@ function SongCard({ group: g, session }: { group: Group; session: Session }) {
           <>
             <span className={s.num}>{Math.round(g.grid.bpm * 10) / 10} BPM</span>
             <span>{g.key || "no key"}</span>
-            <span className={`${s.stamp} ${g.grid.confirmed ? "" : s.stampOut}`}>{g.grid.confirmed ? "In register" : "Out of register"}</span>
+            <span className={`${s.stamp} ${g.grid.confirmed ? "" : s.stampOut}`}>{g.grid.confirmed ? "Beat checked" : "Beat found by ear"}</span>
           </>
         ) : (
           <span className={s.dim}>{bad ? "Can’t read this file" : heard ? "No beat found" : "Listening…"}</span>
@@ -268,7 +268,7 @@ function SongCard({ group: g, session }: { group: Group; session: Session }) {
             useOverprint.setState({ group: g.id, room: "register" });
           }}
         >
-          {g.grid.confirmed ? "Check the register" : "Put in register"}
+          {g.grid.confirmed ? "Line it up again" : "Line up the beat"}
         </button>
         {(g.hitsOnly || g.tracks.some((t) => t.role === "drums")) && (
           <button type="button" className={s.key} data-tip="Its cleanest drum hits, as one-shots for the pattern, and a texture" onClick={() => void session.cutHits(g.id)}>

@@ -70,7 +70,7 @@ func (s *Service) LayDrums(doc Document, id string, d Drumming) (Document, error
 		return doc, core.ValidationError("A pattern needs drum one-shots", nil).WithHint("Add kick, snare or hat samples, or cut some from a song")
 	}
 	d.Swing, d.Humanise = math.Min(1, math.Max(0, d.Swing)), math.Min(1, math.Max(0, d.Humanise))
-	m := &maker{seed: d.Seed, p: doc.Prints[i]}
+	m := &maker{seed: d.Seed, p: doc.Prints[i], byHand: true}
 	m.lay(doc, s.m.look, d)
 	m.p.Drums = &d
 	doc.Prints = slices.Clone(doc.Prints)

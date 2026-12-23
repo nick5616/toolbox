@@ -22,18 +22,26 @@ export function PatternLanes() {
           {open ? "▾" : "▸"} Pattern &amp; loose <small>{hits} hits</small>
         </button>
       </div>
-      {open && sounds.map((x) => <HitLane key={x.id} sound={x} />)}
+      {open && sounds.map((x) => <HitLane key={x.id} sound={x} sounds={sounds} />)}
     </>
   );
 }
 
-function HitLane({ sound }: { sound: Sound }) {
+/** "Kick", "Kick 2"; a sound that isn't a drum hit goes by its file. */
+function soundName(sound: Sound, all: readonly Sound[]): string {
+  if (!sound.hit) return baseName(sound.path).replace(/\.[^.]+$/, "").split(" - ").pop()!;
+  const same = all.filter((x) => x.hit === sound.hit);
+  const n = same.findIndex((x) => x.id === sound.id) + 1;
+  return `${sound.hit[0]!.toUpperCase()}${sound.hit.slice(1)}${same.length > 1 ? ` ${n}` : ""}`;
+}
+
+function HitLane({ sound, sounds }: { sound: Sound; sounds: readonly Sound[] }) {
   const bed = useBed();
   const { session, print } = bed;
   const solo = useOverprint((x) => x.solo.includes(sound.id));
   const [drag, setDrag] = useState<{ id: string; x: number; by: number } | null>(null);
   const mine = print.blocks.filter((b) => b.source === sound.id);
-  const name = baseName(sound.path).replace(/\.[^.]+$/, "");
+  const name = soundName(sound, sounds);
   const mix = print.mix.find((m) => m.source === sound.id);
   const step = stepOf(bed.snap) || MIN;
   const length = mine[0]?.bars ?? (sound.bars > 0 ? sound.bars : 0.25);

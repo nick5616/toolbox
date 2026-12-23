@@ -267,14 +267,6 @@ export function NineMore(doc: $models.Document, seed: number, fill: boolean): $C
 }
 
 /**
- * Phrases says where a voice's lines start and end, and where the sections of
- * other stems do. The bed snaps and splits with these.
- */
-export function Phrases(doc: $models.Document, source: string): $CancellablePromise<$models.Phrase[] | null> {
-    return $Call.ByID(509149345, doc, source);
-}
-
-/**
  * Plan lays a print out for live playing: exactly the clips an export renders.
  */
 export function Plan(doc: $models.Document, id: string): $CancellablePromise<$models.Press> {
@@ -382,4 +374,11 @@ export function SwapStems(doc: $models.Document, group: string, stems: string[] 
  */
 export function Warp(doc: $models.Document, id: string): $CancellablePromise<core$0.Job[] | null> {
     return $Call.ByID(2336839791, doc, id);
+}
+
+/**
+ * Wave reads a file's peaks, once: they are kept beside its analysis.
+ */
+export function Wave(path: string): $CancellablePromise<$models.Wave> {
+    return $Call.ByID(2789143956, path);
 }

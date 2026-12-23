@@ -10,7 +10,7 @@ import { create } from "zustand";
 import { createLiveEngine, type Engine } from "@/blocks/live-audio";
 import { SOUND_PLAN_VERSION, type SoundClip, type SoundPlan as LivePlan } from "@/blocks/live-audio/types";
 import { toast } from "@/components";
-import { JobStatus, MediaService, OverprintService, StemsService, type ProjectInfo } from "@/lib/api";
+import { JobsService, JobStatus, MediaService, OverprintService, StemsService, type ProjectInfo } from "@/lib/api";
 import * as TasteService from "@bindings/core/arrange/taste/service";
 import { toAppError } from "@/lib/errors";
 import { newHistory, pushHistory, redo, undo, type History } from "@/lib/history";
@@ -181,6 +181,8 @@ export class Session {
   private feed = new Feed(urlFor);
   /** The sheet has changed since the engine was last fed. */
   private stale = true;
+  /** The print, tempo and keys the running stretch is for. */
+  private warpingFor = "";
   /** Where playing starts next, seconds: the sounds near it are read first. */
   private from = 0;
   /** Counts plays and stops, so a stop while the songs load is obeyed. */
@@ -651,13 +653,23 @@ export class Session {
       const lanes = (got.lanes ?? []).map((l) => ({ id: l.id, source: l.source }));
       this.put({ press: { notes: got.notes ?? [], breaks: got.breaks ?? [], missing: got.missing ?? [], waiting: got.waiting, seconds: got.plan.seconds, lanes, marks: got.marks ?? [] } });
       // stretching starts at once; until it's done the engine plays at tape speed
-      if (got.waiting > 0 && !this.s.warping.length) void this.warp(print.id);
+      const pitch = JSON.stringify([print.id, print.bpm, print.shifts]);
+      if (this.s.warping.length && (!got.waiting || pitch !== this.warpingFor)) {
+        // copies nobody is waiting for any more
+        for (const id of this.s.warping) void JobsService.Cancel(id).catch(() => undefined);
+        this.put({ warping: [] });
+      }
+      if (got.waiting > 0 && !this.s.warping.length) {
+        this.warpingFor = pitch;
+        void this.warp(print.id);
+      }
       // a file that has gone missing since the sheet was read gets the banner
       if (got.missing?.some((m) => !this.s.missing.includes(m))) void this.refresh();
       const next = got.plan as unknown as LivePlan;
       const was = this.fed;
       await this.give(next);
-      if (seq === this.planSeq) this.stale = false;
+      if (seq !== this.planSeq) return; // overtaken: this one was never heard
+      this.stale = false;
       this.applySolo();
       if (print.id !== this.fedPrint) return;
       // a new tempo moves every bar: stay at the same place in the music
@@ -859,7 +871,7 @@ export class Session {
     const g = this.doc.groups.find((x) => x.id === groupId);
     if (!g) return;
     this.editGroup(groupId, { grid: { ...g.grid, confirmed, problem: confirmed ? "" : g.grid.problem }, gridFrom: "hand", hitsOnly: confirmed ? false : g.hitsOnly });
-    if (confirmed) toast({ title: `${g.name} is in register`, tone: "success" });
+    if (confirmed) toast({ title: `${g.name} is lined up`, tone: "success" });
   }
 
   // ---------- the bed ----------

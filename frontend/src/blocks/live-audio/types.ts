@@ -201,7 +201,7 @@ export interface LiveEngine {
    * rest are read while it plays, whatever comes next first.
    */
   load(plan: SoundPlan, urlFor: (path: string) => Promise<string>, signal?: AbortSignal, soon?: number): Promise<void>;
-  /** Replaces lanes, clips, inserts and curves without stopping. Kept insert ids keep their state. */
+  /** Replaces lanes, clips, inserts and curves without stopping. Kept insert ids keep their state. An update overtaken by a newer one is dropped. */
   update(plan: SoundPlan, soon?: number): Promise<void>;
   play(fromSec?: number): Promise<void>;
   stop(): void;

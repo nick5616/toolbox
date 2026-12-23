@@ -115,7 +115,8 @@ func (m *maker) lay(doc Document, look Lookup, d Drumming) int {
 			continue
 		}
 		have := map[string]bool{}
-		theirs := slices.ContainsFunc(m.p.Blocks, func(b arrange.Block) bool {
+		// A pattern asked for by hand is laid whole, over whoever is drumming.
+		theirs := !m.byHand && slices.ContainsFunc(m.p.Blocks, func(b arrange.Block) bool {
 			return !b.Muted && role[b.Source] == arrange.RoleDrums && b.Bar < sec.Bar+sec.Bars-0.5 && b.Bar+b.Bars > sec.Bar+0.5
 		})
 		for kind := range k {

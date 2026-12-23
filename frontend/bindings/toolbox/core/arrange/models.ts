@@ -652,6 +652,13 @@ export interface SoundLane {
      * Duck dips this lane while another lane sounds.
      */
     "duck": SoundDuck[] | null;
+
+    /**
+     * Swing > 0: every off slice of the bar comes this many seconds late, the
+     * beats stay. SwingSlice is a slice's length in seconds, counted from 0.
+     */
+    "swing": number;
+    "swingSlice": number;
 }
 
 /**

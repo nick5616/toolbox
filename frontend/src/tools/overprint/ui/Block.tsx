@@ -3,6 +3,7 @@ import { memo, useMemo } from "react";
 import { energyAt, ownBarAt, type Block as Data, type Study } from "../model";
 import { leadOf } from "../edit";
 import { barsText, position, useBed, type Lines } from "./bed";
+import { FineWave } from "./FineWave";
 import { outline } from "./outline";
 import s from "./Bed.module.css";
 
@@ -16,9 +17,10 @@ const Wave = memo(function Wave({ b, study, f }: { b: Data; study: Study | undef
   );
 });
 
-export function Block({ b, f, name, locked, broken, lines }: { b: Data; f: number; name: string; locked: boolean; broken: boolean; lines: Lines }) {
+export function Block({ b, f, name, ink, locked, broken, lines }: { b: Data; f: number; name: string; ink: string; locked: boolean; broken: boolean; lines: Lines }) {
   const bed = useBed();
   const width = b.bars * bed.px;
+  const fine = bed.px >= 24;
   const speed = b.speed || 1;
   const lead = leadOf(b, lines);
   const selected = bed.selected.has(b.id);
@@ -46,7 +48,8 @@ export function Block({ b, f, name, locked, broken, lines }: { b: Data; f: numbe
         bed.blockMenu(e, b);
       }}
     >
-      <Wave b={b} study={bed.studies.get(b.source)} f={f} />
+      {fine && <FineWave b={b} f={f} px={bed.px} ink={ink} />}
+      {!fine && <Wave b={b} study={bed.studies.get(b.source)} f={f} />}
       {flags.map(([a, z]) => (
         <span key={a} className={s.line} data-open={a >= -1e-6} style={{ left: Math.max(0, a) * bed.px, width: Math.max(2, (Math.min(b.bars, z) - Math.max(0, a)) * bed.px) }} />
       ))}

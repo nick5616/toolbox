@@ -26,7 +26,6 @@ export type {
     Matches,
     Menu,
     Options,
-    Phrase,
     Press,
     Print,
     Pulled,
@@ -41,5 +40,6 @@ export type {
     Track,
     TrackStudy,
     Twist,
-    TwistKind
+    TwistKind,
+    Wave
 } from "./models.js";

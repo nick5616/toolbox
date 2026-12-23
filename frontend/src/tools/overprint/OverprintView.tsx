@@ -39,7 +39,7 @@ const ROOMS: { id: Room; label: string }[] = [
   { id: "wall", label: "Wall" },
   { id: "press", label: "Press" },
   // side rooms, set smaller after the path
-  { id: "register", label: "Register" },
+  { id: "register", label: "Line up" },
   { id: "match", label: "Match" },
 ];
 

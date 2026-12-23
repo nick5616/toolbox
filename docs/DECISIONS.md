@@ -1372,3 +1372,12 @@ Collected from the seven builders' commits and code comments, plus the integrati
 - **Test with full songs.** The media server answers 4 MiB at a time; every earlier check used files small enough to hide a reader that forgot to ask for the rest.
 - **Panic leaves the crossfader alone** (the spec says every control): centring it threw the second song in on top.
 - **Whole stems aren't put through Bloom** in Horizon (4 GB for a four-minute stem); they play as made.
+
+## Overprint round 3: composing (2026-12-23)
+- **Nothing laid over a print changes its blocks.** Track levels, swing and twists live on the print (`mix`, `swing`, `twists`) and are applied when the score is built, so each can be taken off again and shown for exactly as long as it lasts.
+- **Swing is in the mixer** (`SoundLane.swing`), not in stretched copies: every off slice is read late, joined in the quiet just before each attack. It is heard about a tenth of a second after the slider moves. Voices stay straight unless their track says otherwise. The Ableton export doesn't carry it.
+- **Twists replaced angles.** Twelve, in plain words, stackable. Old angle IDs map onto them; the recipes and Keep are gone. Prints made from angles keep their blocks.
+- **A stopped engine starts as soon as the first 20 seconds of sound are in** and reads the rest while it plays. A plan overtaken by a newer one is dropped, and stretches nobody waits for any more are cancelled.
+- **What she places by hand is on purpose:** the craft floor doesn't flag it, and a drum pattern she picks is laid whole even where a song's drummer plays.
+- **Splits don't fade.** Blocks that read straight on are joined before the plan is built.
+- "Register" is called "Line up" and its stamp "Beat found by ear" / "Beat checked".

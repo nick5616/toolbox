@@ -36,9 +36,10 @@ type PrintOptions struct {
 }
 
 type maker struct {
-	seed  int64
-	p     Print
-	count int
+	byHand bool // she asked for this pattern herself
+	seed   int64
+	p      Print
+	count  int
 	// frozen are block IDs nothing may move; held are songs whose key is fixed.
 	frozen map[string]bool
 	held   map[string]float64

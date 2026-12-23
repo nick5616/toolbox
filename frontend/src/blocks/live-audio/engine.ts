@@ -148,12 +148,13 @@ function engine(opts: EngineOptions): Engine {
   };
 
   /** Decodes what the audio thread doesn't hold yet, one file at a time so what is playing isn't starved. */
-  const read = async (paths: string[], urlFor: UrlFor | null, signal?: AbortSignal): Promise<PcmBuffer[]> => {
+  const read = async (paths: string[], urlFor: UrlFor | null, signal?: AbortSignal, old?: () => boolean): Promise<PcmBuffer[]> => {
     const missing = paths.filter((p) => !cache.has(p));
     if (missing.length && !urlFor) throw new Error("Load the plan's sounds first");
     const added: PcmBuffer[] = [];
     for (const path of missing) {
       throwIfAborted(signal);
+      if (old?.()) break;
       let p = decoding.get(path);
       if (!p) {
         p = decodeFile(path, urlFor!, ctx!).finally(() => decoding.delete(path));
@@ -165,6 +166,8 @@ function engine(opts: EngineOptions): Engine {
     return added;
   };
 
+  /** Counts the updates asked for: an older one stops at the next file. */
+  let asked = 0;
   /** Counts plans, so reading ahead for an old one stops. */
   let handed = 0;
 
@@ -199,14 +202,14 @@ function engine(opts: EngineOptions): Engine {
     }
   };
 
-  const hand = async (plan: SoundPlan, urlFor: UrlFor | null, signal: AbortSignal | undefined, fresh: boolean, soon?: number): Promise<void> => {
+  const hand = async (plan: SoundPlan, urlFor: UrlFor | null, signal: AbortSignal | undefined, fresh: boolean, soon?: number, old?: () => boolean): Promise<void> => {
     const mine = ++handed;
     await start(plan.sampleRate);
     throwIfAborted(signal);
     const all = planPaths(plan);
     const later = new Set(soon === undefined ? [] : shortOf(plan, soon).filter(([, at]) => at > SOON_SEC).map(([p]) => p));
     const paths = all.filter((p) => !later.has(p));
-    const added = await read(paths, urlFor, signal);
+    const added = await read(paths, urlFor, signal, old);
     for (const p of paths) {
       const bytes = cache.get(p);
       if (bytes === undefined) continue;
@@ -226,6 +229,7 @@ function engine(opts: EngineOptions): Engine {
       total -= bytes;
     }
     if (added.length || drop.length) send({ t: "buffers", add: added, drop }, added.flatMap((b) => b.channels.map((c) => c.buffer)));
+    if (old?.()) return; // what was read is kept; the newer plan follows
     send({ t: "plan", plan, fresh });
     if (ctx) send({ t: "ping", time: ctx.currentTime });
     if (later.size && urlFor) void readOn(plan, urlFor, mine);
@@ -258,7 +262,11 @@ function engine(opts: EngineOptions): Engine {
       });
     },
     update(plan, soon) {
-      return queue(() => hand(plan, urls, undefined, false, soon));
+      const mine = ++asked;
+      return queue(async () => {
+        if (mine !== asked) return; // a newer plan is already waiting
+        await hand(plan, urls, undefined, false, soon, () => mine !== asked);
+      });
     },
     async play(fromSec) {
       wantPlaying = true;

@@ -111,9 +111,10 @@ export function Lane({ row, held, offer, ask, takeOut, askSpan, setInk }: LanePr
         {swings &&
           bed.px * slice > 5 &&
           Array.from({ length: Math.min(1600, Math.floor(print.bars / slice / 2)) }, (_, i) => <span key={i} className={s.groove} style={{ left: ((i * 2 + 1) * slice + (print.swing * slice) / 3) * bed.px }} />)}
+        {swings && bed.px * slice <= 5 && <span className={s.swingLine} aria-hidden style={{ backgroundSize: `${bed.px * 4}px 5px`, backgroundPositionX: `0, ${bed.px * (2 + print.swing * (2 / 3))}px` }} />}
         {swings && bed.px * slice <= 5 && <span className={s.swingTag}>swung {Math.round(print.swing * 100)}%</span>}
         {row.blocks.map((b) => (
-          <Block key={b.id} b={b} f={f} name={`${name}, ${row.group}`} locked={locked || print.locked.includes(b.id)} broken={press?.breaks.some((x) => x.blocks?.includes(b.id)) ?? false} lines={bed.lines(row.trackId)} />
+          <Block key={b.id} b={b} f={f} ink={colour} name={`${name}, ${row.group}`} locked={locked || print.locked.includes(b.id)} broken={press?.breaks.some((x) => x.blocks?.includes(b.id)) ?? false} lines={bed.lines(row.trackId)} />
         ))}
         {marks.map((m, i) => (
           <span key={i} className={s.mark} style={{ left: m.bar * bed.px, width: Math.max(4, m.bars * bed.px) }}>
