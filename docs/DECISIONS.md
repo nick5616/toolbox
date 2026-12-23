@@ -1325,3 +1325,14 @@ Collected from the seven builders' commits and code comments, plus the integrati
 - **Finish loudness:** clean −14, club −10, hyperpop −8 LUFS, true peak at or below −1 dBTP.
 - **Alignment is measured per stem** (its typical offset from the 16th grid in four-bar windows), because matching single hits between two different rhythms flags good music.
 - **Beat This! wasn't compared:** its weights can't be downloaded from the cloud workspace, and the ten hand-checked songs aren't there. The finer grid is exact on generated songs (≤ 0.3 ms); real songs are measured by onset fit only (`docs/specs/phase-29-grid.md`).
+
+## Phase 29 wave B (2026-12-22)
+
+- **Rubber Band 4.0.0** is a pinned managed tool in the Music pack, run as a separate process (GPL). The Windows checksum comes from Scoop's manifest, because the project's own site can't be reached from the cloud workspace; the install checks it against the real download, so a wrong one fails safely. **The Mac archive isn't pinned**: a system `rubberband` 3.0 or later on PATH works there.
+- **Warps** align bar 0 to the sample. Click tracks at 100 and 128 BPM warped together stay within 3.7 ms over 4 minutes (limit 5). Playback uses tape speed until a warp is ready.
+- **Half and double time** are handled by re-counting a grid ("folding"); block offsets are in folded source bars. A grid set by hand is marked `gridFrom: "hand"` and listening never overwrites it.
+- **Exact split** in Blueprint: a loop cut mid-pass becomes three blocks; splits through a stutter, chop, tape stop, fog or saved move are refused with a sentence.
+- **Jam:** Go turns the raw log into moves and versions back into events (one source of truth). `session.json` on disk is the truth for sessions. A touch starts a session but not playback; a take ends by itself after two minutes stopped. An unedited map renders bit-exact.
+- **Horizon** gathers sounds as real 128-bar loop blocks, so mute, level, undo and export work from the first second. Redrawing keeps the old land as an untaken trail. A path doesn't store the stroke that grew it.
+- **`Module.Saved`:** moves saved from Jam reach Horizon and Overprint through `arrangework.Config.Saved`, set by the wiring, so no tool imports another.
+- **Test builds for Nicole** live in `.dev/music-handoff/play/` with their own data, library and tools folder.

@@ -55,3 +55,8 @@ document ─▶ Score ─ core/arrange/render ─▶ SoundPlan ─▶ BoardCore 
 | B3 | Warp, song groups, registration, prints by hand | `core/deps/rubberband*.go` + its catalogue/pack lines, `core/arrange/warp/`, `modules/arrangework/*warp*`, `modules/overprint/**` (not `document.go`, `pipeline.go`), `tools/overprint/**` |
 | B4 | Jam capture, moves, performance map | `modules/jam/**` (not `document.go`, `pipeline.go`), `blocks/performance/**`, `tools/jam/{map,session}/`, `tools/jam/store*.ts` |
 | B5 | Five more Cabinet effects | `blocks/dsp/{weather,misprint,laser-box,thing,no-far-side}/`, `blocks/cabinet/effects/{weather,misprint,laser-box,thing,no-far-side}/` |
+| C1 | Planner, ghosts, Linger | `core/arrange/{plan,ghost}/`, `modules/horizon/{plan,ghost,linger}*.go` |
+| C2 | Forks, dares, crossings, plots, Ableton sets, Horizon's Blueprint | `modules/horizon/{forks,dares,crossings}/`, `core/arrange/als/`, `tools/horizon/**`, the rest of `modules/horizon/` |
+| C3 | Handshakes, angles, finishes, drum patterns, retune, Overprint's Blueprint | `modules/overprint/**` (not `breed/`), `tools/overprint/**` (not `wall/`) |
+| C4 | Jam's stage and the body | `tools/jam/{stage,session}/`, `tools/jam/JamView.tsx`, `tools/jam/ui/`, `blocks/looks/body/` |
+| C5 | Decks and Bend | `tools/jam/{decks,bend}/`, `tools/jam/{controls,store}*.ts`, `blocks/dsp/{trade,tension,freeze,groove-steal,density,memory}/` |
