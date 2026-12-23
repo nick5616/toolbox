@@ -1,6 +1,7 @@
 package horizon
 
 import (
+	"strings"
 	"testing"
 
 	"toolbox/core/arrange"
@@ -22,5 +23,15 @@ func TestFoldTempo(t *testing.T) {
 		if p := d.Parts[i]; p.Bars != w.bars || p.Grid.BPM != w.bpm {
 			t.Errorf("%s: %v bars at %v, want %v at %v", p.ID, p.Bars, p.Grid.BPM, w.bars, w.bpm)
 		}
+	}
+}
+
+func TestAMovedSoundIsNamedBeforeExport(t *testing.T) {
+	d := NewDocument()
+	d.Parts = []Part{{ID: "a", Name: "bass", Path: "/nowhere/bass.wav"}, {ID: "b", Name: "quiet", Path: "/nowhere/quiet.wav"}}
+	d.Paths[0].Blocks = []arrange.Block{{ID: "1", Source: "a", Bars: 4}, {ID: "2", Source: "b", Bars: 4, Muted: true}}
+	err := gone(d)
+	if err == nil || !strings.Contains(err.Error(), "bass") || strings.Contains(err.Error(), "quiet") {
+		t.Fatal(err)
 	}
 }

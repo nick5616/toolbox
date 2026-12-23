@@ -711,6 +711,7 @@
 
 .sheet {
   position: absolute;
+  z-index: 5; /* over the painting's plots and slips */
   inset: 0;
   display: flex;
   flex-direction: column;

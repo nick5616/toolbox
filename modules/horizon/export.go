@@ -2,7 +2,11 @@ package horizon
 
 import (
 	"context"
+	"errors"
+	"io/fs"
+	"os"
 	"path/filepath"
+	"strings"
 
 	"toolbox/core"
 	"toolbox/core/arrange"
@@ -22,7 +26,32 @@ func (s *Service) ExportPiece(id string, c ExportChoice) ([]core.Job, error) {
 	if len(ScoreOf(&d).Blocks) == 0 {
 		return nil, core.ValidationError("There's nothing to export yet: drop a sound in first", nil)
 	}
+	if err := gone(d); err != nil {
+		return nil, err
+	}
 	return s.m.submit(partPaths(d), Options{Action: "export", Project: id, Export: &c})
+}
+
+// gone names the sounds the song plays that aren't where they were.
+func gone(d Document) error {
+	heard := map[string]bool{}
+	for _, b := range ScoreOf(&d).Blocks {
+		heard[b.Source] = heard[b.Source] || !b.Muted
+	}
+	var names []string
+	for _, p := range d.Parts {
+		if _, err := os.Stat(p.Path); heard[p.ID] && errors.Is(err, fs.ErrNotExist) {
+			names = append(names, "“"+p.Name+"”")
+		}
+	}
+	if len(names) == 0 {
+		return nil
+	}
+	verb := "has"
+	if len(names) > 1 {
+		verb = "have"
+	}
+	return core.Errorf(core.CodeNotFound, "%s %s moved or been deleted. Relink, then export again", strings.Join(names, " and "), verb)
 }
 
 func partPaths(d Document) []string {
