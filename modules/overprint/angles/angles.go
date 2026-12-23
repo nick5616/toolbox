@@ -345,6 +345,31 @@ func (p *pen) meet() {
 			}
 		}
 	}
+	p.beforeTheEnd()
+}
+
+// beforeTheEnd moves the last section added in front of the one before it, so
+// that a print still ends on its ending.
+func (p *pen) beforeTheEnd() {
+	n := len(p.out.Sections)
+	if n < 3 {
+		return
+	}
+	end, added := p.out.Sections[n-2], p.out.Sections[n-1]
+	for i := range p.out.Blocks {
+		b := &p.out.Blocks[i]
+		switch {
+		case b.Bar >= added.Bar-1e-6:
+			b.Bar -= end.Bars
+		case b.Bar >= end.Bar-1e-6:
+			b.Bar += added.Bars
+		case b.Bar+b.Bars > end.Bar+1e-6:
+			b.Bars = end.Bar - b.Bar
+		}
+	}
+	added.Bar = end.Bar
+	end.Bar += added.Bars
+	p.out.Sections[n-2], p.out.Sections[n-1] = added, end
 }
 
 // kept makes sure every keepsake is heard at least once.

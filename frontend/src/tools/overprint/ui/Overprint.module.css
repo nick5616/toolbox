@@ -341,3 +341,6 @@ button.empty:hover { color: var(--op-ink); border-color: var(--op-ink); }
 @container overprint (max-width: 1040px) {
   .angles { grid-template-columns: repeat(auto-fill, minmax(136px, 1fr)); }
 }
+.tick { position: absolute; top: 9px; bottom: 9px; background: var(--op-on-paper); opacity: 0.55; }
+.tick[data-muted="true"] { opacity: 0.15; }
+.line .label .who b { white-space: nowrap; }

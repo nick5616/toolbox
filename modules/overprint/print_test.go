@@ -215,3 +215,26 @@ func writeFile(t *testing.T, path string) {
 		t.Fatal(err)
 	}
 }
+
+func TestAThreadPrintStillEndsOnItsEnding(t *testing.T) {
+	doc, look := sheet(t)
+	usable := UsableGroups(doc, look)
+	doc.Handshakes = []Handshake{{ID: "h", Kind: "same-word", A: usable[0].ID, B: usable[1].ID, ABar: 20, BBar: 40, Bars: 2}}
+	for seed := range int64(5) {
+		p, err := Pull(doc, look, PrintOptions{Seed: seed + 1, Handshake: "h"})
+		if err != nil {
+			t.Fatal(err)
+		}
+		last := p.Sections[len(p.Sections)-1]
+		if last.Name == "Where they meet" && len(p.Sections) > 2 {
+			t.Errorf("seed %d ends on the meeting", seed+1)
+		}
+		end := 0.0
+		for i, s := range p.Sections {
+			if math.Abs(s.Bar-end) > 1e-6 {
+				t.Errorf("seed %d: section %d starts at %v, want %v", seed+1, i, s.Bar, end)
+			}
+			end += s.Bars
+		}
+	}
+}

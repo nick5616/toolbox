@@ -178,6 +178,7 @@ function Bed({ print, session }: { print: Print; session: Session }) {
               {rows.map((r) => (
                 <Layer key={r.trackId} row={r} print={print} session={session} study={studies.get(r.trackId)} held={held?.trackId === r.trackId} solo={solo.includes(r.trackId)} broken={broken} columns={columns} />
               ))}
+              <Loose print={print} sounds={new Set(doc.sounds.map((x) => x.id))} columns={columns} />
               <div style={{ position: "absolute", top: 0, bottom: 0, right: 0, pointerEvents: "none" }} className={s.heads}>
                 <div ref={head} className={s.playhead} />
               </div>
@@ -185,6 +186,27 @@ function Bed({ print, session }: { print: Print; session: Session }) {
           </div>
         )}
         {!blueprint && held && <Stone row={held} session={session} study={studies.get(held.trackId)} onLay={() => session.layStretch(playheadBar())} at={at} />}
+      </div>
+    </div>
+  );
+}
+
+/** The one-shots and loose sounds on the print, as ticks; their numbers are on the blueprint. */
+function Loose({ print, sounds, columns }: { print: Print; sounds: ReadonlySet<string>; columns: string }) {
+  const hits = print.blocks.filter((b) => sounds.has(b.source));
+  if (!hits.length) return null;
+  return (
+    <div className={s.line} style={{ ["--ink" as string]: "var(--op-on-paper)", ["--four" as string]: columns }}>
+      <div className={s.label}>
+        <span className={s.who}>
+          <b>Pattern &amp; loose</b>
+          <small>{hits.length} hits</small>
+        </span>
+      </div>
+      <div className={s.lane} role="img" aria-label={`${hits.length} one-shots and loose sounds`}>
+        {hits.map((b) => (
+          <span key={b.id} className={s.tick} data-muted={b.muted} style={{ left: `${(100 * b.bar) / print.bars}%`, width: `max(1.5px, ${(100 * b.bars) / print.bars}% - 1px)` }} />
+        ))}
       </div>
     </div>
   );

@@ -2,7 +2,9 @@ package overprint
 
 import (
 	"math"
+	"strings"
 	"testing"
+	"unicode/utf8"
 
 	"toolbox/core/arrange"
 	"toolbox/modules/overprint/handshake"
@@ -83,5 +85,12 @@ func TestEveryKindOfThreadCanBeHeard(t *testing.T) {
 				t.Errorf("%s: a block runs past the end", kind)
 			}
 		}
+	}
+}
+
+func TestNotesKeepTheirPunctuation(t *testing.T) {
+	got := describe(NewDocument(), Print{BPM: 100}, "A story", []string{"“x” is stretched"})
+	if !utf8.ValidString(got) || !strings.Contains(got, "“x” is stretched.") {
+		t.Fatalf("%q", got)
 	}
 }

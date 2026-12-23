@@ -6,6 +6,8 @@ import (
 	"math"
 	"slices"
 	"strings"
+	"unicode"
+	"unicode/utf8"
 
 	"toolbox/core"
 	"toolbox/core/arrange"
@@ -463,7 +465,8 @@ func describe(doc Document, p Print, story string, notes []string) string {
 	}
 	for _, n := range notes {
 		if n = strings.TrimSuffix(n, "."); n != "" {
-			s += " " + strings.ToUpper(n[:1]) + n[1:] + "."
+			r, size := utf8.DecodeRuneInString(n)
+			s += " " + string(unicode.ToUpper(r)) + n[size:] + "."
 		}
 	}
 	return s
