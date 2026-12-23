@@ -109,10 +109,6 @@
   font: italic 12px var(--hz-serif);
   pointer-events: none;
 }
-[data-theme="dark"] .section {
-  color: rgba(239, 229, 205, 0.75);
-  border-left-color: rgba(239, 229, 205, 0.35);
-}
 
 .ruler {
   position: absolute;
@@ -128,9 +124,6 @@
   color: #6c6652;
   font: 11px var(--hz-serif);
   font-variant-numeric: tabular-nums;
-}
-[data-theme="dark"] .ruler span {
-  color: #c9bd9f;
 }
 
 .hoverName {
@@ -535,6 +528,21 @@
   background: var(--hz-table);
   box-shadow: var(--hz-shadow);
 }
+/* a small window keeps its painting: slimmer slips, and the part slip folds
+   to its head while an effect is open */
+@container (max-width: 1100px) {
+  .slip {
+    width: 214px;
+  }
+  .drawer {
+    width: min(340px, 40cqw);
+    height: min(300px, 70cqh);
+  }
+  .drawer ~ .slip {
+    max-height: 150px;
+  }
+}
+
 .drawerHead {
   display: flex;
   align-items: center;
