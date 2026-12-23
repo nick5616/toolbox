@@ -20,11 +20,11 @@
 .list li { display: grid; grid-template-columns: minmax(0, 1fr) 96px auto; align-items: center; gap: 6px; }
 .what { display: flex; align-items: baseline; gap: 6px; min-width: 0; padding: 3px 4px; border: 0; border-radius: 4px; background: none; color: inherit; font-size: 12px; text-align: left; cursor: pointer; white-space: nowrap; overflow: hidden; }
 .what:focus-visible { outline: 2px solid var(--jam-focus); }
-.what span { color: var(--jam-rail-dim); overflow: hidden; text-overflow: ellipsis; max-width: 46%; }
+.what span { flex: none; min-width: 34px; max-width: 46%; color: var(--jam-rail-dim); overflow: hidden; text-overflow: ellipsis; }
 .what strong { font-weight: 500; overflow: hidden; text-overflow: ellipsis; }
 .what em { color: var(--jam-music); font-style: normal; font-size: 11px; }
 .rename { min-width: 0; padding: 3px 4px; border: 1px solid var(--jam-focus); border-radius: 4px; background: var(--jam-rail-raise); color: inherit; font-size: 12px; }
 
-.banner { position: absolute; left: 50%; bottom: 56px; transform: translateX(-50%); display: flex; align-items: center; gap: 8px; max-width: 90%; padding: 5px 8px 5px 14px; border-radius: 999px; border: 1px solid var(--jam-focus); background: var(--jam-scrim); color: var(--jam-ink); font-size: 12px; white-space: nowrap; z-index: 6; }
+.banner { position: absolute; left: 50%; top: 36px; transform: translateX(-50%); display: flex; align-items: center; gap: 8px; max-width: 90%; padding: 5px 8px 5px 14px; border-radius: 999px; border: 1px solid var(--jam-focus); background: var(--jam-scrim); color: var(--jam-ink); font-size: 12px; white-space: nowrap; z-index: 6; }
 .banner span { overflow: hidden; text-overflow: ellipsis; }
 .banner button { color: var(--jam-ink); }

@@ -17,5 +17,4 @@ export const stage = {
   mesh: null as null | (() => BodyMesh | null),
 };
 
-/** A channel's name as the stage says it (a built-in loop is just "bass", not its file name). */
-export const shortName = (name: string): string => name.replace(/^Jam loop /, "").replace(/ \d{4}-\d\d-\d\d \d\d\.\d\d(?: \(\d+\))?$/, "");
+export { shortName } from "../store";

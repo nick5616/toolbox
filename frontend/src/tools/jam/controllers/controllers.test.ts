@@ -171,7 +171,7 @@ describe("router", () => {
   });
 });
 
-type FakeInput = { id: string; name: string; state: string; onmidimessage: ((e: { data: Uint8Array }) => void) | null };
+type FakeInput = { id: string; name: string; state: string; onmidimessage: ((e: { data: Uint8Array | null }) => void) | null };
 function fakeAccess(...inputs: FakeInput[]) {
   const map = new Map(inputs.map((i) => [i.id, i]));
   const access: AccessLike = { inputs: { forEach: (cb) => map.forEach((i) => cb(i)) }, onstatechange: null };

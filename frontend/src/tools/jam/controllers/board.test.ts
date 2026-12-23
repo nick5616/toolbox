@@ -18,7 +18,7 @@ import { launchkeyBindings } from "./preset";
 import * as c from "./store";
 
 const sent: string[] = [];
-type Input = { id: string; name: string; state: string; onmidimessage: ((e: { data: Uint8Array }) => void) | null };
+type Input = { id: string; name: string; state: string; onmidimessage: ((e: { data: Uint8Array | null }) => void) | null };
 const port: Input = { id: "1", name: "Launchkey Mini MK4 25 MIDI", state: "connected", onmidimessage: null };
 const play = (...bytes: number[]) => port.onmidimessage!({ data: new Uint8Array(bytes) });
 let release = () => {};

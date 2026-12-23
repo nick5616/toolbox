@@ -67,16 +67,14 @@ function Recording() {
 
 /**
  * Starts the stage playing when the window was opened by hand (browsers allow
- * sound then), or at the first touch otherwise. A take that began by itself and
- * was never touched is only the loop, so it is thrown away.
+ * sound then), or at the first touch otherwise. The board throws such a take
+ * away again if nothing in it was touched.
  */
 function useOpensWithSound(root: React.RefObject<HTMLDivElement | null>) {
   const ready = useJam((j) => j.ready);
   const count = useJam((j) => j.channels.length);
   const busy = useJam((j) => j.busy);
-  const last = useJam((j) => j.last);
   const done = useRef(false);
-  const own = useRef<{ touched: boolean } | null>(null);
 
   useEffect(() => {
     if (done.current || !ready || !count || busy) return;
@@ -84,8 +82,7 @@ function useOpensWithSound(root: React.RefObject<HTMLDivElement | null>) {
       if (done.current) return;
       done.current = true;
       if (useJam.getState().playing || useJam.getState().session) return;
-      own.current = { touched: false };
-      void jamBoard().play();
+      void jamBoard().play({ auto: true });
     };
     const activation = (navigator as Navigator & { userActivation?: { hasBeenActive: boolean } }).userActivation;
     if (activation?.hasBeenActive) return begin();
@@ -97,24 +94,6 @@ function useOpensWithSound(root: React.RefObject<HTMLDivElement | null>) {
     el?.addEventListener("pointerdown", first);
     return () => el?.removeEventListener("pointerdown", first);
   }, [ready, count, busy, root]);
-
-  useEffect(
-    () =>
-      useJam.subscribe((now, was) => {
-        if (own.current && now.values !== was.values && Object.keys(now.values).length) own.current.touched = true;
-      }),
-    [],
-  );
-
-  useEffect(() => {
-    const take = own.current;
-    if (!last || !take) return;
-    own.current = null;
-    if (take.touched) return;
-    void JamService.DeleteSession(last.id)
-      .then(() => useJam.setState((j) => ({ last: null, stamp: j.stamp + 1 })))
-      .catch(() => {});
-  }, [last]);
 }
 
 export default function JamView(_: ToolViewProps) {
@@ -133,6 +112,7 @@ export default function JamView(_: ToolViewProps) {
   const playing = useJam((j) => j.playing);
   const pass = useJam((j) => j.pass);
   const busy = useJam((j) => j.busy);
+  const listening = useJam((j) => j.listening);
   const problem = useJam((j) => j.problem);
   const ready = useJam((j) => j.ready);
   const name = useJam((j) => j.name);
@@ -305,9 +285,9 @@ export default function JamView(_: ToolViewProps) {
               <Button size="sm" variant="ghost" icon="history" aria-expanded={takes} onClick={() => setTakes(!takes)} data-tip="Every take, with its length and drawing">
                 Takes{sessions.length ? ` ${sessions.length}` : ""}
               </Button>
-              {busy && (
+              {(busy || listening) && (
                 <span className={s.busy} role="status">
-                  {busy}…
+                  {busy || "Finding the beat"}…
                 </span>
               )}
             </div>

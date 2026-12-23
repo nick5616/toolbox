@@ -19,6 +19,7 @@ import { fetchWhole } from "@/lib/wholeFile";
 import { useJobs } from "@/state/jobs";
 import { channelNames, control, controlsOn, engineControl, placeOf, toReal, type ControlDef } from "./controls";
 import { sectionsOf, type MapSection } from "./storeSections";
+import { LOOP_BPM } from "@/blocks/loops";
 import { follow, restClocks, sidePos, type SideClocks } from "./storeTransport";
 import { controlTable, keyOf, planOf, restOf, SAMPLE_RATE, SIDES, targetsOf, valueOf, type Board, type BoardChannel } from "./storePlan";
 import { Recorder } from "./storeRecorder";
@@ -77,6 +78,8 @@ export interface JamState {
   playing: boolean;
   /** What is being done, shown while it takes a moment. */
   busy: string;
+  /** Still working out the beat, behind the sound that is already playing. */
+  listening: boolean;
   problem: string;
   ready: boolean;
   session: Running | null;
@@ -102,6 +105,7 @@ const initial: JamState = {
   songKey: "",
   playing: false,
   busy: "",
+  listening: false,
   problem: "",
   ready: false,
   session: null,
@@ -126,6 +130,21 @@ const defaultBindings = (): Promise<Jam.Binding[]> =>
   JamService.DefaultBindings()
     .then((b) => b ?? [])
     .catch(() => []);
+
+const BUILT_IN = /^Jam loop /;
+const STAMP = / \d{4}-\d\d-\d\d \d\d\.\d\d(?: \(\d+\))?$/;
+/** A sound's name as the stage says it: a built-in loop is just "bass", not its file name. */
+export const shortName = (name: string): string => name.replace(BUILT_IN, "").replace(STAMP, "");
+
+/** What a new stage is called: the folder its stems came in, or what they are. */
+export function stageName(paths: string[]): string {
+  if (!paths.length) return "Jam";
+  if (paths.every((p) => BUILT_IN.test(baseName(p)))) return "Built-in loops";
+  const folders = new Set(paths.map((p) => p.split(/[\\/]+/).slice(0, -1).pop() ?? ""));
+  const [folder = ""] = folders;
+  if (paths.length > 1 && folders.size === 1 && folder && !/^(stems?|audio|sounds?|tracks?|separated|output|jams?)$/i.test(folder)) return folder;
+  return shortName(baseName(paths[0]!));
+}
 
 function roleFromName(name: string): string {
   const n = name.toLowerCase();
@@ -171,6 +190,12 @@ export class JamBoard {
   private passPlan: ReturnType<typeof planOf> | null = null;
   private passEnd = 0;
   private gone = false;
+  /** The take in hand: whether it began by itself, and whether anything was touched. */
+  private autoTake = false;
+  private touched = false;
+  /** A grid that arrived during a take waits here for it to end. */
+  private regrid: (() => Promise<void>) | null = null;
+  private listenGen = 0;
   private clocks: SideClocks = restClocks();
   /** Changes sent and not yet heard back, by key: older echoes don't move a knob back. */
   private unheard = new Map<string, number>();
@@ -215,6 +240,9 @@ export class JamBoard {
 
   async openProject(id: string): Promise<void> {
     await this.endSession();
+    this.listenGen++;
+    this.regrid = null;
+    this.put({ listening: false });
     const doc = await JamService.Get(id);
     const info = ((await JamService.List()) ?? []).find((p) => p.id === id);
     this.doc = doc;
@@ -222,7 +250,7 @@ export class JamBoard {
     this.chords = (doc.chords ?? []).map((c) => ({ sec: c.sec, notes: c.notes ?? [] }));
     const channels: Channel[] = (doc.channels ?? []).map((c) => ({
       id: c.id,
-      name: c.name,
+      name: shortName(c.name),
       path: c.path,
       role: c.role,
       side: c.side || "a",
@@ -237,13 +265,16 @@ export class JamBoard {
       return found ? (Object.fromEntries(Object.entries(found.values ?? {}).filter((e): e is [string, number] => typeof e[1] === "number")) as Record<string, number>) : null;
     });
     const bindings = doc.bindings?.length ? doc.bindings : await defaultBindings();
-    this.put({ bindings, projectId: id, name: info?.name ?? "Jam", channels, tempoBpm: doc.tempoBpm || 120, snap: (doc.snap || "beat") as Snap, values: {}, pending: {}, hotCues, scenes, sections: { a: [], b: [] }, songKey: doc.key ?? "" });
+    this.put({ bindings, projectId: id, name: info ? (BUILT_IN.test(info.name) ? stageName(channels.map((c) => c.path)) : info.name) : "Jam", channels, tempoBpm: doc.tempoBpm || 120, snap: (doc.snap || "beat") as Snap, values: {}, pending: {}, hotCues, scenes, sections: { a: [], b: [] }, songKey: doc.key ?? "" });
     await this.measure(channels.map((c) => c.path));
     await this.reload();
   }
 
   async newProject(): Promise<void> {
     await this.endSession();
+    this.listenGen++;
+    this.regrid = null;
+    this.put({ listening: false });
     this.doc = null;
     this.chords = [];
     this.put({ projectId: "", name: "Jam", channels: [], values: {}, pending: {}, hotCues: { a: [], b: [] }, scenes: [null, null, null, null], sections: { a: [], b: [] }, songKey: "", tempoBpm: 120, problem: "", bindings: await defaultBindings() });
@@ -265,29 +296,66 @@ export class JamBoard {
     let n = have.reduce((m, c) => Math.max(m, Number(c.id.slice(1)) || 0), 0);
     const added: Channel[] = audio.slice(0, room).map((path) => ({
       id: `c${++n}`,
-      name: baseName(path),
+      name: shortName(baseName(path)),
       path,
-      role: roleFromName(baseName(path)),
+      role: roleFromName(shortName(baseName(path))),
       side: "a",
       gainDb: 0,
       bpm: 0,
       firstMs: 0,
       durationMs: 0,
     }));
-    this.put({ channels: [...have, ...added], busy: "Listening to them" });
+    this.put({ channels: [...have, ...added], busy: "Opening them" });
+    const fresh = added.map((c) => c.path);
+    const takeTempo = have.length === 0;
+    // What is already known applies at once; the rest plays as it is, now.
+    await this.measure(fresh, takeTempo);
+    this.put({ busy: "" });
+    await this.reload();
+    this.save();
+    void this.listen(fresh, takeTempo);
+  }
+
+  /** Listens for beats, keys and chords while the sound already plays, then lines it up. */
+  private async listen(paths: string[], takeTempo: boolean): Promise<void> {
+    const unknown = paths.filter((p) => !this.tracks.has(p));
+    if (!unknown.length) return;
+    const gen = ++this.listenGen;
+    this.put({ listening: true });
     try {
       const jobs = (await ArrangeService.Prepare(
-        added.map((c) => ({ path: c.path, role: "" as never, words: [] })),
-        { bpm: 0, group: added.length > 1, force: false },
+        paths.map((path) => ({ path, role: "" as never, words: [] })),
+        { bpm: 0, group: paths.length > 1, force: false },
       )) ?? [];
       await waitForJobs(jobs.map((j) => j.id));
     } catch (e) {
       say(e, "Couldn't listen to them, so they play as they are");
     }
-    await this.measure(added.map((c) => c.path), have.length === 0);
-    this.put({ busy: "" });
-    await this.reload();
-    this.save();
+    if (gen === this.listenGen) this.put({ listening: false });
+    await this.align(paths, takeTempo);
+  }
+
+  /** Puts a grid that arrived late onto sounds that are already on the stage. */
+  private async align(paths: string[], takeTempo: boolean): Promise<void> {
+    const on = paths.filter((p) => this.s.channels.some((c) => c.path === p));
+    if (!on.length || this.gone) return;
+    const apply = async () => {
+      this.regrid = null;
+      await this.measure(on, takeTempo);
+      await this.reload();
+      this.save();
+    };
+    if (!this.recorder && !this.s.pass) return apply();
+    // A take in progress was made without the grid: changing it underneath would
+    // make its render differ from what was heard.
+    this.regrid = apply;
+    if (this.touched || this.s.pass) return void toast({ title: "The beat grid arrives when this take ends" });
+    // Nothing of the person's in it yet: start it again, in time.
+    const playing = this.s.playing;
+    const auto = this.autoTake;
+    this.autoTake = true;
+    await this.endSession();
+    if (playing) await this.play({ auto });
   }
 
   /** Lengths, grids and chords for the channels on these paths. */
@@ -305,6 +373,11 @@ export class JamBoard {
           if (first && takeTempo && t.grid.bpm > 0) this.put({ tempoBpm: Math.round(t.grid.bpm * 100) / 100 });
         }
         if (!patch.durationMs) patch.durationMs = await decodedMs(path);
+        // The stage's own loops say their tempo themselves.
+        if (!t && BUILT_IN.test(baseName(path))) {
+          patch = { ...patch, bpm: LOOP_BPM, firstMs: 0 };
+          if (takeTempo && this.s.channels[0]?.path === path) this.put({ tempoBpm: LOOP_BPM });
+        }
       } catch {
         patch = { missing: true, durationMs: 0 };
       }
@@ -383,7 +456,7 @@ export class JamBoard {
   // ---------- the session ----------
 
   /** Starts recording, if it isn't already. Called by the first play or touch. */
-  private ensureSession(): void {
+  private ensureSession(auto = false): void {
     const engine = this.engine;
     if (!engine || this.recorder || this.s.pass || !this.s.channels.length) return;
     const board = this.board();
@@ -398,6 +471,8 @@ export class JamBoard {
     };
     const recorder = new Recorder(engine, spec, (e) => this.put({ problem: `Not recording: ${toAppError(e).message}` }));
     this.recorder = recorder;
+    this.autoTake = auto;
+    this.touched = false;
     this.put({ session: { id: "", name } });
     void recorder.flush().then(() => {
       if (this.recorder === recorder) this.put({ session: { id: recorder.id, name } });
@@ -416,13 +491,19 @@ export class JamBoard {
     await new Promise((r) => setTimeout(r, 60));
     this.recorder = null;
     try {
-      const info = await recorder.stop();
+      let info = await recorder.stop();
+      // A take that began by itself and was never touched is only the loop.
+      if (info && this.autoTake && !this.touched) {
+        await JamService.DeleteSession(info.id).catch(() => {});
+        info = null;
+      }
       this.put({ session: null, playing: false, last: info, stamp: this.s.stamp + 1 });
     } catch (e) {
       this.put({ session: null, playing: false, stamp: this.s.stamp + 1 });
       say(e, "Couldn't finish the session");
     }
-    await this.reload();
+    if (this.regrid) await this.regrid();
+    else await this.reload();
   }
 
   private armIdle(): void {
@@ -440,10 +521,10 @@ export class JamBoard {
 
   // ---------- playing ----------
 
-  async play(): Promise<void> {
+  async play(opts: { auto?: boolean } = {}): Promise<void> {
     await this.loading;
     if (!this.engine || !this.s.channels.length) return;
-    this.ensureSession();
+    this.ensureSession(!!opts.auto);
     this.put({ playing: true });
     window.clearTimeout(this.idle);
     await this.engine.play();
@@ -479,6 +560,7 @@ export class JamBoard {
   private send(target: string, def: ControlDef, value: number, at: number | null): void {
     const engine = this.engine;
     if (!engine) return;
+    this.touched = true;
     const e = engineControl(def, target);
     if (this.s.pass) this.punch(e.target, e.control);
     const key = keyOf(target, def.id);
@@ -803,7 +885,7 @@ export class JamBoard {
     this.doc = doc;
     try {
       if (!s.projectId) {
-        const name = s.channels[0]?.name ?? "Jam";
+        const name = stageName(s.channels.map((c) => c.path));
         const info = await JamService.Create(name, doc);
         this.put({ projectId: info.id, name: info.name });
       } else await JamService.Save(s.projectId, s.name, doc);
