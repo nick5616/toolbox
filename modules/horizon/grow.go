@@ -368,6 +368,9 @@ func (g *grower) choose() {
 		return
 	}
 	broke := map[int]bool{}
+	// Phrases each part has sat out: the longer, the more it is owed, so a
+	// stroke that never climbs high still hears everyone.
+	rest := make([]int, n)
 	for i := range g.n {
 		h := g.h[i]
 		pinned := g.pinAt >= 0 && i >= g.pinAt && i < g.pinEnd
@@ -394,6 +397,7 @@ func (g *grower) choose() {
 					s += 0.25
 				}
 			}
+			s += math.Min(0.07*float64(rest[k]), 0.6)
 			if pinned && slices.Contains(g.pinSet, k) {
 				s += 10
 			}
@@ -420,6 +424,13 @@ func (g *grower) choose() {
 			g.present[i][c.i] = true
 			chosen = append(chosen, g.phraseBlock(v, i))
 			count++
+		}
+		for k := range rest {
+			if g.present[i][k] {
+				rest[k] = 0
+			} else {
+				rest[k]++
+			}
 		}
 	}
 	for k := range g.loops {

@@ -7,6 +7,7 @@ export {
 };
 
 export type {
+    AskOffer,
     Branch,
     DareUse,
     Document,
@@ -24,5 +25,6 @@ export type {
     Pin,
     Plot,
     SetPreview,
+    SetTemplate,
     SetTrack
 } from "./models.js";
