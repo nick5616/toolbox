@@ -198,9 +198,6 @@ const fits = 18
 // nickname is a song's name cut down to fit a print's title: the artist goes
 // first, then the middle, so that names which differ at either end still do.
 func nickname(name string) string {
-	if utf8.RuneCountInString(name) <= fits {
-		return name
-	}
 	if _, song, ok := strings.Cut(name, " – "); ok && strings.TrimSpace(song) != "" {
 		name = strings.TrimSpace(song)
 	}

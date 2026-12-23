@@ -266,7 +266,7 @@ function Layer({ row, print, session, study, held, solo, broken, columns }: Laye
       <div className={s.label}>
         <button type="button" className={s.who} aria-pressed={held} aria-label={`Hold ${name}`} onClick={() => hold()}>
           <b>{roleLabel(row.role)}</b>
-          <small>{row.group}</small>
+          <small title={row.group}>{row.group.split(" – ").pop()}</small>
         </button>
         <button type="button" className={`${s.key} ${s.small}`} aria-pressed={row.muted} aria-label={`Mute ${name}`} disabled={!row.blocks.length} onClick={() => session.mute(row.trackId, !row.muted)}>
           M

@@ -435,7 +435,7 @@ func apart(doc Document, p Print) string {
 		return slices.ContainsFunc(doc.Prints, func(o Print) bool { return o.ID != p.ID && o.Name == name })
 	}
 	name := p.Name
-	if m := leader(doc, p, arrange.RoleMusic); used(name) && m != "" {
+	if m := leader(doc, p, arrange.RoleMusic); used(name) && m != "" && len(doc.Groups) > 1 {
 		name += ", " + m + " chords"
 	}
 	if used(name) {

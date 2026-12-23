@@ -30,7 +30,7 @@ export function SectionStrip({ print, session }: { print: Print; session: Sessio
                   aria-label={`${said}. Change`}
                   onClick={() => session.swapSeat(sec.id, seat.id)}
                 >
-                  {who?.name ?? "–"}
+                  {who ? who.name.split(" – ").pop() : "–"}
                 </button>
               );
             })}
