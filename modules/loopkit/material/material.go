@@ -61,6 +61,29 @@ func Split(path string) (piece string, bpm float64, part string) {
 	return "", 0, n
 }
 
+// PieceName is what to call something made from these files when nobody named
+// it: the piece an export file belongs to, else the folder they came in, else
+// the file itself.
+func PieceName(paths []string) string {
+	if len(paths) == 0 {
+		return ""
+	}
+	piece, _, part := Split(paths[0])
+	if piece != "" {
+		return piece
+	}
+	dir := filepath.Dir(paths[0])
+	for _, p := range paths[1:] {
+		if filepath.Dir(p) != dir {
+			return part
+		}
+	}
+	if len(paths) > 1 {
+		return strings.TrimSpace(strings.TrimSuffix(filepath.Base(dir), "stems"))
+	}
+	return part
+}
+
 // Read sorts the files a step was given. The unmastered mix of an export is
 // left out when its stems came with it.
 func Read(paths []string) (Set, error) {
@@ -82,6 +105,9 @@ func Read(paths []string) (Set, error) {
 				s.Sheets = append(s.Sheets, sh)
 			}
 		default:
+			if !slices.Contains(core.AudioExtensions, strings.ToLower(filepath.Ext(p))) {
+				continue
+			}
 			piece, bpm, part := Split(p)
 			name := part
 			if name == "" {

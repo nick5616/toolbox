@@ -9,6 +9,7 @@ import (
 	"strings"
 
 	"toolbox/core"
+	"toolbox/modules/loopkit/material"
 )
 
 // Pipeline step "Replay a performance": the stems take the channels, and either
@@ -107,6 +108,9 @@ func (m *Module) PrepareStep(ctx context.Context, req core.StepRequest) ([]core.
 		}
 	}
 	first := inputs[0]
+	if o.Name == "{name}" && len(inputs) > 1 {
+		o.Name = material.PieceName(inputs)
+	}
 	name, _ := core.ExpandVars(o.Name, vars, core.FileVars(core.RunFile{Path: first, Name: filepath.Base(first)}))
 	o.Name = strings.TrimSpace(name)
 	return []core.StepJob{{Inputs: inputs, Options: o}}, nil

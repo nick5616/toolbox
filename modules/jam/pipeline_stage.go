@@ -30,6 +30,31 @@ func cueWorthy(name string) int {
 	return 20
 }
 
+// fitStage keeps as many files as the stage has channels: drums, bass and
+// voices first, and says what stayed off.
+func fitStage(job *core.JobContext, files []string) []string {
+	if len(files) <= MaxChannels {
+		return files
+	}
+	rank := func(p string) int {
+		switch tracks.GuessRole(filepath.Base(p)) {
+		case arrange.RoleDrums:
+			return 0
+		case arrange.RoleBass:
+			return 1
+		case arrange.RoleLeadVocal, arrange.RoleBackingVocal:
+			return 2
+		}
+		return 3
+	}
+	sorted := slices.Clone(files)
+	slices.SortStableFunc(sorted, func(a, b string) int { return rank(a) - rank(b) })
+	for _, p := range sorted[MaxChannels:] {
+		job.Logf("Jam has eight channels: left %s off", filepath.Base(p))
+	}
+	return sorted[:MaxChannels]
+}
+
 // cuesFrom picks up to four sections and returns them in song order.
 func cuesFrom(sections []export.SheetSection) []Cue {
 	got := slices.Clone(sections)
@@ -64,9 +89,7 @@ func (m *Module) runStage(ctx context.Context, job *core.JobContext, o Options) 
 	if len(files) == 0 {
 		return core.ValidationError("There are no sounds to put on the stage", nil)
 	}
-	if len(files) > MaxChannels {
-		return core.ValidationError("Jam has eight channels: give it at most eight files", nil)
-	}
+	files = fitStage(job, files)
 	job.SetTitle("Setting the stage")
 	heard, err := m.prepared(ctx, job.Scoped(0, 0.8), files)
 	if err != nil {

@@ -4,7 +4,6 @@ import (
 	"context"
 	"os"
 	"path/filepath"
-	"strings"
 
 	"toolbox/core"
 	"toolbox/core/arrange"
@@ -35,11 +34,7 @@ func (m *Module) Run(ctx context.Context, job *core.JobContext) error {
 		return core.ValidationError("There are no sounds to print from", nil)
 	}
 	if o.Title == "" || o.Title == "{name}" {
-		piece, _, rest := material.Split(job.Inputs[0])
-		o.Title = strings.TrimSpace(piece)
-		if o.Title == "" {
-			o.Title = rest
-		}
+		o.Title = material.PieceName(job.Inputs)
 		if len(set.Sheets) > 0 && set.Sheets[0].Name != "" {
 			o.Title = set.Sheets[0].Name
 		}

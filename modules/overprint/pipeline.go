@@ -15,6 +15,7 @@ import (
 	"toolbox/core/arrange/export"
 	"toolbox/core/projectdocs"
 	"toolbox/modules/arrangework"
+	piece "toolbox/modules/loopkit/material"
 	"toolbox/modules/overprint/angles"
 )
 
@@ -144,6 +145,9 @@ func (m *Module) PrepareStep(ctx context.Context, req core.StepRequest) ([]core.
 		if err := m.cfg.Host.HostError(); err != nil {
 			return nil, err
 		}
+	}
+	if o.Name == "{name}" && len(inputs) > 1 {
+		o.Name = piece.PieceName(inputs)
 	}
 	name, _ := core.ExpandVars(o.Name, vars, core.FileVars(core.RunFile{Path: inputs[0], Name: filepath.Base(inputs[0])}))
 	o.Name = strings.TrimSpace(name)

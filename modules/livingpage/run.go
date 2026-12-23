@@ -310,7 +310,7 @@ func (m *Module) Run(ctx context.Context, job *core.JobContext) error {
 	}
 	title := o.Title
 	if title == "" || title == "{name}" {
-		title = strings.TrimSuffix(filepath.Base(job.Inputs[0]), filepath.Ext(job.Inputs[0]))
+		title = material.PieceName(job.Inputs)
 		if len(set.Sheets) > 0 && set.Sheets[0].Name != "" {
 			title = set.Sheets[0].Name
 		}

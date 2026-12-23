@@ -73,7 +73,7 @@ func (m *Module) Run(ctx context.Context, job *core.JobContext) error {
 	}
 	name := export.SafeName(o.Name)
 	if o.Name == "" || o.Name == "{name}" {
-		name = export.SafeName(strings.TrimSuffix(filepath.Base(job.Inputs[0]), filepath.Ext(job.Inputs[0])))
+		name = export.SafeName(material.PieceName(job.Inputs))
 	}
 	if m.cfg.LibraryDir == nil || m.cfg.LibraryDir() == "" {
 		return core.Errorf(core.CodeInternal, "No library folder is set")
