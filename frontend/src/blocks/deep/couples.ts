@@ -21,6 +21,8 @@ export const couplesScene: MakeScene = (host) => {
   const lean = [new Spring(), new Spring()];
   const puff = [new Spring(), new Spring()];
   let flip = 0;
+  /** What each seat has lately given up, dB: collisions are over in a blink. */
+  const gave = [0, 0];
 
   const seat = (i: number) => ({ x: W * (i ? 0.66 : 0.34), y: H * 0.56 });
   const stool = (i: number, n: number) => ({ x: W * (0.5 + (i - (n - 1) / 2) * Math.min(0.12, 0.8 / Math.max(1, n))), y: H * 0.875 });
@@ -265,7 +267,9 @@ export const couplesScene: MakeScene = (host) => {
         }
         if (drag?.what === "part" && drag.part === part.index) continue;
         const cuts = m[i] ? Array.from(m[i]!.subarray(3 + BANDS, 3 + BANDS * 2)) : [];
-        const cut = clamp(cuts.reduce((a, v) => Math.max(a, v), 0) / 11);
+        const deepest = cuts.reduce((a, v) => Math.max(a, v), 0);
+        gave[i] = Math.max(deepest, gave[i]! - f.dt * 4);
+        const cut = clamp(deepest / 11);
         const muffled = turns && m[i] && m[i]![2] === 0 ? 0.9 : 0;
         const away = lean[i]!.step((i ? 1 : -1) * (cut * s * 0.22 + host.get("couples.room") * s * 0.12), f.dt);
         const x = at.x + away;
@@ -473,14 +477,11 @@ export const couplesScene: MakeScene = (host) => {
       const a = f.parts.find((p) => p.index === host.get("couples.a"));
       const b = f.parts.find((p) => p.index === host.get("couples.b"));
       if (!a || !b) return "Nothing is changed until two parts are on the couch.";
-      const cuts = [a, b].map((p) => {
-        const m = f.meters(p.index);
-        return m ? Math.max(...m.subarray(3 + BANDS, 3 + BANDS * 2)) : 0;
-      });
       const turns = host.get("couples.turns") >= 0.5 ? " They also take a bar each." : "";
-      if (Math.max(...cuts) < 0.5) return `${a.name} and ${b.name} aren't in each other's way right now, so nothing is ducked.${turns}`;
-      const who = cuts[0]! > cuts[1]! ? a : b;
-      return `Where they collide, ${who.name} is giving up to ${Math.max(...cuts).toFixed(0)} dB, only in those bands, only for now.${turns}`;
+      const most = Math.max(gave[0]!, gave[1]!);
+      if (most < 1) return `${a.name} and ${b.name} aren't in each other's way at the moment, so nothing is ducked.${turns}`;
+      const who = gave[0]! > gave[1]! ? a : b;
+      return `Where they collide, ${who.name} is giving up to ${most.toFixed(0)} dB, only in those bands, only while they do.${turns}`;
     },
   };
 };

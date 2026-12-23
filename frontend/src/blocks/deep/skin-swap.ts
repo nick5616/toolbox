@@ -376,7 +376,7 @@ export const skinScene: MakeScene = (host) => {
         }
       }
       const line = !body ? "Stand a body in the middle." : !skin ? `${body.name} is bare. Pull a skin over it.` : learned < 0.9 ? `Cutting pieces of ${skin.name}…` : `${body.name}, wearing ${skin.name}.`;
-      words(c, line, fg.x, H * 0.045, Math.max(12, Math.min(17, W / 46)), "#3a2a14");
+      words(c, line, fg.x, H * 0.085, Math.max(12, Math.min(17, W / 46)), "#3a2a14");
     },
 
     pointer(kind, x, y, f) {

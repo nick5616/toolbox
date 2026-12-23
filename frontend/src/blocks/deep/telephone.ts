@@ -23,7 +23,7 @@ export const telephoneScene: MakeScene = (host) => {
   const lean = Array.from({ length: 8 }, () => new Spring(0, 90, 9));
 
   /** Eight along the line, staggered so their necklaces have room. */
-  const spot = (i: number) => ({ x: W * (0.155 + (i * 0.8) / 7), y: H * (i % 2 ? 0.49 : 0.39), r: Math.min(W * 0.043, H * 0.105) });
+  const spot = (i: number) => ({ x: W * (0.15 + (i * 0.775) / 7), y: H * (i % 2 ? 0.49 : 0.39), r: Math.min(W * 0.041, H * 0.105) });
   const cup = () => ({ x: W * 0.045, y: H * 0.56 });
   const jar = (i: number, n: number) => ({ x: W * (0.5 + (i - (n - 1) / 2) * Math.min(0.11, 0.7 / n)), y: H * 0.885 });
 
@@ -358,7 +358,7 @@ export const telephoneScene: MakeScene = (host) => {
       const gen = Math.round(m[1]!);
       if (!gen) return `The original ${part.name}, as it is. Click a stranger to hear their version.`;
       const changed = gens[gen]!.filter((o) => o.kind !== "kept").length;
-      return `Listener ${gen}: ${changed} of 16 pieces of ${part.name}'s bar are misheard, all still in the chord. The caught bar loops until you hang up.`;
+      return `Listener ${gen}: ${changed} of 16 pieces of the bar from ${part.name} are misheard, all still in the chord. The caught bar loops until you hang up.`;
     },
   };
 };

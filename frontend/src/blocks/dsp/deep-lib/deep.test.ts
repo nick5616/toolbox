@@ -318,6 +318,16 @@ describe("The Familiar", () => {
     expect(notes.every((n) => [9, 0, 4].includes(n % 12))).toBe(true);
   });
   it("says the same things on a replay", () => expect(same(some.L, fed(0.55).L)).toBe(0));
+  it("still gets a word in when the song never stops", () => {
+    const wall: Sig = (i) => sine(220, 0.3)(i) + hits(BEAT / 2, 330, 0.3)(i);
+    const o = run("familiar", wall, { seconds: 32, params: { appetite: 0.6 }, aux: [wall] });
+    const x = Float32Array.from(o.L, (v, i) => v - wall(i));
+    let bars = 0;
+    for (let b = 0; b < 16; b++) if (rms(x, b * BAR, (b + 1) * BAR) > 0.002) bars++;
+    console.log(`familiar over a wall of sound: it spoke in ${bars} of 16 bars`);
+    expect(bars).toBeGreaterThan(2);
+    expect(bars).toBeLessThan(11);
+  });
 });
 
 describe("Séance", () => {

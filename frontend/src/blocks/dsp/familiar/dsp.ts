@@ -1,8 +1,9 @@
 /**
  * The Familiar: it listens to every part, keeps little mouthfuls of them (the
  * half second after an attack), and when the song leaves a gap it answers with
- * two or three of them on the sixteenth grid, retuned to the chord. Appetite is
- * how often and how much. Its choices come from the seed and what it heard, so
+ * two or three of them on the sixteenth grid, retuned to the chord. A song that
+ * leaves no gap for two bars gets answered over, at the tail of every other
+ * bar. Appetite is how often and how much. Its choices come from the seed and what it heard, so
  * a replay says the same things at the same moments.
  */
 import type { DspBlock, DspDef, DspDevice } from "../../live-audio/types";
@@ -36,6 +37,8 @@ interface Note {
   degree: number;
   dur: number;
   pan: number;
+  /** Said whether or not the song has made room. */
+  barge: boolean;
 }
 
 function create({ sampleRate: sr, seed }: { sampleRate: number; seed: number }): DspDevice {
@@ -56,6 +59,7 @@ function create({ sampleRate: sr, seed }: { sampleRate: number; seed: number }):
   let lastStep = -1;
   let quiet = 0;
   let hush = -1e9;
+  let room = 0;
   let treat = 0;
   let sing = 0;
   let note = 0;
@@ -83,6 +87,7 @@ function create({ sampleRate: sr, seed }: { sampleRate: number; seed: number }):
     quick = long = still = quiet = sing = note = from = ears = beak = panNow = gap = 0;
     lastStep = -1;
     hush = -1e9;
+    room = 0;
     treat = 0;
   }
 
@@ -108,7 +113,10 @@ function create({ sampleRate: sr, seed }: { sampleRate: number; seed: number }):
     const at = step % 16;
     // nearly never over the top of the song, unless it is stuffed
     const chance = eager * eager * (0.02 * eager * eager + 1.3 * gap) * (at >= 8 ? 1.2 : 0.8) * (at % 2 ? 0.6 : 1);
-    if (rand() > chance && treat <= 0) return;
+    // nobody has drawn breath for two bars: it takes the end of every other one
+    const barge = beat - room > 8 && at === 12 && Math.floor(step / 16) % 2 === 1 && rand() < eager * 1.2;
+    if (!barge && rand() > chance && treat <= 0) return;
+    const insist = barge || treat > 0;
     treat = 0;
     const count = 1 + Math.floor(rand() * (1 + eager * 2.5));
     const tuned = ready.filter((i) => morsels[i]!.midi > 0);
@@ -119,12 +127,11 @@ function create({ sampleRate: sr, seed }: { sampleRate: number; seed: number }):
     let t = (step + 1) / 4;
     for (let k = 0; k < count; k++) {
       const dur = rand() < 0.3 ? 0.5 : 0.25;
-      phrase.push({ beat: t, slot, degree, dur, pan });
+      phrase.push({ beat: t, slot, degree, dur, pan, barge: insist });
       t += dur;
       degree += rand() < 0.5 ? -1 : 1;
     }
     hush = Math.max(hush, t + (1 - eager) * 2);
-    void beat;
   }
 
   function say(n: Note, chord: readonly number[], bpm: number): void {
@@ -196,12 +203,13 @@ function create({ sampleRate: sr, seed }: { sampleRate: number; seed: number }):
         const beats = still * perSample;
         gap = long > 0.02 ? Math.max(0, Math.min(1, (beats - 0.4) / 0.2)) : 0;
         quiet = gap;
+        if (gap > 0.5) room = beat;
         if (appetite > 0.001 && (beat >= hush || treat > 0)) compose(step, beat);
       }
       // the song comes back: unless it is very hungry, it stops talking
       while (phrase.length && beat >= phrase[0]!.beat - 1e-6) {
         const next = phrase.shift()!;
-        if (still > 0 || appetite > 0.9) say(next, b.chord, b.bpm);
+        if (next.barge || still > 0 || appetite > 0.9) say(next, b.chord, b.bpm);
       }
       let yl = 0;
       let yr = 0;

@@ -1,8 +1,9 @@
 /**
- * The Familiar's picture: a windowsill at night, and on it something small,
- * dark and soft with ears it did not get from any one animal. The ears turn
- * toward whatever it is listening to; the throat glows with the mouthfuls it
- * is keeping; its mouth opens for exactly the sound it makes. Drag a moth to
+ * The Familiar's picture: a windowsill at night, and on it a low heap of long
+ * dark hair with five eyes that do not match, a row of small flat teeth, and
+ * two ears on stalks that look borrowed from a person. The ears turn toward
+ * whatever it is listening to; its belly glows with the mouthfuls it is
+ * keeping; its mouth opens for exactly the sound it makes. Drag a moth to
  * it to feed it. Press a finger to its mouth to shush it.
  */
 import { alpha, blob, clamp, eye, fibres, fuzz, glow, grain, layer, lit, mix, near, rng, rounded, shadow, Spring, TAU, vignette, words } from "./kit";
@@ -24,7 +25,7 @@ export const familiarScene: MakeScene = (host) => {
 
   const size = () => Math.min(W * 0.17, H * 0.25);
   const at = () => ({ x: W * 0.47, y: H * 0.79 });
-  const mouth = () => ({ x: at().x, y: at().y - size() * 0.72 });
+  const mouth = () => ({ x: at().x, y: at().y - size() * 0.48 });
   const bowl = () => ({ x: W * 0.16, y: H * 0.8 });
   const finger = () => ({ x: W * 0.84, y: H * 0.77 });
 
@@ -162,76 +163,99 @@ export const familiarScene: MakeScene = (host) => {
       glow(c, p.x + s * (1.12 + tw * 0.25), p.y - s * (0.82 + tw * 0.1), s * 0.35, "#9be8c0", 0.25 + sing * 0.6);
       const squash = 1 - down * 0.18 + breath + open * 0.04;
       const cy = p.y - s * 0.62 * squash;
-      // ears: long, unmatched, turning toward what they hear
+      // two ears, a person's by the look of them, on stalks, turning to what they hear
       for (const [i, d] of [-1, 1].entries()) {
-        const a = ears[i]!.step(d * (0.42 + down * 0.8) + li * 0.55 + (loudest ? clamp(loudest.level * 4) : 0) * -d * 0.12, f.dt);
+        const a = ears[i]!.step(d * (0.55 + down * 0.9) + li * 0.6 + (loudest ? clamp(loudest.level * 4) : 0) * -d * 0.14, f.dt);
         c.save();
-        c.translate(p.x + d * s * 0.34, cy - s * 0.42);
+        c.translate(p.x + d * s * 0.3, cy - s * 0.3);
         c.rotate(a);
-        const len = s * (i ? 0.95 : 1.12) * (1 + gap * 0.12 - down * 0.2);
-        c.fillStyle = "#1c1420";
+        const len = s * (i ? 0.66 : 0.9) * (1 + gap * 0.12 - down * 0.25);
+        c.strokeStyle = "#241a2a";
+        c.lineCap = "round";
+        c.lineWidth = s * 0.065;
         c.beginPath();
-        c.moveTo(-s * 0.15, 0);
-        c.bezierCurveTo(-s * 0.3, -len * 0.6, -s * 0.06, -len * 0.95, s * 0.04 * d, -len);
-        c.bezierCurveTo(s * 0.18, -len * 0.8, s * 0.24, -len * 0.4, s * 0.15, 0);
-        c.fill();
-        const inner = c.createLinearGradient(0, 0, 0, -len);
-        inner.addColorStop(0, "#5a2c48");
-        inner.addColorStop(1, alpha(loudest?.color ?? "#8a5a70", 0.2 + clamp((loudest?.level ?? 0) * 3) * 0.6));
-        c.fillStyle = inner;
+        c.moveTo(0, 0);
+        c.quadraticCurveTo(d * s * 0.16, -len * 0.5, 0, -len);
+        c.stroke();
+        fuzz(c, d * s * 0.07, -len * 0.5, s * 0.04, len * 0.45, 44 + i, "rgba(150,125,165,0.6)", s * 0.06, 34);
+        c.translate(0, -len - s * 0.1);
+        c.scale(-d * (i ? 0.85 : 1), i ? 0.85 : 1);
+        c.fillStyle = lit(c, 0, 0, s * 0.2, "#b9807a");
         c.beginPath();
-        c.moveTo(-s * 0.05, -s * 0.05);
-        c.quadraticCurveTo(-s * 0.14, -len * 0.55, s * 0.02 * d, -len * 0.84);
-        c.quadraticCurveTo(s * 0.12, -len * 0.45, s * 0.06, -s * 0.05);
+        c.moveTo(-s * 0.02, s * 0.15);
+        c.bezierCurveTo(-s * 0.08, s * 0.02, -s * 0.13, -s * 0.2, s * 0.02, -s * 0.19);
+        c.bezierCurveTo(s * 0.17, -s * 0.17, s * 0.15, s * 0.04, s * 0.07, s * 0.08);
+        c.bezierCurveTo(s * 0.02, s * 0.11, s * 0.07, s * 0.18, -s * 0.02, s * 0.15);
         c.fill();
-        fuzz(c, 0, -len * 0.5, s * 0.17, len * 0.48, 40 + i, "rgba(150,120,160,0.45)", s * 0.07, 90);
+        c.strokeStyle = "rgba(80,30,40,0.75)";
+        c.lineWidth = Math.max(1, s * 0.018);
+        c.beginPath();
+        c.moveTo(-s * 0.02, s * 0.05);
+        c.bezierCurveTo(-s * 0.09, -s * 0.14, s * 0.09, -s * 0.18, s * 0.08, -s * 0.03);
+        c.bezierCurveTo(s * 0.07, s * 0.03, s * 0.01, -s * 0.01, s * 0.02, s * 0.06);
+        c.stroke();
+        glow(c, 0, 0, s * 0.2, loudest?.color ?? "#8a5a70", clamp((loudest?.level ?? 0) * 3) * 0.45);
         c.restore();
       }
-      // body
+      // body: low and wide, mostly hair
       const full = 1 + stock * 0.08 + appetite * 0.05;
+      const brx = s * 0.88 * full;
+      const bry = s * 0.56 * squash * full;
       c.fillStyle = lit(c, p.x, cy, s * 0.95, "#2a1f30");
-      blob(c, p.x, cy, s * 0.72 * full, s * 0.66 * squash * full, 61, 0.045 + sing * 0.03, f.t * 0.9);
+      blob(c, p.x, cy, brx, bry, 61, 0.05 + sing * 0.03, f.t * 0.9);
       c.fill();
-      fuzz(c, p.x, cy, s * 0.72 * full, s * 0.66 * squash * full, 62, "rgba(120,100,145,0.55)", s * 0.11, 420);
+      fuzz(c, p.x, cy, brx, bry, 62, "rgba(120,100,145,0.55)", s * 0.17, 520);
       // rim light from the moon
       c.save();
-      blob(c, p.x, cy, s * 0.72 * full, s * 0.66 * squash * full, 61, 0.045 + sing * 0.03, f.t * 0.9);
+      blob(c, p.x, cy, brx, bry, 61, 0.05 + sing * 0.03, f.t * 0.9);
       c.clip();
       glow(c, p.x + s * 0.65, cy - s * 0.6, s * 0.85, "#9fc0ff", 0.28);
       // the mouthfuls it is keeping, glowing through
       const r = rng(host.seed + 3);
       for (let i = 0; i < Math.round(stock * 24); i++) {
         const q = f.parts[i % Math.max(1, f.parts.length)];
-        glow(c, p.x + (r() - 0.5) * s * 0.7, cy + s * (0.14 + r() * 0.34) + Math.sin(f.t * 1.3 + i) * 2, s * (0.06 + r() * 0.05), q?.color ?? "#ffe6a0", 0.3 + sing * 0.5);
+        glow(c, p.x + (r() - 0.5) * s * 1.1, cy + s * (0.16 + r() * 0.3) + Math.sin(f.t * 1.3 + i) * 2, s * (0.06 + r() * 0.05), q?.color ?? "#ffe6a0", 0.3 + sing * 0.5);
       }
       c.restore();
-      // eyes: three, one of them late
+      // eyes: five, none a pair, one of them late
       const look = drag ?? { x: from && sing > 0.05 ? W * (0.2 + (0.6 * f.parts.indexOf(from)) / Math.max(1, f.parts.length - 1)) : W * (0.5 + Math.sin(f.t * 0.23) * 0.4), y: H * (sing > 0.05 ? 0.2 : 0.5) };
       const blink = (f.t % 5.3) < 0.13 ? 1 : 0;
       const lid = Math.max(blink, down * 0.8, appetite < 0.01 ? 0.55 : 0);
-      for (const [dx, dy, rr, late] of [[-0.25, -0.16, 0.16, 0], [0.24, -0.2, 0.13, 0], [0.03, -0.42, 0.065, 0.4]] as const) {
-        glow(c, p.x + dx * s, cy + dy * s, rr * s * 2.2, "#f5c860", 0.22);
+      for (const [dx, dy, rr, late] of [[-0.45, -0.08, 0.1, 0], [-0.17, -0.22, 0.165, 0], [0.13, -0.15, 0.085, 0], [0.37, -0.23, 0.12, 0], [0.52, -0.01, 0.055, 0.4]] as const) {
+        glow(c, p.x + dx * s, cy + dy * s, rr * s * 2.2, "#f5c860", 0.2);
         eye(c, p.x + dx * s, cy + dy * s, rr * s, look.x, look.y, late && (f.t % 5.3) < 0.55 ? 1 : lid, "#8a5a08", "#f2c96a", "#221827");
       }
-      // the mouth: a soft beak that opens with what it says
-      const my = cy + s * 0.1;
-      const gapY = open * s * 0.3;
+      // the mouth: too wide, with small flat teeth, opening with what it says
+      const my = cy + s * 0.14;
+      const half = s * 0.36;
+      const gapY = open * s * 0.27;
+      const lip = (lower: number) => {
+        c.beginPath();
+        c.moveTo(p.x - half, my);
+        c.quadraticCurveTo(p.x, my - s * 0.04, p.x + half, my - s * 0.03);
+        c.quadraticCurveTo(p.x, my + lower, p.x - half, my);
+        c.closePath();
+      };
+      lip(s * 0.09 + gapY * 2);
       c.fillStyle = "#14060c";
-      c.beginPath();
-      c.ellipse(p.x, my + gapY * 0.35, s * 0.15 + open * s * 0.04, gapY * 0.65 + 1, 0, 0, TAU);
       c.fill();
-      if (open > 0.3) glow(c, p.x, my + gapY * 0.4, s * 0.2, from?.color ?? "#e07080", open * 0.7);
-      c.fillStyle = lit(c, p.x, my, s * 0.2, "#c08a50");
-      c.beginPath();
-      c.moveTo(p.x - s * 0.17, my);
-      c.quadraticCurveTo(p.x, my - s * 0.13, p.x + s * 0.17, my);
-      c.quadraticCurveTo(p.x, my + s * 0.05, p.x - s * 0.17, my);
-      c.fill();
-      c.beginPath();
-      c.moveTo(p.x - s * 0.12, my + gapY);
-      c.quadraticCurveTo(p.x, my + gapY + s * 0.11, p.x + s * 0.12, my + gapY);
-      c.quadraticCurveTo(p.x, my + gapY + s * 0.02, p.x - s * 0.12, my + gapY);
-      c.fill();
+      c.save();
+      c.clip();
+      if (open > 0.3) glow(c, p.x, my + gapY, s * 0.25, from?.color ?? "#e07080", open * 0.8);
+      c.fillStyle = "#e6dcc2";
+      for (let k = 0; k < 9; k++) {
+        const x = p.x - half * 0.86 + (k * half * 1.72) / 8;
+        const edge = 1 - ((x - p.x) / half) ** 2;
+        rounded(c, x - s * 0.028, my - s * 0.035, s * 0.056, s * 0.065, 2);
+        c.fill();
+        rounded(c, x - s * 0.024, my + (s * 0.045 + gapY) * edge - s * 0.035, s * 0.048, s * 0.055, 2);
+        c.fill();
+      }
+      c.restore();
+      lip(s * 0.09 + gapY * 2);
+      c.strokeStyle = "#7a4658";
+      c.lineWidth = Math.max(1.5, s * 0.022);
+      c.stroke();
       // little hands on the sill
       c.strokeStyle = "#c08a50";
       c.lineWidth = 3;
@@ -365,7 +389,7 @@ export const familiarScene: MakeScene = (host) => {
       const n = Math.round(m[4]!);
       const name = ["C", "C sharp", "D", "E flat", "E", "F", "F sharp", "G", "A flat", "A", "B flat", "B"][((n % 12) + 12) % 12];
       if (m[7]! > 0.1) return `Answering with a piece of ${from?.name ?? "the song"}${n > 0 ? `, retuned to ${name}` : ""}.`;
-      return `Appetite ${Math.round(mix(0, 100, appetite))}%: it will answer in the next gap it likes, on the sixteenths.`;
+      return `Appetite ${Math.round(mix(0, 100, appetite))}%: it answers in the gaps, or at the end of a phrase if the song leaves none.`;
     },
   };
 };
