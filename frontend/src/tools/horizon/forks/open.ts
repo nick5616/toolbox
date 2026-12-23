@@ -1,5 +1,6 @@
 /** Asking for a split, hearing a branch and walking into it. */
 import { toast } from "@/components";
+import { HorizonService } from "@/lib/api";
 import { blocksOf, gathering, songBars, trialDoc, type Block, type Doc, standAlone } from "../model";
 import { knock } from "../preview";
 import type { Session } from "../session";
@@ -75,5 +76,6 @@ export function walk(session: Session, chosen: Branch): void {
   session.unhear(true);
   st.set({ forking: null, grewAt: performance.now(), grewFrom: chosen.path.atBar, view: { from: -0.5, to: chosen.path.bars + 0.5 } });
   knock(0.9);
+  void HorizonService.RecordChoice(chosen.path.kind, chosen.path);
   if (!hearing) session.walk(chosen.from);
 }

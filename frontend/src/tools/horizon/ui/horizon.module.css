@@ -827,3 +827,46 @@
   transform: translateX(6px);
   color: var(--hz-seal);
 }
+
+/* ---------- Ask ---------- */
+
+.askHost {
+  display: contents;
+  --ask-bg: var(--hz-grain), var(--hz-paper);
+  --ask-ink: var(--hz-ink);
+  --ask-soft: var(--hz-ink-soft);
+  --ask-line: var(--hz-line);
+  --ask-accent: var(--hz-cinnabar);
+  --ask-font: var(--hz-serif);
+  --ask-shadow: var(--hz-shadow);
+}
+.sentence {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 5px;
+  border-block: 1px solid var(--hz-line);
+  padding: 8px 0;
+}
+.sentence label {
+  font: italic 13px var(--hz-serif);
+}
+.sentence input {
+  box-sizing: border-box;
+  width: 100%;
+  border: 0;
+  border-bottom: 1px dashed currentColor;
+  background: transparent;
+  color: inherit;
+  font: italic 14px var(--hz-serif);
+  padding: 2px 0;
+}
+.link {
+  border: 0;
+  background: none;
+  padding: 0;
+  color: inherit;
+  font: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+}

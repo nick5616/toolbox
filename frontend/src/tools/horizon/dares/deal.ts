@@ -2,7 +2,7 @@
 import { toast } from "@/components";
 import { HorizonService } from "@/lib/api";
 import { toAppError } from "@/lib/errors";
-import { blocksOf, gathering, normBlock, songBars, withSong } from "../model";
+import { activePath, blocksOf, gathering, normBlock, songBars, withSong } from "../model";
 import { knock } from "../preview";
 import type { Session } from "../session";
 import { useHorizon } from "../store";
@@ -67,6 +67,8 @@ export function keepDare(): void {
   if (!dare || dare.kept) return;
   void HorizonService.KeepDare(dare.card.id);
   st.edit((d) => ({ ...d, dares: d.dares.map((x, i) => (i === d.dares.length - 1 ? { ...x, kept: true } : x)) }));
+  const path = activePath(useHorizon.getState().doc);
+  void HorizonService.RecordChoice("dare", path);
   useHorizon.getState().set({ dare: null });
   knock(1);
 }
