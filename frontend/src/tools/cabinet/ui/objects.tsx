@@ -69,21 +69,44 @@ const laser = () => (
 
 const thing = () => (
   <Svg>
-    <path className={s.blob} d="M20 54C10 40 20 14 41 14s31 24 21 40c-6 9-36 9-42 0Z" fill="#8fbf6a" />
-    <g className={s.eyes}>
-      <circle cx="32" cy="32" r="5" fill="#fff" />
-      <circle cx="49" cy="32" r="5" fill="#fff" />
-      <circle cx="33" cy="33" r="2.2" fill="#14210c" />
-      <circle cx="50" cy="33" r="2.2" fill="#14210c" />
+    <circle cx="40" cy="34" r="29" fill="#070807" stroke="#3b352d" strokeWidth="4" />
+    <circle cx="40" cy="34" r="29" fill="none" stroke="#0c0b09" strokeWidth="4" strokeDasharray="1.5 7" />
+    <g fill="none" strokeLinecap="round" stroke="#6f5a4d">
+      <path d="M30 34C18 32 10 24 17 14c4-4 9-1 6 3" strokeWidth="3.6" />
+      <path d="M48 36c13-3 20-13 14-22-4-4-9 0-5 3" strokeWidth="3.6" />
+      <path d="M32 46c-6 10-15 13-19 6-1-4 3-6 5-3" strokeWidth="3" />
+      <path d="M46 46c5 11 15 12 18 5 1-4-3-6-5-2" strokeWidth="3" />
     </g>
-    <path d="M34 45q7 5 14 0" fill="none" stroke="#14210c" strokeWidth="1.8" strokeLinecap="round" />
+    <g className={s.blob}>
+      <path d="M22 40c-2-14 10-22 20-19s17 9 14 21-13 17-23 13-10-7-11-15Z" fill="#4a3b33" />
+      <ellipse cx="38" cy="38" rx="14" ry="12" fill="#5c1b1c" />
+      <ellipse cx="38" cy="38" rx="11.5" ry="9.6" fill="#120203" />
+      <path d="M50.4 36.6L45.2 38.3L50.4 39.4ZM50.2 40.3L42.8 39.7L49.1 42.8ZM48.5 43.6L41.8 41.0L46.5 45.7ZM45.6 46.3L41.3 43.4L42.8 47.7ZM41.7 48.0L38.7 42.4L38.6 48.5ZM37.4 48.5L36.8 42.3L34.3 48.0ZM33.2 47.7L34.1 43.1L30.4 46.3ZM29.5 45.7L33.8 40.7L27.5 43.6ZM26.9 42.8L33.0 39.3L25.8 40.3ZM25.6 39.4L30.8 37.7L25.6 36.6ZM25.8 35.7L33.2 36.3L26.9 33.2ZM27.5 32.4L34.2 35.0L29.5 30.3ZM30.4 29.7L34.7 32.6L33.2 28.3ZM34.3 28.0L37.3 33.6L37.4 27.5ZM38.6 27.5L39.2 33.7L41.7 28.0ZM42.8 28.3L41.9 32.9L45.6 29.7ZM46.5 30.3L42.2 35.3L48.5 32.4ZM49.1 33.2L43.0 36.7L50.2 35.7Z" fill="#d8ccab" />
+    </g>
+    <g className={s.eyes}>
+      <ellipse cx="47" cy="24.5" rx="5.4" ry="3.9" fill="#1c100a" />
+      <circle cx="47" cy="25" r="3.1" fill="#c98a22" />
+      <ellipse cx="47" cy="25" rx=".8" ry="2.7" fill="#060302" />
+      <circle cx="45.9" cy="23.8" r=".8" fill="#fff" />
+      <path d="M41 24q6-6 12 0" fill="none" stroke="#2a1d18" strokeWidth="2.2" />
+      <ellipse cx="27" cy="31" rx="3" ry="2" fill="#a86f1c" />
+      <ellipse cx="27" cy="31" rx=".6" ry="1.7" fill="#060302" />
+    </g>
   </Svg>
 );
 
 const farSide = () => (
   <Svg>
-    <path className={s.band} d="M12 34c0-20 24-20 30-4s26 18 26 0-20-18-28-2-28 24-28 6Z" fill="none" stroke="#d9c7ff" strokeWidth="7" strokeLinecap="round" />
-    <path d="M12 34c0-20 24-20 30-4s26 18 26 0-20-18-28-2-28 24-28 6Z" fill="none" stroke="#6b4bb8" strokeWidth="1.4" />
+    <circle cx="40" cy="34" r="30" fill="#2b323c" />
+    <circle cx="40" cy="34" r="30" fill="none" stroke="#56606e" strokeWidth="2" strokeDasharray="5 6.4" />
+    <circle cx="40" cy="34" r="22" fill="#1a2029" stroke="#44505f" strokeWidth="1.4" />
+    <circle cx="40" cy="34" r="19" fill="none" stroke="#3a4553" strokeWidth="3" strokeDasharray="3 5" />
+    <circle cx="40" cy="34" r="13" fill="#05070b" stroke="#2c3746" />
+    <g className={s.eyes}>
+      <path d="M30 34q10-8 20 0-10 8-20 0Z" fill="#8c9488" />
+      <circle cx="40" cy="34" r="4.6" fill="#d9d6ad" />
+      <ellipse cx="40" cy="34" rx="1.3" ry="4" fill="#030304" />
+    </g>
   </Svg>
 );
 

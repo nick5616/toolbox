@@ -1,0 +1,87 @@
+.knob {
+  display: grid;
+  justify-items: center;
+  gap: 1px;
+  padding: 3px 3px;
+  border-radius: 8px;
+  cursor: ns-resize;
+  touch-action: none;
+  user-select: none;
+  font-size: 12px;
+}
+
+/* an eye: shut at nothing, wide at everything */
+.eye {
+  --open: var(--v);
+  position: relative;
+  width: 44px;
+  height: 34px;
+  margin: 3px 0 2px;
+  overflow: hidden;
+  border-radius: 50%;
+  background: radial-gradient(ellipse at 50% 55%, #2a1614, #0a0605 75%);
+  box-shadow:
+    inset 0 2px 5px #000,
+    0 1px 0 rgb(214 200 170 / 0.12);
+}
+
+.ball {
+  position: absolute;
+  left: 9px;
+  top: 4px;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background:
+    radial-gradient(ellipse 9% 36% at 50% 50%, #030202 88%, transparent 100%),
+    radial-gradient(circle at 50% 50%, #e6b04a 0, #9a5a16 30%, #3a1c08 43%, transparent 45%),
+    radial-gradient(circle at 46% 42%, #b9a98a, #6d4a3a 62%, #2b1210 80%);
+}
+
+.ball::after {
+  content: "";
+  position: absolute;
+  left: 8px;
+  top: 6px;
+  width: 4px;
+  height: 3px;
+  border-radius: 50%;
+  background: #fff;
+  opacity: 0.9;
+}
+
+.lid,
+.lid2 {
+  position: absolute;
+  left: -6px;
+  width: 56px;
+  height: 30px;
+  background: linear-gradient(#2a1b18, #4a2f29);
+}
+
+.lid {
+  bottom: calc(50% + var(--open) * 13px - 1px);
+  border-radius: 0 0 50% 50% / 0 0 70% 70%;
+  box-shadow: 0 1px 0 #7a554a;
+}
+
+.lid2 {
+  top: calc(50% + var(--open) * 10px - 1px);
+  border-radius: 50% 50% 0 0 / 70% 70% 0 0;
+  box-shadow: 0 -1px 0 #6a473d;
+}
+
+.label {
+  line-height: 1.2;
+  letter-spacing: 0.02em;
+}
+
+.text {
+  font-size: 11px;
+  line-height: 1.3;
+  color: var(--fx-soft);
+  font-variant-numeric: tabular-nums;
+  cursor: text;
+  min-width: 4ch;
+  text-align: center;
+}
