@@ -10,9 +10,9 @@ import { Arrange, ArrangeService, FilesService, HorizonService, JobStatus, Libra
 import { toAppError } from "@/lib/errors";
 import { useJobs, type JobView } from "@/state/jobs";
 import { maybeOfferLinger } from "./ghosts/ghosts";
-import { fillPlot, findJoins } from "./crossings/cross";
+import { fillPlot, findJoins, keepPlot } from "./crossings/cross";
 import { isAudioPath } from "./files";
-import { activePath, addParts, branchForStroke, emptyDoc, gathering, normDoc, normPart, normPath, sameMusic, songBars, type Doc, type Point } from "./model";
+import { activePath, addParts, branchForStroke, emptyDoc, gathering, normDoc, normPart, normPath, regrown, sameMusic, songBars, type Doc, type Point } from "./model";
 import { knock, stopPreview } from "./preview";
 import { scoreOf } from "./score";
 import { saveThumb } from "./pictures";
@@ -199,6 +199,9 @@ export class Session {
   async drop(paths: string[], plot = ""): Promise<void> {
     const sound = paths.find(isAudioPath);
     if (!plot || !sound || paths.some((p) => /\.als$/i.test(p))) return this.add(paths);
+    // a crossing's plot is only offered until something lands on it
+    const join = this.s.joins.find((j) => `cross-${j.bar}` === plot);
+    if (join) keepPlot(join);
     const have = this.s.doc.parts.find((p) => p.path === sound);
     if (have) return this.fill(plot, have.id);
     this.forPlot.set(sound, plot);
@@ -500,7 +503,7 @@ export class Session {
         ...d,
         seed: next,
         paths: d.paths.map((p) => (p.id === path.id ? path : p)),
-        plots: res.plots ?? [],
+        plots: regrown(d.plots, res.plots ?? [], path.bars),
         pin: res.pin ? { ...res.pin, parts: res.pin.parts ?? [] } : null,
       }));
       this.put({ notes: res.notes ?? [], grewAt: performance.now(), grewFrom: 0, view: { from: -0.5, to: (path.bars || songBars(this.s.doc)) + 0.5 }, sel: null });

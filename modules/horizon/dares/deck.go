@@ -422,7 +422,7 @@ var deck = []Dare{
 			return false
 		}
 		s.fit = 0.75
-		return s.say(a-8, "Close everything in for four bars, then open it all on one downbeat.", fmt.Sprintf("The doors open at bar %g.", a+1))
+		return s.say(a-8, "Everybody holds their breath for four bars.", fmt.Sprintf("Shut right in, then all out at once on bar %g.", a+1))
 	}},
 	{"quietly-loud", func(s *sheet) bool {
 		a, z := s.best(8)
@@ -495,7 +495,7 @@ var deck = []Dare{
 		if !ok || a < 8 || s.covered(d, a-8, a) < 6 || !s.edit(a-8, a, func(b *arrange.Block) { b.Speed = 0.5 }, d) {
 			return false
 		}
-		return s.say(a-12, fmt.Sprintf("Put %s in half time just before the big part.", s.name(d)), "Then let it remember its real speed.")
+		return s.say(a-12, fmt.Sprintf("%s gets stuck in traffic on the way to the big part.", s.name(d)), "Half speed for eight bars. Then the road clears.")
 	}},
 	{"who-is-that", func(s *sheet) bool {
 		t, ok := s.byRole(lead, music)
@@ -603,7 +603,7 @@ var deck = []Dare{
 		if !did {
 			return false
 		}
-		return s.say(s.half()+2, fmt.Sprintf("Drop %s for two bars out of every eight in the second half.", s.name(d)), "The floor keeps giving way.")
+		return s.say(s.half()+2, fmt.Sprintf("Pull the rug: %s vanishes for two bars in every eight, second half.", s.name(d)), "Nobody gets to relax again.")
 	}},
 	{"sharp-breath", func(s *sheet) bool {
 		t, ok := s.byRole(lead, music, pad, voice)

@@ -423,6 +423,15 @@ export function Scroll({ session, children, onZoomIn }: { session: Session; chil
     }
   };
 
+  // a name under the pointer belongs to what was there: it goes when the
+  // picture changes under a still hand (a new view, sheet, card or walk)
+  useEffect(() => {
+    if (drag.current) return;
+    hover.current = undefined;
+    window.clearTimeout(hoverTimer.current);
+    setTitle("");
+  }, [state.doc, state.view, state.sel, state.dare, state.forking, state.overlay, state.playing]);
+
   const g: Geometry = { view: geo.view, w: geo.w, h: geo.h, x: (bar) => xOfBar(geo.view, geo.w, bar), bar: (x) => barOfX(geo.view, geo.w, x) };
   const doc = state.doc;
   const blocks = activePath(doc).blocks;
@@ -492,11 +501,15 @@ export function Scroll({ session, children, onZoomIn }: { session: Session; chil
       {/* section names along the top, like notes on a mount */}
       {!zoomed &&
         !gathering(doc) &&
-        activePath(doc).sections.map((sec) => (
-          <span key={sec.id} className={s.section} style={{ left: g.x(sec.bar), maxWidth: Math.max(0, g.x(sec.bar + sec.bars) - g.x(sec.bar)) }}>
-            {sec.name}
-          </span>
-        ))}
+        activePath(doc).sections.map((sec) => {
+          const room = Math.max(0, g.x(sec.bar + sec.bars) - g.x(sec.bar));
+          // a stub of a name ("W…") says nothing; the tick alone marks the place
+          return (
+            <span key={sec.id} className={s.section} style={{ left: g.x(sec.bar), maxWidth: room }}>
+              {room >= sec.name.length * 6 + 8 ? sec.name : ""}
+            </span>
+          );
+        })}
 
       {zoomed && <Ruler g={g} bars={bars} />}
 
