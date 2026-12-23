@@ -1,0 +1,58 @@
+.knob {
+  display: grid;
+  justify-items: center;
+  gap: 1px;
+  padding: 3px 3px;
+  border-radius: 8px;
+  cursor: ns-resize;
+  touch-action: none;
+  user-select: none;
+  font-size: 12px;
+}
+
+/* a river stone with one vermilion stroke */
+.stone {
+  --turn: calc(-135deg + var(--v) * 270deg);
+  position: relative;
+  width: 38px;
+  height: 38px;
+  margin: 3px;
+  border-radius: 47% 53% 50% 50% / 52% 48% 53% 47%;
+  background: radial-gradient(circle at 42% 34%, #5d8496 0, #2a4a62 50%, #101c24 100%);
+  box-shadow:
+    0 2px 5px rgb(20 35 40 / 0.4),
+    inset 0 -3px 6px rgb(0 0 0 / 0.35);
+}
+
+.mark {
+  position: absolute;
+  inset: 0;
+  transform: rotate(var(--turn));
+}
+
+.mark::after {
+  content: "";
+  position: absolute;
+  left: calc(50% - 2px);
+  top: 2px;
+  width: 4px;
+  height: 14px;
+  border-radius: 45% 55% 60% 40% / 20% 30% 80% 70%;
+  background: #e0402a;
+}
+
+.label {
+  line-height: 1.2;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.text {
+  font-size: 11px;
+  line-height: 1.3;
+  color: var(--fx-soft);
+  font-variant-numeric: tabular-nums;
+  cursor: text;
+  min-width: 4ch;
+  text-align: center;
+}
