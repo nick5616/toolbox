@@ -391,3 +391,10 @@ func (s *song) cut(bar float64) float64 {
 	}
 	return math.Max(0, best)
 }
+
+// Read is a song as the engine hears it at a tempo: its sections and, bar by
+// bar, how much somebody sings. Bars are the print's.
+func Read(in Song, bpm float64) ([]Sect, []float64) {
+	s := know(in, bpm)
+	return s.Sects, s.voiced
+}

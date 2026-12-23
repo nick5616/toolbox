@@ -16,6 +16,7 @@ import (
 	"toolbox/core/arrange"
 	"toolbox/core/arrange/als"
 	"toolbox/core/arrange/export"
+	"toolbox/core/arrange/render"
 	"toolbox/core/deps"
 	"toolbox/modules/arrangework"
 )
@@ -32,6 +33,8 @@ func (m *Module) run(ctx context.Context, job *core.JobContext) error {
 	switch o.Action {
 	case "export":
 		return m.runExport(ctx, job, o)
+	case "lanes":
+		return m.runLanes(ctx, job, o)
 	case "", "print":
 		return m.runPrint(ctx, job, o)
 	}
@@ -168,6 +171,82 @@ func (m *Module) write(ctx context.Context, job *core.JobContext, doc Document, 
 		notes = append(notes, b.Message)
 	}
 	return ExportResult{Dir: res.Dir, Seconds: res.Seconds, LUFS: res.LUFS, TruePeakDB: res.TruePeakDB, Notes: notes}, res.Files, nil
+}
+
+// runLanes writes some lanes of a print to one WAV, through the same mixer and
+// ceiling they are heard through.
+func (m *Module) runLanes(ctx context.Context, job *core.JobContext, o Options) error {
+	if o.Doc == nil {
+		return core.ValidationError("There's nothing to export", nil)
+	}
+	i := slices.IndexFunc(o.Doc.Prints, func(p Print) bool { return p.ID == o.Print })
+	if i < 0 {
+		return core.ValidationError("That print is gone", nil)
+	}
+	name := strings.TrimSpace(o.Name)
+	if name == "" {
+		name = laneName(*o.Doc, o.Lanes)
+	}
+	job.SetTitle("Exporting " + name)
+	p := o.Doc.Prints[i]
+	built := BuildScore(*o.Doc, p, m.look)
+	if len(built.Missing) > 0 {
+		return core.Errorf(core.CodeNotFound, "A sound has moved or been deleted: %s", filepath.Base(built.Missing[0])).
+			WithHint("Relink it, then export again")
+	}
+	only := built.Score
+	only.Blocks, only.Sources = nil, nil
+	for _, b := range built.Score.Blocks {
+		if slices.Contains(o.Lanes, b.Source) {
+			only.Blocks = append(only.Blocks, b)
+		}
+	}
+	for _, s := range built.Score.Sources {
+		if slices.Contains(o.Lanes, s.ID) {
+			only.Sources = append(only.Sources, s)
+		}
+	}
+	if len(only.Blocks) == 0 {
+		return core.ValidationError("Those tracks play nothing on this print", nil)
+	}
+	if warps := m.cfg.Work.WarpMissing(only); len(warps) > 0 {
+		if err := m.cfg.Work.Warp(ctx, job.Scoped(0, 0.5), warps); err != nil {
+			return err
+		}
+	}
+	in := m.cfg.Work.RenderInput(only)
+	in.Tracks = built.Tracks
+	in.Mix = true
+	res, err := render.Build(in)
+	if err != nil {
+		return err
+	}
+	res.Plan.Master = masterFor(only.Finish, p.Seed)
+	if err := m.cfg.Host.HostError(); err != nil {
+		return err
+	}
+	out, err := m.cfg.Host.RenderSound(ctx, job.Scoped(0.5, 0.95), res.Plan)
+	if err != nil {
+		return err
+	}
+	if err := os.MkdirAll(job.OutputDir, 0o755); err != nil {
+		return core.ValidationError("The Library folder can't be written to", nil).WithCause(err)
+	}
+	stem := filepath.Join(job.OutputDir, export.SafeName(name)+" "+export.Tempo(only.TempoBPM))
+	to := stem + ".wav"
+	for n := 2; ; n++ {
+		if _, err := os.Stat(to); err != nil {
+			break
+		}
+		to = fmt.Sprintf("%s (%d).wav", stem, n)
+	}
+	if err := copyFile(out.Mix, to); err != nil {
+		return fmt.Errorf("save the export: %w", err)
+	}
+	if _, err := job.OutputFrom(to, job.Inputs...); err != nil {
+		return err
+	}
+	return job.SetResult(ExportResult{Dir: job.OutputDir, Seconds: out.Seconds, Notes: []string{}})
 }
 
 // ExportResult is the export job's result.
