@@ -53,6 +53,8 @@ export interface OverprintState {
   studies: Map<string, Study>;
   unheard: string[];
   missing: string[];
+  /** Files that listening gave up on. */
+  unreadable: string[];
   listening: string[];
   warping: string[];
   splitting: { job: string; group: string }[];
@@ -97,6 +99,7 @@ const first = (): OverprintState => ({
   studies: new Map(),
   unheard: [],
   missing: [],
+  unreadable: [],
   listening: [],
   warping: [],
   splitting: [],
@@ -287,7 +290,7 @@ export class Session {
     await this.save();
     this.stop();
     this.previews?.release();
-    this.put({ history: newHistory(emptyDoc()), projectId: "", name: "", studies: new Map(), unheard: [], missing: [], press: null, solo: [], selection: null, group: "", result: null, room: "songs" });
+    this.put({ history: newHistory(emptyDoc()), projectId: "", name: "", studies: new Map(), unheard: [], missing: [], unreadable: [], press: null, solo: [], selection: null, group: "", result: null, room: "songs" });
   }
 
   async remove(id: string): Promise<void> {
@@ -500,7 +503,9 @@ export class Session {
       this.put({ listening: listening.filter((id) => !heard.includes(id)) });
       for (const id of heard) {
         const j = done(id)!;
-        if (j.status === JobStatus.JobFailed) toast({ title: `Couldn't listen: ${j.error || "something went wrong"}`, tone: "danger" });
+        if (j.status !== JobStatus.JobFailed) continue;
+        toast({ title: `Couldn't listen: ${j.error || "something went wrong"}`, tone: "danger" });
+        this.put({ unreadable: [...new Set([...this.s.unreadable, ...j.inputs])] });
       }
       void this.refresh().then(async () => {
         await this.pullIfAsked();
