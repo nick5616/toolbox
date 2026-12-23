@@ -842,6 +842,7 @@ func run() error {
 		URL:              startURL(),
 	}
 	allowCameraAndMic(&winOpts) // Flipbook (Phase 22): the main window only
+	allowMIDI(&winOpts)         // Jam (Phase 29): controllers, the main window only
 	placeMainWindow(&winOpts, app, winHint)
 	win := app.Window.NewWithOptions(winOpts)
 	desktop.SetRelaunchWindow(win)
