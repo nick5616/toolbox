@@ -200,6 +200,7 @@ func (s *Service) Retune(doc Document, id string, bpm float64) (Document, error)
 	p.BPM = bpm
 	m := maker{p: p}
 	m.tune(doc, s.m.look)
+	m.p.Reason = retold(m.p.Reason, m.p, Suggest(doc, m.p, s.m.look))
 	doc.Prints = slices.Clone(doc.Prints)
 	doc.Prints[i] = m.p
 	return doc, nil

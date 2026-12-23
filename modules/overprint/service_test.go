@@ -94,3 +94,11 @@ func TestNotesKeepTheirPunctuation(t *testing.T) {
 		t.Fatalf("%q", got)
 	}
 }
+
+func TestARetunedPrintSaysItsNewSpeed(t *testing.T) {
+	was := "Straight over at 109 BPM, +2 semitones. Left a part out. “x” is stretched 15% to get to 109 BPM. Try only its drums."
+	got := retold(was, Print{BPM: 100}, "")
+	if got != "Straight over at 100 BPM. Left a part out." {
+		t.Fatalf("%q", got)
+	}
+}

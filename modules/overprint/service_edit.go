@@ -1,8 +1,11 @@
 package overprint
 
 import (
+	"fmt"
 	"math"
+	"regexp"
 	"slices"
+	"strings"
 
 	"toolbox/core"
 	"toolbox/core/arrange"
@@ -14,6 +17,29 @@ import (
 
 // The rest of the press: the menu of angles and styles, the pattern, key and
 // grid changes, and what the Blueprint draws.
+
+var (
+	saidTempo = regexp.MustCompile(`at \d+ BPM(, [+-]\d+ semitones?)?`)
+	saidShift = regexp.MustCompile(`(at \d+ BPM), [+-]\d+ semitones?`)
+)
+
+// retold keeps a print's few sentences true after its tempo changed: the new
+// speed, and what that now costs in place of what it cost before.
+func retold(reason string, p Print, advice string) string {
+	for _, mark := range []string{" These need", " “"} {
+		// the last sentence, when it is the old advice
+		if i := strings.LastIndex(reason, mark); i > 0 && strings.Contains(reason[i:], "stretched") || i > 0 && mark == " These need" {
+			reason = reason[:i]
+		}
+	}
+	if at := saidTempo.FindStringIndex(reason); at != nil {
+		reason = reason[:at[0]] + fmt.Sprintf("at %.0f BPM", p.BPM) + reason[at[1]:]
+	}
+	if advice != "" {
+		reason += " " + strings.TrimSuffix(advice, ".") + "."
+	}
+	return reason
+}
 
 // Menu is what there is to choose from.
 type Menu struct {
@@ -75,6 +101,7 @@ func (s *Service) SetKey(doc Document, id, key string) (Document, error) {
 		}
 	}
 	p.Key = tracks.Transpose(p.Key, by)
+	p.Reason = saidShift.ReplaceAllString(p.Reason, "$1")
 	doc.Prints = slices.Clone(doc.Prints)
 	doc.Prints[i] = p
 	return doc, nil
