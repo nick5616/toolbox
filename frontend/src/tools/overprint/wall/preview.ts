@@ -6,6 +6,7 @@
 import { decodeFile, pcmBytes, planPaths, type UrlFor } from "@/blocks/live-audio/decode";
 import type { SoundPlan } from "@/blocks/live-audio/types";
 import type { FromPreview, ToPreview } from "./preview.worker";
+import { recall, remember, unpack } from "./previewStore";
 
 export const PREVIEW_SECONDS = 8;
 const RATE = 32000;
@@ -253,6 +254,7 @@ export class Previews {
         const t = await this.take(id);
         const b = await this.render(t.plan, t.from, Math.min(PREVIEW_SECONDS, Math.max(1, t.rest)), m);
         this.keep(key, id, b);
+        void remember(key, b);
         give(b);
         finish(b);
       })()
@@ -299,10 +301,26 @@ export class Previews {
     return this.now !== null && !this.sources.length;
   }
 
-  /** Makes a preview ahead of time. */
-  make(key: string, id: string): Promise<AudioBuffer> {
+  /** A take kept from an earlier session. */
+  private async kept(key: string, id: string): Promise<AudioBuffer | null> {
     const had = this.ready.get(key);
-    if (had) return Promise.resolve(had);
+    if (had) return had;
+    const k = await recall(key);
+    if (!k || !k.L.length) return null;
+    const now = this.ready.get(key);
+    if (now) return now;
+    const b = this.context().createBuffer(2, k.L.length, k.rate);
+    b.copyToChannel(unpack(k.L), 0);
+    b.copyToChannel(unpack(k.R), 1);
+    this.keep(key, id, b);
+    this.onChange();
+    return b;
+  }
+
+  /** Makes a preview ahead of time, unless an earlier session already did. */
+  async make(key: string, id: string): Promise<AudioBuffer> {
+    const had = await this.kept(key, id);
+    if (had) return had;
     const fresh = !this.making.has(key);
     const m = this.entry(key, id);
     if (fresh) {
@@ -360,7 +378,8 @@ export class Previews {
     this.now = { id, held: false };
     this.onChange();
     // an older take beats silence while the new one is mixed
-    const had = this.ready.get(key) ?? this.older(id);
+    const had = (await this.kept(key, id)) ?? this.older(id);
+    if (this.now?.id !== id || this.sources.length) return;
     if (!this.ready.has(key)) {
       if (had) void this.make(key, id).catch(() => {});
     }

@@ -141,7 +141,7 @@
 }
 
 /* a short window: all seven still fit, without scrolling to find the last */
-@media (max-height: 660px) {
+@container app (max-height: 625px) {
   .grid {
     grid-auto-rows: minmax(64px, 1fr);
     gap: 5px;

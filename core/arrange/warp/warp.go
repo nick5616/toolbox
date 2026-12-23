@@ -93,11 +93,15 @@ func Lookup(cacheDir, key string, s Spec) (Result, bool) {
 	if json.Unmarshal(b, &r) != nil {
 		return Result{}, false
 	}
-	r.Path = base + ".wav" // the cache may have moved with the support folder
-	if _, err := os.Stat(r.Path); err != nil {
-		return Result{}, false
+	// The cache may have moved with the support folder. Copies made before
+	// 2026-12-23 are 32-bit WAVs.
+	for _, ext := range []string{".flac", ".wav"} {
+		r.Path = base + ext
+		if _, err := os.Stat(r.Path); err == nil {
+			return r, true
+		}
 	}
-	return r, true
+	return Result{}, false
 }
 
 // Anchor pins a source frame to an output frame.
@@ -265,7 +269,7 @@ func Run(ctx context.Context, t Tools, cacheDir, key string, s Spec, progress fu
 		return Result{}, core.Errorf(core.CodeToolFailed, "Rubber Band wrote nothing for %s", filepath.Base(s.Path))
 	}
 	res := Result{
-		Path: filepath.Join(dir, Name(s)+".wav"),
+		Path: filepath.Join(dir, Name(s)+".flac"),
 		Grid: arrange.Grid{BPM: s.Tempo, FirstMs: float64(p.Lead) * 1000 / float64(rate), Steady: true, Confirmed: true, Confidence: 1},
 		Sec:  float64(got) / float64(rate),
 	}
@@ -277,7 +281,16 @@ func Run(ctx context.Context, t Tools, cacheDir, key string, s Spec, progress fu
 	if err != nil {
 		return Result{}, fmt.Errorf("warp record: %w", err)
 	}
-	if err := os.Rename(out, res.Path); err != nil {
+	// FLAC at the mixer's own 16 bits: nothing it would have used is lost, and
+	// eight stretched stems load as 200 MB instead of 800.
+	packed := filepath.Join(work, "out.flac")
+	if err := run(ctx, t.FFmpeg, []string{"-nostdin", "-hide_banner", "-v", "error", "-y", "-i", out, "-c:a", "flac", "-sample_fmt", "s16", "-compression_level", "3", packed}, func(string) {}); err != nil {
+		if ctx.Err() != nil {
+			return Result{}, core.Errorf(core.CodeCancelled, "Cancelled").WithCause(ctx.Err())
+		}
+		return Result{}, core.Errorf(core.CodeToolFailed, "Couldn't save the stretched %s", filepath.Base(s.Path)).WithCause(err)
+	}
+	if err := os.Rename(packed, res.Path); err != nil {
 		return Result{}, fmt.Errorf("save the warped sound: %w", err)
 	}
 	if err := os.WriteFile(filepath.Join(dir, Name(s)+".json"), meta, 0o644); err != nil {

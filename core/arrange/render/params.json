@@ -1,5 +1,5 @@
 {
- "source": "bbd3581672d9da45b5d3beb5c8cb358e966bcf104e9b21c4f3e4a7cb6a113b05",
+ "source": "ae3452274e2a54f291fb47080a21cbd4dbc9ff84a5bcce8001d89c863537bc6e",
  "devices": {
   "black-hole": {
    "params": [
@@ -230,14 +230,14 @@
      "id": "level",
      "min": 0,
      "max": 1,
-     "def": 0.75,
+     "def": 0.95,
      "scale": "lin"
     },
     {
      "id": "over",
      "min": 0,
      "max": 1,
-     "def": 0.3,
+     "def": 0.7,
      "scale": "lin"
     }
    ]

@@ -86,13 +86,6 @@ export function Breaks(d: $models.Document): $CancellablePromise<arrange$0.Break
 }
 
 /**
- * Builtins writes the built-in sounds (once) and returns their paths.
- */
-export function Builtins(): $CancellablePromise<string[] | null> {
-    return $Call.ByID(220541811);
-}
-
-/**
  * ChooseAbletonTemplate checks a set and remembers a copy of it.
  */
 export function ChooseAbletonTemplate(path: string): $CancellablePromise<$models.SetTemplate> {

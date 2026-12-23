@@ -41,7 +41,7 @@ func TestAWindowLinesUpWithTheWhole(t *testing.T) {
 	if res.Sec > 25 {
 		t.Errorf("the window is %.0f s long", res.Sec)
 	}
-	x, _, _, err := wav.ReadAll(res.Path)
+	x, _, _, err := wav.ReadAll(asWAV(t, res.Path))
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -142,7 +142,7 @@ func TestClicksLineUp(t *testing.T) {
 		if !ok || again.Path != res.Path || again.Sec != res.Sec {
 			t.Fatalf("not cached: %v %+v %+v", ok, again, res)
 		}
-		x, _, _, err := wav.ReadAll(res.Path)
+		x, _, _, err := wav.ReadAll(asWAV(t, res.Path))
 		if err != nil {
 			t.Fatal(err)
 		}
