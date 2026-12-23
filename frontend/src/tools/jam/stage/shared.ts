@@ -17,4 +17,3 @@ export const stage = {
   mesh: null as null | (() => BodyMesh | null),
 };
 
-export { shortName } from "../store";

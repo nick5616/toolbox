@@ -11,7 +11,7 @@ import { jamBoard, useJam, type Channel } from "../store";
 import { BODY_INSERT, HAND_CONTROLS, type HandControl } from "./controls";
 import { quantise, zoneAt, ZONE_HINT } from "./hands";
 import { toast } from "@/components";
-import { stage, shortName } from "./shared";
+import { stage } from "./shared";
 import { drawThreads, Trail } from "./trail";
 import { kindOf } from "./useGenome";
 import s from "./stage.module.css";
@@ -100,7 +100,7 @@ export function Creature({ genome, still }: { genome: Genome | null; still: bool
   const [asked, setAsked] = useState<{ id: string; x: number; y: number } | null>(null);
   /** Read by the drawing loop: no hover words over an offer that is waiting. */
   const offering = useRef(false);
-  const askedName = useJam((j) => shortName(j.channels.find((c) => c.id === asked?.id)?.name ?? ""));
+  const askedName = useJam((j) => j.channels.find((c) => c.id === asked?.id)?.name ?? "");
   const askedMuted = useJam((j) => !!asked && (j.pending[`${asked.id}/mute`] ?? j.values[`${asked.id}/mute`] ?? 0) >= 0.5);
   useEffect(() => {
     offering.current = !!asked;
@@ -286,7 +286,7 @@ export function Creature({ genome, still }: { genome: Genome | null; still: bool
           if (p && zone !== "water" && g && !offering.current) {
             tip.hidden = false;
             tip.style.transform = `translate(${Math.min(size.w - 190, p.x + 16)}px, ${Math.max(6, p.y - 44)}px)`;
-            const name = channel ? `${shortName(channel.name)}: ${organWords(g, channel.id)}. ` : "";
+            const name = channel ? `${channel.name}: ${organWords(g, channel.id)}. ` : "";
             const text = `${name}${ZONE_HINT[zone]}`;
             if (tip.textContent !== text) tip.textContent = text;
           } else tip.hidden = true;

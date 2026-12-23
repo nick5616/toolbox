@@ -9,9 +9,9 @@ import { BodyCanvas, type BodyData } from "@/blocks/bodies";
 import { organWords, type Genome, type Palette, type RGB, type SystemKind } from "@/blocks/looks/body";
 import { IconButton } from "@/components";
 import { control, format } from "../controls";
-import { jamBoard, useJam, type Channel } from "../store";
+import { jamBoard, songOfSide, useJam, type Channel } from "../store";
 import { mute } from "./Creature";
-import { stage, shortName } from "./shared";
+import { stage } from "./shared";
 import type { Heard } from "./useGenome";
 import s from "./stage.module.css";
 
@@ -49,8 +49,8 @@ function Pod({ c, genome, heard, index }: { c: Channel; genome: Genome | null; h
         }}
         className={s.vessel}
         aria-pressed={muted}
-        aria-label={`${shortName(c.name)}, ${organ || "not grown yet"}. ${muted ? "Muted. " : ""}${format(def, gain)}. Side ${c.side.toUpperCase()}. Enter mutes, up and down set the level, left and right the side, O solos.`}
-        data-tip={`${shortName(c.name)}${organ ? ` is ${organ}` : ""}. Click to mute, drag up or down for level (${format(def, gain)}), drag across to side ${other.toUpperCase()} (ends the take).`}
+        aria-label={`${c.name}, ${organ || "not grown yet"}. ${muted ? "Muted. " : ""}${format(def, gain)}. Side ${c.side.toUpperCase()}. Enter mutes, up and down set the level, left and right the side, O solos.`}
+        data-tip={`${c.name}${organ ? ` is ${organ}` : ""}. Click to mute, drag up or down for level (${format(def, gain)}), drag across to side ${other.toUpperCase()} (ends the take).`}
         onPointerEnter={() => (stage.focus = c.id)}
         onPointerLeave={() => (stage.focus = "")}
         onFocus={(e) => {
@@ -76,7 +76,7 @@ function Pod({ c, genome, heard, index }: { c: Channel; genome: Genome | null; h
           drag.current = null;
           e.currentTarget.style.transform = "";
           if (!d) return;
-          if (!d.moved) return mute(c.id, shortName(c.name));
+          if (!d.moved) return mute(c.id, c.name);
           const width = e.currentTarget.closest(`.${s.room}`)?.clientWidth ?? 800;
           const dx = (e.clientX - d.x) * (c.side === "a" ? 1 : -1);
           if (d.moved === "side" && dx > width * 0.4) void board.setSide(c.id, other);
@@ -87,7 +87,7 @@ function Pod({ c, genome, heard, index }: { c: Channel; genome: Genome | null; h
         }}
         onClick={(e) => {
           // the keyboard's way in; the pointer is handled above
-          if (e.detail === 0) mute(c.id, shortName(c.name));
+          if (e.detail === 0) mute(c.id, c.name);
         }}
         onDoubleClick={() => setGain(board.rest(c.id, "gain"))}
         onKeyDown={(e) => {
@@ -107,7 +107,7 @@ function Pod({ c, genome, heard, index }: { c: Channel; genome: Genome | null; h
         <span aria-hidden="true" className={s.podNum}>
           {index + 1}
         </span>
-        {shortName(c.name)}
+        {c.name}
         {solo ? " · solo" : ""}
         {c.missing ? " · file missing" : ""}
       </span>
@@ -116,7 +116,7 @@ function Pod({ c, genome, heard, index }: { c: Channel; genome: Genome | null; h
           Off the stage?
         </button>
       ) : (
-        <IconButton className={s.podRemove} icon="x" size="sm" variant="ghost" label={`Take ${shortName(c.name)} off the stage (ends the take)`} onClick={() => setAsking(true)} />
+        <IconButton className={s.podRemove} icon="x" size="sm" variant="ghost" label={`Take ${c.name} off the stage (ends the take)`} onClick={() => setAsking(true)} />
       )}
     </li>
   );
@@ -131,6 +131,11 @@ export function Pods({ genome, heard }: { genome: Genome | null; heard: Readonly
           <li className={s.sideName} aria-hidden="true">
             {side.toUpperCase()}
           </li>
+          {songOfSide(channels, side) && (
+            <li className={s.songName} data-tip={songOfSide(channels, side)}>
+              {songOfSide(channels, side)}
+            </li>
+          )}
           {channels.map((c, i) => (c.side === side ? <Pod key={c.id} c={c} index={i} genome={genome} heard={heard.get(c.path)} /> : null))}
         </ul>
       ))}
