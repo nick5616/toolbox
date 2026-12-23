@@ -157,7 +157,7 @@ func graveyardShift() core.PipelineTemplate {
 	c := cabinet.DefaultOptions()
 	c.Effect, c.Preset, c.Name = "black-hole", "last-train", "{name} (from the far side)"
 	return buildTemplate(TplGraveyard, "Graveyard shift", "moon",
-		"Give it a heap of old sounds: the three that get on best are dug up into a new piece, heard once from far away, with two postcards saying which came back. About 2 minutes; the window must be open.",
+		"Give it a heap of old sounds: the three that get on best are dug up into a new piece, heard once from far away, with two postcards saying which came back. About 1 minute; the window must be open.",
 		musicPacks,
 		g,
 		after(tstep{id: "far", typ: cabinet.ModuleID, opts: c, keep: true}, "grow", "mix"),
@@ -220,7 +220,7 @@ func blindDate() core.PipelineTemplate {
 	o := overprint.DefaultOptions()
 	o.Mutation = 60
 	return buildTemplate(TplBlindDate, "Blind date sleeve", "heart",
-		"Two songs that have never met are printed over each other, and come with a record sleeve to fold and hand to one person. If a beat is unsure it waits for you once. About 2 minutes.",
+		"Two songs that have never met are printed over each other, and come with a record sleeve to fold and hand to one person. If a beat is unsure it waits for you once. About 1 minute, plus your look at the beat.",
 		musicPacks,
 		readyStems(),
 		tstep{id: "print", typ: overprint.ModuleID, opts: o, keep: true},
@@ -232,7 +232,7 @@ func sameHands() core.PipelineTemplate {
 	o := jam.DefaultOptions()
 	o.Moves = "strip-back"
 	return buildTemplate(TplSameHands, "Same hands", "hand",
-		"The same set of moves (drop out, filter, echo, slam back) played on whatever song you give it. Run it on ten songs and hear one person's hands. The window must be open; about 2 minutes.",
+		"The same set of moves (drop out, filter, echo, slam back) played on whatever song you give it. Run it on ten songs and hear one person's hands. The window must be open; under 1 minute.",
 		musicPacks,
 		readyStems(),
 		tstep{id: "replay", typ: jam.ModuleID, opts: o, keep: true},
