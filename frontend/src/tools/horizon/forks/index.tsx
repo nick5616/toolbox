@@ -19,18 +19,22 @@ import s from "./forks.module.css";
 
 const TITLES: Record<string, string> = { stay: "Stay", turn: "Turn", leap: "Leap" };
 
+/** How much of the scroll's height a stretch shows: the sky is left out. */
+const LAND = 0.68;
+
 /** One still painting of a stretch of a would-be song. */
-function Painting({ scene, from, to, width, height }: { scene: InkScene; from: number; to: number; width: number; height: number }) {
+function Painting({ scene, from, to, width, height, land = 1 }: { scene: InkScene; from: number; to: number; width: number; height: number; land?: number }) {
   const ref = useRef<HTMLCanvasElement>(null);
   useEffect(() => {
     const c = ref.current;
     if (!c || width < 8 || height < 8) return;
     const dpr = Math.min(2, window.devicePixelRatio || 1);
-    const still = renderInkStill(scene, { width: Math.round(width * dpr), height: Math.round(height * dpr), view: { from, to }, tone: tone() });
+    const still = renderInkStill(scene, { width: Math.round(width * dpr), height: Math.round((height / land) * dpr), view: { from, to }, tone: tone() });
     c.width = still.width;
-    c.height = still.height;
-    c.getContext("2d")?.drawImage(still, 0, 0);
-  }, [scene, from, to, width, height]);
+    c.height = Math.round(height * dpr);
+    // the water line stays near the bottom; what's cut is sky
+    c.getContext("2d")?.drawImage(still, 0, -Math.max(0, still.height * 0.93 - c.height));
+  }, [scene, from, to, width, height, land]);
   return <canvas ref={ref} className={s.painting} style={{ width, height }} aria-hidden="true" />;
 }
 
@@ -128,7 +132,7 @@ function Split({ session }: { session: Session }) {
       <svg className={s.roads} width={w} height={h} aria-hidden="true">
         {[0, 1, 2].map((i) => {
           const y = 40 + rowH * i + rowH * 0.8;
-          return <path key={i} className={cx(s.road, focus === i && s.roadOn)} d={`M ${splitX - 70} ${waterY} C ${splitX - 10} ${waterY}, ${splitX - 16} ${y}, ${splitX + 56} ${y}`} />;
+          return branches && !branches[i] ? null : <path key={i} className={cx(s.road, focus === i && s.roadOn)} d={`M ${splitX - 70} ${waterY} C ${splitX - 10} ${waterY}, ${splitX - 16} ${y}, ${splitX + 56} ${y}`} />;
         })}
         <circle cx={splitX - 70} cy={waterY} r="9" className={s.knot} />
       </svg>
@@ -146,7 +150,7 @@ function Split({ session }: { session: Session }) {
         </Button>
       </div>
 
-      {[0, 1, 2].map((i) => {
+      {Array.from({ length: branches?.length ?? 3 }, (_, i) => {
         const b = branches?.[i];
         const title = b ? (TITLES[b.path.kind] ?? `Ending ${i + 1}`) : "";
         const from = b ? b.from : 0;
@@ -160,13 +164,14 @@ function Split({ session }: { session: Session }) {
                 }}
                 type="button"
                 className={s.way}
+                data-tip-off=""
                 aria-label={`${title}: ${b.path.reason} ${Math.round(b.path.bars - b.path.atBar)} bars. Press Enter to walk in.`}
                 onPointerEnter={() => choose(i)}
                 onFocus={() => focus !== i && choose(i)}
                 onClick={() => walk(session, b)}
               >
-                <Painting scene={scenes[i] as InkScene} from={from} to={b.path.bars + 1} width={paneW} height={rowH + 14} />
-                {hearing && <Walker session={session} from={from} to={b.path.bars + 1} />}
+                <Painting scene={scenes[i] as InkScene} from={from} to={b.path.bars + 0.5} width={paneW} height={rowH + 14} land={LAND} />
+                {hearing && <Walker session={session} from={from} to={b.path.bars + 0.5} />}
                 {hearing && bar < b.path.atBar && <span className={s.lead}>…four bars back</span>}
                 <span className={s.tag}>
                   <strong>{title}</strong>

@@ -498,7 +498,7 @@ export function Scroll({ session, children, onZoomIn }: { session: Session; chil
 
       {zoomed && <Ruler g={g} bars={bars} />}
 
-      {!gathering(doc) && !state.redraw && !sel && blocks.length > 0 && g.x(bars) < geo.w + 2 && g.x(bars) > geo.w * 0.3 && (
+      {!gathering(doc) && !state.redraw && !sel && !state.dare && blocks.length > 0 && g.x(bars) < geo.w + 2 && g.x(bars) > geo.w * 0.3 && (
         <button
           type="button"
           className={s.whereNext}

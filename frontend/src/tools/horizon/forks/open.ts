@@ -29,7 +29,13 @@ export function openForks(session: Session, at: number | null, kind: "forks" | "
   void (kind === "forks" ? forks : endings)(d, atBar, next).then(
     (branches) => {
       const now = useHorizon.getState().forking;
-      if (now && now.seed === next && now.atBar === atBar) useHorizon.getState().set({ forking: { ...now, branches } });
+      if (!now || now.seed !== next || now.atBar !== atBar) return;
+      if (!branches.length) {
+        useHorizon.getState().set({ forking: null, notes: ["No way onwards from there with these sounds."] });
+        return;
+      }
+      // the planner splits on a line where no word is cut, which may not be where you asked
+      useHorizon.getState().set({ forking: { ...now, atBar: (branches[0] as Branch).path.atBar, branches } });
     },
     (e: unknown) => {
       useHorizon.getState().set({ forking: null, problem: e instanceof Error ? e.message : String(e) });
@@ -52,7 +58,7 @@ export function branchSong(d: Doc, b: Branch): Block[] {
 
 export function hearBranch(session: Session, b: Branch): void {
   const d = useHorizon.getState().doc;
-  session.hear(trialDoc(d, branchSong(d, b), b.path.bars), b.from, b.path.bars);
+  session.hear(trialDoc(d, [...b.context, ...b.path.blocks], b.path.bars), b.from, b.path.bars);
 }
 
 /** It becomes the song; the other two stay as trails. One undo takes it back. */

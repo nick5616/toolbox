@@ -16,6 +16,7 @@ import {
   valueAt,
   DIAL_BLOOM,
 } from "./model";
+import { dealDare, keepDare, takeBack } from "./dares/deal";
 import { openForks } from "./forks/open";
 import { pinPress } from "./pin";
 import { knock } from "./preview";
@@ -62,10 +63,32 @@ export function handleKey(e: KeyboardEvent, session: Session): void {
     case "escape":
       done();
       if (st.overlay) st.set({ overlay: null });
+      else if (st.forking) {
+        session.unhear();
+        st.set({ forking: null });
+      } else if (st.dare) st.set({ dare: null });
+      else if (session.hearing) session.unhear();
       else if (st.bloomPen) st.set({ bloomPen: false });
       else if (st.redraw) st.set({ redraw: false });
       else if (st.blueprint) st.set({ blueprint: false });
       else st.select(null);
+      return;
+    case "d":
+      // with a stretch in hand, D is "duplicate"
+      if (st.sel?.block) break;
+      if (e.repeat) return;
+      done();
+      void dealDare(session);
+      return;
+    case "z":
+      if (!st.dare) return;
+      done();
+      takeBack();
+      return;
+    case "k":
+      if (!st.dare) return;
+      done();
+      keepDare();
       return;
     case "b":
       done();

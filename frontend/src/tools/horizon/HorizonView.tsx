@@ -11,6 +11,7 @@ import { useBeforeLeave } from "@/lib/popout";
 import { useWindowKey } from "@/lib/shortcuts";
 import { DepsGate } from "@/tools/_kit";
 import type { ToolViewProps } from "../index";
+import { DareCard, Deck } from "./dares/Card";
 import Forks from "./forks";
 import { openForks } from "./forks/open";
 import { handleKey } from "./keys";
@@ -178,6 +179,10 @@ function Banners({ session }: { session: Session }) {
   );
 }
 
+const KINDS: Record<string, string> = { drawn: "Drawn", stay: "Stayed", turn: "Turned", leap: "Leapt", ending: "Ending", dare: "Dared", cross: "Crossed", linger: "Lingered", jam: "Jam" };
+
+const pathName = (p: { kind: string; atBar: number }, i: number): string => `${KINDS[p.kind] ?? "Path"} ${p.atBar > 0 ? `at ${Math.round(p.atBar) + 1}` : i + 1}`;
+
 /** Untaken paths: earlier lands, one press away. */
 function Trails() {
   const paths = useHorizon((x) => x.doc.paths);
@@ -187,9 +192,9 @@ function Trails() {
   if (real.length < 2) return null;
   return (
     <div className={s.trails} role="group" aria-label="Paths" onPointerDown={(e) => e.stopPropagation()}>
-      {real.map((p, i) => (
-        <button key={p.id} type="button" className={s.tab} aria-pressed={p.id === active} data-tip={p.id === active ? "You are here" : "Walk this one instead"} onClick={() => useHorizon.getState().edit((d) => ({ ...d, activeId: p.id }))}>
-          {names[p.id] || `Path ${i + 1}`}
+      {real.slice(-7).map((p, i) => (
+        <button key={p.id} type="button" className={s.tab} aria-pressed={p.id === active} data-tip={p.id === active ? "You are here" : `${p.reason || "Walk this one instead"}`} onClick={() => useHorizon.getState().edit((d) => ({ ...d, activeId: p.id }))}>
+          {names[p.id] || pathName(p, i)}
         </button>
       ))}
     </div>
@@ -326,11 +331,13 @@ export default function HorizonView(_: ToolViewProps) {
             {!growing && !pen && <EffectDrawer session={session} />}
             <Slip session={session} />
             <Forks session={session} />
+            <DareCard session={session} />
             {overlay === "pieces" && <Wall session={session} />}
             {overlay === "export" && <ExportSheet session={session} />}
           </div>
           <Table session={session}>
             <Transport session={session} />
+            <Deck session={session} />
           </Table>
         </>
       )}
