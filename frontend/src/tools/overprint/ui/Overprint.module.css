@@ -274,9 +274,10 @@ button.empty:hover { color: var(--op-ink); border-color: var(--op-ink); }
   .reason { display: none; }
   .tabs { padding-top: 4px; }
   .tab { font-size: 13px; padding: 4px 10px; }
-  .lane { min-height: 28px; }
+  .lane { min-height: 29px; }
   .whole { height: 36px; }
-  .who small { display: none; }
+  .who b { font-size: 11px; }
+  .who small { font-size: 9.5px; }
   .strip { min-height: 84px; }
   .bench { gap: 6px; padding-top: 8px; }
 }

@@ -235,3 +235,35 @@ func TestAGridSetByHandStays(t *testing.T) {
 		t.Errorf("listening replaced a hand-set grid: %v", got.Groups[0].Grid.BPM)
 	}
 }
+
+func TestLooseSoundsPrintToo(t *testing.T) {
+	doc, look := sheet(t)
+	pad := filepath.Join(t.TempDir(), "pad.wav")
+	kick := filepath.Join(t.TempDir(), "kick.wav")
+	cache := map[string]*arrange.Track{pad: heard(120, arrange.RoleTexture), kick: heard(120, arrange.RoleDrums)}
+	for path := range cache {
+		if err := os.WriteFile(path, []byte("x"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	doc.Sounds = []Sound{{ID: "s1", Path: pad, Kind: "texture", Use: "must"}, {ID: "s2", Path: kick, Kind: "one-shot", Hit: "kick", Use: "must"}}
+	wrapped := func(p string) *arrange.Track {
+		if tr := cache[p]; tr != nil {
+			return tr
+		}
+		return look(p)
+	}
+	for seed := int64(1); seed <= 6; seed++ {
+		p, err := FirstPrint(doc, wrapped, seed)
+		if err != nil {
+			t.Fatal(err)
+		}
+		used := map[string]bool{}
+		for _, b := range p.Blocks {
+			used[b.Source] = true
+		}
+		if !used["s1"] || !used["s2"] {
+			t.Errorf("seed %d left out a must-use sound: %v (%s)", seed, used, p.Reason)
+		}
+	}
+}

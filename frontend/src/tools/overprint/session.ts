@@ -222,6 +222,11 @@ export class Session {
       this.put({ history: newHistory(doc), projectId: id, name: info?.name ?? "", studies: new Map(), press: null, solo: [], selection: null, group: doc.groups[0]?.id ?? "", result: null, room: doc.openId ? "press" : doc.prints.length ? "wall" : "songs" });
       await this.refresh();
       this.replan();
+      // closed while it was still listening: carry on
+      if (this.s.unheard.length) {
+        this.pullWhenHeard = !doc.prints.length;
+        await this.listen(this.s.unheard);
+      }
     } catch (e) {
       say(e, "Couldn't open the sheet");
     }

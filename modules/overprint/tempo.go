@@ -88,14 +88,14 @@ func Shifts(score arrange.Score, trk map[string]*arrange.Track) map[string]float
 	var over []overlap
 	for _, v := range score.Blocks {
 		vs, t := src[v.Source], trk[v.Source]
-		if v.Muted || t == nil || len(t.Notes) == 0 || !isVoice(vs.Role) && vs.Role != arrange.RoleLead {
+		if v.Muted || vs.Group == "" || t == nil || len(t.Notes) == 0 || !isVoice(vs.Role) && vs.Role != arrange.RoleLead {
 			continue
 		}
 		vg := slices.Index(groups, vs.Group)
 		sung[vg] = sung[vg] || isVoice(vs.Role)
 		for _, g := range score.Blocks {
 			gs, gt := src[g.Source], trk[g.Source]
-			if g.Muted || gt == nil || gs.Group == vs.Group || !harmonic(gs.Role) || len(gt.Chroma) == 0 {
+			if g.Muted || gt == nil || gs.Group == "" || gs.Group == vs.Group || !harmonic(gs.Role) || len(gt.Chroma) == 0 {
 				continue
 			}
 			from, to := math.Max(v.Bar, g.Bar), math.Min(v.Bar+v.Bars, g.Bar+g.Bars)
