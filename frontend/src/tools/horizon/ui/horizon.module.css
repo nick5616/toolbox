@@ -59,7 +59,7 @@
 }
 
 /* the header lives in the window's title bar: it measures that, not the tool */
-@container toolbar-compact (max-width: 1040px) {
+@container toolbar-compact (max-width: 760px) {
   .fold > span,
   .bpm {
     display: none;
@@ -690,12 +690,18 @@
   pointer-events: auto;
 }
 
+.songTools {
+  display: grid;
+  grid-template-columns: auto auto;
+  align-content: center;
+  gap: 0 2px;
+  flex: none;
+}
 .banner {
   position: absolute;
-  left: 50%;
-  top: 26px;
-  transform: translateX(-50%);
-  max-width: 72%;
+  left: 10px;
+  bottom: 10px;
+  max-width: min(460px, 72%);
   display: flex;
   align-items: center;
   gap: 10px;

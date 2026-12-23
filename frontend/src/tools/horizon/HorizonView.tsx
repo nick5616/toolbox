@@ -48,12 +48,9 @@ function Header({ session }: { session: Session }) {
   const past = useHorizon((x) => x.past.length);
   const future = useHorizon((x) => x.future.length);
   const view = useHorizon((x) => x.view);
-  const blueprint = useHorizon((x) => x.blueprint);
-  const redraw = useHorizon((x) => x.redraw);
   const ghostsOpen = useHorizon((x) => x.ghostsOpen);
   const askOpen = useHorizon((x) => x.askOpen);
   const soundOff = useHorizon((x) => x.soundOff);
-  const growing = useHorizon((x) => x.growing);
   const st = useHorizon.getState;
   const bars = songBars(doc);
   const zoomed = view.to - view.from < bars - 1;
@@ -118,27 +115,9 @@ function Header({ session }: { session: Session }) {
           Ghosts
         </Button>
       )}
-      {has && (
-        <Button size="sm" className={s.fold} icon="map" aria-label="Blueprint" variant={blueprint ? "secondary" : "ghost"} aria-pressed={blueprint} onClick={() => st().set({ blueprint: !blueprint })} data-tip="The same song as a plan (B)">
-          Blueprint
-        </Button>
-      )}
       <Button size="sm" className={s.fold} icon="message-circle-question" aria-label="Ask" variant={askOpen ? "secondary" : "ghost"} aria-pressed={askOpen} onClick={() => st().set({ askOpen: !askOpen, sel: null, ghostsOpen: false, crossingAt: null })} data-tip="Suggestions from a local model, or a horizon from a sentence">
         Ask
       </Button>
-      {!gathering(doc) && (
-        <>
-          <Button size="sm" className={s.fold} aria-label="Redraw" variant={redraw ? "secondary" : "ghost"} aria-pressed={redraw} icon="brush" onClick={() => st().set({ redraw: !redraw, blueprint: false })} data-tip="Draw a new horizon. Locked things stay; the old land stays as a trail. (R)">
-            Redraw
-          </Button>
-          <Button size="sm" className={s.fold} aria-label="Fork" variant="ghost" icon="workflow" onClick={() => openForks(session, null)} data-tip="Three ways onwards from the end (F). Three endings: E">
-            Fork
-          </Button>
-          <Button size="sm" className={s.fold} aria-label="Grow again" variant="ghost" icon="sparkles" loading={growing} onClick={() => void session.grow(doc.horizon)} data-tip="Same horizon, different land">
-            Again
-          </Button>
-        </>
-      )}
       <IconButton size="sm" icon={soundOff ? "bell" : "headphones"} label={soundOff ? "Sound is off. Turn it on" : "Turn the sound off"} aria-pressed={soundOff} data-tip={soundOff ? "Sound is off (it stays off)" : "Sound off"} onClick={() => st().set({ soundOff: !soundOff })} />
       {soundOff && <span className={s.meta}>sound off</span>}
       <Button size="sm" className={s.fold} aria-label="Wall" variant="ghost" icon="images" onClick={() => st().set({ overlay: "pieces" })} data-tip="Your other pieces">
@@ -148,6 +127,36 @@ function Header({ session }: { session: Session }) {
         Export
       </Button>
     </ToolHeader>
+  );
+}
+
+/** What you do to the song, by name, on the table. */
+function SongTools({ session }: { session: Session }) {
+  const doc = useHorizon((x) => x.doc);
+  const blueprint = useHorizon((x) => x.blueprint);
+  const redraw = useHorizon((x) => x.redraw);
+  const growing = useHorizon((x) => x.growing);
+  const st = useHorizon.getState;
+  if (!doc.parts.length && !doc.horizon.length) return null;
+  return (
+    <div className={s.songTools} role="group" aria-label="The song" onPointerDown={(e) => e.stopPropagation()}>
+      {!gathering(doc) && (
+        <>
+          <Button size="sm" variant={redraw ? "secondary" : "ghost"} aria-pressed={redraw} icon="brush" onClick={() => st().set({ redraw: !redraw, blueprint: false })} data-tip="Draw a new horizon. Locked things stay; the old land stays as a trail. (R)">
+            Redraw
+          </Button>
+          <Button size="sm" variant="ghost" icon="sparkles" loading={growing} onClick={() => void session.grow(doc.horizon)} data-tip="Same horizon, different land">
+            Again
+          </Button>
+          <Button size="sm" variant="ghost" icon="workflow" onClick={() => openForks(session, null)} data-tip="Three ways onwards from the end (F). Three endings: E">
+            Fork
+          </Button>
+        </>
+      )}
+      <Button size="sm" icon="map" variant={blueprint ? "secondary" : "ghost"} aria-pressed={blueprint} onClick={() => st().set({ blueprint: !blueprint })} data-tip="The same song as a plan (B)">
+        Blueprint
+      </Button>
+    </div>
   );
 }
 
@@ -183,12 +192,13 @@ function Banners({ session }: { session: Session }) {
         </Button>
       </div>
     );
-  const text = problem || (waiting ? "Still listening. The land rises when everyone has been heard." : growing ? "The land is rising…" : redraw ? "Drag across the silk, left to right. Esc keeps what you have." : notes.join(" "));
+  // one short line: the first thing worth saying, the rest when it is dismissed
+  const text = problem || (waiting ? "Still listening…" : growing ? "The land is rising…" : redraw ? "Drag across the silk. Esc keeps this one." : (notes[0] ?? ""));
   if (!text) return null;
   return (
     <div className={s.banner} role={problem ? "alert" : "status"}>
       <span>{text}</span>
-      {!growing && <IconButton size="sm" icon="x" label="Dismiss" onClick={() => set(problem ? { problem: "" } : redraw ? { redraw: false } : { notes: [] })} />}
+      {!growing && <IconButton size="sm" icon="x" label="Dismiss" onClick={() => set(problem ? { problem: "" } : redraw ? { redraw: false } : { notes: notes.slice(1) })} />}
     </div>
   );
 }
@@ -226,7 +236,7 @@ function LingerOffer({ session }: { session: Session }) {
   return (
     <div className={s.banner} role="status">
       <span>
-        This turns a lot more often than {ghosts.length ? "your ghosts do" : "finished songs do"}. Stay with one idea, twice as long?
+        Turns more than {ghosts.length ? "your ghosts" : "finished songs"}. Stay longer?
       </span>
       <Button
         size="sm"
@@ -369,6 +379,7 @@ export default function HorizonView(_: ToolViewProps) {
           <Table session={session}>
             <Transport session={session} />
             <Deck session={session} />
+            <SongTools session={session} />
           </Table>
         </>
       )}

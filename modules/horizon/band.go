@@ -75,7 +75,7 @@ func (g *grower) layers(loud map[string]float64) {
 		}
 		// A long level stretch still changes: every third phrase the newest
 		// voice hands over to one that was waiting.
-		if want < n && since%3 == 2 {
+		if want > 1 && want < n && since%3 == 2 {
 			g.present[i][order[want-1]] = false
 			g.present[i][order[want]] = true
 		}
