@@ -165,7 +165,6 @@ export function inkScene(d: Doc, bodies: Bodies, o: SceneOptions = {}): InkScene
   const scene: InkScene = { bars, parts, blocks, seed: Number(d.seed % 100000) || 1, paths: trails(d, bars) };
   if (d.pin && d.pin.bar >= 0 && d.pin.bar < bars) scene.pin = { bar: d.pin.bar + (d.pin.bars || 8) / 2 };
   if (!gathering(d)) {
-    scene.plots = d.plots.map((p) => ({ id: p.id, bar: p.bar, bars: p.bars, note: p.note }));
     // A sketch with nothing under it yet: your line, traced faintly as land.
     if (!parts.length) {
       const ghost: InkGhost = { name: "", energy: Float32Array.from({ length: 256 }, (_, i) => heightAt(d, (i / 255) * bars)), turns: [] };

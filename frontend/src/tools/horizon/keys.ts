@@ -16,6 +16,7 @@ import {
   valueAt,
   DIAL_BLOOM,
 } from "./model";
+import { crossAt } from "./crossings/cross";
 import { dealDare, keepDare, takeBack } from "./dares/deal";
 import { openForks } from "./forks/open";
 import { pinPress } from "./pin";
@@ -67,6 +68,10 @@ export function handleKey(e: KeyboardEvent, session: Session): void {
         session.unhear();
         st.set({ forking: null });
       } else if (st.dare) st.set({ dare: null });
+      else if (st.crossingAt !== null) {
+        session.unhear();
+        st.set({ crossingAt: null });
+      }
       else if (session.hearing) session.unhear();
       else if (st.bloomPen) st.set({ bloomPen: false });
       else if (st.redraw) st.set({ redraw: false });
@@ -111,6 +116,11 @@ export function handleKey(e: KeyboardEvent, session: Session): void {
     case "home":
       done();
       session.walk(0);
+      return;
+    case "x":
+      if (e.repeat || gathering(doc)) return;
+      done();
+      void crossAt(session, st.playing ? bar : block ? block.bar : bar);
       return;
     case "f":
     case "e":

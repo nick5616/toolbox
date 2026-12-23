@@ -8,6 +8,7 @@ import { createInk, hitInk, type InkHit, type InkRenderer, type InkScene } from 
 import { effect } from "@/blocks/cabinet/registry";
 import { toast } from "@/components";
 import { cx } from "@/components/cx";
+import { Plots, Stones } from "../crossings";
 import { openForks } from "../forks/open";
 import { activePath, blockLocked, copyBlock, editBlock, gathering, moveBlock, snap, songBars, stretchBlock, type Block } from "../model";
 import { knock, preview, stopPreview } from "../preview";
@@ -539,6 +540,9 @@ export function Scroll({ session, children, onZoomIn }: { session: Session; chil
           })}
         </div>
       )}
+
+      <Plots g={g} session={session} />
+      <Stones g={g} />
 
       {children?.(g)}
       {title && (

@@ -250,6 +250,7 @@ func land(d Document, set *als.Set, name string, partOf map[int]string, seconds 
 	}
 	sort.SliceStable(path.Blocks, func(i, j int) bool { return path.Blocks[i].Bar < path.Blocks[j].Bar })
 
+	gathered := len(d.Horizon) == 0
 	// the land's line is how much of the set is playing
 	top := 1.0
 	for _, v := range busy {
@@ -282,6 +283,10 @@ func land(d Document, set *als.Set, name string, partOf map[int]string, seconds 
 	}
 
 	d.TempoBPM = math.Round(bpm*100) / 100
+	// loops gathered only to hear the sounds aren't a path anyone walked
+	if gathered {
+		d.Paths = []Path{}
+	}
 	d.Paths = append(d.Paths, path)
 	d.ActiveID = path.ID
 	d.Plots = plots

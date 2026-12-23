@@ -11,6 +11,7 @@ import { useBeforeLeave } from "@/lib/popout";
 import { useWindowKey } from "@/lib/shortcuts";
 import { DepsGate } from "@/tools/_kit";
 import type { ToolViewProps } from "../index";
+import { CrossSlip, PLOT_DROP } from "./crossings";
 import { DareCard, Deck } from "./dares/Card";
 import Forks from "./forks";
 import { openForks } from "./forks/open";
@@ -283,9 +284,10 @@ export default function HorizonView(_: ToolViewProps) {
 
   useEffect(
     () =>
-      registerDropTarget(DROP, (_rest, paths) => {
+      registerDropTarget(DROP, (rest, paths) => {
         useHorizon.getState().set({ overlay: null });
-        void held.current?.add(paths);
+        const plot = `${DROP}${rest}`;
+        void held.current?.drop(paths, plot.startsWith(PLOT_DROP) ? plot.slice(PLOT_DROP.length) : "");
       }),
     [],
   );
@@ -330,6 +332,7 @@ export default function HorizonView(_: ToolViewProps) {
             <Banners session={session} />
             {!growing && !pen && <EffectDrawer session={session} />}
             <Slip session={session} />
+            <CrossSlip session={session} />
             <Forks session={session} />
             <DareCard session={session} />
             {overlay === "pieces" && <Wall session={session} />}
