@@ -4,6 +4,7 @@ import (
 	"context"
 	"math/rand/v2"
 	"slices"
+	"strings"
 
 	"toolbox/core"
 	"toolbox/core/arrange/plan"
@@ -261,7 +262,13 @@ func reprint(doc Document, look Lookup, was Print, o PrintOptions) (Print, error
 	if err != nil {
 		return Print{}, err
 	}
-	p.ID, p.Name, p.Parents, p.State, p.Locked = was.ID, was.Name, was.Parents, was.State, was.Locked
+	name := was.Name
+	// A new pull may give the singing to the other song: a title that says who
+	// is over whom mustn't then say it backwards.
+	if x, y, ok := strings.Cut(p.Name, " over "); ok && strings.HasPrefix(was.Name, y+" over "+x) {
+		name = p.Name
+	}
+	p.ID, p.Name, p.Parents, p.State, p.Locked = was.ID, name, was.Parents, was.State, was.Locked
 	p.Seed = seedFor(layoutOf(was.Seed), o.Seed)
 	return p, nil
 }
