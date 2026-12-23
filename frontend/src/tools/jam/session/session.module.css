@@ -9,10 +9,9 @@
 .take:focus-visible { outline: 2px solid var(--jam-focus); }
 .takeName { font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .takeMeta { font-size: 11px; color: var(--jam-rail-dim); }
-.takeDelete { position: absolute; right: 6px; top: 6px; opacity: 0; }
-.sessions li:hover .takeDelete, .takeDelete:focus-visible { opacity: 1; }
-.confirm { margin: 0 4px 4px; border: 1px solid var(--jam-hot); background: none; color: var(--jam-hot); border-radius: 4px; font-size: 11px; padding: 2px 8px; cursor: pointer; }
-
+.takeTools { display: flex; justify-content: flex-end; gap: 2px; padding: 0 4px 2px; opacity: 0.55; }
+.sessions li:hover .takeTools, .takeTools:focus-within { opacity: 1; }
+.takeRename { width: 100%; min-width: 0; padding: 2px 6px; border: 1px solid var(--jam-focus); border-radius: 4px; background: var(--jam-rail-raise); color: inherit; font-size: 12px; }
 .desk { display: flex; flex-direction: column; min-height: 0; background: var(--jam-rail); color: var(--jam-rail-ink); border-top: 1px solid var(--jam-rail-line); }
 .strips { display: flex; overflow-x: auto; justify-content: safe center; }
 .strip { display: flex; flex-direction: column; gap: 6px; padding: 8px 10px; min-width: 138px; max-width: 220px; flex: 1 0 138px; border-right: 1px solid var(--jam-rail-line); box-shadow: inset 0 2px 0 var(--strip); }

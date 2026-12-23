@@ -17,6 +17,7 @@ import { useWindowKey } from "@/lib/shortcuts";
 import type { ToolViewProps } from "../index";
 import { Controllers } from "./controllers/Controllers";
 import { setLearning, useControllers } from "./controllers/store";
+import { KeyMap, useKeyMap } from "./KeyMap";
 import { MapView } from "./map/MapView";
 import { renderVersion } from "./map/render";
 import { clock, SessionList, useSessions } from "./session/SessionList";
@@ -191,7 +192,13 @@ export default function JamView(_: ToolViewProps) {
   useWindowKey("keydown", (e) => {
     if (e.defaultPrevented || typing(e.target) || e.ctrlKey || e.metaKey || e.altKey || e.repeat) return;
     const key = e.key.toLowerCase();
-    if (key === "m") {
+    if (key === "?") {
+      e.preventDefault();
+      useKeyMap.setState((k) => ({ open: !k.open }));
+    } else if (key === "escape" && useKeyMap.getState().open) {
+      e.preventDefault();
+      useKeyMap.setState({ open: false });
+    } else if (key === "m") {
       e.preventDefault();
       setMode((v) => (v === "map" ? "stage" : "map"));
     } else if (mode === "stage") {
@@ -367,6 +374,7 @@ export default function JamView(_: ToolViewProps) {
           <Tray open={tray} full={full} onFull={setFull} onFold={() => openTray(null)} />
         </main>
       )}
+      <KeyMap />
       {problem && (
         <div className={s.problem} role="alert">
           <Icon name="triangle-alert" size={14} />

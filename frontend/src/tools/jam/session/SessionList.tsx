@@ -1,9 +1,10 @@
 /** Every take: its little exposure, name, length, and whether it will be kept. */
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Icon, IconButton, toast } from "@/components";
 import { JamService, type Jam } from "@/lib/api";
 import { toAppError } from "@/lib/errors";
 import { useJam } from "../store";
+import { discard, useGone } from "./deletions";
 import { Exposure } from "./Exposure";
 import s from "./session.module.css";
 
@@ -29,7 +30,8 @@ export function useSessions(): Jam.SessionInfo[] {
       live = false;
     };
   }, [stamp, project]);
-  return list;
+  const gone = useGone((g) => g.ids);
+  return useMemo(() => list.filter((x) => !gone.includes(x.id)), [list, gone]);
 }
 
 const due = (s: Jam.SessionInfo): string => {
@@ -39,15 +41,9 @@ const due = (s: Jam.SessionInfo): string => {
 };
 
 export function SessionList({ sessions, selected, onOpen }: { sessions: Jam.SessionInfo[]; selected?: string; onOpen: (id: string) => void }) {
-  const remove = async (x: Jam.SessionInfo) => {
-    try {
-      await JamService.DeleteSession(x.id);
-      useJam.setState((j) => ({ stamp: j.stamp + 1 }));
-    } catch (e) {
-      toast({ title: toAppError(e).message, tone: "danger" });
-    }
-  };
-  const [asking, setAsking] = useState("");
+  const [naming, setNaming] = useState("");
+  const bump = () => useJam.setState((j) => ({ stamp: j.stamp + 1 }));
+  const run = (p: Promise<unknown>) => void p.then(bump).catch((e: unknown) => toast({ title: toAppError(e).message, tone: "danger" }));
   return (
     <nav className={s.sessions} aria-label="Takes">
       <h2 className={s.railTitle}>Takes</h2>
@@ -59,17 +55,36 @@ export function SessionList({ sessions, selected, onOpen }: { sessions: Jam.Sess
               <Exposure session={x} />
               <span className={s.takeName}>{x.name}</span>
               <span className={s.takeMeta}>
-                {clock(x.lengthMs)} · {x.recovered ? "Recovered · " : ""}
+                {clock(x.lengthMs)} · {x.recovered ? <span data-tip="Toolbox closed in the middle of this take; this is what had reached the disk">Recovered · </span> : ""}
                 {x.kept ? <Icon name="check" size={11} /> : null} {due(x)}
               </span>
             </button>
-            {asking === x.id ? (
-              <button type="button" className={s.confirm} autoFocus onBlur={() => setAsking("")} onClick={() => void remove(x)}>
-                {x.kept ? "Forget it? Library files stay" : "Delete for good?"}
-              </button>
-            ) : (
-              <IconButton className={s.takeDelete} icon="trash-2" size="sm" variant="ghost" label={`Delete ${x.name}`} onClick={() => setAsking(x.id)} />
-            )}
+            <div className={s.takeTools}>
+              {naming === x.id ? (
+                <input
+                  className={s.takeRename}
+                  autoFocus
+                  aria-label="Name this take"
+                  defaultValue={x.name}
+                  onBlur={(e) => {
+                    const name = e.currentTarget.value.trim();
+                    setNaming("");
+                    if (name && name !== x.name) run(JamService.RenameSession(x.id, name));
+                  }}
+                  onKeyDown={(e) => {
+                    e.stopPropagation();
+                    if (e.key === "Enter") e.currentTarget.blur();
+                    if (e.key === "Escape") setNaming("");
+                  }}
+                />
+              ) : (
+                <>
+                  <IconButton icon="pencil" size="sm" variant="ghost" label={`Rename ${x.name}`} onClick={() => setNaming(x.id)} />
+                  {!x.kept && <IconButton icon="pin" size="sm" variant="ghost" label={`Keep ${x.name} (files it in your Library)`} onClick={() => run(JamService.KeepSession(x.id))} />}
+                  <IconButton icon="trash-2" size="sm" variant="ghost" label={`Delete ${x.name}`} onClick={() => discard(x.id, x.name)} />
+                </>
+              )}
+            </div>
           </li>
         ))}
       </ul>

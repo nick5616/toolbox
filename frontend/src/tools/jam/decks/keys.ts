@@ -3,12 +3,15 @@ import { jamBoard, useJam, type Side } from "../store";
 import { JUMP_SIZES, LOOP_SIZES, useDeckSizes } from "./sizes";
 
 export const KEY_HELP: ReadonlyArray<{ title: string; keys: ReadonlyArray<readonly [string, string]> }> = [
-  { title: "Deck A", keys: [["Q W E R", "Hot cues 1 to 4 (Shift clears)"], ["A", "Loop, or exit"], ["S  D", "Halve, double the loop"], ["Z  X", "Beat jump back, forward"], ["F", "Beat sync"]] },
-  { title: "Deck B", keys: [["U I O P", "Hot cues 1 to 4 (Shift clears)"], ["J", "Loop, or exit"], ["K  L", "Halve, double the loop"], [",  .", "Beat jump back, forward"], [";", "Beat sync"]] },
-  { title: "Mixer", keys: [["1 to 8", "Mute a channel"], ["Shift 1 to 8", "Solo a channel"], ["[  ]  \\", "Crossfader to A, to B, centre"], ["-  =  0", "Tempo down, up, as recorded"], ["T", "Echo out"]] },
-  { title: "Bend", keys: [["hold V", "Raise Tension; let go to drop"], ["hold C", "Freeze"], ["N", "Take the first suggestion"]] },
+  { title: "Stage", keys: [["Space", "Play, stop"], ["Esc", "Panic: everything to rest on the beat (first closes Learn and panels)"], ["M", "Stage or performance map"], ["B", "Plain controls"], ["?", "This list"]] },
+  { title: "The body (click it first)", keys: [["hold S  T", "Squeeze, stretch"], ["hold L  P  K", "Lift, pull apart, shake"], ["D", "Drop on the downbeat"], ["Shift", "Holds any of them down"], ["1 to 8", "Mute a part"]] },
+  { title: "A part at the edge", keys: [["Enter", "Mute (it can be undone)"], ["up, down", "Its level"], ["left, right", "Change sides"], ["O", "Solo"]] },
+  { title: "Deck A (Decks tray)", keys: [["Q W E R", "Hot cues 1 to 4 (Shift clears)"], ["A", "Loop, or exit"], ["S  D", "Halve, double the loop"], ["Z  X", "Beat jump back, forward"], ["F", "Beat sync"]] },
+  { title: "Deck B (Decks tray)", keys: [["U I O P", "Hot cues 1 to 4 (Shift clears)"], ["J", "Loop, or exit"], ["K  L", "Halve, double the loop"], [",  .", "Beat jump back, forward"], [";", "Beat sync"]] },
+  { title: "Mixer (Decks tray)", keys: [["1 to 8", "Mute a channel"], ["Shift 1 to 8", "Solo a channel"], ["[  ]  \\", "Crossfader to A, to B, centre"], ["-  =  0", "Tempo down, up, as recorded"], ["T", "Echo out"]] },
+  { title: "Bend (Bend tray)", keys: [["hold V", "Raise Tension; let go to drop"], ["hold C", "Freeze"], ["N", "Take the first suggestion"]] },
   { title: "Any knob or fader", keys: [["drag, wheel, arrows", "Turn it (Shift for fine)"], ["double-click, Delete", "Back to rest"], ["its number", "Type a value"]] },
-  { title: "Stage", keys: [["Space", "Play, stop"], ["Esc", "Panic: everything to rest on the beat"], ["M", "Performance map"], ["?", "This list"]] },
+  { title: "Performance map", keys: [["Space", "Listen, stop"], ["Ctrl Z, Ctrl Y", "Undo, redo"], ["Ctrl A", "Every move"], ["left, right", "Move it (Shift: by a beat)"], ["[  ]", "Shorter, longer"], ["up, down", "Where it ends (Shift: starts)"], ["R  S  F  O", "Reverse, smooth, original feel, off"], ["C", "Copy to the playhead"], ["Delete", "Remove"], ["Alt while dragging", "No snap"]] },
 ];
 
 const CUES: Record<string, [Side, number]> = { KeyQ: ["a", 0], KeyW: ["a", 1], KeyE: ["a", 2], KeyR: ["a", 3], KeyU: ["b", 0], KeyI: ["b", 1], KeyO: ["b", 2], KeyP: ["b", 3] };
