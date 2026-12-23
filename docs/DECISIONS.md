@@ -1361,3 +1361,4 @@ Collected from the seven builders' commits and code comments, plus the integrati
 - **The Ableton Live Set writer** fills a set the person saved from their own Live 12 (chosen once, shared by the tools). It is experimental and hasn't been opened in Live yet.
 - **Master instruments aren't in stem exports** (Tension, Freeze, Memory, instruments on the whole mix); the export says so.
 - **A running job is never overwritten by a stale "queued" copy** of itself in the window's job list.
+- 2026-12-23 — **Overprint makes whole records** (Nicole: "sparse trash that doesnt actually use everything"). Every print that is not a hand-picked angle comes from `modules/overprint/mash`: 2:30–4:00, every stem, whole sung sections over a backing chosen by harmony. Keep defaults to 1 (no limit) and only rations hand-picked angles, which now last at least a minute and use every song. The wall is seven or more records and at most two strange ones.

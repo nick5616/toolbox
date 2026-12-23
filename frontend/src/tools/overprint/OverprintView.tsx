@@ -6,6 +6,7 @@
 import { useEffect, useRef, useState } from "react";
 import { OverprintAsk } from "@/blocks/ask/OverprintAsk";
 import { Button, Icon, MenuButton, toast, ToolHeader } from "@/components";
+import { useAppWindow } from "@/desktop/window/context";
 import { useKeepAwake, useWindowDocument } from "@/desktop/window/hooks";
 import { LastExport } from "@/editor/export/LastExport";
 import { FilesService } from "@/lib/api";
@@ -85,8 +86,14 @@ export default function OverprintView(_: ToolViewProps) {
   useKeepAwake(state.exporting.length ? "Overprint is printing" : null);
   useWindowDocument(state.name || null);
 
-  // the register room owns the sound while you are in it
   const room = state.room;
+  // files move while nobody is looking: look again on a new room or coming back
+  const { focused } = useAppWindow();
+  useEffect(() => {
+    if (focused && session && useOverprint.getState().ready) void session.refresh();
+  }, [session, room, focused]);
+
+  // the register room owns the sound while you are in it
   const group = state.group || doc.groups[0]?.id || "";
   useEffect(() => {
     if (!session || room !== "register" || !group) return;

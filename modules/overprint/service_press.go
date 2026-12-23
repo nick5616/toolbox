@@ -10,7 +10,6 @@ import (
 
 	"toolbox/core"
 	"toolbox/core/arrange"
-	"toolbox/core/arrange/floor"
 	"toolbox/core/arrange/render"
 	"toolbox/core/arrange/warp"
 	"toolbox/modules/arrangework"
@@ -246,7 +245,7 @@ func (s *Service) press(doc Document, p Print) (Press, error) {
 	if out.Lanes == nil {
 		out.Lanes = []render.Lane{}
 	}
-	out.Breaks = floor.NewChecker(built.Score, built.Tracks).Check(built.Score.Blocks)
+	out.Breaks = judge(doc, p, s.m.look, built.Score.Blocks)
 	if out.Breaks == nil {
 		out.Breaks = []arrange.Break{}
 	}

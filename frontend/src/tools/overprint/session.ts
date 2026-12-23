@@ -53,6 +53,8 @@ export interface OverprintState {
   studies: Map<string, Study>;
   unheard: string[];
   missing: string[];
+  /** Files that listening gave up on. */
+  unreadable: string[];
   listening: string[];
   warping: string[];
   splitting: { job: string; group: string }[];
@@ -97,6 +99,7 @@ const first = (): OverprintState => ({
   studies: new Map(),
   unheard: [],
   missing: [],
+  unreadable: [],
   listening: [],
   warping: [],
   splitting: [],
@@ -174,6 +177,12 @@ export class Session {
   }
   private put(p: Partial<OverprintState>): void {
     useOverprint.setState(p);
+    // A job can finish (a bad file fails at once) before we have its ID; nothing
+    // in the job store would change again, so look now.
+    if (p.listening?.length || p.warping?.length || p.splitting?.length || p.exporting?.length || p.wordJobs?.length || p.hearing?.length)
+      queueMicrotask(() => {
+        if (!this.gone) this.follow();
+      });
   }
   get doc(): Doc {
     return this.s.history.present;
@@ -235,7 +244,7 @@ export class Session {
       const doc = this.doc;
       let { projectId, name } = this.s;
       if (!projectId && !doc.groups.length && !doc.sounds.length) return;
-      name ||= doc.groups.map((g) => g.name).slice(0, 2).join(" + ") || "New sheet";
+      name ||= doc.groups.map((g) => (g.name.length > 24 ? `${g.name.slice(0, 11).trim()}…${g.name.slice(-11).trim()}` : g.name)).slice(0, 2).join(" + ") || "New sheet";
       try {
         if (!projectId) {
           const info = await OverprintService.Create(name, wire(doc));
@@ -281,7 +290,7 @@ export class Session {
     await this.save();
     this.stop();
     this.previews?.release();
-    this.put({ history: newHistory(emptyDoc()), projectId: "", name: "", studies: new Map(), unheard: [], missing: [], press: null, solo: [], selection: null, group: "", result: null, room: "songs" });
+    this.put({ history: newHistory(emptyDoc()), projectId: "", name: "", studies: new Map(), unheard: [], missing: [], unreadable: [], press: null, solo: [], selection: null, group: "", result: null, room: "songs" });
   }
 
   async remove(id: string): Promise<void> {
@@ -494,7 +503,9 @@ export class Session {
       this.put({ listening: listening.filter((id) => !heard.includes(id)) });
       for (const id of heard) {
         const j = done(id)!;
-        if (j.status === JobStatus.JobFailed) toast({ title: `Couldn't listen: ${j.error || "something went wrong"}`, tone: "danger" });
+        if (j.status !== JobStatus.JobFailed) continue;
+        toast({ title: `Couldn't listen: ${j.error || "something went wrong"}`, tone: "danger" });
+        this.put({ unreadable: [...new Set([...this.s.unreadable, ...j.inputs])] });
       }
       void this.refresh().then(async () => {
         await this.pullIfAsked();
@@ -585,6 +596,8 @@ export class Session {
       this.put({ press: { notes: got.notes ?? [], breaks: got.breaks ?? [], missing: got.missing ?? [], waiting: got.waiting, seconds: got.plan.seconds, lanes } });
       // stretching starts at once; until it's done the engine plays at tape speed
       if (got.waiting > 0 && !this.s.warping.length) void this.warp(print.id);
+      // a file that has gone missing since the sheet was read gets the banner
+      if (got.missing?.some((m) => !this.s.missing.includes(m))) void this.refresh();
       await this.give(got.plan as unknown as LivePlan);
       this.applySolo();
     } catch (e) {
