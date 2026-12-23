@@ -4,7 +4,7 @@
  * together); drag it out of the ring and it rests.
  */
 import { useRef, useState } from "react";
-import { gathering, resting, setResting, type Doc } from "../model";
+import { befriendMade, gathering, resting, setResting, type Doc } from "../model";
 import { knock } from "../preview";
 import type { Session } from "../session";
 import { useHorizon } from "../store";
@@ -63,6 +63,8 @@ export function Stage({ session }: { session: Session }) {
   const size = parts.length > 6 ? 58 : 76;
   const seat = (id: string, i: number) => seats[id] ?? home(i, parts.length);
 
+  const made = new Map(befriendMade(parts.map((p) => ({ ...p, friends: [] }))).map((p) => [p.id, p.friends]));
+
   const near = (id: string, at: Seat): string[] => {
     const r = box.current!.getBoundingClientRect();
     return parts.filter((p, i) => p.id !== id && Math.hypot((seat(p.id, i).x - at.x) * r.width, (seat(p.id, i).y - at.y) * r.height) < size * 1.45).map((p) => p.id);
@@ -78,7 +80,8 @@ export function Stage({ session }: { session: Session }) {
     localStorage.setItem(KEY, JSON.stringify({ ...saved(), [d.id]: d.at }));
     const gone = out(d.at) > 1;
     const st = useHorizon.getState();
-    const close = gone ? [] : near(d.id, d.at);
+    // parts made together stay friends wherever they're put inside the ring
+    const close = gone ? [] : [...new Set([...near(d.id, d.at), ...(made.get(d.id) ?? [])])];
     const was = st.doc.parts.find((p) => p.id === d.id)?.friends ?? [];
     const rests = resting(st.doc, d.id) !== gone;
     if (rests || was.length !== close.length || close.some((c) => !was.includes(c))) {
@@ -88,7 +91,7 @@ export function Stage({ session }: { session: Session }) {
   };
 
   const threads = parts.flatMap((p, i) =>
-    parts.flatMap((q, j) => (j > i && p.friends.includes(q.id) ? [{ id: `${p.id}${q.id}`, a: seat(p.id, i), b: seat(q.id, j) }] : [])),
+    parts.flatMap((q, j) => (j > i && p.friends.includes(q.id) && !made.get(p.id)?.includes(q.id) ? [{ id: `${p.id}${q.id}`, a: seat(p.id, i), b: seat(q.id, j) }] : [])),
   );
 
   return (
