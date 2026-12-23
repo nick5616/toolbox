@@ -106,6 +106,10 @@ var varTypes = map[string]core.ValueType{
 	"related":          core.ValueText,   // atlas
 	"answer":           core.ValueText,   // recall
 	"sources":          core.ValueText,   // recall
+	"bars":             core.ValueNumber, // horizon
+	"story":            core.ValueText,   // overprint
+	"effect":           core.ValueText,   // cabinet
+	"pages":            core.ValueNumber, // print-fold
 }
 
 // TestEveryStepVariableHasAType lists the variables every registered tool

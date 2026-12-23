@@ -449,6 +449,7 @@ function StemsEditor({ value, onChange }: StepEditorProps<StemsOptions>) {
           ]}
         />
       </Row>
+      <Switch checked={value.skipReady} label="Leave ready stems alone" onChange={(skipReady) => set({ skipReady })} />
     </div>
   );
 }

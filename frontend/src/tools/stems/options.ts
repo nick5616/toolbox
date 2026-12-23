@@ -10,6 +10,7 @@ export const STEMS_SIZE_HINT =
 export const DEFAULT_STEMS_OPTIONS: StemsOptions = {
   preset: StemsPreset.PresetFourFast,
   format: StemsFormat.FormatFLAC,
+  skipReady: false,
 };
 
 function oneOf<T extends string>(enumObj: Record<string, T>, v: unknown): T | undefined {
@@ -23,6 +24,7 @@ export function sanitizeStemsOptions(raw: unknown, defaults: StemsOptions): Stem
   const r = raw as Record<string, unknown>;
   out.preset = oneOf(StemsPreset, r.preset) ?? out.preset;
   out.format = oneOf(StemsFormat, r.format) ?? out.format;
+  if (typeof r.skipReady === "boolean") out.skipReady = r.skipReady;
   return out;
 }
 
