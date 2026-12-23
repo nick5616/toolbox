@@ -8,6 +8,7 @@ import type { SoundPlan, SoundRender } from "@/blocks/live-audio/types";
 import { JamService, type Jam } from "@/lib/api";
 import { urlFor } from "../store";
 import { base64, toPcm24 } from "../storeRecorder";
+import { stemPlan } from "./stems";
 
 export type Stereo = [Float32Array, Float32Array];
 
@@ -29,10 +30,9 @@ export async function renderVersion(r: Jam.Rendering, opts: { signal?: AbortSign
 
 /** One part alone, through its strip and everything played on it, without the limiter. */
 export async function renderStem(r: Jam.Rendering, lane: string, frames: number, signal?: AbortSignal): Promise<Stereo> {
-  const plan = r.plan as unknown as SoundPlan;
-  const only: SoundPlan = { ...plan, lanes: plan.lanes.filter((l) => l.id === lane), master: [], mix: true, stems: false };
-  const out: SoundRender = await renderSound(only, urlFor, { signal });
-  return [fit(out.mix![0], frames), fit(out.mix![1], frames)];
+  const out: SoundRender = await renderSound(stemPlan(r.plan as unknown as SoundPlan, lane), urlFor, { signal });
+  const [l, rr] = out.stems[lane]!;
+  return [fit(l, frames), fit(rr, frames)];
 }
 
 export function interleave([l, r]: Stereo): Float32Array {
