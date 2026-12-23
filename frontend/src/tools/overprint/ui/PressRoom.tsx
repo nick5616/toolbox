@@ -4,6 +4,7 @@
  * you're holding, to cut a stretch from and lay down.
  */
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent } from "react";
+import { SectionStrip } from "./SectionStrip";
 import { Icon } from "@/components";
 import { useJobs } from "@/state/jobs";
 import { clock, energyAt, factor, inkHex, ownBarAt, pressPrintOf, rowsOf, roleLabel, trackIndex, type Block, type Print, type Row, type Study } from "../model";
@@ -180,7 +181,17 @@ function Bed({ print, session }: { print: Print; session: Session }) {
                 ))}
               </div>
             </div>
-            <div className={s.layers}>
+            <SectionStrip print={print} session={session} />
+            <div
+              className={s.layers}
+              onPointerDown={(e) => {
+                // anywhere that isn't a block or a button seeks
+                const lane = (e.target as HTMLElement).closest(`.${s.lane}`);
+                if (!lane || e.target !== lane) return;
+                const r = lane.getBoundingClientRect();
+                goTo(Math.floor(((e.clientX - r.left) / r.width) * print.bars));
+              }}
+            >
               {rows.map((r) => (
                 <Layer key={r.trackId} row={r} print={print} session={session} study={studies.get(r.trackId)} held={held?.trackId === r.trackId} solo={solo.includes(r.trackId)} broken={broken} columns={columns} />
               ))}

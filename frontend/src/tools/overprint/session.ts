@@ -17,6 +17,7 @@ import { newHistory, pushHistory, redo, undo, type History } from "@/lib/history
 import { muteWhenDone, useJobs, type JobView } from "@/state/jobs";
 import { CLICK, CLICK_DOWN, clickUrl } from "./click";
 import { Feed } from "./feed";
+import { nudgeVoice, swapSeat, type Seat } from "./sections";
 import { Previews, type Take } from "./wall/preview";
 import { barMs, baseName, beatsBetween, lay, moveBlock, normalize, removeBlock, resizeBlock, setMuted, toggleKeepsake, trackIndex, type Doc, type Fragment, type Grid, type Print, type Sound, type Study } from "./model";
 
@@ -799,6 +800,12 @@ export class Session {
   }
   mute(trackId: string, muted: boolean): void {
     this.editPrint((p) => setMuted(p, trackId, muted));
+  }
+  swapSeat(sectionId: string, seat: Seat): void {
+    this.editPrint((p) => swapSeat(this.doc, p, sectionId, seat));
+  }
+  nudgeVoice(sectionId: string, by: number): void {
+    this.editPrint((p) => nudgeVoice(this.doc, p, sectionId, by), `nudge:${sectionId}`);
   }
   replacePrint(print: Print): void {
     this.editPrint(() => print);

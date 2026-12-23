@@ -363,3 +363,12 @@ button.empty:hover { color: var(--op-ink); border-color: var(--op-ink); }
 .meetList button:hover, .meetList button[aria-pressed="true"] { background: rgba(255, 119, 178, 0.2); }
 .waiting { display: flex; flex-direction: column; gap: 8px; padding: 12px 14px; }
 .waiting ul { margin: 0; padding: 0; list-style: none; display: flex; flex-wrap: wrap; gap: 4px 14px; max-height: 96px; overflow: auto; color: var(--op-on-paper-dim); }
+
+/* ---------- who sings and plays, section by section ---------- */
+.seats { position: relative; min-height: 22px; }
+.seat { position: absolute; top: 1px; bottom: 1px; min-width: 0; padding: 0 3px; border: 0; border-radius: 2px; background: var(--ink); color: #fff; font: 700 10px/1 var(--op-type); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: pointer; }
+.seat[data-empty="true"] { border: 1px dashed currentColor; color: inherit; opacity: 0.5; }
+.seat:hover { filter: brightness(1.15); }
+.nudge { position: absolute; top: 1px; bottom: 1px; display: flex; justify-content: center; gap: 2px; }
+.nudge button { width: 16px; padding: 0; border: 1px solid currentColor; border-radius: 2px; background: transparent; color: inherit; cursor: pointer; line-height: 1; }
+.transport > .primary:first-child { font-size: 17px; padding: 9px 22px; }
