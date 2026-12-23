@@ -81,10 +81,7 @@ func (m *Module) PrepareStep(ctx context.Context, req core.StepRequest) ([]core.
 	if err != nil {
 		return nil, err
 	}
-	items := req.Items
-	if len(items) == 0 {
-		items = []core.StepItem{req.Item}
-	}
+	items := material.StepItems(req)
 	var inputs []string
 	vars := map[string]string{}
 	for _, it := range items {

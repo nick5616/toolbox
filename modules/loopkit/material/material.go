@@ -429,3 +429,15 @@ func Loops(p PCM, track *arrange.Track, bpm float64, bars, keep int) []Loop {
 	}
 	return out
 }
+
+// StepItems are the items a together step reads. When an earlier step already
+// gathered the files into one, the members carry nothing for this step and the
+// gathered item holds it all.
+func StepItems(req core.StepRequest) []core.StepItem {
+	for _, it := range req.Items {
+		if len(it.Files) > 0 {
+			return req.Items
+		}
+	}
+	return []core.StepItem{req.Item}
+}
