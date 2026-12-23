@@ -344,3 +344,22 @@ button.empty:hover { color: var(--op-ink); border-color: var(--op-ink); }
 .tick { position: absolute; top: 9px; bottom: 9px; background: var(--op-on-paper); opacity: 0.55; }
 .tick[data-muted="true"] { opacity: 0.15; }
 .line .label .who b { white-space: nowrap; }
+
+.block[data-locked="true"] { outline: 2px solid var(--op-on-paper); outline-offset: -2px; background-image: repeating-linear-gradient(135deg, transparent 0 5px, rgba(34, 30, 42, 0.18) 5px 7px); }
+
+/* ---------- find a match ---------- */
+
+.match { padding: 14px 16px 24px; display: flex; flex-direction: column; gap: 12px; max-width: 920px; width: 100%; margin: 0 auto; box-sizing: border-box; }
+.matchHead { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.matchHead h2 { margin: 0; font-size: 24px; }
+.matchHead p { margin: 0; flex-basis: 100%; color: var(--op-dim); }
+.found { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
+.foundOne { display: grid; grid-template-columns: 46px minmax(0, 1fr) auto; gap: 4px 12px; padding: 10px 14px; align-items: center; }
+.rank { grid-row: span 2; font: 900 30px/1 var(--op-type); text-align: center; }
+.foundName { display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px; min-width: 0; }
+.foundName b { font: 900 17px/1.15 var(--op-type); text-transform: uppercase; overflow-wrap: anywhere; }
+.threadList { grid-column: 2; list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 3px; }
+.threadList button { display: flex; gap: 8px; align-items: baseline; width: 100%; text-align: left; padding: 2px 4px; border: 0; border-bottom: 1.5px dashed var(--op-pencil); background: transparent; color: inherit; font: inherit; cursor: pointer; }
+.threadList button:hover, .threadList button[aria-pressed="true"] { background: rgba(255, 119, 178, 0.2); }
+.waiting { display: flex; flex-direction: column; gap: 8px; padding: 12px 14px; }
+.waiting ul { margin: 0; padding: 0; list-style: none; display: flex; flex-wrap: wrap; gap: 4px 14px; max-height: 96px; overflow: auto; color: var(--op-on-paper-dim); }

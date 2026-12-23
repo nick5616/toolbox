@@ -20,6 +20,7 @@ import { openPrint, Session, useOverprint, type Room } from "./session";
 import { AngleRoom } from "./ui/AngleRoom";
 import { ExportSheet } from "./ui/ExportSheet";
 import { PressRoom } from "./ui/PressRoom";
+import { MatchRoom } from "./ui/MatchRoom";
 import { RegisterRoom } from "./ui/RegisterRoom";
 import { SongsRoom } from "./ui/SongsRoom";
 import { Wall } from "./wall/Wall";
@@ -34,6 +35,7 @@ const ROOMS: { id: Room; label: string }[] = [
   { id: "angle", label: "Angle" },
   { id: "press", label: "Press" },
   { id: "wall", label: "Wall" },
+  { id: "match", label: "Match" },
 ];
 
 const typing = (t: EventTarget | null) => t instanceof HTMLElement && (t.isContentEditable || t.tagName === "TEXTAREA" || t.tagName === "SELECT" || (t.tagName === "INPUT" && !["range", "checkbox"].includes((t as HTMLInputElement).type)));
@@ -213,6 +215,7 @@ export default function OverprintView(_: ToolViewProps) {
         {session && room === "angle" && <AngleRoom session={session} />}
         {session && room === "press" && <PressRoom session={session} />}
         {session && room === "wall" && <Wall session={session} />}
+        {session && room === "match" && <MatchRoom session={session} onChoose={() => void choose()} />}
       </div>
 
       {state.result && (

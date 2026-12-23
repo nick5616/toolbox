@@ -54,17 +54,20 @@ func onWall(p Print) bool { return p.State == StateHung || p.State == StateKept 
 
 // pullWall fills the wall: what is kept stays, the rest comes down, and new
 // prints go up until there are nine, each as unlike the others as can be found.
-func pullWall(doc Document, look Lookup, words PrintOptions, likes plan.Taste, seed int64) (Document, []string, error) {
+// With fill, what already hangs stays up and only the empty places are printed.
+func pullWall(doc Document, look Lookup, words PrintOptions, likes plan.Taste, seed int64, fill ...bool) (Document, []string, error) {
+	keepHung := len(fill) > 0 && fill[0]
 	doc.Prints = slices.Clone(doc.Prints)
 	var chosen []plan.Candidate
 	usedAngle := map[string]int{}
 	usedLayout := map[string]bool{}
 	up := 0
 	for i, p := range doc.Prints {
-		if p.State == StateHung || p.State == "" {
+		loose := p.State == StateHung || p.State == ""
+		if loose && !keepHung {
 			doc.Prints[i].State = StateDrawer
 		}
-		if p.State != StateKept {
+		if p.State != StateKept && !(loose && keepHung) {
 			continue
 		}
 		up++
@@ -166,9 +169,10 @@ func pullWall(doc Document, look Lookup, words PrintOptions, likes plan.Taste, s
 	return doc, added, nil
 }
 
-// NineMore takes down what isn't kept and hangs new prints in its place.
-func (s *Service) NineMore(doc Document, seed int64) (Hanging, error) {
-	d, added, err := pullWall(doc, s.m.look, PrintOptions{Words: s.m.words(context.Background())}, s.m.taste(), seed)
+// NineMore takes down what isn't kept and hangs new prints in its place. With
+// fill it takes nothing down and only fills the empty places.
+func (s *Service) NineMore(doc Document, seed int64, fill bool) (Hanging, error) {
+	d, added, err := pullWall(doc, s.m.look, PrintOptions{Words: s.m.words(context.Background())}, s.m.taste(), seed, fill)
 	if err != nil {
 		return Hanging{Doc: doc}, err
 	}
