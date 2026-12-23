@@ -224,8 +224,8 @@ func Pull(doc Document, look Lookup, o PrintOptions) (Print, error) {
 		return Print{}, why(doc, look)
 	}
 	angle, ok := angles.ByID(doc.Angle)
-	if !ok {
-		angle = angles.All[0]
+	if !ok || angle.ID == angles.Plain {
+		return pullMash(doc, look, o, "", 0)
 	}
 	finish := doc.Finish
 	if finish == "" {
@@ -305,6 +305,7 @@ func Pull(doc Document, look Lookup, o PrintOptions) (Print, error) {
 	if !slices.ContainsFunc(o.Frozen, func(b arrange.Block) bool { return isDrumBlock(b.ID) }) {
 		m.drum(doc, look)
 	}
+	m.everybody(doc, look)
 	if s := Suggest(doc, m.p, look); s != "" {
 		notes = append(notes, s)
 	}

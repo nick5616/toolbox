@@ -2,6 +2,7 @@ package overprint
 
 import (
 	"context"
+	"fmt"
 	"math/rand/v2"
 	"slices"
 	"strings"
@@ -59,8 +60,6 @@ func onWall(p Print) bool { return p.State == StateHung || p.State == StateKept 
 func pullWall(doc Document, look Lookup, words PrintOptions, likes plan.Taste, seed int64, fill ...bool) (Document, []string, error) {
 	keepHung := len(fill) > 0 && fill[0]
 	doc.Prints = slices.Clone(doc.Prints)
-	var chosen []plan.Candidate
-	usedAngle := map[string]int{}
 	usedLayout := map[string]bool{}
 	up := 0
 	for i, p := range doc.Prints {
@@ -72,11 +71,7 @@ func pullWall(doc Document, look Lookup, words PrintOptions, likes plan.Taste, s
 			continue
 		}
 		up++
-		usedAngle[p.Angle]++
 		usedLayout[layoutOf(p.Seed)] = true
-		if v, ok := View(doc, p, look); ok {
-			chosen = append(chosen, v)
-		}
 	}
 	want := WallPlaces - up
 	if want <= 0 {
@@ -84,75 +79,55 @@ func pullWall(doc Document, look Lookup, words PrintOptions, likes plan.Taste, s
 	}
 
 	rng := rand.New(rand.NewPCG(uint64(seed), 0x3a11))
-	// The angle the sheet asks for gets three places; every other angle one.
-	allowed := func(angle string) int {
-		if angle == doc.Angle && doc.Angle != angles.Plain {
-			return 3
-		}
-		return 1
-	}
-	type take struct {
-		p Print
-		v plan.Candidate
-	}
-	var takes []take
-	var firstErr error
 	bare := doc
 	bare.Prints = nil
-	try := func(angle string, n int) {
-		bare.Angle = angle
-		for range n {
-			o := words
-			o.Seed = 1 + rng.Int64N(1<<30)
-			p, err := Pull(bare, look, o)
-			if err != nil {
-				if firstErr == nil {
-					firstErr = err
-				}
-				continue
-			}
-			if v, ok := View(doc, p, look); ok {
-				v.Seed = int64(len(takes))
-				takes = append(takes, take{p, v})
-			}
-		}
-	}
-	for _, a := range angles.All {
-		n := 2
-		if a.ID == doc.Angle && a.ID != angles.Plain {
-			n = 5
-		}
-		try(a.ID, n)
-	}
+	bare.Angle = angles.Plain
+	takes, firstErr := wallTakes(bare, look, words, rng)
 	if len(takes) == 0 {
+		if firstErr == nil {
+			firstErr = errWall
+		}
 		return doc, nil, firstErr
 	}
-	var added []string
-	taken := make([]bool, len(takes))
-	for len(added) < want {
-		var pool []plan.Candidate
-		// one of each angle first; when those run out, any
-		for _, strict := range []bool{true, false} {
-			for i, t := range takes {
-				if !taken[i] && (!strict || usedAngle[t.p.Angle] < allowed(t.p.Angle)) {
-					pool = append(pool, t.v)
-				}
-			}
-			if len(pool) > 0 {
+	// Two strange ones at most, and only on a full wall.
+	var strange []Print
+	if want >= 5 {
+		all := slices.Clone(angles.All[1:])
+		rng.Shuffle(len(all), func(i, j int) { all[i], all[j] = all[j], all[i] })
+		if i := slices.IndexFunc(all, func(a angles.Angle) bool { return a.ID == doc.Angle }); i > 0 {
+			all[0], all[i] = all[i], all[0]
+		}
+		for _, a := range all {
+			if len(strange) == 2 {
 				break
 			}
+			x := words
+			x.Seed = 1 + rng.Int64N(1<<30)
+			bare.Angle = a.ID
+			if p, err := Pull(bare, look, x); err == nil {
+				strange = append(strange, p)
+			}
 		}
-		if len(pool) == 0 {
-			break
+	}
+	// Each form and each singer once before any repeats.
+	seen := map[string]bool{}
+	for _, p := range doc.Prints {
+		if onWall(p) {
+			seen[p.Name] = true
 		}
-		got := plan.PickBeside(chosen, pool, 1, likes)
-		if len(got) == 0 {
-			// every take left is one already up: no more that differ
-			break
+	}
+	var picked []Print
+	mashes := want - len(strange)
+	for _, fresh := range []bool{true, false} {
+		for _, p := range takes {
+			if len(picked) < mashes && !slices.ContainsFunc(picked, func(x Print) bool { return x.ID == p.ID }) && (!fresh || !seen[p.Name]) {
+				picked = append(picked, p)
+				seen[p.Name] = true
+			}
 		}
-		k := int(got[0].Seed)
-		taken[k] = true
-		p := takes[k].p
+	}
+	var added []string
+	for _, p := range append(picked, strange...) {
 		for _, l := range rng.Perm(len(layouts)) {
 			if name := layouts[l]; !usedLayout[name] {
 				p.Seed = seedFor(name, p.Seed)
@@ -160,10 +135,12 @@ func pullWall(doc Document, look Lookup, words PrintOptions, likes plan.Taste, s
 				break
 			}
 		}
-		p.Outside = got[0].Outside
 		p.State = StateHung
-		chosen = append(chosen, got[0])
-		usedAngle[p.Angle]++
+		// two of a name are told apart
+		base := p.Name
+		for n := 2; slices.ContainsFunc(doc.Prints, func(x Print) bool { return onWall(x) && x.Name == p.Name }); n++ {
+			p.Name = fmt.Sprintf("%s %d", base, n)
+		}
 		doc.Prints = append(doc.Prints, p)
 		added = append(added, p.ID)
 	}
