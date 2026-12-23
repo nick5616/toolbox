@@ -17,6 +17,7 @@ import type { ToolViewProps } from "../index";
 import { AUDIO_EXTS, chooseSound, isAudioPath } from "./files";
 import { baseName } from "./model";
 import { openPrint, Session, useOverprint, type Room } from "./session";
+import { AngleRoom } from "./ui/AngleRoom";
 import { ExportSheet } from "./ui/ExportSheet";
 import { PressRoom } from "./ui/PressRoom";
 import { RegisterRoom } from "./ui/RegisterRoom";
@@ -30,6 +31,7 @@ const DROP = "overprint-drop:";
 const ROOMS: { id: Room; label: string }[] = [
   { id: "songs", label: "Songs" },
   { id: "register", label: "Register" },
+  { id: "angle", label: "Angle" },
   { id: "press", label: "Press" },
   { id: "wall", label: "Wall" },
 ];
@@ -74,7 +76,7 @@ export default function OverprintView(_: ToolViewProps) {
     if (h.inputs.length) takeRef.current(h.inputs, false);
   });
 
-  const busy = state.listening.length > 0 || state.splitting.length > 0 || state.exporting.length > 0 || state.warping.length > 0;
+  const busy = state.wordJobs.length > 0 || state.listening.length > 0 || state.splitting.length > 0 || state.exporting.length > 0 || state.warping.length > 0;
   useKeepAwake(state.exporting.length ? "Overprint is printing" : null);
   useWindowDocument(state.name || null);
 
@@ -122,8 +124,8 @@ export default function OverprintView(_: ToolViewProps) {
   };
 
   const jobs = useJobs((j) => j.byId);
-  const working = state.splitting.length ? "Splitting into stems" : state.listening.length ? "Listening to the songs" : state.exporting.length ? "Printing the export" : state.warping.length ? "Laying down the second ink" : "";
-  const progress = [...state.splitting.map((x) => x.job), ...state.listening, ...state.exporting, ...state.warping].map((id) => jobs[id]?.progress ?? 0);
+  const working = state.wordJobs.length ? "Listening for words" : state.splitting.length ? "Splitting into stems" : state.listening.length ? "Listening to the songs" : state.exporting.length ? "Printing the export" : state.warping.length ? "Laying down the second ink" : "";
+  const progress = [...state.wordJobs, ...state.splitting.map((x) => x.job), ...state.listening, ...state.exporting, ...state.warping].map((id) => jobs[id]?.progress ?? 0);
   const percent = progress.length ? Math.round((100 * progress.reduce((a, b) => a + b, 0)) / progress.length) : 0;
 
   return (
@@ -208,6 +210,7 @@ export default function OverprintView(_: ToolViewProps) {
       <div className={s.room} role="tabpanel" aria-label={ROOMS.find((r) => r.id === room)?.label}>
         {session && room === "songs" && <SongsRoom session={session} onChoose={(loose) => void choose(loose)} onFiles={take} dropId={`${DROP}sounds`} />}
         {session && room === "register" && <RegisterRoom session={session} />}
+        {session && room === "angle" && <AngleRoom session={session} />}
         {session && room === "press" && <PressRoom session={session} />}
         {session && room === "wall" && <Wall session={session} />}
       </div>

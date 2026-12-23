@@ -4,7 +4,7 @@
  * export. The window reads the store; everything that does something is here.
  */
 import type { Break } from "@bindings/core/arrange/models";
-import type { Document, TrackStudy } from "@bindings/modules/overprint/models";
+import type { Document, Drumming, Menu, Sung, TrackStudy } from "@bindings/modules/overprint/models";
 import { create } from "zustand";
 import { createLiveEngine, type Engine } from "@/blocks/live-audio";
 import { SOUND_PLAN_VERSION, type SoundClip, type SoundPlan as LivePlan } from "@/blocks/live-audio/types";
@@ -16,7 +16,7 @@ import { muteWhenDone, useJobs, type JobView } from "@/state/jobs";
 import { CLICK, CLICK_DOWN, clickUrl } from "./click";
 import { barMs, baseName, beatsBetween, lay, moveBlock, normalize, removeBlock, resizeBlock, setMuted, toggleKeepsake, trackIndex, type Doc, type Fragment, type Grid, type Print, type Sound, type Study } from "./model";
 
-export type Room = "songs" | "register" | "press" | "wall";
+export type Room = "songs" | "register" | "angle" | "press" | "wall";
 
 export interface PressInfo {
   notes: string[];
@@ -65,6 +65,13 @@ export interface OverprintState {
   result: Exported | null;
   problem: string;
   ready: boolean;
+  /** The angles and drum styles on offer. */
+  menu: Menu | null;
+  /** What threads could still be found by listening for words. */
+  words: { sung: Sung[]; cost: string };
+  wordJobs: string[];
+  /** The thread whose moment is playing. */
+  auditioning: string;
 }
 
 const first = (): OverprintState => ({
@@ -91,6 +98,10 @@ const first = (): OverprintState => ({
   result: null,
   problem: "",
   ready: false,
+  menu: null,
+  words: { sung: [], cost: "" },
+  wordJobs: [],
+  auditioning: "",
 });
 
 export function emptyDoc(): Doc {
@@ -126,6 +137,11 @@ export class Session {
   private dirty = false;
   /** Set while the register room owns the engine. */
   private clicking = "";
+  /** The grid as it was when the register room opened a song. */
+  private gridWas: Grid | null = null;
+  private audit = "";
+  private auditTimer = 0;
+  private threadSeq = 0;
   /** A print should be pulled as soon as the songs are heard. */
   private pullWhenHeard = false;
 
@@ -148,7 +164,7 @@ export class Session {
     useOverprint.setState(first());
     this.offs.push(useJobs.subscribe(() => this.follow()));
     const projects = (await OverprintService.List()) ?? [];
-    this.put({ projects });
+    this.put({ projects, menu: await OverprintService.Menu() });
     if (projects[0]) await this.open(projects[0].id);
     this.put({ ready: true });
   }
@@ -166,6 +182,10 @@ export class Session {
   private settle(next: Doc): void {
     this.put({ history: { ...this.s.history, present: next } });
     this.changed();
+  }
+
+  private replace(doc: Document, key = ""): void {
+    this.commit(normalize(doc), key);
   }
 
   private changed(): void {
@@ -426,7 +446,14 @@ export class Session {
       const j = byId[id];
       return j && j.status !== JobStatus.JobQueued && j.status !== JobStatus.JobRunning ? j : null;
     };
-    const { listening, warping, splitting, exporting } = this.s;
+    const { listening, warping, splitting, exporting, wordJobs } = this.s;
+    const worded = wordJobs.filter((id) => done(id));
+    if (worded.length) {
+      this.put({ wordJobs: wordJobs.filter((id) => !worded.includes(id)) });
+      const bad = worded.map((id) => done(id)!).find((j) => j.status === JobStatus.JobFailed);
+      if (bad) toast({ title: `Couldn't listen for words: ${bad.error || "something went wrong"}`, tone: "danger" });
+      void this.findThreads();
+    }
     const heard = listening.filter((id) => done(id));
     if (heard.length) {
       this.put({ listening: listening.filter((id) => !heard.includes(id)) });
@@ -506,6 +533,7 @@ export class Session {
   }
 
   private async plan(): Promise<void> {
+    if (this.audit) return;
     if (this.clicking) return this.clickPlan(this.clicking);
     const doc = this.doc;
     const print = openPrint(doc);
@@ -516,7 +544,7 @@ export class Session {
     const seq = ++this.planSeq;
     try {
       const got = await OverprintService.Plan(wire(doc), print.id);
-      if (seq !== this.planSeq || this.gone || this.clicking) return;
+      if (seq !== this.planSeq || this.gone || this.clicking || this.audit) return;
       const lanes = (got.lanes ?? []).map((l) => ({ id: l.id, source: l.source }));
       this.put({ press: { notes: got.notes ?? [], breaks: got.breaks ?? [], missing: got.missing ?? [], waiting: got.waiting, seconds: got.plan.seconds, lanes } });
       // stretching starts at once; until it's done the engine plays at tape speed
@@ -588,6 +616,7 @@ export class Session {
   /** The register room: one song from its own start, with a click on the grid. */
   async registerOn(groupId: string): Promise<void> {
     this.stop();
+    if (this.clicking !== groupId) this.gridWas = this.doc.groups.find((x) => x.id === groupId)?.grid ?? null;
     this.clicking = groupId;
     this.put({ group: groupId });
     await this.clickPlan(groupId);
@@ -596,8 +625,26 @@ export class Session {
   registerOff(): void {
     if (!this.clicking) return;
     this.stop();
+    const id = this.clicking;
     this.clicking = "";
+    void this.followGrid(id);
     this.replan();
+  }
+
+  /** A grid fixed in the register room is followed through the prints. */
+  private async followGrid(groupId: string): Promise<void> {
+    const was = this.gridWas;
+    const now = this.doc.groups.find((x) => x.id === groupId)?.grid;
+    if (!was || !now || (was.bpm === now.bpm && was.firstMs === now.firstMs)) return;
+    this.gridWas = now;
+    await this.refresh();
+    if (!this.doc.prints.length || was.bpm <= 0) return;
+    try {
+      this.replace(await OverprintService.Regrid(wire(this.doc), groupId, was));
+      toast({ title: "Your prints follow the new grid", tone: "success" });
+    } catch (e) {
+      say(e, "Couldn't re-tune the prints");
+    }
   }
 
   setClick(on: boolean): void {
@@ -712,6 +759,127 @@ export class Session {
     }
   }
 
+  // ---------- the angle, the pattern, the key ----------
+
+  dial(p: Partial<Pick<Doc, "angle" | "finish" | "keep" | "hostId">>): void {
+    const doc = { ...this.doc, ...p };
+    const print = openPrint(doc);
+    // the finish is heard at once; the angle and Keep shape the next pull
+    if (p.finish && print) doc.prints = doc.prints.map((x) => (x.id === print.id ? { ...x, finish: p.finish! } : x));
+    this.commit(doc, `dial:${Object.keys(p)[0]}`);
+  }
+
+  async retune(bpm: number): Promise<void> {
+    const print = openPrint(this.doc);
+    if (!print) return;
+    try {
+      this.stop();
+      this.replace(await OverprintService.Retune(wire(this.doc), print.id, bpm));
+    } catch (e) {
+      say(e, "Couldn't change the tempo");
+    }
+  }
+
+  async setKey(key: string): Promise<void> {
+    const print = openPrint(this.doc);
+    if (!print || !key) return;
+    try {
+      this.replace(await OverprintService.SetKey(wire(this.doc), print.id, key));
+    } catch (e) {
+      say(e, "Couldn't change the key");
+    }
+  }
+
+  async layDrums(d: Drumming): Promise<void> {
+    const print = openPrint(this.doc);
+    if (!print) return;
+    try {
+      this.replace(await OverprintService.LayDrums(wire(this.doc), print.id, d), "drums");
+    } catch (e) {
+      say(e, "Couldn't lay the pattern");
+    }
+  }
+
+  async cutHits(groupId: string): Promise<void> {
+    try {
+      const got = await OverprintService.CutHits(wire(this.doc), groupId);
+      this.replace(got.doc);
+      for (const n of got.notes ?? []) toast({ title: n, tone: "success" });
+      await this.listen([]);
+    } catch (e) {
+      say(e, "Couldn't cut its hits");
+    }
+  }
+
+  // ---------- threads ----------
+
+  async findThreads(): Promise<void> {
+    if (!usable(this.doc)) return;
+    const seq = ++this.threadSeq;
+    try {
+      const got = await OverprintService.Handshakes(wire(this.doc));
+      if (seq !== this.threadSeq || this.gone) return;
+      const handshakes = got.doc.handshakes ?? [];
+      this.put({ words: { sung: got.words ?? [], cost: got.cost } });
+      if (JSON.stringify(handshakes) !== JSON.stringify(this.doc.handshakes)) this.settle({ ...this.doc, handshakes });
+    } catch (e) {
+      say(e, "Couldn't look for threads");
+    }
+  }
+
+  async hearWords(): Promise<void> {
+    try {
+      const jobs = (await OverprintService.HearWords(wire(this.doc))) ?? [];
+      for (const j of jobs) muteWhenDone(j.id);
+      this.put({ wordJobs: jobs.map((j) => j.id) });
+    } catch (e) {
+      say(e, "Couldn't listen for words");
+    }
+  }
+
+  /** Plays the two moments a thread joins, until you let go. */
+  async audition(id: string): Promise<void> {
+    if (this.audit === id) return;
+    this.stop();
+    this.audit = id;
+    this.put({ auditioning: id });
+    try {
+      const got = await OverprintService.Moment(wire(this.doc), id);
+      if (this.audit !== id || this.gone) return;
+      await this.give(got.plan as unknown as LivePlan);
+      const e = this.engine;
+      if (!e || this.audit !== id) return;
+      if (e.context?.state === "suspended") await e.context.resume();
+      await e.play(0);
+      window.clearTimeout(this.auditTimer);
+      this.auditTimer = window.setTimeout(() => this.endAudition(), got.plan.seconds * 1000 + 400);
+    } catch (e) {
+      this.endAudition();
+      say(e, "Couldn't play that moment");
+    }
+  }
+
+  endAudition(): void {
+    if (!this.audit) return;
+    window.clearTimeout(this.auditTimer);
+    this.audit = "";
+    this.engine?.stop();
+    this.put({ auditioning: "" });
+    this.replan();
+  }
+
+  async pullThread(id: string): Promise<void> {
+    this.endAudition();
+    try {
+      const got = await OverprintService.PullThread(wire(this.doc), id, 1 + Math.floor(Math.random() * 100000));
+      this.stop();
+      this.commit(normalize(got.doc));
+      this.put({ room: "press", solo: [], selection: null });
+    } catch (e) {
+      say(e, "Couldn't pull that thread");
+    }
+  }
+
   dismissResult(): void {
     this.put({ result: null });
   }
@@ -720,6 +888,7 @@ export class Session {
     await this.save();
     this.gone = true;
     window.clearTimeout(this.planTimer);
+    window.clearTimeout(this.auditTimer);
     this.offs.forEach((f) => f());
     await this.engine?.dispose();
     this.engine = null;

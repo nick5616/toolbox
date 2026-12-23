@@ -5,6 +5,7 @@ import { AUDIO_EXTS } from "../files";
 import { baseName, INK_IDS, inkHex, inkName, ROLES, type Group } from "../model";
 import { useOverprint, type Session } from "../session";
 import { Mark } from "./Mark";
+import { Threads } from "./Threads";
 import s from "./Overprint.module.css";
 
 const DRAG = "application/x-overprint-track";
@@ -62,6 +63,7 @@ export function SongsRoom({ session, onChoose, onFiles, dropId }: SongsRoomProps
           Pull a print
         </button>
       </div>
+      <Threads session={session} />
       <section className={`${s.paper} ${s.loose}`} id={dropId} data-file-drop-target="" aria-label="Loose sounds">
         <h3 className={s.wood}>
           Loose sounds
@@ -220,6 +222,11 @@ function SongCard({ group: g, session }: { group: Group; session: Session }) {
         >
           {g.grid.confirmed ? "Check the register" : "Put in register"}
         </button>
+        {(g.hitsOnly || g.tracks.some((t) => t.role === "drums")) && (
+          <button type="button" className={s.key} data-tip="Its cleanest drum hits, as one-shots for the pattern, and a texture" onClick={() => void session.cutHits(g.id)}>
+            Cut its hits
+          </button>
+        )}
         <button type="button" className={s.key} onClick={() => session.removeGroup(g.id)}>
           Remove
         </button>

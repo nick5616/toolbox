@@ -8,6 +8,7 @@ import { useJobs } from "@/state/jobs";
 import { clock, energyAt, factor, inkHex, ownBarAt, pressPrintOf, rowsOf, roleLabel, trackIndex, type Block, type Print, type Row, type Study } from "../model";
 import { openPrint, useOverprint, type Session } from "../session";
 import { Blueprint } from "./Blueprint";
+import { PressControls } from "./PressControls";
 import { printOn } from "./press";
 import s from "./Overprint.module.css";
 
@@ -112,13 +113,11 @@ function Bed({ print, session }: { print: Print; session: Session }) {
             {playing ? "Stop" : "Play"}
           </button>
           <span ref={time} className={s.time} />
-          <span className={s.dim}>
-            {Math.round(print.bpm * 10) / 10} BPM{print.key ? ` · ${print.key}` : ""}
-          </span>
           <button type="button" className={s.key} style={{ marginLeft: "auto" }} data-tip="Another version from the same songs" onClick={() => void session.pull()}>
             Pull another
           </button>
         </div>
+        <PressControls print={print} session={session} />
         <p className={s.reason}>
           {print.reason}
           {press?.breaks.length ? ` ${press.breaks[0]!.message}${press.breaks.length > 1 ? ` (and ${press.breaks.length - 1} more)` : ""}` : ""}
@@ -128,7 +127,14 @@ function Bed({ print, session }: { print: Print; session: Session }) {
 
       <div className={s.bedSide}>
         {blueprint ? (
-          <Blueprint doc={doc} print={print} session={session} />
+          <>
+            <div className={s.row} style={{ justifyContent: "flex-start" }}>
+              <button type="button" className={`${s.key} ${s.small}`} data-tip="Back to the press bed (B)" onClick={() => useOverprint.setState({ blueprint: false })}>
+                The bed
+              </button>
+            </div>
+            <Blueprint doc={doc} print={print} session={session} />
+          </>
         ) : (
           <div className={`${s.paper} ${s.bed}`} role="group" aria-label="Separations on the press bed">
             <span id="op-block-keys" hidden>
@@ -178,7 +184,7 @@ function Bed({ print, session }: { print: Print; session: Session }) {
             </div>
           </div>
         )}
-        {held && <Stone row={held} session={session} study={studies.get(held.trackId)} onLay={() => session.layStretch(playheadBar())} at={at} />}
+        {!blueprint && held && <Stone row={held} session={session} study={studies.get(held.trackId)} onLay={() => session.layStretch(playheadBar())} at={at} />}
       </div>
     </div>
   );

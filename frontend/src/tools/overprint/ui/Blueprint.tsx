@@ -1,68 +1,68 @@
 /**
- * Stand-in for Blueprint (blocks/arrangement, built by another package): the
- * print's blocks as a plain table. Replace with
- * <Blueprint score bodies selection onSelect onChange playheadBar onSeek locked view onView/>.
+ * The shared blueprint over the open print: every block by number. Edits go to
+ * the print; the pictures and the sources come from the module.
  */
-import { removeBlock, type Print, roleLabel, trackIndex, type Doc } from "../model";
-import type { Session } from "../session";
+import { useEffect, useState } from "react";
+import { Blueprint as Plan, fitView, type View } from "@/blocks/arrangement";
+import { OverprintService } from "@/lib/api";
+import { toAppError } from "@/lib/errors";
+import type { Layout } from "@bindings/modules/overprint/models";
+import { toast } from "@/components";
+import type { Print, Doc } from "../model";
+import { useOverprint, type Session } from "../session";
 import s from "./Overprint.module.css";
 
 export function Blueprint({ doc, print, session }: { doc: Doc; print: Print; session: Session }) {
-  const tracks = trackIndex(doc);
-  const edit = (id: string, patch: Partial<Print["blocks"][number]>) => session.replacePrint({ ...print, blocks: print.blocks.map((b) => (b.id === id ? { ...b, ...patch } : b)) });
-  const field = (id: string, label: string, value: number, key: "bar" | "bars" | "offset" | "gainDb", min: number) => (
-    <input
-      className={s.field}
-      type="number"
-      step={key === "gainDb" ? 1 : 0.25}
-      min={min}
-      aria-label={label}
-      key={value}
-      defaultValue={Math.round(value * 100) / 100}
-      onBlur={(e) => {
-        const v = Number(e.target.value);
-        if (Number.isFinite(v) && v >= min && Math.abs(v - value) > 0.005) edit(id, { [key]: v });
-      }}
-      onKeyDown={(e) => e.key === "Enter" && e.currentTarget.blur()}
-    />
-  );
+  const [layout, setLayout] = useState<Layout | null>(null);
+  const [selection, select] = useState<string[]>([]);
+  const [view, setView] = useState<View>(() => fitView(print.bars));
+  const [head, setHead] = useState(0);
+  const studies = useOverprint((x) => x.studies);
+  const sources = [...new Set(print.blocks.map((b) => b.source))].sort().join(",");
+
+  useEffect(() => {
+    let live = true;
+    OverprintService.Layout(doc as never, print.id)
+      .then((l) => live && setLayout(l))
+      .catch((e: unknown) => toast({ title: toAppError(e).message, tone: "danger" }));
+    return () => {
+      live = false;
+    };
+    // only what changes the sources or their timing needs asking again
+  }, [print.id, print.bpm, print.key, sources, studies]);
+
+  useEffect(() => {
+    const t = window.setInterval(() => {
+      if (useOverprint.getState().playing) setHead((session.now() * print.bpm) / 240);
+    }, 100);
+    return () => window.clearInterval(t);
+  }, [session, print.bpm]);
+
+  if (!layout) return <div className={`${s.paper} ${s.bed}`} role="status" style={{ padding: 12 }}>Drawing the blueprint…</div>;
+  const have = new Set((layout.score.sources ?? []).map((x) => x.id));
+  const score = { ...layout.score, bars: print.bars, sections: print.sections, blocks: print.blocks.filter((b) => have.has(b.source)) };
   return (
-    <div className={`${s.paper} ${s.bed}`} style={{ padding: 8 }}>
-      <p className={s.hint}>Every block by number (B goes back to the bed). The full Blueprint view isn’t in this build yet.</p>
-      <table className={s.table}>
-        <thead>
-          <tr>
-            <th>Part</th>
-            <th>At bar</th>
-            <th>Bars</th>
-            <th>From</th>
-            <th>dB</th>
-            <th />
-          </tr>
-        </thead>
-        <tbody>
-          {[...print.blocks]
-            .sort((a, b) => a.bar - b.bar)
-            .map((b) => {
-              const at = tracks.get(b.source);
-              const name = at ? `${at.group.name} · ${roleLabel(at.track.role)}` : "Loose sound";
-              return (
-                <tr key={b.id}>
-                  <td>{name}</td>
-                  <td>{field(b.id, `${name}: at bar`, b.bar, "bar", 0)}</td>
-                  <td>{field(b.id, `${name}: bars`, b.bars, "bars", 0.25)}</td>
-                  <td>{field(b.id, `${name}: from`, b.offset, "offset", 0)}</td>
-                  <td>{field(b.id, `${name}: level`, b.gainDb, "gainDb", -40)}</td>
-                  <td>
-                    <button type="button" className={`${s.key} ${s.small}`} aria-label={`Remove ${name}`} onClick={() => session.replacePrint(removeBlock(print, b.id))}>
-                      ✕
-                    </button>
-                  </td>
-                </tr>
-              );
-            })}
-        </tbody>
-      </table>
+    <div className={s.blueprint}>
+      <Plan
+        score={score}
+        bodies={layout.bodies as never}
+        selection={selection}
+        onSelect={select}
+        onChange={(blocks, phase) => {
+          if (phase === "start") return;
+          const rest = print.blocks.filter((b) => !have.has(b.source));
+          const all = [...rest, ...blocks];
+          session.replacePrint({ ...print, blocks: all, bars: Math.max(print.bars, ...all.map((b) => Math.ceil(b.bar + b.bars))) });
+        }}
+        playheadBar={head}
+        onSeek={(bar) => {
+          setHead(bar);
+          session.seek((bar * 240) / print.bpm);
+        }}
+        locked={print.locked}
+        view={view}
+        onView={setView}
+      />
     </div>
   );
 }

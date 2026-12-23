@@ -79,7 +79,17 @@ func Find(songs []Song) []Found {
 		}
 	}
 	Rank(out)
-	return out
+	// A polite one is said once: three of the same shrug are no better.
+	said := map[string]bool{}
+	return slices.DeleteFunc(out, func(f Found) bool {
+		if f.Rarity >= 0.5 {
+			return false
+		}
+		k := f.Kind + f.A + f.B + f.Why
+		was := said[k]
+		said[k] = true
+		return was
+	})
 }
 
 // Rank sorts rarest first, and the same way every time.
