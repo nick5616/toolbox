@@ -366,26 +366,27 @@ export class JamBoard {
   private async align(paths: string[], takeTempo: boolean): Promise<void> {
     const on = paths.filter((p) => this.s.channels.some((c) => c.path === p));
     if (!on.length || this.gone) return;
-    const timing = () => JSON.stringify([this.s.tempoBpm, this.s.channels.map((c) => [c.id, c.bpm, Math.round(c.firstMs), Math.round(c.durationMs)])]);
+    const timing = () => JSON.stringify([this.s.tempoBpm, this.s.channels.map((c) => [c.id, c.bpm, Math.round(c.firstMs), Math.round(c.durationMs)]), this.chords]);
     const before = timing();
     const was = this.s.channels;
     const tempo = this.s.tempoBpm;
+    const chords = this.chords;
     await this.measure(on, takeTempo);
-    // Nothing moved (only chords and sections): nothing to restart.
-    if (timing() === before) {
-      if (!this.recorder && !this.s.pass) await this.reload();
-      else await this.engine?.update(planOf(this.board()));
-      return this.save();
-    }
-    // Hold the old timing until it is safe to change it.
+    // Nothing that sounds changed (sections only): nothing to restart.
+    if (timing() === before) return this.save();
+    // Hold the old timing and chords until it is safe to change them: Geode
+    // follows the chords, so they are as much the sound as the grid is.
     const next = { channels: this.s.channels, tempoBpm: this.s.tempoBpm };
+    const found = this.chords;
     const apply = async () => {
       this.regrid = null;
+      this.chords = found;
       this.put(next);
       await this.reload();
       this.save();
     };
     if (!this.recorder && !this.s.pass) return apply();
+    this.chords = chords;
     this.put({ channels: was, tempoBpm: tempo });
     // A take in progress was made without the grid: changing it underneath would
     // make its render differ from what was heard.
