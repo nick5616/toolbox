@@ -15,8 +15,7 @@ import { fxId } from "./controls";
 import s from "./stage.module.css";
 
 // Read at once, not lazily: an instrument's controls must be registered before the mixer is built.
-const slot = import.meta.glob<{ default: ComponentType }>("../deep/index.tsx", { eager: true });
-const Extra = slot["../deep/index.tsx"]?.default;
+const slot = import.meta.glob<{ default: ComponentType; Floor?: ComponentType; SHELVED?: ReadonlySet<string> }>("../deep/index.tsx", { eager: true });
 
 interface Placed {
   ids: string[];
@@ -63,7 +62,7 @@ function controllerFor(id: string): EffectController | null {
   return c;
 }
 
-function place(id: string): void {
+export function place(id: string): void {
   const project = useJam.getState().projectId;
   const ids = [...usePlaced.getState().ids.filter((x) => x !== id), id];
   usePlaced.setState({ ids, open: id });
@@ -98,9 +97,11 @@ export function Standing() {
     usePlaced.setState({ ids: kept.filter((id) => effect(id)), open: "" });
   }, [project]);
   const c = useMemo(() => (open ? controllerFor(open) : null), [open]);
-  if (!ids.length) return null;
+  const Floor = slot["../deep/index.tsx"]?.Floor;
+  if (!ids.length) return Floor ? <Floor /> : null;
   return (
     <>
+      {Floor && <Floor />}
       <ul className={s.stands} aria-label="Effects standing on the stage">
         {ids.map((id) => {
           const def = effect(id)!;
@@ -136,12 +137,15 @@ export function Standing() {
 
 export default function Deep() {
   const ids = usePlaced((p) => p.ids);
+  // read when drawn: ../deep imports from this file, so it may not be there yet at load
+  const Extra = slot["../deep/index.tsx"]?.default;
+  const shelved = slot["../deep/index.tsx"]?.SHELVED;
   return (
     <div className={s.deep}>
       {Extra && <Extra />}
       <p className={s.quiet}>Stand one on the stage. It works on everything.</p>
       <ul className={s.shelf}>
-        {EFFECTS.map((e) => (
+        {EFFECTS.filter((e) => !shelved?.has(e.id)).map((e) => (
           <li key={e.id}>
             <button
               type="button"
