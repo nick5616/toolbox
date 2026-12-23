@@ -596,6 +596,8 @@ export class Session {
       this.put({ press: { notes: got.notes ?? [], breaks: got.breaks ?? [], missing: got.missing ?? [], waiting: got.waiting, seconds: got.plan.seconds, lanes } });
       // stretching starts at once; until it's done the engine plays at tape speed
       if (got.waiting > 0 && !this.s.warping.length) void this.warp(print.id);
+      // a file that has gone missing since the sheet was read gets the banner
+      if (got.missing?.some((m) => !this.s.missing.includes(m))) void this.refresh();
       await this.give(got.plan as unknown as LivePlan);
       this.applySolo();
     } catch (e) {
