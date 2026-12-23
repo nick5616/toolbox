@@ -3,6 +3,8 @@
 .creature { touch-action: none; outline: none; }
 .creature:focus-visible { box-shadow: inset 0 0 0 2px var(--jam-focus); }
 .over { pointer-events: none; }
+.muteAsk { position: absolute; transform: translate(-50%, -130%); padding: 5px 12px; border-radius: 999px; border: 1px solid var(--jam-focus); background: var(--jam-scrim); color: var(--jam-ink); font-size: 12px; white-space: nowrap; cursor: pointer; z-index: 3; }
+.muteAsk:focus-visible { outline: 2px solid var(--jam-focus); }
 .hint { position: absolute; left: 0; top: 0; max-width: 230px; padding: 3px 9px; border-radius: 999px; background: var(--jam-scrim); color: var(--jam-ink); font-size: 11px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; pointer-events: none; z-index: 2; }
 
 /* ── the channels, standing at the edges ── */
