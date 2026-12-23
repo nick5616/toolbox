@@ -17,6 +17,9 @@ import * as core$0 from "../../core/models.js";
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
 // @ts-ignore: Unused imports
 import * as arrange$0 from "../../core/arrange/models.js";
+// eslint-disable-next-line @typescript-eslint/ban-ts-comment
+// @ts-ignore: Unused imports
+import * as ask$0 from "../../core/arrange/ask/models.js";
 
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
 // @ts-ignore: Unused imports
@@ -34,6 +37,28 @@ export function AddSongs(doc: $models.Document, paths: string[] | null): $Cancel
  */
 export function AddSounds(doc: $models.Document, paths: string[] | null): $CancellablePromise<$models.Document> {
     return $Call.ByID(1058913096, doc, paths);
+}
+
+/**
+ * AskEnable switches Ask on or off (for every music tool).
+ */
+export function AskEnable(on: boolean): $CancellablePromise<ask$0.State> {
+    return $Call.ByID(872233217, on);
+}
+
+/**
+ * AskIdeas asks the local model for edits to a print. Cancelling the call stops
+ * the model.
+ */
+export function AskIdeas(doc: $models.Document, printID: string, wish: string): $CancellablePromise<$models.AskOffer> {
+    return $Call.ByID(2250004906, doc, printID, wish);
+}
+
+/**
+ * AskState is whether Ask is on and has a model. It never starts one.
+ */
+export function AskState(): $CancellablePromise<ask$0.State> {
+    return $Call.ByID(1027970039);
 }
 
 /**

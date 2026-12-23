@@ -446,3 +446,16 @@ export function trialDoc(d: Doc, blocks: Block[], bars: number): Doc {
 
 /** The loudest, fullest end of a path's own song: where forks split. */
 export const songEnd = (d: Doc): number => (gathering(d) ? 0 : songBars(d));
+
+/**
+ * The plots after the land grows again. The grower's own are recomputed; the
+ * ones that came from a Live set or a crossing are places somebody wants
+ * filled, so they stay while the song still reaches them.
+ */
+export const regrown = (was: Horizon.Plot[], grown: Horizon.Plot[], bars: number): Horizon.Plot[] => [...was.filter((p) => /^(als|cross)-/.test(p.id) && (!bars || p.bar < bars)), ...grown];
+
+/** Said once, when a piece's first land has come up. */
+export function firstSong(bars: number, bpm: number): string {
+  const sec = Math.round((bars * 240) / (bpm || 120));
+  return `That's a song: ${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, "0")} of it, where there was a loop.`;
+}

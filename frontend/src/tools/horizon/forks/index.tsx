@@ -19,22 +19,21 @@ import s from "./forks.module.css";
 
 const TITLES: Record<string, string> = { stay: "Stay", turn: "Turn", leap: "Leap" };
 
-/** How much of the scroll's height a stretch shows: the sky is left out. */
-const LAND = 0.68;
+/** Room for the words, beside the painting and never over it. */
+const tagWidth = (pane: number) => Math.round(Math.min(230, Math.max(150, pane * 0.3)));
 
 /** One still painting of a stretch of a would-be song. */
-function Painting({ scene, from, to, width, height, land = 1 }: { scene: InkScene; from: number; to: number; width: number; height: number; land?: number }) {
+function Painting({ scene, from, to, width, height }: { scene: InkScene; from: number; to: number; width: number; height: number }) {
   const ref = useRef<HTMLCanvasElement>(null);
   useEffect(() => {
     const c = ref.current;
     if (!c || width < 8 || height < 8) return;
     const dpr = Math.min(2, window.devicePixelRatio || 1);
-    const still = renderInkStill(scene, { width: Math.round(width * dpr), height: Math.round((height / land) * dpr), view: { from, to }, tone: tone() });
+    const still = renderInkStill(scene, { width: Math.round(width * dpr), height: Math.round(height * dpr), view: { from, to }, tone: tone() });
     c.width = still.width;
-    c.height = Math.round(height * dpr);
-    // the water line stays near the bottom; what's cut is sky
-    c.getContext("2d")?.drawImage(still, 0, -Math.max(0, still.height * 0.93 - c.height));
-  }, [scene, from, to, width, height, land]);
+    c.height = still.height;
+    c.getContext("2d")?.drawImage(still, 0, 0);
+  }, [scene, from, to, width, height]);
   return <canvas ref={ref} className={s.painting} style={{ width, height }} aria-hidden="true" />;
 }
 
@@ -74,7 +73,7 @@ function Split({ session }: { session: Session }) {
   const w = size.width || 800;
   const h = size.height || 500;
   const splitX = Math.round(w * 0.36);
-  const rowH = Math.round((h - 40) / 3);
+  const rowH = Math.round((h - 62) / 3);
   const paneW = Math.round(w - splitX - w * 0.04);
 
   // the song so far, up to the split
@@ -156,7 +155,7 @@ function Split({ session }: { session: Session }) {
         const from = b ? b.from : 0;
         const hearing = playing && focus === i && session.hearing;
         return (
-          <div key={b?.path.id ?? i} className={cx(s.pane, focus === i && s.paneOn, focus !== null && focus !== i && s.paneOff)} style={{ left: splitX + 6 * i, top: 40 + rowH * i, width: paneW, height: rowH + 14, animationDelay: `${i * 140}ms` }}>
+          <div key={b?.path.id ?? i} className={cx(s.pane, focus === i && s.paneOn, focus !== null && focus !== i && s.paneOff)} style={{ left: splitX + 6 * i, top: 40 + rowH * i, width: paneW, height: rowH, animationDelay: `${i * 140}ms` }}>
             {b && scenes ? (
               <button
                 ref={(el) => {
@@ -170,10 +169,12 @@ function Split({ session }: { session: Session }) {
                 onFocus={() => focus !== i && choose(i)}
                 onClick={() => walk(session, b)}
               >
-                <Painting scene={scenes[i] as InkScene} from={from} to={b.path.bars + 0.5} width={paneW} height={rowH + 14} land={LAND} />
-                {hearing && <Walker session={session} from={from} to={b.path.bars + 0.5} />}
+                <span className={s.land} style={{ width: paneW - tagWidth(paneW), height: rowH }}>
+                  <Painting scene={scenes[i] as InkScene} from={from} to={b.path.bars + 0.5} width={paneW - tagWidth(paneW)} height={rowH} />
+                  {hearing && <Walker session={session} from={from} to={b.path.bars + 0.5} />}
+                </span>
                 {hearing && bar < b.path.atBar && <span className={s.lead}>…four bars back</span>}
-                <span className={s.tag}>
+                <span className={s.tag} style={{ width: tagWidth(paneW) - 12 }}>
                   <strong>{title}</strong>
                   <em>{b.path.reason}</em>
                   <small>{Math.round(b.path.bars - b.path.atBar)} bars</small>

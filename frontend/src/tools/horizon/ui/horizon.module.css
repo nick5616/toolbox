@@ -300,6 +300,65 @@
   color: #fff3e6;
 }
 
+.seal[aria-pressed="true"] {
+  animation: stamp 0.7s cubic-bezier(0.2, 1.6, 0.4, 1);
+}
+@keyframes stamp {
+  0% {
+    transform: scale(1.35) rotate(-9deg);
+    box-shadow: 0 0 0 0 rgba(194, 74, 49, 0.55);
+  }
+  45% {
+    transform: scale(0.94);
+  }
+  100% {
+    transform: none;
+    box-shadow: 0 0 0 38px rgba(194, 74, 49, 0);
+  }
+}
+
+/* ---------- a first time ---------- */
+
+.moment {
+  position: absolute;
+  left: 50%;
+  top: 19%;
+  transform: translateX(-50%);
+  margin: 0;
+  max-width: 82%;
+  padding: 6px 18px;
+  border-radius: 2px;
+  border-left: 3px solid var(--hz-seal);
+  background: color-mix(in srgb, var(--hz-paper) 90%, transparent);
+  color: var(--hz-ink);
+  font: italic 19px var(--hz-serif);
+  text-align: center;
+  text-wrap: balance;
+  width: max-content;
+  pointer-events: none;
+  animation: moment 5.2s ease both;
+}
+@keyframes moment {
+  0% {
+    opacity: 0;
+    translate: 0 10px;
+  }
+  12%,
+  85% {
+    opacity: 1;
+    translate: 0 0;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .moment,
+  .seal[aria-pressed="true"] {
+    animation: none;
+  }
+}
+
 /* ---------- the table below ---------- */
 
 .table {
@@ -358,6 +417,7 @@
 
 .slip {
   position: absolute;
+  z-index: 3; /* over the painting's plots */
   top: 26px;
   right: 10px;
   width: 244px;
@@ -517,6 +577,7 @@
 
 .drawer {
   position: absolute;
+  z-index: 3;
   left: 10px;
   bottom: 48px;
   width: min(460px, 62cqw);
@@ -528,18 +589,22 @@
   background: var(--hz-table);
   box-shadow: var(--hz-shadow);
 }
-/* a small window keeps its painting: slimmer slips, and the part slip folds
-   to its head while an effect is open */
+/* a small window keeps its painting: slimmer slips, and an open effect takes
+   the part slip's place on the right instead of a second column */
 @container (max-width: 1100px) {
   .slip {
     width: 214px;
   }
   .drawer {
-    width: min(340px, 40cqw);
-    height: min(300px, 70cqh);
+    left: auto;
+    right: 10px;
+    top: 26px;
+    bottom: 48px;
+    width: 312px;
+    height: auto;
   }
   .drawer ~ .slip {
-    max-height: 150px;
+    display: none;
   }
 }
 
@@ -640,6 +705,8 @@
   box-shadow: var(--hz-shadow);
   font-size: 13px;
   --text: var(--hz-ink);
+  --text-muted: var(--hz-ink-soft);
+  z-index: 4;
 }
 
 .sheet {
@@ -826,4 +893,47 @@
 .whereNext:focus-visible {
   transform: translateX(6px);
   color: var(--hz-seal);
+}
+
+/* ---------- Ask ---------- */
+
+.askHost {
+  display: contents;
+  --ask-bg: var(--hz-grain), var(--hz-paper);
+  --ask-ink: var(--hz-ink);
+  --ask-soft: var(--hz-ink-soft);
+  --ask-line: var(--hz-line);
+  --ask-accent: var(--hz-cinnabar);
+  --ask-font: var(--hz-serif);
+  --ask-shadow: var(--hz-shadow);
+}
+.sentence {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 5px;
+  border-block: 1px solid var(--hz-line);
+  padding: 8px 0;
+}
+.sentence label {
+  font: italic 13px var(--hz-serif);
+}
+.sentence input {
+  box-sizing: border-box;
+  width: 100%;
+  border: 0;
+  border-bottom: 1px dashed currentColor;
+  background: transparent;
+  color: inherit;
+  font: italic 14px var(--hz-serif);
+  padding: 2px 0;
+}
+.link {
+  border: 0;
+  background: none;
+  padding: 0;
+  color: inherit;
+  font: inherit;
+  text-decoration: underline;
+  cursor: pointer;
 }

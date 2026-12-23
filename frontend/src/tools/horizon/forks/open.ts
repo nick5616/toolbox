@@ -1,5 +1,6 @@
 /** Asking for a split, hearing a branch and walking into it. */
 import { toast } from "@/components";
+import { HorizonService } from "@/lib/api";
 import { blocksOf, gathering, songBars, trialDoc, type Block, type Doc, standAlone } from "../model";
 import { knock } from "../preview";
 import type { Session } from "../session";
@@ -61,6 +62,13 @@ export function hearBranch(session: Session, b: Branch): void {
   session.hear(trialDoc(d, [...b.context, ...b.path.blocks], b.path.bars), b.from, b.path.bars);
 }
 
+const WALKED: Record<string, string> = {
+  stay: "You stayed. The other two wait in the trails, in case.",
+  turn: "You turned. The other two wait in the trails, in case.",
+  leap: "You leapt. The other two wait in the trails, looking worried.",
+  ending: "That's how it ends. The other endings wait in the trails.",
+};
+
 /** It becomes the song; the other two stay as trails. One undo takes it back. */
 export function walk(session: Session, chosen: Branch): void {
   const st = useHorizon.getState();
@@ -73,7 +81,8 @@ export function walk(session: Session, chosen: Branch): void {
   });
   const hearing = session.hearing;
   session.unhear(true);
-  st.set({ forking: null, grewAt: performance.now(), grewFrom: chosen.path.atBar, view: { from: -0.5, to: chosen.path.bars + 0.5 } });
+  st.set({ moment: WALKED[chosen.path.kind] ?? "", forking: null, grewAt: performance.now(), grewFrom: chosen.path.atBar, view: { from: -0.5, to: chosen.path.bars + 0.5 } });
   knock(0.9);
+  void HorizonService.RecordChoice(chosen.path.kind, chosen.path);
   if (!hearing) session.walk(chosen.from);
 }

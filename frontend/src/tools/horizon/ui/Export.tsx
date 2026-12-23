@@ -1,8 +1,8 @@
 /** Take it with you: the sound, its parts, and the pictures. */
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Button, IconButton, toast } from "@/components";
 import { LastExport } from "@/editor/export/LastExport";
-import { HorizonService, JobStatus, type Job } from "@/lib/api";
+import { FilesService, HorizonService, JobStatus, type Job } from "@/lib/api";
 import { toAppError } from "@/lib/errors";
 import { useJobs } from "@/state/jobs";
 import { makeLoop, printCover, printScroll } from "../pictures";
@@ -27,12 +27,47 @@ function Check({ label, note, on, set }: { label: string; note?: string; on: boo
   );
 }
 
+/** The experimental Live Set: it fills a set saved from your own Live 12, once. */
+function LiveSet({ on, set }: { on: boolean; set(v: boolean): void }) {
+  const [t, setT] = useState<{ creator: string; problem: string } | null>(null);
+  useEffect(() => {
+    void HorizonService.AbletonTemplate().then(setT, () => setT(null));
+  }, []);
+  const choose = async () => {
+    try {
+      const path = ((await FilesService.PickWith("A set saved from your Live 12, with one sound on an audio track", [".als"], false)) ?? [])[0];
+      if (path) {
+        setT(await HorizonService.ChooseAbletonTemplate(path));
+        set(true);
+      }
+    } catch (e) {
+      toast({ title: toAppError(e).message, tone: "danger" });
+    }
+  };
+  const ready = !!t?.creator;
+  return (
+    <>
+      <Check label="Ableton Live Set" note="experimental" on={on && ready} set={(v) => (ready ? set(v) : void choose())} />
+      {(on || !ready) && (
+        <p className={s.line}>
+          {t?.problem || (ready ? `Filled from your ${t.creator.replace("Ableton ", "")} set. The stem folder is still the one to rely on.` : "Save a set in Live 12 once, with any sound on an audio track, and point at it.")}{" "}
+          <button type="button" className={s.link} onClick={() => void choose()}>
+            {ready ? "Choose another" : "Choose it"}
+          </button>
+        </p>
+      )}
+    </>
+  );
+}
+
 const addResult = (r: FileResult) => useHorizon.getState().set({ results: [r, ...useHorizon.getState().results.filter((x) => x.path !== r.path)].slice(0, 12) });
 
 /** Follows export and video jobs into the result list. */
 function follow(session: Session, jobs: Job[]) {
   for (const j of jobs) {
-    useJobs.getState().upsert(j);
+    // The copy Submit returns says "queued"; if the job has already reported
+    // itself, that would put a running export back in the queue.
+    if (!useJobs.getState().byId[j.id]) useJobs.getState().upsert(j);
     useHorizon.getState().set({ jobs: [...useHorizon.getState().jobs, j.id] });
     session.watchJob(j.id, {
       onDone: (job) => {
@@ -54,7 +89,7 @@ function Progress({ id }: { id: string }) {
   const done = Math.max(0, job.progress);
   return (
     <div>
-      <span className={s.line}>{job.status === JobStatus.JobQueued ? "Waiting its turn" : job.message || "Starting"}</span>
+      <span className={s.line}>{job.message || (job.status === JobStatus.JobQueued ? "Next in line, after what Horizon is already making" : "Starting")}</span>
       <div className={s.row}>
         <div className={s.progress} style={{ flex: 1 }} role="progressbar" aria-label="Exporting the sound" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(done * 100)}>
           <i style={{ width: `${done * 100}%` }} />
@@ -76,6 +111,7 @@ export function ExportSheet({ session }: { session: Session }) {
   const [flac, setFlac] = useState(false);
   const [midi, setMidi] = useState(false);
   const [sheet, setSheet] = useState(true);
+  const [ableton, setAbleton] = useState(false);
   const [making, setMaking] = useState<{ what: string; at: number } | null>(null);
   const abort = useRef<AbortController | null>(null);
   const heard = doc.paths.some((p) => p.blocks.length > 0) && doc.parts.length > 0;
@@ -100,7 +136,7 @@ export function ExportSheet({ session }: { session: Session }) {
 
   const sound = () =>
     make("sound", async (id) => {
-      follow(session, (await HorizonService.ExportPiece(id, { mix, stems, sourceStems: bySource, dryStems: dry, stemFormat: flac ? "flac" : "wav", midi, sheet })) ?? []);
+      follow(session, (await HorizonService.ExportPiece(id, { mix, stems, sourceStems: bySource, dryStems: dry, stemFormat: flac ? "flac" : "wav", midi, sheet, ableton })) ?? []);
     });
   const print = (kind: "scroll" | "cover") =>
     make(kind, async (id) => {
@@ -141,6 +177,7 @@ export function ExportSheet({ session }: { session: Session }) {
           <Check label="Stems as FLAC" on={flac} set={setFlac} />
           <Check label="MIDI" note="what Toolbox knows as notes" on={midi} set={setMidi} />
           <Check label="Session sheet" note="tempo, key, who plays when" on={sheet} set={setSheet} />
+          <LiveSet on={ableton} set={setAbleton} />
           <Button variant="primary" icon="download" disabled={!heard || !!making} loading={making?.what === "sound"} onClick={() => void sound()}>
             Export
           </Button>

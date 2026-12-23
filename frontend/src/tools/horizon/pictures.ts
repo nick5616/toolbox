@@ -1,5 +1,5 @@
 /** The pictures a piece leaves behind: the long print, the square cover, the slow loop. */
-import { createInk, inkFrameAt, renderInkStill, type InkScene, type InkTone } from "@/blocks/looks/ink";
+import { inkLoopView, renderInkStill, type InkScene, type InkTone } from "@/blocks/looks/ink";
 import { HorizonService } from "@/lib/api";
 import { songBars, type Doc } from "./model";
 import { inkScene, type Bodies } from "./scene";
@@ -69,29 +69,86 @@ export async function printCover(projectId: string, doc: Doc, bodies: Record<str
 export const LOOP_SECONDS = 12;
 export const LOOP_FPS = 24;
 
-/** Renders the slow looping video's frames and queues the encoding. */
+/** The walker's lantern, the one thing that moves over the painted strip. */
+export function lantern(g: CanvasRenderingContext2D, x: number, h: number, t: number): void {
+  const y = h * 0.86 + Math.sin(t * 2.1) * 2;
+  g.save();
+  g.globalCompositeOperation = "soft-light";
+  const wide = g.createLinearGradient(x - 130, 0, x + 70, 0);
+  wide.addColorStop(0, "rgba(255,214,120,0)");
+  wide.addColorStop(0.65, "rgba(255,226,150,.8)");
+  wide.addColorStop(1, "rgba(255,214,120,0)");
+  g.fillStyle = wide;
+  g.fillRect(x - 130, 0, 200, h);
+  g.globalCompositeOperation = "source-over";
+  const glow = g.createRadialGradient(x + 7, y - 14, 0, x + 7, y - 14, 36);
+  glow.addColorStop(0, "rgba(255,206,110,.8)");
+  glow.addColorStop(1, "rgba(255,206,110,0)");
+  g.fillStyle = glow;
+  g.fillRect(x - 36, y - 56, 86, 86);
+  // a boat, somebody standing in it, their light
+  g.strokeStyle = g.fillStyle = "rgba(24,20,16,.94)";
+  g.lineCap = "round";
+  g.lineWidth = 6;
+  g.beginPath();
+  g.moveTo(x - 24, y - 4);
+  g.quadraticCurveTo(x, y + 9, x + 26, y - 6);
+  g.stroke();
+  g.lineWidth = 4.5;
+  g.beginPath();
+  g.moveTo(x - 5, y - 1);
+  g.lineTo(x - 4, y - 17);
+  g.stroke();
+  g.beginPath();
+  g.ellipse(x - 4, y - 19, 5.5, 2.2, 0, 0, Math.PI * 2);
+  g.fill();
+  g.fillStyle = "#ffd57a";
+  g.beginPath();
+  g.ellipse(x + 8, y - 14, 2.8, 3.8, 0, 0, Math.PI * 2);
+  g.fill();
+  g.restore();
+}
+
+/** The painting the loop looks along, in px per bar, and no wider than a canvas can be. */
+export const stripScale = (bars: number, spanBars: number, frameWidth: number): number => Math.min(frameWidth / spanBars, 24_000 / (bars + 1));
+
+/**
+ * Renders the slow looping video's frames and queues the encoding. The whole
+ * scroll is painted once; each frame is a window onto it with the lantern drawn
+ * on top.
+ */
 export async function makeLoop(projectId: string, doc: Doc, bodies: Record<string, SoundBody | undefined>, onProgress: (f: number) => void, signal: AbortSignal) {
-  const canvas = document.createElement("canvas");
-  const ink = createInk(canvas, { tone: tone() });
-  const scene = sceneFor(doc, bodies);
   const w = 1280;
   const h = 720;
+  const canvas = document.createElement("canvas");
+  canvas.width = w;
+  canvas.height = h;
+  const g = canvas.getContext("2d");
+  if (!g) throw new Error("The picture didn't come out");
+  const scene = sceneFor(doc, bodies);
+  const first = inkLoopView(0, LOOP_SECONDS, scene.bars, w / h).view;
+  const span = first.to - first.from;
+  const perBar = stripScale(scene.bars, span, w);
+  const from = -0.25;
+  const to = Math.max(scene.bars + 0.25, from + span);
   const id = await HorizonService.UploadStart();
   try {
-    ink.resize(w, h, 1);
+    await new Promise((r) => setTimeout(r, 0));
+    const strip = renderInkStill(scene, { width: Math.round((to - from) * perBar), height: h, view: { from, to }, tone: tone() });
     const frames = LOOP_SECONDS * LOOP_FPS;
     for (let i = 0; i < frames; i++) {
       if (signal.aborted) throw new DOMException("Cancelled", "AbortError");
-      inkFrameAt(ink, scene, i / LOOP_FPS, LOOP_SECONDS, w, h);
+      const t = i / LOOP_FPS;
+      const f = inkLoopView(t, LOOP_SECONDS, scene.bars, w / h);
+      const sx = (f.view.from - from) * perBar;
+      g.drawImage(strip, sx, 0, span * perBar, h, 0, 0, w, h);
+      lantern(g, ((f.playhead - f.view.from) / span) * w, h, t);
       await HorizonService.UploadFrame(id, i, jpegOf(canvas, 0.92));
       onProgress((i + 1) / frames);
-      await new Promise((r) => setTimeout(r, 0));
     }
     return (await HorizonService.MakeVideo(id, projectId, LOOP_FPS)) ?? [];
   } catch (e) {
     void HorizonService.UploadCancel(id);
     throw e;
-  } finally {
-    ink.dispose();
   }
 }

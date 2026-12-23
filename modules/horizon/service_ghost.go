@@ -21,16 +21,20 @@ type GhostMade struct {
 // GhostCandidates lists the songs under a folder ("" = the Library, which
 // holds the stems folder).
 func (s *Service) GhostCandidates(dir string) ([]GhostCandidate, error) {
+	var skip []string
 	if dir == "" {
 		if s.m.cfg.LibraryDir == nil {
 			return []GhostCandidate{}, nil
 		}
 		dir = s.m.cfg.LibraryDir()
+		for _, n := range madeHere {
+			skip = append(skip, filepath.Join(dir, n))
+		}
 	}
 	if !filepath.IsAbs(dir) {
 		return nil, core.ValidationError("Choose a folder", nil)
 	}
-	out := candidatesIn(dir)
+	out := candidatesIn(dir, skip...)
 	if s.m.cfg.Work == nil {
 		return out, nil
 	}

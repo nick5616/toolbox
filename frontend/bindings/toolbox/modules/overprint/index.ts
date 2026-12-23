@@ -8,6 +8,7 @@ export {
 
 export type {
     Added,
+    AskOffer,
     Document,
     Drumming,
     ExportChoices,

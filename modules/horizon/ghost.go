@@ -2,6 +2,7 @@ package horizon
 
 import (
 	"io/fs"
+	"os"
 	"path/filepath"
 	"regexp"
 	"slices"
@@ -10,6 +11,7 @@ import (
 
 	"toolbox/core"
 	"toolbox/core/arrange"
+	"toolbox/core/arrange/export/wav"
 	"toolbox/core/arrange/ghost"
 	"toolbox/core/arrange/tracks"
 )
@@ -30,9 +32,40 @@ const maxCandidates = 2000 // audio files looked at
 
 var stemSuffix = regexp.MustCompile(`(?i)(^|[ _\-.]*)[\[(]?\b(lead vocals?|backing vocals?|vocals?|drums|bass|other|instrumental|guitar|piano|no[ _]vocals)\b[\])]?$`)
 
+// Folders of the Library that hold what the music tools themselves made: a
+// ghost is somebody's finished song, not this piece's own stems coming back.
+var madeHere = []string{"Horizon", "Overprint", "Jams"}
+
+// Shorter than this it's a loop or a hit, not a song with a shape.
+const songSeconds = 40
+
+// song says whether files look like a song. Only what can be told cheaply is
+// judged; anything else is given the benefit of the doubt.
+func song(paths []string) bool {
+	for _, p := range paths {
+		if strings.EqualFold(filepath.Ext(p), ".wav") {
+			r, err := wav.Open(p)
+			if err != nil {
+				return true
+			}
+			long := r.Frames >= r.Rate*songSeconds
+			_ = r.Close()
+			if long {
+				return true
+			}
+			continue
+		}
+		if st, err := os.Stat(p); err != nil || st.Size() > 400_000 {
+			return true
+		}
+	}
+	return false
+}
+
 // candidatesIn lists the songs under a folder. Stem files of one title (or
-// bare "drums.wav", "bass.wav" in one folder) are one song.
-func candidatesIn(dir string) []GhostCandidate {
+// bare "drums.wav", "bass.wav" in one folder) are one song. The tools' own
+// folders in skip are left out.
+func candidatesIn(dir string, skip ...string) []GhostCandidate {
 	type key struct{ dir, title string }
 	groups := map[key]*GhostCandidate{}
 	var order []key
@@ -42,7 +75,7 @@ func candidatesIn(dir string) []GhostCandidate {
 			return nil
 		}
 		if e.IsDir() {
-			if path != dir && strings.HasPrefix(e.Name(), ".") {
+			if path != dir && (strings.HasPrefix(e.Name(), ".") || slices.Contains(skip, path)) {
 				return filepath.SkipDir
 			}
 			return nil
@@ -73,11 +106,22 @@ func candidatesIn(dir string) []GhostCandidate {
 		return nil
 	})
 	out := []GhostCandidate{}
+	names := map[string]int{}
 	for _, k := range order {
 		c := groups[k]
 		c.Stems = c.Stems && len(c.Paths) > 1
 		sort.Strings(c.Paths)
+		if !song(c.Paths) {
+			continue
+		}
+		names[strings.ToLower(c.Name)]++
 		out = append(out, *c)
+	}
+	// two songs of one name are told apart by their folders
+	for i := range out {
+		if names[strings.ToLower(out[i].Name)] > 1 {
+			out[i].Name += " (" + filepath.Base(filepath.Dir(out[i].Paths[0])) + ")"
+		}
 	}
 	sort.SliceStable(out, func(i, j int) bool { return strings.ToLower(out[i].Name) < strings.ToLower(out[j].Name) })
 	return out

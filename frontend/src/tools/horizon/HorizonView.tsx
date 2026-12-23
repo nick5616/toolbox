@@ -11,6 +11,7 @@ import { useBeforeLeave } from "@/lib/popout";
 import { useWindowKey } from "@/lib/shortcuts";
 import { DepsGate } from "@/tools/_kit";
 import type { ToolViewProps } from "../index";
+import { AskSlip } from "./AskSlip";
 import { CrossSlip, PLOT_DROP } from "./crossings";
 import { GhostSlip } from "./ghosts";
 import { linger } from "./ghosts/ghosts";
@@ -37,6 +38,7 @@ import { Welcome } from "./ui/Welcome";
 import s from "./ui/horizon.module.css";
 
 const DROP = "horizon-drop:";
+const MOMENT_MS = 5200;
 
 const time = (sec: number) => `${Math.floor(sec / 60)}:${String(Math.floor(sec % 60)).padStart(2, "0")}`;
 
@@ -49,6 +51,7 @@ function Header({ session }: { session: Session }) {
   const blueprint = useHorizon((x) => x.blueprint);
   const redraw = useHorizon((x) => x.redraw);
   const ghostsOpen = useHorizon((x) => x.ghostsOpen);
+  const askOpen = useHorizon((x) => x.askOpen);
   const soundOff = useHorizon((x) => x.soundOff);
   const growing = useHorizon((x) => x.growing);
   const st = useHorizon.getState;
@@ -120,6 +123,9 @@ function Header({ session }: { session: Session }) {
           Blueprint
         </Button>
       )}
+      <Button size="sm" className={s.fold} icon="message-circle-question" aria-label="Ask" variant={askOpen ? "secondary" : "ghost"} aria-pressed={askOpen} onClick={() => st().set({ askOpen: !askOpen, sel: null, ghostsOpen: false, crossingAt: null })} data-tip="Suggestions from a local model, or a horizon from a sentence">
+        Ask
+      </Button>
       {!gathering(doc) && (
         <>
           <Button size="sm" className={s.fold} aria-label="Redraw" variant={redraw ? "secondary" : "ghost"} aria-pressed={redraw} icon="brush" onClick={() => st().set({ redraw: !redraw, blueprint: false })} data-tip="Draw a new horizon. Locked things stay; the old land stays as a trail. (R)">
@@ -190,6 +196,25 @@ function Banners({ session }: { session: Session }) {
 const KINDS: Record<string, string> = { drawn: "Drawn", stay: "Stayed", turn: "Turned", leap: "Leapt", ending: "Ending", dare: "Dared", cross: "Crossed", linger: "Lingered", jam: "Jam" };
 
 const pathName = (p: { kind: string; atBar: number }, i: number): string => `${KINDS[p.kind] ?? "Path"} ${p.atBar > 0 ? `at ${Math.round(p.atBar) + 1}` : i + 1}`;
+
+/** A first time, marked: it rises, is read, and goes. */
+function Moment() {
+  const line = useHorizon((x) => x.moment);
+  useEffect(() => {
+    if (!line) return;
+    const t = window.setTimeout(() => useHorizon.getState().set({ moment: "" }), MOMENT_MS);
+    return () => window.clearTimeout(t);
+  }, [line]);
+  return (
+    <div role="status">
+      {line && (
+        <p key={line} className={s.moment}>
+          {line}
+        </p>
+      )}
+    </div>
+  );
+}
 
 /** Offered once: long flat ground can be beautiful. */
 function LingerOffer({ session }: { session: Session }) {
@@ -329,10 +354,12 @@ export default function HorizonView(_: ToolViewProps) {
             <Pin session={session} />
             <Trails />
             <Banners session={session} />
+            <Moment />
             {!growing && !pen && <EffectDrawer session={session} />}
             <Slip session={session} />
             <CrossSlip session={session} />
             <GhostSlip session={session} />
+            <AskSlip session={session} />
             <LingerOffer session={session} />
             <Forks session={session} />
             <DareCard session={session} />

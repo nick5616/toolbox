@@ -32,6 +32,7 @@ type ExportChoice struct {
 	StemFormat  string   `json:"stemFormat"` // wav or flac
 	MIDI        bool     `json:"midi"`
 	Sheet       bool     `json:"sheet"`
+	Ableton     bool     `json:"ableton"` // also a Live Set (experimental)
 }
 
 // DefaultOptions are what a new step starts with.

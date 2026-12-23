@@ -2,6 +2,7 @@ package horizon
 
 import (
 	"encoding/json"
+	"fmt"
 	"math"
 	"math/rand/v2"
 	"slices"
@@ -282,6 +283,48 @@ func TestRandomGrowthKeepsTheFloor(t *testing.T) {
 		d.Paths[0] = res.Path
 		if _, err := render.Build(render.Input{Score: ScoreOf(&d)}); err != nil && len(res.Path.Blocks) > 0 {
 			t.Fatalf("run %d doesn't plan: %v", n, err)
+		}
+	}
+}
+
+// A stroke that never climbs high still lets every part play somewhere.
+func TestGrowHearsEveryPart(t *testing.T) {
+	for seed := int64(1); seed <= 20; seed++ {
+		d := NewDocument()
+		d.TempoBPM = 104
+		for i, r := range []arrange.Role{arrange.RoleDrums, arrange.RoleBass, arrange.RoleMusic, arrange.RoleLead} {
+			d.Parts = append(d.Parts, Part{ID: fmt.Sprint("p", i), Name: string(r), Role: r, Bars: 4, Grid: arrange.Grid{BPM: 104, Steady: true, Confirmed: true}})
+		}
+		d.Horizon = []arrange.Point{{Bar: 0, Height: 0.1, Density: 0.6}, {Bar: 48, Height: 0.5, Density: 0.4}, {Bar: 96, Height: 0.7, Density: 0.4}, {Bar: 120, Height: 0.1, Density: 0.7}}
+		res := Grow(d, nil, "root", seed)
+		heard := map[string]bool{}
+		for _, b := range res.Path.Blocks {
+			heard[b.Source] = true
+		}
+		if len(heard) != 4 {
+			t.Fatal("seed", seed, "only", heard)
+		}
+	}
+}
+
+// One 4-bar loop becomes a two-minute piece that goes somewhere: its Bloom and
+// its level travel with the stroke.
+func TestGrowOneSoundTravels(t *testing.T) {
+	for seed := int64(1); seed <= 20; seed++ {
+		d := piece(fakePart("chords", arrange.RoleMusic, 4))
+		d.Horizon = stroke(64, 0.15, 0.4, 0.85, 0.35, 0.95, 0.15)
+		res := Grow(d, nil, "root", seed)
+		lo, hi, quiet, loud := 5.0, -1.0, 0.0, -100.0
+		for _, b := range res.Path.Blocks {
+			for _, p := range b.Bloom {
+				lo, hi = math.Min(lo, p.V), math.Max(hi, p.V)
+			}
+			for _, p := range b.Gain {
+				quiet, loud = math.Min(quiet, p.V), math.Max(loud, p.V)
+			}
+		}
+		if hi-lo < 3 || loud-quiet < 6 {
+			t.Fatal("seed", seed, "bloom", lo, hi, "level", quiet, loud)
 		}
 	}
 }

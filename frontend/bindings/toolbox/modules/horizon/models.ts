@@ -9,7 +9,24 @@ import * as core$0 from "../../core/models.js";
 import * as arrange$0 from "../../core/arrange/models.js";
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
 // @ts-ignore: Unused imports
+import * as ask$0 from "../../core/arrange/ask/models.js";
+// eslint-disable-next-line @typescript-eslint/ban-ts-comment
+// @ts-ignore: Unused imports
 import * as ghost$0 from "../../core/arrange/ghost/models.js";
+
+/**
+ * AskOffer is a suggested version of the piece, not yet part of it.
+ */
+export interface AskOffer {
+    "path": Path;
+    "edits": ask$0.Edit[] | null;
+    "skipped": ask$0.Skipped[] | null;
+
+    /**
+     * where to start listening
+     */
+    "from": number;
+}
 
 /**
  * Branch is one way onwards, ready to add to the tree.
@@ -105,6 +122,11 @@ export interface ExportChoice {
     "stemFormat": string;
     "midi": boolean;
     "sheet": boolean;
+
+    /**
+     * also a Live Set (experimental)
+     */
+    "ableton": boolean;
 }
 
 /**
@@ -369,6 +391,21 @@ export interface SetPreview {
     "folder": string;
     "tracks": SetTrack[] | null;
     "notes": string[] | null;
+}
+
+/**
+ * SetTemplate is the remembered template.
+ */
+export interface SetTemplate {
+    /**
+     * "" = none chosen
+     */
+    "creator": string;
+
+    /**
+     * why the remembered one can't be used
+     */
+    "problem": string;
 }
 
 /**

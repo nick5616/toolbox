@@ -6,6 +6,9 @@
 import * as arrange$0 from "../../core/arrange/models.js";
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
 // @ts-ignore: Unused imports
+import * as ask$0 from "../../core/arrange/ask/models.js";
+// eslint-disable-next-line @typescript-eslint/ban-ts-comment
+// @ts-ignore: Unused imports
 import * as render$0 from "../../core/arrange/render/models.js";
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
 // @ts-ignore: Unused imports
@@ -25,6 +28,15 @@ export interface Added {
      */
     "groups": string[] | null;
     "notes": string[] | null;
+}
+
+/**
+ * AskOffer is a suggested print, not yet on the wall.
+ */
+export interface AskOffer {
+    "print": Print;
+    "edits": ask$0.Edit[] | null;
+    "skipped": ask$0.Skipped[] | null;
 }
 
 /**

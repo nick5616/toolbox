@@ -368,6 +368,9 @@ func (g *grower) choose() {
 		return
 	}
 	broke := map[int]bool{}
+	// Phrases each part has sat out: the longer, the more it is owed, so a
+	// stroke that never climbs high still hears everyone.
+	rest := make([]int, n)
 	for i := range g.n {
 		h := g.h[i]
 		pinned := g.pinAt >= 0 && i >= g.pinAt && i < g.pinEnd
@@ -394,6 +397,7 @@ func (g *grower) choose() {
 					s += 0.25
 				}
 			}
+			s += math.Min(0.07*float64(rest[k]), 0.6)
 			if pinned && slices.Contains(g.pinSet, k) {
 				s += 10
 			}
@@ -420,6 +424,13 @@ func (g *grower) choose() {
 			g.present[i][c.i] = true
 			chosen = append(chosen, g.phraseBlock(v, i))
 			count++
+		}
+		for k := range rest {
+			if g.present[i][k] {
+				rest[k] = 0
+			} else {
+				rest[k]++
+			}
 		}
 	}
 	for k := range g.loops {
@@ -563,10 +574,15 @@ func (g *grower) runs(k int) []segment {
 
 func (g *grower) phraseOf(bar float64) int { return max(0, min(g.n-1, int(bar/g.ph+1e-9))) }
 
-// gainAt is the level the height asks for, in dB.
+// gainAt is the level the height asks for, in dB. A sound on its own has no
+// company to leave or join, so its level has to travel further.
 func (g *grower) gainAt(points []arrange.Point, bar float64) float64 {
 	h, _ := strokeAt(points, bar)
-	return math.Round(clamp((h-0.75)*7, -5, 0)*10) / 10
+	slope, floor := 7.0, -5.0
+	if len(g.loops) == 1 {
+		slope, floor = 13, -9
+	}
+	return math.Round(clamp((h-0.75)*slope, floor, 0)*10) / 10
 }
 
 // curves samples Bloom and level every half phrase across a block.
@@ -592,6 +608,11 @@ func (g *grower) curves(v voice, points []arrange.Point, b *arrange.Block) {
 		switch {
 		case few:
 			// Up, then down: one sound has to travel to stay interesting.
+			// Alone, it also takes the whole dial: low ground is nearly a
+			// seed, high ground overgrown.
+			if len(g.loops) == 1 && v.kind != kBeat && v.kind != kSung && v.kind != kBass {
+				x = clamp(0.3+3.7*h, 0.3, 4)
+			}
 			swing := 0.35 + g.rnd("breathe", v.part.ID, slot)
 			if (slot+v.index)%2 == 0 {
 				swing = -swing

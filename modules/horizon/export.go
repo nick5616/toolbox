@@ -6,6 +6,7 @@ import (
 
 	"toolbox/core"
 	"toolbox/core/arrange"
+	"toolbox/core/arrange/als"
 	"toolbox/core/arrange/bloom"
 	"toolbox/core/arrange/export"
 	"toolbox/core/arrange/render"
@@ -80,10 +81,25 @@ func (m *Module) export(ctx context.Context, job *core.JobContext, d Document, n
 		return none, err
 	}
 	rest := job.Scoped(0.2, 1)
-	return export.Run(ctx, rest, m.cfg.Work.RenderInput(score), m.cfg.Host, ffmpeg, export.Options{
-		Dir: dir, Name: name, Mix: c.Mix, Stems: c.Stems, SourceStems: c.SourceStems, DryStems: c.DryStems,
+	res, err := export.Run(ctx, rest, m.cfg.Work.RenderInput(score), m.cfg.Host, ffmpeg, export.Options{
+		Dir: dir, Name: name, Mix: c.Mix, Stems: c.Stems || c.Ableton, SourceStems: c.SourceStems, DryStems: c.DryStems,
 		StemFormat: c.StemFormat, MIDI: c.MIDI, Sheet: c.Sheet, AskUsed: d.AskUsed,
 	})
+	if err != nil || !c.Ableton {
+		return res, err
+	}
+	// The set is a bonus: the stems are already written and stay written.
+	set, err := als.AddToExport(m.cfg.StateDir, res, score)
+	if err != nil {
+		res.Notes = append(res.Notes, "No Live Set: "+err.Error())
+		job.Log(core.StreamStderr, "No Live Set: "+err.Error())
+		return res, nil
+	}
+	if _, err := job.Output(set.Path); err != nil {
+		return res, err
+	}
+	res.Files = append(res.Files, set)
+	return res, nil
 }
 
 // grow makes the Bloom stages the piece reads and doesn't have yet.

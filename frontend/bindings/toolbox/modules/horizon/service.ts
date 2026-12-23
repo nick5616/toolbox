@@ -19,6 +19,9 @@ import * as core$0 from "../../core/models.js";
 import * as arrange$0 from "../../core/arrange/models.js";
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
 // @ts-ignore: Unused imports
+import * as ask$0 from "../../core/arrange/ask/models.js";
+// eslint-disable-next-line @typescript-eslint/ban-ts-comment
+// @ts-ignore: Unused imports
 import * as ghost$0 from "../../core/arrange/ghost/models.js";
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
 // @ts-ignore: Unused imports
@@ -30,6 +33,43 @@ import * as dares$0 from "./dares/models.js";
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
 // @ts-ignore: Unused imports
 import * as $models from "./models.js";
+
+/**
+ * AbletonTemplate says what set will be filled.
+ */
+export function AbletonTemplate(): $CancellablePromise<$models.SetTemplate> {
+    return $Call.ByID(1285898126);
+}
+
+/**
+ * AskEnable switches Ask on or off (for every music tool).
+ */
+export function AskEnable(on: boolean): $CancellablePromise<ask$0.State> {
+    return $Call.ByID(1184798867, on);
+}
+
+/**
+ * AskIdeas asks the local model for edits to the active path. Cancelling the
+ * call stops the model.
+ */
+export function AskIdeas(d: $models.Document, wish: string): $CancellablePromise<$models.AskOffer> {
+    return $Call.ByID(3428021780, d, wish);
+}
+
+/**
+ * AskState is whether Ask is on and has a model. It never starts one.
+ */
+export function AskState(): $CancellablePromise<ask$0.State> {
+    return $Call.ByID(497624905);
+}
+
+/**
+ * AskStroke turns a sentence ("starts lonely, gets angry, ends calm") into a
+ * first horizon. It works without any model.
+ */
+export function AskStroke(sentence: string, bars: number): $CancellablePromise<ask$0.Drawn> {
+    return $Call.ByID(1301477640, sentence, bars);
+}
 
 /**
  * BetrayGhost does the opposite of a ghost from a bar on (-1 = make peace).
@@ -50,6 +90,13 @@ export function Breaks(d: $models.Document): $CancellablePromise<arrange$0.Break
  */
 export function Builtins(): $CancellablePromise<string[] | null> {
     return $Call.ByID(220541811);
+}
+
+/**
+ * ChooseAbletonTemplate checks a set and remembers a copy of it.
+ */
+export function ChooseAbletonTemplate(path: string): $CancellablePromise<$models.SetTemplate> {
+    return $Call.ByID(3457960505, path);
 }
 
 /**
@@ -235,6 +282,14 @@ export function OffersLinger(d: $models.Document): $CancellablePromise<boolean> 
  */
 export function ReadSet(path: string, beside: string[] | null): $CancellablePromise<$models.SetPreview> {
     return $Call.ByID(2684244261, path, beside);
+}
+
+/**
+ * RecordChoice is told whenever a path is picked over others: a fork walked
+ * into, an ending, a suggestion taken, a dare kept.
+ */
+export function RecordChoice(kind: string, p: $models.Path): $CancellablePromise<void> {
+    return $Call.ByID(1489154889, kind, p);
 }
 
 /**

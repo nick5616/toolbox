@@ -362,7 +362,8 @@ func Run(ctx context.Context, job *core.JobContext, in render.Input, host arrang
 		if who == "" {
 			who = l.Source
 		}
-		if part := partName(l.Part); !strings.Contains(strings.ToLower(who), part) {
+		// A song's stems say which part; a sound of your own keeps its name.
+		if part := partName(l.Part); l.Group != "" && !strings.Contains(strings.ToLower(who), part) {
 			who += " " + part
 		}
 		return who

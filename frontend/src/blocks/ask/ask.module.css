@@ -1,0 +1,133 @@
+/*
+ * One slip for every music tool; a host sets --ask-* to make it its own.
+ */
+.panel {
+  position: absolute;
+  top: 26px;
+  right: 10px;
+  z-index: 6;
+  width: 272px;
+  max-width: calc(100% - 20px);
+  max-height: calc(100% - 36px);
+  overflow: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  padding: 10px 12px 12px;
+  border-radius: 3px;
+  background: var(--ask-bg, var(--surface));
+  color: var(--ask-ink, var(--text));
+  box-shadow: var(--ask-shadow, 0 10px 28px rgba(8, 6, 3, 0.35));
+  font-size: 13px;
+  line-height: 1.4;
+  --text: var(--ask-ink, inherit);
+  --text-muted: var(--ask-soft, inherit);
+}
+.panel p {
+  margin: 0;
+}
+.head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.head button {
+  color: inherit;
+}
+.head h2 {
+  margin: 0;
+  font: italic 600 18px var(--ask-font, inherit);
+}
+.deaf {
+  color: var(--ask-soft, var(--text-muted));
+  font-style: italic;
+}
+.off,
+.form {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+}
+.form textarea {
+  box-sizing: border-box;
+  width: 100%;
+  resize: vertical;
+  padding: 6px 8px;
+  border: 1px solid var(--ask-line, rgba(127, 127, 127, 0.45));
+  border-radius: 3px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+}
+.chips[hidden] {
+  display: none;
+}
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.chip,
+.quiet {
+  border: 1px solid var(--ask-line, rgba(127, 127, 127, 0.45));
+  border-radius: 10px;
+  background: transparent;
+  color: inherit;
+  font: italic 12px var(--ask-font, inherit);
+  padding: 1px 8px;
+  cursor: pointer;
+}
+.quiet {
+  align-self: flex-start;
+  border: 0;
+  padding: 0;
+  text-decoration: underline;
+  color: var(--ask-soft, var(--text-muted));
+}
+.chip:hover {
+  background: color-mix(in srgb, currentColor 10%, transparent);
+}
+.chip:focus-visible,
+.quiet:focus-visible,
+.form textarea:focus-visible {
+  outline: 2px solid var(--ask-accent, var(--accent));
+  outline-offset: 1px;
+}
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+.problem {
+  color: var(--ask-accent, var(--accent));
+}
+.offer {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  border-top: 1px solid var(--ask-line, rgba(127, 127, 127, 0.45));
+  padding-top: 8px;
+}
+.offer ol {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  margin: 0;
+  padding-left: 18px;
+}
+.offer li strong {
+  display: block;
+  font-weight: 600;
+}
+.offer li span {
+  display: block;
+  font-style: italic;
+  color: var(--ask-soft, var(--text-muted));
+}
+.offer details ul {
+  margin: 4px 0 0;
+  padding-left: 18px;
+  color: var(--ask-soft, var(--text-muted));
+}
