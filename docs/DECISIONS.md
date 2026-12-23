@@ -1336,3 +1336,15 @@ Collected from the seven builders' commits and code comments, plus the integrati
 - **Horizon** gathers sounds as real 128-bar loop blocks, so mute, level, undo and export work from the first second. Redrawing keeps the old land as an untaken trail. A path doesn't store the stroke that grew it.
 - **`Module.Saved`:** moves saved from Jam reach Horizon and Overprint through `arrangework.Config.Saved`, set by the wiring, so no tool imports another.
 - **Test builds for Nicole** live in `.dev/music-handoff/play/` with their own data, library and tools folder.
+
+## Phase 29 wave C (2026-12-22)
+
+- **Every render gets its own folder** inside the job's TempDir. Stems are named by lane, so the dry render used to write over the wet one and exports with dry stems came out dry.
+- **Planner:** versions are built on a 4-bar phrase grid; only `floor.Legal` blocks are written; nine are picked for being unlike each other (nearest pair ≥ 0.5 of 1 in tests). Every third pick ignores taste. Nothing judges shape.
+- **Overprint pulls prints from angle recipes, not from `plan.Grow`**: angles need fragments shorter than 4 bars. It uses the planner's distance to keep a wall's prints apart. The default angle is a plain one, "Straight over".
+- **Fifteen angles** ship: Straight over, the spec's eight, and six of our own (voicemail, last one standing, stuck record, walking backwards, thrown to the echo, lighthouse).
+- **Forks:** a path you walk into is cut loose from its parent, so bars before the split stay editable. Splits snap to a 4-bar line and never cut a sung line.
+- **The Jam creature grows from the stems** (body plan, limbs, plates, palette from sound traits and a content seed), so each song has its own animal.
+- **Tension releases on the next bar** whatever Snap says; **What next?** is a rule list; **Density** and **Groove steal** learn from the live sound, so they need a bar heard first.
+- **The Cabinet stress test** takes 48 random settings per effect in the everyday suite; the acceptance run is `STRESS_RUNS=1000` (minutes per effect).
+- **Built-in loops** moved to `blocks/loops` so Jam and Cabinet share them.

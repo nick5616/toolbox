@@ -18,7 +18,8 @@ import type { EffectDef } from "./types";
 
 const SR = 16000;
 const BAR = 2; // seconds at 120 BPM
-const RUNS = Number((globalThis as { process?: { env: Record<string, string> } }).process?.env.STRESS_RUNS ?? 1000);
+/** 1,000 is the acceptance run (minutes per effect): STRESS_RUNS=1000. The everyday suite takes a sample. */
+const RUNS = Number((globalThis as { process?: { env: Record<string, string> } }).process?.env.STRESS_RUNS ?? 48);
 
 /** Two bars of kick, a held chord that moves, and hats: something with all the parts. */
 const source = pcm("src", 8, SR, (t, i) => {

@@ -60,3 +60,8 @@ document ─▶ Score ─ core/arrange/render ─▶ SoundPlan ─▶ BoardCore 
 | C3 | Handshakes, angles, finishes, drum patterns, retune, Overprint's Blueprint | `modules/overprint/**` (not `breed/`), `tools/overprint/**` (not `wall/`) |
 | C4 | Jam's stage and the body | `tools/jam/{stage,session}/`, `tools/jam/JamView.tsx`, `tools/jam/ui/`, `blocks/looks/body/` |
 | C5 | Decks and Bend | `tools/jam/{decks,bend}/`, `tools/jam/{controls,store}*.ts`, `blocks/dsp/{trade,tension,freeze,groove-steal,density,memory}/` |
+| D1 | The wall, breeding, taste, Find a match | `modules/overprint/{breed,match}/`, `core/arrange/taste/`, `tools/overprint/**`, `modules/overprint/**` |
+| D2 | The Deep End | `tools/jam/deep/`, `blocks/deep/**`, `blocks/dsp/{couples,skin-swap,telephone,familiar,seance,wrong-door,spill,gearbox}/` and any of its own |
+| D3 | Controllers, Learn, Jam polish | `tools/jam/controllers/`, `tools/jam/**` (not `deep/`), `modules/jam/**`, MIDI permission wiring |
+| D4 | Pipeline steps and ready-made workflows | `modules/{horizon,overprint,jam,cabinet}/pipeline*.go`, `modules/pipelines/templates_music.go`, `pipelines/steps/music.tsx`, at most three new steps |
+| D5 | Ask, Ableton set writer, Horizon polish | `core/arrange/ask/`, `core/arrange/als/`, `tools/horizon/**`, `modules/horizon/**` |

@@ -63,7 +63,9 @@
 .tab[aria-selected="true"] { outline: 1px solid var(--jam-focus); outline-offset: -3px; }
 
 .tray { position: relative; display: flex; flex-direction: column; flex: none; max-height: 46cqh; min-height: 0; }
-.tray[data-full] { flex: 1; max-height: none; }
+/* Decks and Bend lay themselves out from this box (container size), so it needs a height of its own */
+.tray[data-tray="decks"], .tray[data-tray="bend"] { height: min(46cqh, 200px); }
+.tray[data-tray][data-full] { flex: 1; height: auto; max-height: none; }
 .trayTools { position: absolute; right: 4px; top: 4px; display: flex; gap: 2px; z-index: 2; color: var(--jam-rail-ink); }
 .trayBody { flex: 1; min-height: 0; overflow: auto; }
 .tray[data-tray="decks"] { background: var(--jam-rail); }
