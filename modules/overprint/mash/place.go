@@ -95,7 +95,7 @@ func wants(r run, kind string) float64 {
 	return v / float64(len(r.sects))
 }
 
-func (m *maker) keepsake(i, bar, n int) float64 {
+func (m *maker) keepsake(i, part, bar, n int) float64 {
 	s := m.songs[i]
 	v := 0.0
 	for _, k := range m.req.Keepsakes {
@@ -104,7 +104,7 @@ func (m *maker) keepsake(i, bar, n int) float64 {
 		}
 		f := s.stems[0].Grid.BPM / m.ownBPM(s)
 		if float64(bar) <= k.Bar*f && float64(bar+n) >= (k.Bar+k.Bars)*f-0.5 {
-			_, used := m.times(i, partVoice, bar, n)
+			_, used := m.times(i, part, bar, n)
 			if used == 0 {
 				v += 3
 			}
@@ -159,7 +159,7 @@ func (m *maker) pair(sl slot) (vbar, dbar, mbar int) {
 				sung += s.voiced[k]
 			}
 			worst, sum := m.times(sl.lead, partVoice, v.bar, n)
-			base = 3*sung/float64(n) + 1.2*wants(v, want) - 0.8*float64(sum)/float64(n) - 20*float64(max(0, worst-2)) + m.keepsake(sl.lead, v.bar, n)
+			base = 3*sung/float64(n) + 1.2*wants(v, want) - 0.8*float64(sum)/float64(n) - 20*float64(max(0, worst-2)) + m.keepsake(sl.lead, partVoice, v.bar, n)
 			// the song's own order: earlier verses come first
 			base -= 0.15 * float64(v.bar) / float64(s.bars)
 			if thread != nil {
@@ -188,6 +188,7 @@ func (m *maker) pair(sl slot) (vbar, dbar, mbar int) {
 					// choruses hit like choruses
 					c -= 0.8 * math.Abs(energy(m.songs[sl.lead], v.bar, n)-energy(s, b.bar, n))
 				}
+				c += m.keepsake(bed, partMusic, b.bar, n)
 				if thread != nil {
 					c += near(b.bar, n, m.threadBar(bed, thread))
 				}
@@ -201,11 +202,12 @@ func (m *maker) pair(sl slot) (vbar, dbar, mbar int) {
 	dbar = mbar
 	if sl.drums >= 0 {
 		s := m.songs[sl.drums]
-		if sl.drums != bed || s.share(partDrums, mbar, n) < 0.8 {
+		if sl.drums != bed || s.share(partDrums, mbar, n) < 0.8 || m.keepsake(sl.drums, partDrums, 0, s.bars) > 0 {
 			top = math.Inf(-1)
 			for _, r := range s.runs(n) {
 				worst, sum := m.times(sl.drums, partDrums, r.bar, n)
 				c := 3*s.share(partDrums, r.bar, n) + 0.6*wants(r, want) + 0.5*s.share(partBass, r.bar, n) - 0.6*float64(sum)/float64(n) - 20*float64(max(0, worst-2))
+				c += m.keepsake(sl.drums, partDrums, r.bar, n)
 				if bed >= 0 && bed != sl.drums {
 					// their bass has to live with the other song's chords
 					c += 3 * m.together(sl.drums, r.bar, bed, mbar, n)
@@ -291,7 +293,7 @@ func (m *maker) backing(i, part, bar, n int, at, gain float64, sec string, speed
 func (m *maker) place(slots []slot) {
 	at := 0.0
 	for k, sl := range slots {
-		sec := fmt.Sprintf("%s-s%d", m.req.ID, k)
+		sec := fmt.Sprintf("s%d", k+1)
 		n := sl.bars
 		vbar, dbar, mbar := m.pair(sl)
 		var next *slot

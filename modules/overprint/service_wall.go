@@ -60,6 +60,7 @@ func onWall(p Print) bool { return p.State == StateHung || p.State == StateKept 
 func pullWall(doc Document, look Lookup, words PrintOptions, likes plan.Taste, seed int64, fill ...bool) (Document, []string, error) {
 	keepHung := len(fill) > 0 && fill[0]
 	doc.Prints = slices.Clone(doc.Prints)
+	var chosen []plan.Candidate
 	usedLayout := map[string]bool{}
 	up := 0
 	for i, p := range doc.Prints {
@@ -72,6 +73,9 @@ func pullWall(doc Document, look Lookup, words PrintOptions, likes plan.Taste, s
 		}
 		up++
 		usedLayout[layoutOf(p.Seed)] = true
+		if v, ok := View(doc, p, look); ok {
+			chosen = append(chosen, v)
+		}
 	}
 	want := WallPlaces - up
 	if want <= 0 {
@@ -109,22 +113,43 @@ func pullWall(doc Document, look Lookup, words PrintOptions, likes plan.Taste, s
 			}
 		}
 	}
-	// Each form and each singer once before any repeats.
-	seen := map[string]bool{}
-	for _, p := range doc.Prints {
-		if onWall(p) {
-			seen[p.Name] = true
+	for _, p := range strange {
+		if v, ok := View(doc, p, look); ok {
+			chosen = append(chosen, v)
+		}
+	}
+	// The records, each as unlike what is up as can be found.
+	var pool []plan.Candidate
+	for i, p := range takes {
+		if v, ok := View(doc, p, look); ok {
+			v.Seed = int64(i)
+			pool = append(pool, v)
 		}
 	}
 	var picked []Print
-	mashes := want - len(strange)
-	for _, fresh := range []bool{true, false} {
-		for _, p := range takes {
-			if len(picked) < mashes && !slices.ContainsFunc(picked, func(x Print) bool { return x.ID == p.ID }) && (!fresh || !seen[p.Name]) {
-				picked = append(picked, p)
-				seen[p.Name] = true
-			}
+	taken := map[int64]bool{}
+	for len(picked) < want-len(strange) {
+		left := slices.DeleteFunc(slices.Clone(pool), func(v plan.Candidate) bool { return taken[v.Seed] })
+		if len(left) == 0 {
+			break
 		}
+		// nothing that is all but up already, unless there is no other
+		apart := slices.DeleteFunc(slices.Clone(left), func(v plan.Candidate) bool {
+			return slices.ContainsFunc(chosen, func(c plan.Candidate) bool { return plan.Distance(v, c) < 0.1 })
+		})
+		if len(apart) > 0 {
+			left = apart
+		}
+		k := left[0].Seed
+		outside := false
+		if got := plan.PickBeside(chosen, left, 1, likes); len(got) > 0 {
+			k, outside = got[0].Seed, got[0].Outside
+			chosen = append(chosen, got[0])
+		}
+		taken[k] = true
+		p := takes[k]
+		p.Outside = outside
+		picked = append(picked, p)
 	}
 	var added []string
 	for _, p := range append(picked, strange...) {

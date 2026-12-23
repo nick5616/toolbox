@@ -75,7 +75,7 @@ func TestEveryAngleKeepsItsPromises(t *testing.T) {
 			if br := floor.NewChecker(built.Score, built.Tracks).Check(built.Score.Blocks); len(br) > 0 {
 				t.Errorf("%s/%d breaks the floor: %v", a.ID, seed, br[0])
 			}
-			if p.Angle != a.ID || p.Reason == "" || p.Name == "" || len(p.Sections) == 0 || p.Bars < 12 || p.Bars > 96 {
+			if p.Angle != a.ID || p.Reason == "" || p.Name == "" || len(p.Sections) == 0 || p.Bars < 12 || p.Bars*240/p.BPM < shortest {
 				t.Errorf("%s/%d: %q, %v bars, %d sections: %s", a.ID, seed, p.Name, p.Bars, len(p.Sections), p.Reason)
 			}
 			again, _ := FirstPrint(doc, look, seed+1)

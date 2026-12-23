@@ -10,6 +10,7 @@ import (
 
 	"toolbox/core"
 	"toolbox/core/arrange"
+	"toolbox/core/arrange/plan"
 	"toolbox/core/arrange/warp"
 	"toolbox/modules/overprint/angles"
 	"toolbox/modules/overprint/mash"
@@ -93,6 +94,7 @@ func pullMash(doc Document, look Lookup, o PrintOptions, form string, lead int) 
 	if !slices.ContainsFunc(o.Frozen, func(b arrange.Block) bool { return isDrumBlock(b.ID) }) {
 		m.drum(doc, look)
 	}
+	m.musts(doc)
 	m.excuse(doc, look)
 	m.p.Key = printKey(doc, m.p)
 
@@ -119,6 +121,66 @@ func pullMash(doc Document, look Lookup, o PrintOptions, form string, lead int) 
 	}
 	m.p.Reason = s
 	return m.p, nil
+}
+
+// musts lays any sound marked Must that has not found a place, on the
+// downbeats of the choruses.
+func (m *maker) musts(doc Document) {
+	for _, s := range doc.Sounds {
+		if s.Use != "must" || slices.ContainsFunc(m.p.Blocks, func(b arrange.Block) bool { return b.Source == s.ID }) {
+			continue
+		}
+		for i, sec := range m.p.Sections {
+			if i%2 == 1 {
+				m.count++
+				m.p.Blocks = append(m.p.Blocks, arrange.Block{
+					ID: fmt.Sprintf("%s-%d", m.p.ID, m.count), Source: s.ID, Bar: sec.Bar, Bars: 1, Section: sec.ID, GainDB: -2,
+					Gain: []arrange.CurvePoint{}, Bloom: []arrange.CurvePoint{}, Moves: []arrange.Move{}, Effects: []arrange.EffectUse{},
+					OnPurpose: []arrange.Promise{},
+				})
+			}
+		}
+	}
+}
+
+// pullBeside is pullMash for a sheet with prints already up: of a few takes,
+// the one least like them.
+func pullBeside(doc Document, look Lookup, o PrintOptions) (Print, error) {
+	var wall []plan.Candidate
+	for _, p := range doc.Prints {
+		if v, ok := View(doc, p, look); ok && len(p.Blocks) > 0 {
+			wall = append(wall, v)
+		}
+	}
+	if len(wall) == 0 || len(o.Frozen) > 0 {
+		return pullMash(doc, look, o, "", 0)
+	}
+	rng := rand.New(rand.NewPCG(uint64(o.Seed), 0xbe51de))
+	var takes []Print
+	var views []plan.Candidate
+	var first error
+	for k := range 8 {
+		x := o
+		if k > 0 {
+			x.Seed = 1 + rng.Int64N(1<<30)
+		}
+		p, err := pullMash(doc, look, x, "", 0)
+		if err != nil {
+			first = err
+			continue
+		}
+		if v, ok := View(doc, p, look); ok {
+			v.Seed = int64(len(takes))
+			takes, views = append(takes, p), append(views, v)
+		}
+	}
+	if len(takes) == 0 {
+		return Print{}, first
+	}
+	if got := plan.PickBeside(wall, views, 1, plan.Neutral{}); len(got) > 0 {
+		return takes[got[0].Seed], nil
+	}
+	return takes[0], nil
 }
 
 // excuse marks what the engine did knowingly, so the press passes what the
@@ -211,7 +273,7 @@ func wallTakes(doc Document, look Lookup, o PrintOptions, rng *rand.Rand) (out [
 		forms = mash.RemixForms
 	}
 	leads := max(1, min(n, 3))
-	for k := range 16 {
+	for k := range 28 {
 		x := o
 		x.Seed = 1 + rng.Int64N(1<<30)
 		f := forms[(k+k/len(forms))%len(forms)].ID

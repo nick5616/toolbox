@@ -225,7 +225,7 @@ func Pull(doc Document, look Lookup, o PrintOptions) (Print, error) {
 	}
 	angle, ok := angles.ByID(doc.Angle)
 	if !ok || angle.ID == angles.Plain {
-		return pullMash(doc, look, o, "", 0)
+		return pullBeside(doc, look, o)
 	}
 	finish := doc.Finish
 	if finish == "" {

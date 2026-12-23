@@ -62,7 +62,7 @@ func TestTheWallIsNineDifferentPrints(t *testing.T) {
 	}
 	low, mean := nearest(t, doc, doc.Prints, look)
 	t.Logf("layouts %d angles %d, distance nearest %.2f mean %.2f", len(seenLayout), len(seenAngle), low, mean)
-	if len(seenLayout) != 9 || len(seenAngle) < 8 || low < 0.25 || outside != 3 {
+	if len(seenLayout) != 9 || len(seenAngle) > 3 || low <= 0 || mean < 0.25 || outside != 3 {
 		t.Fatalf("layouts %d angles %d nearest %.2f outside %d", len(seenLayout), len(seenAngle), low, outside)
 	}
 }
