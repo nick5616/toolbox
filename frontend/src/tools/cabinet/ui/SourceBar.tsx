@@ -19,6 +19,8 @@ export interface SourceBarProps {
   busy: string;
   recording: number | null;
   rendering: boolean;
+  /** How far the file has got through, 0..1. */
+  progress: number;
   tail: number;
   /** The last pad struck from the keys, and when (to light it). */
   struck: { note: number; at: number };
@@ -123,7 +125,7 @@ export function SourceBar(p: SourceBarProps) {
         </button>
         <div className={s.row}>
           <Button size="sm" variant="secondary" icon="wand-sparkles" loading={p.rendering} disabled={!file || p.rendering} data-tip={file ? "Put the whole file through these effects, at full quality" : "Put a file in first"} onClick={p.onRender}>
-            Run file through
+            {p.rendering ? `Running ${Math.round(p.progress * 100)}%` : "Run file through"}
           </Button>
           <label className={s.tail} data-tip="Seconds of echo and ring kept after the file ends">
             +

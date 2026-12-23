@@ -12,6 +12,7 @@ import { FilesService } from "@/lib/api";
 import { registerDropTarget } from "@/lib/dropTargets";
 import { useToolHandoff } from "@/lib/embed";
 import { useWindowKey } from "@/lib/shortcuts";
+import { useJobs } from "@/state/jobs";
 import type { ToolViewProps } from "../index";
 import { AUDIO_EXTS, isAudioPath } from "./files";
 import { PAD_NOTES } from "./loops";
@@ -97,6 +98,7 @@ export default function CabinetView(_: ToolViewProps) {
 
   const overview = useCallback((n: number) => session?.overview(n) ?? new Float32Array(n), [session, state.read]);
   const position = useCallback(() => session?.position() ?? 0, [session]);
+  const progress = useJobs((j) => Math.max(0, j.byId[state.jobs[0] ?? ""]?.progress ?? 0));
   const slot = state.slots.find((x) => x.id === state.active) ?? state.slots[0]!;
 
   return (
@@ -166,6 +168,7 @@ export default function CabinetView(_: ToolViewProps) {
         busy={state.busy}
         recording={state.recording}
         rendering={state.jobs.length > 0}
+        progress={progress}
         tail={state.tail}
         struck={struck}
         onToggle={() => session?.toggle()}
