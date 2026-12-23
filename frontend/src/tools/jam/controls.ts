@@ -31,6 +31,15 @@ export interface InsertSpec {
   /** Fixed settings of the device. */
   params: Record<string, number>;
   off?: boolean;
+  /** Where it sits in its lane's chain (lower is earlier). */
+  order?: number;
+  /**
+   * One hand on a device that lives on every channel: the control is on
+   * "master" and turns every channel's copy.
+   */
+  fan?: boolean;
+  /** Lanes the device also hears: every channel, or the drum channels. */
+  aux?: "channels" | "drums";
 }
 
 export interface ControlDef {
@@ -52,12 +61,16 @@ export interface ControlDef {
   hidden?: boolean;
   /** One honest line about what it does to the audio. */
   tip: string;
+  /** Its own way of saying a value. */
+  format?: (v: number) => string;
+  /** Part of a morph pad state (the board's sound, never its transport or a momentary hand). */
+  morph?: boolean;
 }
 
 const registry = new Map<string, ControlDef>();
 
 export function registerControl(def: ControlDef): void {
-  registry.set(def.id, def);
+  registry.set(def.id, { morph: def.kind === "knob" && def.family !== "time" && !def.hidden, ...def });
   // A device that starts switched off needs its switch in the log too.
   if (def.insert?.off && def.insert.param) {
     const id = `${def.insert.id}.off`;
@@ -75,6 +88,7 @@ export function registerControl(def: ControlDef): void {
       insert: { ...def.insert, param: "" },
       hidden: true,
       tip: "",
+      morph: false,
     });
   }
 }
@@ -89,14 +103,18 @@ export const placeOf = (target: string): Place => (target === "master" ? "master
 export function engineControl(def: ControlDef, target: string): { target: string; control: string } {
   if (!def.insert) return { target, control: def.engine ?? def.id };
   const name = def.insert.param || "off";
-  return { target, control: `${target}/${def.insert.id}.${name}` };
+  const id = `${def.insert.fan ? "*" : target}/${def.insert.id}`;
+  return { target, control: name.startsWith("!") ? `${id}${name}` : `${id}.${name}` };
 }
 
 export const toNorm = (d: ControlDef, v: number): number => Math.max(0, Math.min(1, (v - d.min) / (d.max - d.min)));
 export const toReal = (d: ControlDef, n: number): number => d.min + Math.max(0, Math.min(1, n)) * (d.max - d.min);
 
 /** A real value written for a person. Knobs read as their travel: a filter at rest is 50%. */
+const hz = (v: number): string => (v >= 1000 ? `${(v / 1000).toFixed(v >= 10000 ? 0 : 1)} kHz` : `${Math.round(v)} Hz`);
+
 export function format(d: ControlDef, v: number): string {
+  if (d.format) return d.format(v);
   switch (d.unit) {
     case "dB":
       if (v <= d.min + 0.05) return "silent";
@@ -124,30 +142,86 @@ const EQ_MAX = eqRange?.max ?? 9;
 const base = { on: ["channel"] as readonly Place[], kind: "knob" as const, unit: "%" as const };
 
 registerControl({ ...base, id: "gain", label: "volume", on: ["channel", "side", "master"], family: "level", min: FADER_MIN, max: FADER_MAX, neutral: 0, unit: "dB", tip: "How loud it is in the mix." });
-registerControl({ ...base, id: "mute", label: "mute", on: ["channel", "side"], kind: "switch", family: "level", min: 0, max: 1, neutral: 0, unit: "onoff", snaps: true, tip: "Silences it." });
-registerControl({ ...base, id: "solo", label: "solo", on: ["channel", "side"], kind: "switch", family: "level", min: 0, max: 1, neutral: 0, unit: "onoff", snaps: true, tip: "Silences everything else." });
+registerControl({ ...base, id: "mute", label: "mute", on: ["channel", "side"], kind: "switch", morph: true, family: "level", min: 0, max: 1, neutral: 0, unit: "onoff", snaps: true, tip: "Silences it." });
+registerControl({ ...base, id: "solo", label: "solo", on: ["channel", "side"], kind: "switch", morph: true, family: "level", min: 0, max: 1, neutral: 0, unit: "onoff", snaps: true, tip: "Silences everything else." });
 registerControl({ ...base, id: "pan", label: "pan", family: "mix", min: -1, max: 1, neutral: 0, tip: "Left to right." });
 for (const [band, label, tip] of [
   ["low", "low", "Below 250 Hz. All the way down removes it."],
   ["mid", "mid", "250 Hz to 3 kHz."],
   ["high", "high", "Above 3 kHz."],
 ] as const) {
-  registerControl({ ...base, id: `eq.${band}`, label, family: "tone", min: EQ_MIN, max: EQ_MAX, neutral: 0, unit: "dB", insert: { id: "eq", device: "eq3", param: band, params: {} }, tip });
+  registerControl({ ...base, id: `eq.${band}`, label, family: "tone", min: EQ_MIN, max: EQ_MAX, neutral: 0, unit: "dB", insert: { id: "eq", device: "eq3", param: band, params: {}, order: 20 }, tip });
 }
-registerControl({ ...base, id: "filter", label: "filter", on: ["channel", "master"], family: "filter", min: -1, max: 1, neutral: 0, insert: { id: "filter", device: "filter", param: "amount", params: {} }, tip: "Left removes the highs, right removes the lows." });
+registerControl({ ...base, id: "filter", label: "filter", on: ["channel", "master"], family: "filter", min: -1, max: 1, neutral: 0, insert: { id: "filter", device: "filter", param: "amount", params: {}, order: 30 }, tip: "Left removes the highs, right removes the lows." });
 registerControl({
   ...base,
   id: "echo",
   label: "echo out",
+  on: ["channel", "master"],
   family: "space",
   min: 0,
   max: 1,
   neutral: 0,
-  insert: { id: "echo", device: "echo", param: "send", params: { time: 5, feedback: 0.55, mix: 0.75, tone: -0.25, send: 0 }, off: true },
+  insert: { id: "echo", device: "echo", param: "send", params: { time: 5, feedback: 0.55, mix: 0.75, tone: -0.25, send: 0 }, off: true, order: 60 },
   tip: "Throws the sound into an echo that rings on after it.",
 });
 registerControl({ ...base, id: "xfade", label: "crossfader", on: ["master"], family: "mix", min: -1, max: 1, neutral: 0, tip: "Side A to side B." });
 registerControl({ ...base, id: "tempo", label: "tempo", on: ["master"], family: "time", min: 0.5, max: 1.5, neutral: 1, unit: "x", tip: "Speed and pitch together, like vinyl." });
 registerControl({ ...base, id: "jump", label: "jump", on: ["side", "master"], kind: "jump", family: "time", min: 0, max: 3600, neutral: 0, unit: "s", snaps: true, tip: "Moves the playhead." });
-registerControl({ ...base, id: "loop", label: "loop", on: ["side", "master"], kind: "switch", family: "time", min: 0, max: 64, neutral: 0, unit: "s", snaps: true, tip: "Goes round the same stretch." });
+registerControl({ ...base, id: "loop", label: "loop", on: ["side", "master"], kind: "switch", family: "time", min: 0, max: 120, neutral: 0, unit: "s", snaps: true, tip: "Goes round the same stretch." });
 registerControl({ ...base, id: "play", label: "play", on: ["master"], kind: "step", family: "time", min: 0, max: 1, neutral: 1, unit: "onoff", tip: "Stop and go." });
+
+// ---------- Bend ----------
+
+const master = { on: ["master"] as readonly Place[], kind: "knob" as const, unit: "%" as const };
+const onoff = { min: 0, max: 1, neutral: 0, unit: "onoff" as const, kind: "switch" as const };
+
+const trade = (param: string) => ({ id: "trade", device: "trade", param, params: {}, order: 40, fan: true });
+registerControl({ ...master, ...onoff, id: "trade", label: "trade", family: "mix", morph: true, snaps: true, insert: trade("on"), tip: "Swaps the two sides by frequency: one keeps the bottom, the other the top." });
+registerControl({ ...master, id: "trade.split", label: "trade split", family: "mix", min: 0, max: 1, neutral: 0.5, insert: trade("split"), format: (v) => hz(40 * Math.pow(400, v)), tip: "Where one side hands over to the other." });
+registerControl({ ...master, ...onoff, kind: "step", id: "trade.flip", label: "trade flip", family: "mix", morph: true, insert: trade("flip"), format: (v) => (v >= 0.5 ? "A on top" : "B on top"), tip: "Which side sits on top." });
+
+registerControl({ ...master, id: "tension", label: "tension", family: "filter", min: 0, max: 100, neutral: 0, morph: false, insert: { id: "tension", device: "tension", param: "amount", params: {}, off: true, order: 70, aux: "drums" }, tip: "Filter, room, width and a drum roll on one lever. Lets go on the downbeat." });
+
+const freeze = (param: string) => ({ id: "freeze", device: "freeze", param, params: {}, order: 80 });
+registerControl({ ...master, ...onoff, id: "freeze.hold", label: "freeze", family: "space", morph: false, insert: freeze("hold"), tip: "Holds the sound of this instant." });
+registerControl({ ...master, kind: "step", id: "freeze.note", label: "freeze note", family: "space", min: -12, max: 12, neutral: 0, morph: false, insert: freeze("note"), format: (v) => `${v > 0 ? "+" : ""}${Math.round(v)} st`, tip: "Plays the held sound higher or lower." });
+registerControl({ ...master, id: "freeze.level", label: "freeze level", family: "space", min: 0, max: 1, neutral: 0.75, morph: false, insert: freeze("level"), tip: "How loud the held sound is." });
+registerControl({ ...master, id: "freeze.over", label: "freeze over", family: "space", min: 0, max: 1, neutral: 0.3, morph: false, insert: freeze("over"), tip: "How far the held sound pushes the music aside." });
+
+/** Channel names for sentences ("Music groove from Drums"); the board keeps them current. */
+export const channelNames: string[] = [];
+const groove = (param: string) => ({ id: "groove", device: "groove-steal", param, params: {}, off: true, order: 10, aux: "channels" as const });
+registerControl({ ...master, on: ["channel"], id: "groove", label: "groove", family: "time", min: 0, max: 1, neutral: 0, morph: true, insert: groove("amount"), tip: "Opens and closes to another part's rhythm." });
+registerControl({ ...master, on: ["channel"], kind: "step", id: "groove.from", label: "groove from", family: "time", min: 0, max: 7, neutral: 0, morph: true, insert: groove("from"), format: (v) => channelNames[Math.round(v)] ?? `part ${Math.round(v) + 1}`, tip: "Whose rhythm." });
+
+registerControl({ ...master, on: ["channel"], id: "density", label: "density", family: "time", min: -1, max: 1, neutral: 0, morph: true, insert: { id: "density", device: "density", param: "amount", params: {}, order: 12 }, format: (v) => (Math.abs(v) < 0.005 ? "as played" : v < 0 ? `${Math.round(-v * 100)}% fewer hits` : `${Math.round(v * 100)}% doubled`), tip: "Left drops the weakest hits, right doubles the strongest." });
+
+registerControl({ ...master, id: "memory", label: "memory", family: "space", min: 0, max: 1, neutral: 0, morph: true, insert: { id: "memory", device: "memory", param: "amount", params: {}, order: 90 }, tip: "Brings back what was played 8 bars ago, underneath." });
+
+// The pad itself does nothing to the sound: what it moves is logged beside it.
+for (const axis of ["x", "y"] as const) registerControl({ ...master, id: `morph.${axis}`, label: `morph ${axis}`, family: "mix", min: 0, max: 1, neutral: 0.5, hidden: true, tip: "" });
+
+// Geode, on a channel or on everything. It comes in dry.
+const geode = (param: string) => ({ id: "geode", device: "geode", param, params: { crack: 0 }, off: true, order: 50 });
+const geodeDef = device("geode");
+for (const p of geodeDef?.params ?? []) {
+  const stepped = p.scale === "choice" || p.scale === "toggle";
+  registerControl({
+    id: `geode.${p.id}`,
+    label: `crystal ${p.label.toLowerCase()}`,
+    on: ["channel", "master"],
+    kind: stepped ? "step" : "knob",
+    family: "space",
+    min: p.min,
+    max: p.max,
+    neutral: p.id === "crack" ? 0 : p.def,
+    unit: "%",
+    format: p.scale === "toggle" ? (v) => (v >= 0.5 ? "on" : "off") : p.choices ? (v) => p.choices![Math.round(v - p.min)] ?? "" : p.unit === "Hz" ? hz : p.id === "facets" ? (v) => `${Math.round(v)}` : undefined,
+    insert: geode(p.id),
+    tip: p.tip ?? "",
+  });
+}
+for (const t of geodeDef?.triggers ?? []) {
+  registerControl({ id: `geode!${t.id}`, label: t.id === "shatter" ? "crystals struck" : "crystal struck", on: ["channel", "master"], kind: "jump", family: "space", min: 0, max: 1, neutral: 0, unit: "%", morph: false, insert: geode(`!${t.id}`), tip: t.tip ?? "" });
+}

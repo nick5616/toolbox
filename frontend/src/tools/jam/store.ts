@@ -17,7 +17,9 @@ import type { Jam } from "@/lib/api";
 import { toAppError } from "@/lib/errors";
 import { fetchWhole } from "@/lib/wholeFile";
 import { useJobs } from "@/state/jobs";
-import { control, controlsOn, engineControl, placeOf, toReal, type ControlDef } from "./controls";
+import { channelNames, control, controlsOn, engineControl, placeOf, toReal, type ControlDef } from "./controls";
+import { sectionsOf, type MapSection } from "./storeSections";
+import { follow, restClocks, sidePos, type SideClocks } from "./storeTransport";
 import { controlTable, keyOf, planOf, restOf, SAMPLE_RATE, SIDES, targetsOf, valueOf, type Board, type BoardChannel } from "./storePlan";
 import { Recorder } from "./storeRecorder";
 
@@ -29,6 +31,15 @@ const IDLE_END_MS = 120_000;
 const SAVE_MS = 700;
 
 export type Snap = "off" | "beat" | "bar";
+export type Side = "a" | "b";
+export interface HotCue {
+  slot: number;
+  /** Bar of the side's timeline. */
+  bar: number;
+  name: string;
+}
+/** The morph pad's corners: top left, top right, bottom left, bottom right. */
+export type Scenes = Array<Record<string, number> | null>;
 
 export interface Channel extends BoardChannel {
   role: string;
@@ -53,6 +64,14 @@ export interface JamState {
   tempoBpm: number;
   snap: Snap;
   values: Record<string, number>;
+  /** Played but waiting for its beat: "<target>/<control>" → value. */
+  pending: Record<string, number>;
+  hotCues: Record<Side, HotCue[]>;
+  scenes: Scenes;
+  /** The section map of each side's song. */
+  sections: Record<Side, MapSection[]>;
+  /** "D minor" ("" = unknown). */
+  songKey: string;
   playing: boolean;
   /** What is being done, shown while it takes a moment. */
   busy: string;
@@ -73,6 +92,11 @@ const initial: JamState = {
   tempoBpm: 120,
   snap: "beat",
   values: {},
+  pending: {},
+  hotCues: { a: [], b: [] },
+  scenes: [null, null, null, null],
+  sections: { a: [], b: [] },
+  songKey: "",
   playing: false,
   busy: "",
   problem: "",
@@ -84,6 +108,10 @@ const initial: JamState = {
 };
 
 export const useJam = create<JamState>(() => initial);
+// Sentences name channels ("groove from Drums").
+useJam.subscribe((s, was) => {
+  if (s.channels !== was.channels) channelNames.splice(0, channelNames.length, ...s.channels.map((c) => c.name));
+});
 
 export const baseName = (p: string): string => (p.split(/[\\/]+/).filter(Boolean).pop() ?? p).replace(/\.[^.]+$/, "");
 
@@ -135,6 +163,10 @@ export class JamBoard {
   private passPlan: ReturnType<typeof planOf> | null = null;
   private passEnd = 0;
   private gone = false;
+  private clocks: SideClocks = restClocks();
+  /** Changes sent and not yet heard back, by key: older echoes don't move a knob back. */
+  private unheard = new Map<string, number>();
+  private tracks = new Map<string, TrackInfo>();
 
   private get s(): JamState {
     return useJam.getState();
@@ -188,7 +220,12 @@ export class JamBoard {
       firstMs: c.grid?.firstMs ?? 0,
       durationMs: 0,
     }));
-    this.put({ projectId: id, name: info?.name ?? "Jam", channels, tempoBpm: doc.tempoBpm || 120, snap: (doc.snap || "beat") as Snap, values: {} });
+    const hotCues: Record<Side, HotCue[]> = { a: doc.hotCues?.a ?? [], b: doc.hotCues?.b ?? [] };
+    const scenes: Scenes = [0, 1, 2, 3].map((slot) => {
+      const found = (doc.scenes ?? []).find((x) => x.slot === slot);
+      return found ? (Object.fromEntries(Object.entries(found.values ?? {}).filter((e): e is [string, number] => typeof e[1] === "number")) as Record<string, number>) : null;
+    });
+    this.put({ projectId: id, name: info?.name ?? "Jam", channels, tempoBpm: doc.tempoBpm || 120, snap: (doc.snap || "beat") as Snap, values: {}, pending: {}, hotCues, scenes, sections: { a: [], b: [] }, songKey: doc.key ?? "" });
     await this.measure(channels.map((c) => c.path));
     await this.reload();
   }
@@ -197,7 +234,7 @@ export class JamBoard {
     await this.endSession();
     this.doc = null;
     this.chords = [];
-    this.put({ projectId: "", name: "Jam", channels: [], values: {}, tempoBpm: 120, problem: "" });
+    this.put({ projectId: "", name: "Jam", channels: [], values: {}, pending: {}, hotCues: { a: [], b: [] }, scenes: [null, null, null, null], sections: { a: [], b: [] }, songKey: "", tempoBpm: 120, problem: "" });
     await this.reload();
   }
 
@@ -249,6 +286,8 @@ export class JamBoard {
         const t = await ArrangeService.Track(path);
         if (t) {
           patch = { bpm: t.grid.bpm, firstMs: t.grid.firstMs, durationMs: t.durationMs };
+          this.tracks.set(path, { turns: (t.turns ?? []).map((x) => ({ bar: x.bar, amount: x.amount })), energy: t.energy ?? [], bpm: t.grid.bpm, firstMs: t.grid.firstMs, durationMs: t.durationMs });
+          if (t.key && this.s.channels[0]?.path === path) this.put({ songKey: t.key });
           const first = this.s.channels[0]?.path === path;
           if (first && t.grid.bpm > 0 && (takeTempo || !this.chords.length)) this.chords = chordsOf(t.chords ?? [], t.grid.bpm);
           if (first && takeTempo && t.grid.bpm > 0) this.put({ tempoBpm: Math.round(t.grid.bpm * 100) / 100 });
@@ -259,11 +298,24 @@ export class JamBoard {
       }
       this.put({ channels: this.s.channels.map((c) => (c.path === path ? { ...c, ...patch } : c)) });
     }
+    this.map();
+  }
+
+  /** Each side's sections, from the first of its sounds that was listened to. */
+  private map(): void {
+    const sections = { a: [] as MapSection[], b: [] as MapSection[] };
+    for (const side of SIDES) {
+      const c = this.s.channels.find((x) => x.side === side && (this.tracks.get(x.path)?.bpm ?? 0) > 0);
+      const t = c && this.tracks.get(c.path);
+      if (t) sections[side] = sectionsOf(t, Math.floor((t.durationMs - t.firstMs) / (240_000 / t.bpm) + 0.03));
+    }
+    this.put({ sections });
   }
 
   async removeChannel(id: string): Promise<void> {
     await this.endSession();
-    this.put({ channels: this.s.channels.filter((c) => c.id !== id), values: without(this.s.values, `${id}/`) });
+    this.put({ channels: this.s.channels.filter((c) => c.id !== id), values: without(this.s.values, `${id}/`), pending: {} });
+    this.map();
     await this.reload();
     this.save();
   }
@@ -271,6 +323,7 @@ export class JamBoard {
   async setSide(id: string, side: "a" | "b"): Promise<void> {
     await this.endSession();
     this.put({ channels: this.s.channels.map((c) => (c.id === id ? { ...c, side } : c)) });
+    this.map();
     await this.reload();
     this.save();
   }
@@ -295,6 +348,9 @@ export class JamBoard {
       if (!engine || this.recorder) return;
       const board = this.board();
       this.byEngine = new Map(controlTable(board).map((c) => [`${c.engineTarget}\u0000${c.engine}`, keyOf(c.target, c.id)]));
+      this.clocks = restClocks();
+      this.unheard.clear();
+      this.put({ pending: {} });
       try {
         if (board.channels.length) await engine.load(planOf(board), urlFor);
         this.put({ problem: "" });
@@ -386,11 +442,17 @@ export class JamBoard {
     else void this.play();
   }
 
-  /** The next beat or bar of the song, or now when Snap is off. */
-  private boundary(snap: Snap): number | null {
+  /** Where the mixer's playhead is now (the pictures' time plus the way to the speakers). */
+  private corePos(): number {
+    const st = this.engine?.state();
+    return st ? st.sec + (st.playing ? st.latency : 0) : 0;
+  }
+
+  /** The next beat, bar or phrase of the song, or now (null) when Snap is off. */
+  boundary(snap: Snap | "phrase"): number | null {
     if (!this.engine || !this.s.playing || snap === "off") return null;
-    const q = snap === "bar" ? 4 : 1;
-    const beat = (this.engine.state().sec * this.s.tempoBpm) / 60;
+    const q = snap === "phrase" ? 16 : snap === "bar" ? 4 : 1;
+    const beat = (this.corePos() * this.s.tempoBpm) / 60;
     return (Math.ceil(beat / q + 0.02) * q * 60) / this.s.tempoBpm;
   }
 
@@ -399,6 +461,8 @@ export class JamBoard {
     if (!engine) return;
     const e = engineControl(def, target);
     if (this.s.pass) this.punch(e.target, e.control);
+    const key = keyOf(target, def.id);
+    this.unheard.set(key, (this.unheard.get(key) ?? 0) + 1);
     if (at === null) engine.set(e.target, e.control, value);
     else engine.setAt(at, e.target, e.control, value);
   }
@@ -413,18 +477,26 @@ export class JamBoard {
     this.ensureSession();
     const v = Math.max(def.min, Math.min(def.max, value));
     const at = opts.at !== undefined ? opts.at : def.snaps ? this.boundary(this.s.snap) : null;
-    const values = { ...this.s.values, [keyOf(target, id)]: v };
+    const key = keyOf(target, id);
     // A device waiting switched off comes in the first time it is wanted.
-    if (def.insert?.off && def.insert.param && Math.abs(v - def.neutral) > 1e-9) {
+    if (def.insert?.off && def.insert.param && (def.kind === "jump" || Math.abs(v - def.neutral) > 1e-9)) {
       const sw = control(`${def.insert.id}.off`);
-      if (sw && (values[keyOf(target, sw.id)] ?? 1) !== 0) {
-        values[keyOf(target, sw.id)] = 0;
+      if (sw && (this.s.values[keyOf(target, sw.id)] ?? 1) !== 0) {
+        this.put({ values: { ...this.s.values, [keyOf(target, sw.id)]: 0 } });
         this.send(target, sw, 0, at);
       }
     }
-    this.put({ values });
+    if (at === null) {
+      const { [key]: _, ...pending } = this.s.pending;
+      this.put({ values: { ...this.s.values, [key]: v }, pending });
+    } else this.put({ pending: { ...this.s.pending, [key]: v } });
     this.send(target, def, v, at);
     this.save();
+  }
+
+  /** What a control is set to, counting what is still waiting for its beat. */
+  held(target: string, id: string): number {
+    return this.s.pending[keyOf(target, id)] ?? this.value(target, id);
   }
 
   value(target: string, id: string): number {
@@ -438,31 +510,138 @@ export class JamBoard {
   }
 
   toggle(target: string, id: string): void {
-    this.set(target, id, this.value(target, id) >= 0.5 ? 0 : 1);
+    this.set(target, id, this.held(target, id) >= 0.5 ? 0 : 1);
   }
 
   /** Loops a side (or everything) for so many bars; the same again lets go. */
   loop(target: "a" | "b" | "master", bars: number): void {
     const sec = (bars * 240) / this.s.tempoBpm;
-    this.set(target, "loop", Math.abs(this.value(target, "loop") - sec) < 1e-6 ? 0 : sec);
+    this.set(target, "loop", Math.abs(this.held(target, "loop") - sec) < 1e-6 ? 0 : sec);
+  }
+
+  /** A side's playhead when the master is at `master` (default: now). */
+  sideSec(side: Side, master = this.corePos()): number {
+    return sidePos(this.clocks[side], master);
+  }
+
+  /** Sends a playhead somewhere, at a time worked out from where it will be then. */
+  private go(target: "a" | "b" | "master", at: number | null, where: (pos: number) => number): void {
+    const def = control("jump");
+    if (!def || !this.engine) return;
+    this.ensureSession();
+    // Unsnapped, a jump is still set a moment ahead, so it keeps the beat.
+    const when = at ?? (this.s.playing ? this.corePos() + 0.03 : null);
+    const master = when ?? this.corePos();
+    const pos = target === "master" ? master : this.sideSec(target, master);
+    this.send(target, def, Math.max(0, where(pos)), when);
   }
 
   /** Jumps by beats from where the playhead will be. */
   jump(target: "a" | "b" | "master", beats: number): void {
-    const def = control("jump");
-    if (!def || !this.engine) return;
-    this.ensureSession();
-    const at = this.boundary(this.s.snap);
-    const from = at ?? this.engine.state().sec;
-    this.send(target, def, Math.max(0, from + (beats * 60) / this.s.tempoBpm), at);
+    this.go(target, this.boundary(this.s.snap), (pos) => pos + (beats * 60) / this.s.tempoBpm);
   }
 
-  /** Jumps to a bar of the song (hot cues). */
+  /** Jumps to a bar of the song. */
   cue(target: "a" | "b" | "master", bar: number): void {
-    const def = control("jump");
-    if (!def) return;
-    this.ensureSession();
-    this.send(target, def, (bar * 240) / this.s.tempoBpm, this.boundary(this.s.snap));
+    this.go(target, this.boundary(this.s.snap), () => (bar * 240) / this.s.tempoBpm);
+  }
+
+  /** A hot cue pad: empty, it keeps this spot; kept, it goes there. */
+  hotCue(side: Side, slot: number): void {
+    const cue = this.s.hotCues[side].find((c) => c.slot === slot);
+    if (cue) return this.cue(side, cue.bar);
+    const bars = (this.sideSec(side, this.s.playing ? this.corePos() : (this.engine?.state().sec ?? 0)) * this.s.tempoBpm) / 240;
+    const q = this.s.snap === "bar" ? 1 : this.s.snap === "beat" ? 4 : 1000;
+    const bar = Math.max(0, Math.round(bars * q) / q);
+    this.put({ hotCues: { ...this.s.hotCues, [side]: [...this.s.hotCues[side], { slot, bar, name: "" }] } });
+    this.save();
+  }
+
+  clearCue(side: Side, slot: number): void {
+    this.put({ hotCues: { ...this.s.hotCues, [side]: this.s.hotCues[side].filter((c) => c.slot !== slot) } });
+    this.save();
+  }
+
+  /** Puts a side's place in the bar back in step with the master's. */
+  sync(side: Side): void {
+    const bar = 240 / this.s.tempoBpm;
+    const at = this.boundary("beat");
+    const master = at ?? this.corePos();
+    const d = (((master - this.sideSec(side, master)) % bar) + bar * 1.5) % bar - bar / 2;
+    if (Math.abs(d) > 0.002) this.go(side, at, (pos) => pos + d);
+  }
+
+  /** Where a section starts, in the side's own loop. */
+  private sectionSec(side: Side, bar: number, pos: number): number {
+    const map = this.s.sections[side];
+    const last = map[map.length - 1];
+    const loop = ((last ? last.bar + last.bars : 0) * 240) / this.s.tempoBpm;
+    return (loop > 0 ? Math.floor(pos / loop + 1e-6) * loop : 0) + (bar * 240) / this.s.tempoBpm;
+  }
+
+  /** Moves a side to a section, landing on a bar line (a phrase line when Snap is Bar). */
+  sectionJump(side: Side, bar: number): void {
+    const at = this.boundary(this.s.snap === "bar" ? "phrase" : "bar");
+    this.go(side, at, (pos) => this.sectionSec(side, bar, pos));
+  }
+
+  /** Echo out: everything is thrown into the echo and cut on the beat; again brings it back. */
+  echoOut(on: boolean): void {
+    const at = this.boundary(on ? "beat" : "bar");
+    if (on) {
+      this.set("master", "echo", 1, { at: null });
+      this.set("master", "gain", -60, { at });
+    } else {
+      this.set("master", "echo", 0, { at });
+      this.set("master", "gain", 0, { at });
+    }
+  }
+
+  /** Letting go of the Tension lever: everything releases on the next downbeat. */
+  releaseTension(): void {
+    if (this.held("master", "tension") <= 0) return;
+    this.set("master", "tension", 0, { at: this.boundary("bar") });
+  }
+
+  /** Keeps the board's sound as it stands in one corner of the morph pad. */
+  storeScene(slot: number): void {
+    const board = this.board();
+    const values: Record<string, number> = {};
+    for (const target of targetsOf(board)) {
+      for (const def of controlsOn(placeOf(target))) {
+        if (!def.morph) continue;
+        const v = this.held(target, def.id);
+        if (Math.abs(v - restOf(board, target, def)) > 1e-9) values[keyOf(target, def.id)] = v;
+      }
+    }
+    this.put({ scenes: this.s.scenes.map((s, i) => (i === slot ? values : s)) });
+    this.save();
+  }
+
+  clearScene(slot: number): void {
+    this.put({ scenes: this.s.scenes.map((s, i) => (i === slot ? null : s)) });
+    this.save();
+  }
+
+  /** The pad at (x, y), 0..1: a mix of the kept corners by nearness. */
+  morph(x: number, y: number): void {
+    const weights = [(1 - x) * (1 - y), x * (1 - y), (1 - x) * y, x * y];
+    const kept = this.s.scenes.map((s, i) => ({ s, w: weights[i]! })).filter((k): k is { s: Record<string, number>; w: number } => !!k.s);
+    this.set("master", "morph.x", x);
+    this.set("master", "morph.y", y);
+    const total = kept.reduce((n, k) => n + k.w, 0);
+    if (total < 1e-6) return;
+    const board = this.board();
+    const nearest = kept.reduce((a, b) => (b.w > a.w ? b : a));
+    for (const key of new Set(kept.flatMap((k) => Object.keys(k.s)))) {
+      const cut = key.indexOf("/");
+      const target = key.slice(0, cut);
+      const def = control(key.slice(cut + 1));
+      if (!def || !targetsOf(board).includes(target)) continue;
+      const rest = restOf(board, target, def);
+      const v = def.kind === "knob" ? kept.reduce((n, k) => n + (k.s[key] ?? rest) * k.w, 0) / total : (nearest.s[key] ?? rest);
+      if (Math.abs(v - this.held(target, def.id)) > (def.max - def.min) * 0.002) this.set(target, def.id, v);
+    }
   }
 
   /** Every control back to rest on the next beat. It is recorded like any move. */
@@ -471,9 +650,10 @@ export class JamBoard {
     const board = this.board();
     const at = this.boundary("beat");
     const values = { ...this.s.values };
+    const held = { ...values, ...this.s.pending };
     for (const target of targetsOf(board)) {
       for (const def of controlsOn(placeOf(target))) {
-        const v = values[keyOf(target, def.id)];
+        const v = held[keyOf(target, def.id)];
         // Devices stay switched in, so their tails ring out.
         if (v === undefined || def.hidden || def.kind === "jump" || def.id === "play") continue;
         const rest = restOf(board, target, def);
@@ -482,7 +662,7 @@ export class JamBoard {
         this.send(target, def, rest, at);
       }
     }
-    this.put({ values });
+    this.put({ values, pending: {} });
     this.save();
   }
 
@@ -495,9 +675,16 @@ export class JamBoard {
   /** What the mixer says it did: the board follows. */
   private heard(e: LoggedEvent): void {
     if (this.s.pass && this.passTouched.has(`${e.target}\u0000${e.control}`)) this.passLines.push(JSON.stringify(e));
+    this.clocks = follow(this.clocks, e.target, e.control, e.value, e.sec);
     const key = this.byEngine.get(`${e.target}\u0000${e.control}`);
     if (!key || key.endsWith("/jump") || key.endsWith("/play")) return;
-    if (this.s.values[key] !== e.value) this.put({ values: { ...this.s.values, [key]: e.value } });
+    const waiting = this.unheard.get(key) ?? 0;
+    if (waiting > 1) return void this.unheard.set(key, waiting - 1);
+    this.unheard.delete(key);
+    const pending = { ...this.s.pending };
+    const had = key in pending;
+    delete pending[key];
+    if (had || this.s.values[key] !== e.value) this.put({ values: { ...this.s.values, [key]: e.value }, pending });
   }
 
   // ---------- playing over a version ----------
@@ -514,7 +701,10 @@ export class JamBoard {
     this.passEnd = r.lengthMs / 1000;
     this.passLines = [];
     this.passTouched.clear();
+    this.clocks = restClocks();
+    this.unheard.clear();
     await engine.load(plan, urlFor);
+    this.put({ pending: {} });
     this.put({ pass: { session, version }, playing: true, values: {} });
     await engine.play(0);
   }
@@ -575,7 +765,11 @@ export class JamBoard {
       })),
       tempoBpm: s.tempoBpm,
       snap: s.snap,
+      key: s.songKey,
       chords: this.chords as never,
+      hotCues: s.hotCues,
+      scenes: s.scenes.flatMap((values, slot) => (values ? [{ slot, values }] : [])),
+      sections: s.sections.a.map((x) => ({ id: x.id, name: x.name, bar: x.bar, bars: x.bars, color: "" })),
     };
     this.doc = doc;
     try {
@@ -597,6 +791,14 @@ export class JamBoard {
     await this.engine?.dispose();
     this.engine = null;
   }
+}
+
+interface TrackInfo {
+  turns: Array<{ bar: number; amount: number }>;
+  energy: number[];
+  bpm: number;
+  firstMs: number;
+  durationMs: number;
 }
 
 /** Adds or replaces one version of a session. */

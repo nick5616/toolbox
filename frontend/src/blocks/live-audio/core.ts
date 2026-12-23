@@ -473,6 +473,13 @@ export class BoardCore {
     if (dot <= 0) return;
     const id = control.slice(0, dot);
     const name = control[dot] === "!" ? control.slice(dot) : control.slice(dot + 1);
+    // "*/<name>" turns every insert whose id ends in "/<name>": one hand on a
+    // control that lives on each lane (Jam's Trade).
+    if (id.startsWith("*/")) {
+      const end = id.slice(1);
+      for (const i of this.inserts) if (i.blockId.endsWith(end)) i.control(name, value, glide);
+      return;
+    }
     const own = target === "master" ? this.masterInserts : lane?.inserts;
     const ins = own?.find((i) => i.blockId === id) ?? this.find(id);
     ins?.control(name, value, glide);

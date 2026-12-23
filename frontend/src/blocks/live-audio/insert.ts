@@ -120,10 +120,12 @@ export class Insert {
     p.glide = frames;
   }
 
-  /** After a stop: curves take over from live touches. */
+  /**
+   * After a stop: curves take over from live touches. A knob with no curve
+   * stays where the hand left it, as it does on any desk.
+   */
   release(): void {
-    for (const p of this.params) p.live = null;
-    this.liveOff = null;
+    for (const p of this.params) if (p.curve) p.live = null;
   }
 
   /** Forget all sound and start from the current values. */
