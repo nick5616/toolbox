@@ -4,10 +4,17 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"toolbox/modules/cabinet"
 	"toolbox/modules/compress"
 	"toolbox/modules/flipbook"
 	"toolbox/modules/foundry"
 	"toolbox/modules/glam"
+	"toolbox/modules/horizon"
+	"toolbox/modules/jam"
+	"toolbox/modules/livingpage"
+	"toolbox/modules/loopkit"
+	"toolbox/modules/overprint"
+	"toolbox/modules/paperwork"
 	"toolbox/modules/picks"
 	"toolbox/modules/sheetsplit"
 
@@ -107,6 +114,13 @@ func realRunner(t *testing.T, extra ...core.Module) *pipeline.Runner {
 		func() error { return notes.Register(reg, corenotes.New(corenotes.Config{})) },
 		func() error { return recall.Register(reg, recall.New(recall.NewEngine(recall.Config{}))) },
 		func() error { return workbench.Register(reg, workbench.New(workbench.Deps{})) },
+		func() error { return horizon.Register(reg, horizon.New(horizon.Config{})) },
+		func() error { return overprint.Register(reg, overprint.New(overprint.Config{})) },
+		func() error { return jam.Register(reg, jam.New(jam.Config{})) },
+		func() error { return cabinet.Register(reg, cabinet.New(cabinet.Config{})) },
+		func() error { return loopkit.Register(reg, loopkit.New(loopkit.Config{})) },
+		func() error { return livingpage.Register(reg, livingpage.New(livingpage.Config{})) },
+		func() error { return paperwork.Register(reg, paperwork.New(paperwork.Config{})) },
 	} {
 		if err := register(); err != nil {
 			t.Fatal(err)

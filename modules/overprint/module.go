@@ -3,6 +3,7 @@ package overprint
 import (
 	"context"
 	"encoding/json"
+	"sync"
 
 	"toolbox/core"
 	"toolbox/core/arrange"
@@ -40,6 +41,9 @@ type Config struct {
 type Module struct {
 	cfg  Config
 	docs *projectdocs.Docs
+	// listening jobs the pipeline step has queued, by run cell.
+	listenMu  sync.Mutex
+	listening map[string][]string
 }
 
 // New builds the module.

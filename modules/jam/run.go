@@ -25,8 +25,13 @@ func (m *Module) run(ctx context.Context, job *core.JobContext) error {
 	if err != nil {
 		return err
 	}
-	if o.Action != "replay" {
+	switch {
+	case o.Action == "stage":
+		return m.runStage(ctx, job, o)
+	case o.Action != "replay":
 		return core.Errorf(core.CodeValidation, "Jam can't do “%s”", o.Action)
+	case o.Moves != "":
+		return m.runHouse(ctx, job, o)
 	}
 	if m.cfg.Host == nil {
 		return core.Errorf(core.CodeInternal, "Jam can't render here")
@@ -35,7 +40,7 @@ func (m *Module) run(ctx context.Context, job *core.JobContext) error {
 	if id == "" {
 		all := m.list(o.Project)
 		if len(all) == 0 {
-			return core.Errorf(core.CodeValidation, "Play something in Jam first: there's no performance to replay")
+			return core.Errorf(core.CodeValidation, "Play something in Jam first: there's no performance to replay").WithHint("Or set Moves to one of the ready-made sets")
 		}
 		id = all[0].ID
 	}
@@ -55,7 +60,7 @@ func (m *Module) run(ctx context.Context, job *core.JobContext) error {
 	if err != nil {
 		return err
 	}
-	plan := replacing(r.Plan, job.Inputs)
+	plan := replacing(r.Plan, matched(r.Plan, job.Inputs))
 	plan.Stems = o.Stems
 	job.SetTitle("Replaying " + f.Session.Name)
 	res, err := m.cfg.Host.RenderSound(ctx, job.Scoped(0, 0.85), plan)
@@ -66,13 +71,18 @@ func (m *Module) run(ctx context.Context, job *core.JobContext) error {
 	if name == "" {
 		name = cleanName(f.Session.Name)
 	}
+	return m.writeTake(job, o, name, plan, res, r.LengthMs, r.Tempo)
+}
+
+// writeTake trims, levels and files a rendered performance.
+func (m *Module) writeTake(job *core.JobContext, o Options, name string, plan arrange.SoundPlan, res arrange.SoundResult, lengthMs float64, tempo []TempoPoint) error {
 	mix, rate, err := readStereo(res.Mix)
 	if err != nil {
 		return internal(err, "The render didn't arrive")
 	}
 	// The plan can be longer than the take (see reach); the take's length counts.
 	trim := func(pcm [2][]float64, rate int) [2][]float64 {
-		n := min(len(pcm[0]), int(math.Round(r.LengthMs/1000*float64(rate))))
+		n := min(len(pcm[0]), int(math.Round(lengthMs/1000*float64(rate))))
 		return [2][]float64{pcm[0][:n], pcm[1][:n]}
 	}
 	mix = trim(mix, rate)
@@ -84,6 +94,11 @@ func (m *Module) run(ctx context.Context, job *core.JobContext) error {
 			}
 		}
 	}
+	sum := StepSummary{Title: name, Seconds: math.Round(float64(len(mix[0])) / float64(rate)), Roles: map[string]string{}}
+	if len(tempo) > 0 {
+		sum.BPM = tempo[0].BPM
+	}
+	role := "mix"
 	write := func(path string, pcm [2][]float64) error {
 		for _, side := range pcm {
 			for i := range side {
@@ -93,6 +108,7 @@ func (m *Module) run(ctx context.Context, job *core.JobContext) error {
 		if err := wav.Write(path, rate, wav.PCM24, pcm[0], pcm[1]); err != nil {
 			return internal(err, "Couldn't write the file; is the disk full?")
 		}
+		sum.Roles[path] = role
 		_, err := job.OutputFrom(path, job.Inputs...)
 		return err
 	}
@@ -100,8 +116,9 @@ func (m *Module) run(ctx context.Context, job *core.JobContext) error {
 		return err
 	}
 	if !o.Stems {
-		return nil
+		return job.SetResult(sum)
 	}
+	role = "stem"
 	dir := filepath.Join(job.OutputDir, "Stems")
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		return internal(err, "Couldn't create the Stems folder")
@@ -119,7 +136,7 @@ func (m *Module) run(ctx context.Context, job *core.JobContext) error {
 			return err
 		}
 	}
-	return nil
+	return job.SetResult(sum)
 }
 
 func readStereo(path string) ([2][]float64, int, error) {

@@ -7,6 +7,7 @@ package cabinet
 import (
 	"context"
 	"encoding/json"
+	"math"
 	"os"
 	"path/filepath"
 	"slices"
@@ -178,6 +179,7 @@ func (m *Module) run(ctx context.Context, job *core.JobContext) error {
 		return core.Errorf(core.CodeValidation, "Choose a sound file first")
 	}
 	label := o.label()
+	total := 0.0
 	for i, in := range job.Inputs {
 		base := strings.TrimSuffix(filepath.Base(in), filepath.Ext(in))
 		job.SetTitle(base + " through " + label)
@@ -209,10 +211,11 @@ func (m *Module) run(ctx context.Context, job *core.JobContext) error {
 		if err := to24(res.Mix, dest, p.Seconds); err != nil {
 			return core.Errorf(core.CodeInternal, "Couldn't save the result").WithCause(err)
 		}
+		total += p.Seconds
 		if _, err := job.Output(dest); err != nil {
 			return err
 		}
 	}
 	job.Progress(1, "Done")
-	return nil
+	return job.SetResult(StepSummary{Seconds: math.Round(total), Effect: label})
 }
