@@ -1,0 +1,63 @@
+.knob {
+  display: grid;
+  justify-items: center;
+  gap: 1px;
+  padding: 3px 3px;
+  border-radius: 8px;
+  cursor: ns-resize;
+  touch-action: none;
+  user-select: none;
+  font-size: 12px;
+}
+
+/* a depth gauge: iron ring, a pale eye that opens with the value */
+.gauge {
+  --turn: calc(-135deg + var(--v) * 270deg);
+  position: relative;
+  width: 38px;
+  height: 38px;
+  margin: 3px;
+  border-radius: 50%;
+  background: radial-gradient(circle, #05070a 0 30%, #1a222b 42%, #0a0d11 52%, #3c4650 62%, #161b21 100%);
+  box-shadow:
+    0 0 0 1px #000,
+    0 0 0 2px #39444f,
+    inset 0 0 8px #000;
+}
+
+.gauge::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background: conic-gradient(from -135deg, #9ad6e0 calc(var(--v) * 270deg), transparent 0);
+  mask: radial-gradient(circle, transparent 0 15px, #000 15.5px);
+}
+
+.gauge::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: calc(4px + var(--v) * 8px);
+  height: calc(4px + var(--v) * 8px);
+  translate: -50% -50%;
+  border-radius: 50%;
+  background: radial-gradient(circle, #000 0 30%, #d9a441 45%, #3b2a0c 75%);
+}
+
+.label {
+  line-height: 1.2;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.text {
+  font-size: 11px;
+  line-height: 1.3;
+  color: var(--fx-soft);
+  font-variant-numeric: tabular-nums;
+  cursor: text;
+  min-width: 4ch;
+  text-align: center;
+}
