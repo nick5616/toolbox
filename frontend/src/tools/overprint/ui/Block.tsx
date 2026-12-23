@@ -2,7 +2,7 @@
 import { memo, useMemo } from "react";
 import { energyAt, ownBarAt, type Block as Data, type Study } from "../model";
 import { leadOf } from "../edit";
-import { barsText, useBed, type Lines } from "./bed";
+import { barsText, position, useBed, type Lines } from "./bed";
 import { outline } from "./outline";
 import s from "./Bed.module.css";
 
@@ -36,7 +36,7 @@ export function Block({ b, f, name, locked, broken, lines }: { b: Data; f: numbe
       data-locked={locked}
       data-blade={bed.blade}
       style={{ left: b.bar * bed.px, width: Math.max(3, width - 1) }}
-      aria-label={`${name}: ${barsText(b.bar, b.bars)}${b.muted ? ", muted" : ""}${locked ? ", locked" : ""}${broken ? ", breaks a promise" : ""}`}
+      aria-label={`${name}: ${barsText(b.bar, b.bars)}${lead > 0.01 ? `, first word at ${position(b.bar + lead)}` : ""}${b.muted ? ", muted" : ""}${locked ? ", locked" : ""}${broken ? ", breaks a promise" : ""}`}
       aria-pressed={selected}
       onPointerDown={(e) => bed.grab(e, b, e.altKey ? "slip" : "move")}
       onPointerMove={(e) => bed.hover(barAt(e), b.id)}
