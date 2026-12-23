@@ -4,6 +4,7 @@
  * you're holding, to cut a stretch from and lay down.
  */
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent } from "react";
+import { SectionStrip } from "./SectionStrip";
 import { Icon } from "@/components";
 import { useJobs } from "@/state/jobs";
 import { clock, energyAt, factor, inkHex, ownBarAt, pressPrintOf, rowsOf, roleLabel, trackIndex, type Block, type Print, type Row, type Study } from "../model";
@@ -37,6 +38,7 @@ function Bed({ print, session }: { print: Print; session: Session }) {
   const studies = useOverprint((x) => x.studies);
   const press = useOverprint((x) => x.press);
   const playing = useOverprint((x) => x.playing);
+  const cueing = useOverprint((x) => x.cueing);
   const solo = useOverprint((x) => x.solo);
   const selection = useOverprint((x) => x.selection);
   const blueprint = useOverprint((x) => x.blueprint);
@@ -110,9 +112,9 @@ function Bed({ print, session }: { print: Print; session: Session }) {
             type="button"
             className={`${s.key} ${s.primary}`}
             data-tip="Play or stop (Space)"
-            onClick={() => (playing ? session.stop() : void session.play(at * barSec))}
+            onClick={() => (playing || cueing ? session.stop() : void session.play(at * barSec))}
           >
-            {playing ? "Stop" : "Play"}
+            {cueing && !playing ? "Loading…" : playing ? "Stop" : "Play"}
           </button>
           <span ref={time} className={s.time} />
           <button type="button" className={s.key} style={{ marginLeft: "auto" }} disabled={!!busy} data-tip={print.locked.length ? "Makes the rest again. What's locked stays exactly as it is." : "Lock layers or blocks, then make the rest again"} onClick={() => void session.reprint()}>
@@ -179,7 +181,17 @@ function Bed({ print, session }: { print: Print; session: Session }) {
                 ))}
               </div>
             </div>
-            <div className={s.layers}>
+            <SectionStrip print={print} session={session} />
+            <div
+              className={s.layers}
+              onPointerDown={(e) => {
+                // anywhere that isn't a block or a button seeks
+                const lane = (e.target as HTMLElement).closest(`.${s.lane}`);
+                if (!lane || e.target !== lane) return;
+                const r = lane.getBoundingClientRect();
+                goTo(Math.floor(((e.clientX - r.left) / r.width) * print.bars));
+              }}
+            >
               {rows.map((r) => (
                 <Layer key={r.trackId} row={r} print={print} session={session} study={studies.get(r.trackId)} held={held?.trackId === r.trackId} solo={solo.includes(r.trackId)} broken={broken} columns={columns} />
               ))}
@@ -254,7 +266,7 @@ function Layer({ row, print, session, study, held, solo, broken, columns }: Laye
       <div className={s.label}>
         <button type="button" className={s.who} aria-pressed={held} aria-label={`Hold ${name}`} onClick={() => hold()}>
           <b>{roleLabel(row.role)}</b>
-          <small>{row.group}</small>
+          <small title={row.group}>{row.group.split(" – ").pop()}</small>
         </button>
         <button type="button" className={`${s.key} ${s.small}`} aria-pressed={row.muted} aria-label={`Mute ${name}`} disabled={!row.blocks.length} onClick={() => session.mute(row.trackId, !row.muted)}>
           M

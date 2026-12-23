@@ -71,7 +71,7 @@ export function layoutWall(w: number, h: number): { cols: number; sheet: number 
   let best = { cols: 5, sheet: 0 };
   for (const cols of [5, 3]) {
     const rows = Math.ceil(WALL_PLACES / cols);
-    const sheet = Math.floor(Math.min((w - 32) / cols - 22, (h / rows - 66) / 1.2, 280));
+    const sheet = Math.floor(Math.min((w - 32) / cols - 22, (h / rows - 80) / 1.2, 280));
     if (sheet > best.sheet) best = { cols, sheet: Math.max(60, sheet) };
   }
   return best;
@@ -216,7 +216,7 @@ export function Wall({ session }: { session: Session }) {
                 <small>
                   {Math.round(about.bpm)} BPM{about.key ? ` · ${about.key}` : ""}
                   {about.outside ? " · from outside your taste" : ""}
-                  {preview.playing?.held ? " · held" : ""}
+                  {preview.mixing ? " · mixing it, one moment" : preview.playing?.held ? " · held" : ""}
                 </small>
               </b>
               <span>{about.reason}</span>

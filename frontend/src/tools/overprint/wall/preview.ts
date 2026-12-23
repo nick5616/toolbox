@@ -10,8 +10,14 @@ import type { FromPreview, ToPreview } from "./preview.worker";
 export const PREVIEW_SECONDS = 8;
 const RATE = 32000;
 const FADE = 0.03;
-/** Decoded sound the worker may sit on. Every tempo makes its own copies. */
-const HELD_BYTES = 140 * 1024 * 1024;
+/** A held print is mixed this much at a time. */
+const HOLD_PIECE = 12;
+/**
+ * Decoded sound the worker may sit on. Every tempo makes its own copies, and
+ * eight long stems are 250 MB a set: too small a hoard reads them all again for
+ * every hover, which is heard as nothing at all.
+ */
+const HELD_BYTES = 700 * 1024 * 1024;
 
 /** What a preview is made from: the plan and where the good part starts. */
 export interface Take {
@@ -65,6 +71,8 @@ export class Previews {
   private more = false;
   /** Milliseconds from asking to hearing, for the last few (for checks). */
   readonly waits: number[] = [];
+  /** Seconds of nothing while a held print waited for its next piece (for checks). */
+  readonly gaps: number[] = [];
   onChange: () => void = () => {};
 
   constructor(
@@ -194,7 +202,7 @@ export class Previews {
     return out;
   }
 
-  private async render(plan: SoundPlan, from: number, secs: number, m?: Making): Promise<AudioBuffer> {
+  private async render(plan: SoundPlan, from: number, secs: number, m?: Making, urgent = false): Promise<AudioBuffer> {
     const rate = this.context().sampleRate;
     const at = { ...plan, sampleRate: rate, stems: false, mix: true };
     const paths = planPaths(at);
@@ -212,7 +220,7 @@ export class Previews {
     }
     const mixed = new Promise<[Float32Array, Float32Array]>((resolve, reject) => {
       this.waiting.set(id, { resolve, reject });
-      this.post({ t: "render", id, plan: at, from, secs, urgent: m?.urgent ?? false });
+      this.post({ t: "render", id, plan: at, from, secs, urgent: urgent || (m?.urgent ?? false) });
     });
     // the worker has taken what it reads by now, so the rest may go
     this.pin(paths, -1);
@@ -244,7 +252,7 @@ export class Previews {
       void (async () => {
         const t = await this.take(id);
         const b = await this.render(t.plan, t.from, Math.min(PREVIEW_SECONDS, Math.max(1, t.rest)), m);
-        this.ready.set(key, b);
+        this.keep(key, id, b);
         give(b);
         finish(b);
       })()
@@ -274,6 +282,23 @@ export class Previews {
       });
   }
 
+  /** The newest finished take of a print, even one made before it was warped. */
+  private older(id: string): AudioBuffer | undefined {
+    let found: AudioBuffer | undefined;
+    for (const [k, b] of this.ready) if (k.startsWith(`${id}:`)) found = b;
+    return found;
+  }
+
+  private keep(key: string, id: string, b: AudioBuffer): void {
+    for (const k of this.ready.keys()) if (k.startsWith(`${id}:`)) this.ready.delete(k);
+    this.ready.set(key, b);
+  }
+
+  /** Pointed at, and nothing to play yet. */
+  get mixing(): boolean {
+    return this.now !== null && !this.sources.length;
+  }
+
   /** Makes a preview ahead of time. */
   make(key: string, id: string): Promise<AudioBuffer> {
     const had = this.ready.get(key);
@@ -281,8 +306,6 @@ export class Previews {
     const fresh = !this.making.has(key);
     const m = this.entry(key, id);
     if (fresh) {
-      // an older take of the same print is no use any more
-      for (const k of this.ready.keys()) if (k.startsWith(`${id}:`)) this.ready.delete(k);
       this.queue.push(m);
       this.pump();
     }
@@ -336,7 +359,11 @@ export class Previews {
     this.silence();
     this.now = { id, held: false };
     this.onChange();
-    const had = this.ready.get(key);
+    // an older take beats silence while the new one is mixed
+    const had = this.ready.get(key) ?? this.older(id);
+    if (!this.ready.has(key)) {
+      if (had) void this.make(key, id).catch(() => {});
+    }
     const m = had ? null : this.hurry(key, id);
     const first = had ?? (await m!.early.catch(() => null));
     if (!first || this.now?.id !== id || this.sources.length) return;
@@ -367,8 +394,24 @@ export class Previews {
     this.onChange();
     const t = await this.take(id);
     if (t.rest <= PREVIEW_SECONDS + 1) return;
-    const more = await this.render(t.plan, t.from + PREVIEW_SECONDS, Math.min(90, t.rest - PREVIEW_SECONDS));
-    if (this.now?.id === id && this.sources.length) this.start(more, Math.max(this.context().currentTime, this.startedAt + PREVIEW_SECONDS));
+    // In short pieces, each made while the one before it plays: one long mix
+    // arrives after the eight seconds have run out.
+    this.more = true;
+    let at = PREVIEW_SECONDS;
+    let when = this.startedAt + PREVIEW_SECONDS;
+    while (at < t.rest - 0.5 && this.now?.id === id) {
+      const piece = await this.render(t.plan, t.from + at, Math.min(HOLD_PIECE, t.rest - at), undefined, true);
+      if (this.now?.id !== id) return;
+      const late = this.context().currentTime - when;
+      if (late > 0.05) this.gaps.push(late);
+      when = Math.max(this.context().currentTime, when);
+      this.start(piece, when);
+      at += piece.duration;
+      when += piece.duration;
+      // no further ahead than one piece
+      while (this.now?.id === id && when - this.context().currentTime > HOLD_PIECE) await new Promise((r) => setTimeout(r, 250));
+    }
+    this.more = false;
   }
 
   /** The pointer left, or focus moved on. A held print carries on. */

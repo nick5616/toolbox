@@ -14,6 +14,7 @@ import (
 
 	"toolbox/core"
 	"toolbox/core/arrange"
+	"toolbox/core/arrange/names"
 	"toolbox/core/arrange/tracks"
 )
 
@@ -34,38 +35,13 @@ func baseStem(path string) string {
 	return strings.TrimSuffix(b, filepath.Ext(b))
 }
 
-var stemParen = regexp.MustCompile(`(?i)[ _.\-]*[\[(](lead vocals?|backing vocals?|vocals?|drums|bass|other|instrumental|guitar|piano|no vocals|no reverb|reverb|karaoke)[\])]`)
-var stemSuffix = regexp.MustCompile(`(?i)[ _\-.]+(lead[ _\-]?vocals?|backing[ _\-]?vocals?|vocals?|acapella|drums|bass|other|instrumental|inst|guitar|piano)$`)
-var stemBare = regexp.MustCompile(`(?i)^(lead[ _\-]?vocals?|backing[ _\-]?vocals?|vocals?|acapella|drums|bass|other|instrumental|inst|guitar|piano)$`)
-var modelTag = regexp.MustCompile(`(?i)[ _\-]+(htdemucs(_ft|_6s)?|uvr[\w\-]*|mel_band_roformer[\w\-]*)$`)
-
-// videoTag is what a downloaded file name carries that isn't the song's name.
-var videoTag = regexp.MustCompile(`(?i)\s*[\[(](?:[^\])]*\b(?:official|video|audio|visuali[sz]er|lyrics?|remaster(?:ed)?|hd|4k|mv)\b[^\])]*)[\])]`)
-
-// SongName splits a file name into the song's title and the part's words ("" =
-// a whole song). A bare "vocals.wav" takes its folder's name as the title.
+// SongName is a file's song title and the part's words ("" = a whole song).
 func SongName(path string) (title, part string) {
-	name := modelTag.ReplaceAllString(baseStem(path), "")
-	if m := stemParen.FindStringSubmatch(name); m != nil {
-		part = m[1]
-		name = stemParen.ReplaceAllString(name, "")
-	} else if stemBare.MatchString(name) {
-		part, name = name, ""
-	} else if m := stemSuffix.FindStringSubmatch(name); m != nil {
-		part = m[1]
-		name = stemSuffix.ReplaceAllString(name, "")
-	}
-	name = videoTag.ReplaceAllString(name, "")
-	name = strings.Trim(modelTag.ReplaceAllString(name, ""), " -_.")
-	if name == "" {
-		dir := filepath.Base(filepath.Dir(path))
-		if dir == "." || dir == string(filepath.Separator) {
-			dir = "Untitled"
-		}
-		name = dir
-	}
-	return name, part
+	n := names.Split(path)
+	return n.Title, n.Part
 }
+
+var stemBare = regexp.MustCompile(`(?i)^(lead[ _\-]?vocals?|backing[ _\-]?vocals?|vocals?|acapella|drums|bass|other|instrumental|inst|guitar|piano)$`)
 
 // GuessRole reads a role from a file name; a name without a part word is a
 // whole song, whatever words its title has.
@@ -74,7 +50,7 @@ func GuessRole(path string) arrange.Role {
 	switch p := strings.ToLower(strings.Join(strings.FieldsFunc(part, func(r rune) bool { return r == ' ' || r == '_' || r == '-' }), " ")); p {
 	case "":
 		return arrange.RoleFullMix
-	case "karaoke", "no vocals", "inst":
+	case "karaoke", "no vocals", "instrumental":
 		return arrange.RoleInstrumental
 	case "no reverb":
 		return arrange.RoleLeadVocal
@@ -198,12 +174,12 @@ func taken(g SongGroup, path string, role arrange.Role) bool {
 	// A bare "bass.wav" is named by its folder: two folders called the same are
 	// two songs.
 	several := role == arrange.RoleBackingVocal || role == arrange.RoleMusic
-	bare := stemBare.MatchString(modelTag.ReplaceAllString(baseStem(path), ""))
+	bare := stemBare.MatchString(baseStem(path))
 	return slices.ContainsFunc(g.Tracks, func(t Track) bool {
 		if filepath.Dir(t.Path) == filepath.Dir(path) {
 			return false
 		}
-		return (t.Role == role && !several) || (bare && stemBare.MatchString(modelTag.ReplaceAllString(baseStem(t.Path), "")))
+		return (t.Role == role && !several) || (bare && stemBare.MatchString(baseStem(t.Path)))
 	})
 }
 
@@ -222,10 +198,7 @@ const fits = 18
 // nickname is a song's name cut down to fit a print's title: the artist goes
 // first, then the middle, so that names which differ at either end still do.
 func nickname(name string) string {
-	if utf8.RuneCountInString(name) <= fits {
-		return name
-	}
-	if _, song, ok := strings.Cut(name, " - "); ok && strings.TrimSpace(song) != "" {
+	if _, song, ok := strings.Cut(name, " – "); ok && strings.TrimSpace(song) != "" {
 		name = strings.TrimSpace(song)
 	}
 	r := []rune(name)

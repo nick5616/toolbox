@@ -20,8 +20,8 @@ export type FromPreview =
 const held = new Map<string, PcmBuffer>(); // by path
 const post = (m: FromPreview, transfer: Transferable[] = []) => (self as unknown as Worker).postMessage(m, transfer);
 const CHUNK = 4096;
-/** Seconds in the early part. */
-const PART = 1.5;
+/** Seconds in the early part: the rest must be mixed before these run out. */
+const PART = 3;
 
 /** Renders that someone is waiting on; the others stand aside for them. */
 const hurried = new Set<number>();

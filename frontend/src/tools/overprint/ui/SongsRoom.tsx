@@ -1,6 +1,7 @@
 /** The songs on the sheet: each one an ink, its files under it; loose sounds below. */
 import { useState, type DragEvent } from "react";
 import { FromLibraryButton } from "@/blocks/library-picker";
+import { songName } from "@/lib/songName";
 import { AUDIO_EXTS } from "../files";
 import { baseName, INK_IDS, inkHex, inkName, ROLES, type Group } from "../model";
 import { useOverprint, type Session } from "../session";
@@ -177,7 +178,7 @@ function SongCard({ group: g, session }: { group: Group; session: Session }) {
             }}
           >
             <span className={s.fileName} title={t.path}>
-              {baseName(t.path)}
+              {songName(t.path).part || "Whole song"}
               {studies.get(t.id)?.missing ? " (missing)" : unreadable.includes(t.path) ? " (unreadable)" : ""}
             </span>
             <select className={`${s.field} ${s.select}`} aria-label={`Role of ${baseName(t.path)}`} value={t.role} onChange={(e) => session.editTrack(t.id, { role: e.target.value })}>

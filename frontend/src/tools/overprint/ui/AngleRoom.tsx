@@ -42,6 +42,8 @@ export function AngleRoom({ session }: { session: Session }) {
       </div>
       <aside className={`${s.paper} ${s.dials}`} aria-label="Dials">
         <h3 className={s.wood}>{chosen?.name}</h3>
+        {/* records use every stem whole: Keep only rations the strange angles */}
+        {doc.angle !== "" && (
         <label className={s.dial}>
           <span>
             Keep <b className={s.num}>{keep} %</b>
@@ -49,6 +51,7 @@ export function AngleRoom({ session }: { session: Session }) {
           <input type="range" min={5} max={100} step={5} value={keep} onChange={(e) => session.dial({ keep: Number(e.target.value) / 100 })} />
           <small className={s.hint}>At most this much of each song is heard. {keep < 40 ? "The originals are never played through." : "Turned up this far, it starts to be the song again."}</small>
         </label>
+        )}
         <div className={s.dial} role="radiogroup" aria-label="Finish">
           <span>Finish</span>
           <span className={s.row}>
