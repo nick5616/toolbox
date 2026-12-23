@@ -23,6 +23,8 @@ export function scoreOf(d: Doc, solo: readonly string[] = []): Arrange.Score {
       key: p.key,
       shift: 0,
       leaveAs: p.leaveAs,
+      swing: 0,
+      swingGrid: 0,
       friends: p.friends,
     })),
     blocks,

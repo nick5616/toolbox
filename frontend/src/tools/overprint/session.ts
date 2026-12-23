@@ -5,7 +5,7 @@
  */
 import type { Break } from "@bindings/core/arrange/models";
 import type { State as TasteState } from "@bindings/core/arrange/taste/models";
-import type { Document, Drumming, Matches, Menu, Sung, TrackStudy } from "@bindings/modules/overprint/models";
+import type { Document, Drumming, Idea, Matches, Menu, Sung, TrackStudy } from "@bindings/modules/overprint/models";
 import { create } from "zustand";
 import { createLiveEngine, type Engine } from "@/blocks/live-audio";
 import { SOUND_PLAN_VERSION, type SoundClip, type SoundPlan as LivePlan } from "@/blocks/live-audio/types";
@@ -92,6 +92,10 @@ export interface OverprintState {
   matching: boolean;
   /** Library songs being listened to. */
   hearing: string[];
+  /** What the engine is being asked for right now ("lane:<id>", "song:<id>", "mess"). */
+  thinking: string;
+  /** The last thing it changed, for pointing at. */
+  idea: { said: string; touched: string[]; from: number; bars: number; at: number } | null;
 }
 
 const first = (): OverprintState => ({
@@ -131,6 +135,8 @@ const first = (): OverprintState => ({
   matches: null,
   matching: false,
   hearing: [],
+  thinking: "",
+  idea: null,
 });
 
 export function emptyDoc(): Doc {
@@ -147,6 +153,7 @@ const PLAN_MS = 90;
 const say = (e: unknown, what: string) => toast({ title: `${what}: ${toAppError(e).message}`, description: toAppError(e).hint, tone: "danger" });
 const toStudy = (t: TrackStudy): Study => ({ ...t, energy: t.energy ?? [], sung: (t.sung ?? []).map((x) => [...x]) });
 const wire = (d: Doc): Document => d as unknown as Document;
+const roll = () => 1 + Math.floor(Math.random() * 1e9);
 const usable = (d: Doc) => d.groups.some((g) => !g.hitsOnly && g.grid.bpm > 0);
 
 export async function urlFor(path: string): Promise<string> {
@@ -776,7 +783,7 @@ export class Session {
 
   // ---------- the bed ----------
 
-  private editPrint(fn: (p: Print) => Print, key = ""): void {
+  editPrint(fn: (p: Print) => Print, key = ""): void {
     const print = openPrint(this.doc);
     if (!print) return;
     const next = fn(print);
@@ -809,6 +816,60 @@ export class Session {
   }
   replacePrint(print: Print): void {
     this.editPrint(() => print);
+  }
+
+  /** How one track or loose sound sits on this print: its level and its groove. */
+  setMix(source: string, p: Partial<Omit<Print["mix"][number], "source">>, key = `mix:${source}`): void {
+    this.editPrint((x) => {
+      const was = x.mix.find((m) => m.source === source) ?? { source, gainDb: 0, groove: "" };
+      return { ...x, mix: [...x.mix.filter((m) => m.source !== source), { ...was, ...p }] };
+    }, key);
+  }
+  setSwing(swing: number, swingGrid: number): void {
+    this.editPrint((x) => ({ ...x, swing, swingGrid }), "swing");
+  }
+  setTwists(twists: Print["twists"], key = ""): void {
+    this.editPrint((x) => ({ ...x, twists }), key);
+  }
+
+  /** Asks the engine for something and lays what it gives on the open print, as one step you can undo. */
+  private async idea(what: string, ask: (doc: Document, print: string) => Promise<Idea>): Promise<Idea | null> {
+    const print = openPrint(this.doc);
+    if (!print || this.s.thinking) return null;
+    this.put({ thinking: what });
+    try {
+      const got = await ask(wire(this.doc), print.id);
+      const made = normalize(got.doc).prints.find((p) => p.id === print.id);
+      if (!made || this.gone) return null;
+      this.editPrint((p) => (p.id === print.id ? { ...p, blocks: made.blocks, sections: made.sections, bars: made.bars, shifts: made.shifts, twists: made.twists, mix: made.mix, drums: made.drums } : p));
+      this.put({ idea: { said: got.said, touched: got.touched ?? [], from: got.from, bars: got.bars, at: Date.now() } });
+      return got;
+    } catch (e) {
+      say(e, "That didn't work");
+      return null;
+    } finally {
+      this.put({ thinking: "" });
+    }
+  }
+  /** "fill" plays something where a lane is empty, "shuffle" something else where it isn't. No span = the whole print. */
+  lane(source: string, how: "fill" | "shuffle", from = 0, bars = 0): Promise<Idea | null> {
+    return this.idea(`lane:${source}`, (doc, id) => OverprintService.Lane(doc, id, { source, how, from, bars, seed: roll() }));
+  }
+  bringSong(group: string, parts: string[]): Promise<Idea | null> {
+    return this.idea(`song:${group}`, (doc, id) => OverprintService.BringSong(doc, id, group, parts, roll()));
+  }
+  messWith(amount: number): Promise<Idea | null> {
+    return this.idea("mess", (doc, id) => OverprintService.MessWith(doc, id, amount, roll()));
+  }
+  async exportLanes(sources: string[], name: string): Promise<void> {
+    const print = openPrint(this.doc);
+    if (!print) return;
+    try {
+      const jobs = (await OverprintService.ExportLanes(wire(this.doc), print.id, sources, name)) ?? [];
+      this.put({ exporting: [...this.s.exporting, ...jobs.map((j) => j.id)] });
+    } catch (e) {
+      say(e, "Couldn't export that track");
+    }
   }
 
   keep(f: Fragment): void {

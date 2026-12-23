@@ -21,6 +21,8 @@ type Built struct {
 	Notes  []string
 	// Missing are files that aren't there any more.
 	Missing []string
+	// Marks are where the twists and the swing did something.
+	Marks []Mark
 }
 
 // trackGrid is a track's own grid: the group's, moved by its offset.
@@ -105,6 +107,7 @@ func BuildScore(doc Document, p Print, look Lookup) Built {
 			if t.Role != arrange.RoleDrums {
 				src.Shift = shiftFor(p, g.ID)
 			}
+			src.Swing, src.SwingGrid = swingOn(p, t.ID, t.Role)
 			s.Sources = append(s.Sources, src)
 			have[t.ID] = true
 			if tr != nil {
@@ -121,6 +124,7 @@ func BuildScore(doc Document, p Print, look Lookup) Built {
 		if snd.Kind == "loop" && snd.Grid.BPM > 0 {
 			grid, factor := warp.Fold(snd.Grid, p.BPM)
 			src.Grid, src.Bars = grid, snd.Bars*factor
+			src.Swing, src.SwingGrid = swingOn(p, snd.ID, src.Role)
 			if tr != nil {
 				out.Tracks[snd.ID] = warp.Refold(tr, grid, factor)
 			}
@@ -147,9 +151,15 @@ func BuildScore(doc Document, p Print, look Lookup) Built {
 		if !have[b.Source] {
 			continue
 		}
-		b.GainDB += gain[b.Source]
+		b.GainDB += gain[b.Source] + laneMix(p, b.Source).GainDB
+		if role[b.Source].Bars == 0 {
+			if late, grid := swingOn(p, b.Source, role[b.Source].Role); late > 0 {
+				b.Bar = swungBar(b.Bar, late, grid)
+			}
+		}
 		s.Blocks = append(s.Blocks, b)
 	}
+	out.Marks = twist(doc, p, &out)
 	roles, groups := map[string]arrange.Role{}, map[string]string{}
 	for _, src := range s.Sources {
 		roles[src.ID], groups[src.ID] = src.Role, src.Group

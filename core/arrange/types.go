@@ -162,6 +162,10 @@ type Source struct {
 	Shift float64 `json:"shift"`
 	// LeaveAs allows only fades and level.
 	LeaveAs bool `json:"leaveAs"`
+	// Swing makes every other eighth or sixteenth late: 0..1 (1 = triplet
+	// feel). SwingGrid is 8 or 16.
+	Swing     float64 `json:"swing"`
+	SwingGrid int     `json:"swingGrid"`
 	// Friends are source IDs that already work together (exempt from clash).
 	Friends []string `json:"friends"`
 }

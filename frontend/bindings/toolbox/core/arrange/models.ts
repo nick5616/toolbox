@@ -752,6 +752,13 @@ export interface Source {
     "leaveAs": boolean;
 
     /**
+     * Swing makes every other eighth or sixteenth late: 0..1 (1 = triplet
+     * feel). SwingGrid is 8 or 16.
+     */
+    "swing": number;
+    "swingGrid": number;
+
+    /**
      * Friends are source IDs that already work together (exempt from clash).
      */
     "friends": string[] | null;

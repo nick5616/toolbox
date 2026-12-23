@@ -45,11 +45,12 @@ func retold(reason string, p Print, advice string) string {
 type Menu struct {
 	Angles []angles.Angle `json:"angles"`
 	Styles []drums.Style  `json:"styles"`
+	Twists []TwistKind    `json:"twists"`
 }
 
 // Menu returns the angles and drum styles.
 func (s *Service) Menu() Menu {
-	return Menu{Angles: slices.Clone(angles.All), Styles: DrumStyles()}
+	return Menu{Angles: slices.Clone(angles.All), Styles: DrumStyles(), Twists: slices.Clone(TwistKinds)}
 }
 
 // LayDrums replaces a print's drum pattern.
@@ -64,6 +65,7 @@ func (s *Service) LayDrums(doc Document, id string, d Drumming) (Document, error
 	d.Swing, d.Humanise = math.Min(1, math.Max(0, d.Swing)), math.Min(1, math.Max(0, d.Humanise))
 	m := &maker{seed: d.Seed, p: doc.Prints[i]}
 	m.lay(doc, s.m.look, d)
+	m.p.Drums = &d
 	doc.Prints = slices.Clone(doc.Prints)
 	doc.Prints[i] = m.p
 	return doc, nil

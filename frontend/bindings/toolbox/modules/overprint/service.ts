@@ -70,6 +70,13 @@ export function Breed(doc: $models.Document, aID: string, bID: string): $Cancell
 }
 
 /**
+ * BringSong makes a song's parts ("voice", "drums", "band") plainly heard on a print.
+ */
+export function BringSong(doc: $models.Document, id: string, group: string, parts: string[] | null, seed: number): $CancellablePromise<$models.Idea> {
+    return $Call.ByID(4056993410, doc, id, group, parts, seed);
+}
+
+/**
  * Choose keeps, tears, takes down or hangs back a print: "keep", "hang",
  * "tear" or "drawer".
  */
@@ -127,6 +134,13 @@ export function Export(doc: $models.Document, id: string, name: string, c: $mode
 }
 
 /**
+ * ExportLanes writes some of a print's lanes, as they sound on it, to one file.
+ */
+export function ExportLanes(doc: $models.Document, id: string, sources: string[] | null, name: string): $CancellablePromise<core$0.Job[] | null> {
+    return $Call.ByID(4266446454, doc, id, sources, name);
+}
+
+/**
  * FindMatch weighs every Library song against one on the sheet. Songs already
  * listened to are ranked at once; the rest are listed with what hearing them
  * would cost.
@@ -172,6 +186,13 @@ export function HearWords(doc: $models.Document): $CancellablePromise<core$0.Job
 }
 
 /**
+ * Lane fills or shuffles one lane of a print.
+ */
+export function Lane(doc: $models.Document, id: string, ask: $models.LaneAsk): $CancellablePromise<$models.Idea> {
+    return $Call.ByID(1798903279, doc, id, ask);
+}
+
+/**
  * LayDrums replaces a print's drum pattern.
  */
 export function LayDrums(doc: $models.Document, id: string, d: $models.Drumming): $CancellablePromise<$models.Document> {
@@ -213,6 +234,14 @@ export function Meet(doc: $models.Document, group: string, files: string[] | nul
  */
 export function Menu(): $CancellablePromise<$models.Menu> {
     return $Call.ByID(2054041594);
+}
+
+/**
+ * MessWith changes a few things about a print at once, keeping its shape and
+ * everything locked. Amount 0..1 is how much.
+ */
+export function MessWith(doc: $models.Document, id: string, amount: number, seed: number): $CancellablePromise<$models.Idea> {
+    return $Call.ByID(3327069537, doc, id, amount, seed);
 }
 
 /**
@@ -285,6 +314,13 @@ export function Relink(doc: $models.Document, $from: string, to: string): $Cance
  */
 export function Reprint(doc: $models.Document, id: string, seed: number): $CancellablePromise<$models.Document> {
     return $Call.ByID(2310414903, doc, id, seed);
+}
+
+/**
+ * Rest looks beside the files on the sheet for the rest of their songs.
+ */
+export function Rest(doc: $models.Document): $CancellablePromise<$models.RestOfSong[] | null> {
+    return $Call.ByID(3876330327, doc);
 }
 
 /**

@@ -39,6 +39,9 @@ type SongGroup struct {
 	GridFrom string `json:"gridFrom"`
 	// HitsOnly: not in 4/4 or drifting; usable for one-shots and textures only.
 	HitsOnly bool `json:"hitsOnly"`
+	// Must are the parts of this song every new print has to feature: "voice",
+	// "drums", "band" (bass and everything pitched).
+	Must []string `json:"must"`
 }
 
 // Track is one file of a song.
@@ -49,6 +52,8 @@ type Track struct {
 	OffsetMs float64      `json:"offsetMs"` // against the group's grid
 	GainDB   float64      `json:"gainDb"`
 	LeaveAs  bool         `json:"leaveAs"`
+	// Ink colours this track alone: an ink ID or "#rrggbb" ("" = its song's).
+	Ink string `json:"ink"`
 }
 
 // Sound is a loose sound.
@@ -95,6 +100,31 @@ type Print struct {
 	Reason    string            `json:"reason"`
 	Outside   bool              `json:"outside"` // from outside your taste
 	FromAsk   bool              `json:"fromAsk"`
+
+	// What is laid over the blocks when the print is heard. None of it changes a
+	// block, so all of it can be taken off again.
+	Mix       []LaneMix `json:"mix"`
+	Swing     float64   `json:"swing"`     // 0..1; 1 = triplet feel
+	SwingGrid int       `json:"swingGrid"` // 8 or 16; 0 = 16
+	Twists    []Twist   `json:"twists"`
+	Drums     *Drumming `json:"drums"` // the pattern as it was last laid
+}
+
+// LaneMix is how one track or loose sound sits on one print.
+type LaneMix struct {
+	Source string  `json:"source"`
+	GainDB float64 `json:"gainDb"`
+	// Groove: "" = voices stay straight and everything else swings; "swing" or
+	// "straight" says so for this one.
+	Groove string `json:"groove"`
+}
+
+// Twist is one thing done to a whole print (or part of it). They stack, in order.
+type Twist struct {
+	ID     string  `json:"id"` // a TwistKind
+	Amount float64 `json:"amount"`
+	Seed   int64   `json:"seed"`
+	Off    bool    `json:"off"`
 }
 
 // Shift is semitones for one group.

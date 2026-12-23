@@ -7,11 +7,11 @@
 import type { PressLaneKind, PressPrint } from "@/blocks/looks/press";
 import { INKS, layoutFor } from "@/blocks/looks/press";
 import type { Block, Break, Grid, Section } from "@bindings/core/arrange/models";
-import type { Document, Fragment, Print as RawPrint, Shift, Sound, SongGroup, Track, TrackStudy } from "@bindings/modules/overprint/models";
+import type { Document, Fragment, Print as RawPrint, LaneMix, Shift, Sound, SongGroup, Track, TrackStudy, Twist } from "@bindings/modules/overprint/models";
 
-export type { Block, Break, Grid, Section, Fragment, Sound, Track, Shift };
-export type Group = Omit<SongGroup, "tracks"> & { tracks: Track[] };
-export type Print = Omit<RawPrint, "blocks" | "sections" | "shifts" | "locked" | "parents"> & { blocks: Block[]; sections: Section[]; shifts: Shift[]; locked: string[]; parents: string[] };
+export type { Block, Break, Grid, Section, Fragment, Sound, Track, Shift, LaneMix, Twist };
+export type Group = Omit<SongGroup, "tracks" | "must"> & { tracks: Track[]; must: string[] };
+export type Print = Omit<RawPrint, "blocks" | "sections" | "shifts" | "locked" | "parents" | "mix" | "twists"> & { mix: LaneMix[]; twists: Twist[]; blocks: Block[]; sections: Section[]; shifts: Shift[]; locked: string[]; parents: string[] };
 export type Doc = Omit<Document, "groups" | "sounds" | "keepsakes" | "prints" | "handshakes" | "onPurpose"> & {
   groups: Group[];
   sounds: Sound[];
@@ -30,10 +30,10 @@ export const inkName = (ink: string): string => INKS[inkIndex(ink)]!.name;
 export function normalize(d: Document): Doc {
   return {
     ...d,
-    groups: (d.groups ?? []).map((g) => ({ ...g, tracks: g.tracks ?? [] })),
+    groups: (d.groups ?? []).map((g) => ({ ...g, must: g.must ?? [], tracks: g.tracks ?? [] })),
     sounds: d.sounds ?? [],
     keepsakes: d.keepsakes ?? [],
-    prints: (d.prints ?? []).map((p) => ({ ...p, blocks: p.blocks ?? [], sections: p.sections ?? [], shifts: p.shifts ?? [], locked: p.locked ?? [], parents: p.parents ?? [] })),
+    prints: (d.prints ?? []).map((p) => ({ ...p, blocks: p.blocks ?? [], sections: p.sections ?? [], shifts: p.shifts ?? [], locked: p.locked ?? [], parents: p.parents ?? [], mix: p.mix ?? [], twists: p.twists ?? [] })),
     handshakes: d.handshakes ?? [],
     onPurpose: d.onPurpose ?? [],
   };

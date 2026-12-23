@@ -12,7 +12,7 @@ export function makeSource(id: string, name: string, role: string, bars = 4): So
   return {
     id, path: `/fix/${id}.wav`, name, group: "", role: role as Source["role"], lane: "", bars,
     grid: { bpm: 120, firstMs: 0, steady: true, barsMs: [], confirmed: true, confidence: 1, medianErrMs: 0, problem: "" },
-    key: "D minor", shift: 0, leaveAs: false, friends: [],
+    key: "D minor", shift: 0, leaveAs: false, swing: 0, swingGrid: 0, friends: [],
   };
 }
 

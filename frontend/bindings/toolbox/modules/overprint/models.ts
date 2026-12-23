@@ -214,11 +214,74 @@ export interface Hit {
 }
 
 /**
+ * Idea is a change the engine made, and what it was.
+ */
+export interface Idea {
+    "doc": Document;
+    "said": string;
+
+    /**
+     * Touched are the lanes that changed; From and Bars where to listen.
+     */
+    "touched": string[] | null;
+    "from": number;
+    "bars": number;
+}
+
+/**
+ * LaneAsk is what a lane is asked for.
+ */
+export interface LaneAsk {
+    "source": string;
+
+    /**
+     * From and Bars are the print bars asked about; both 0 = the whole print.
+     */
+    "from": number;
+    "bars": number;
+
+    /**
+     * How: "fill" plays something where the lane is empty, "shuffle" plays
+     * something else in the places it already has.
+     */
+    "how": string;
+    "seed": number;
+}
+
+/**
+ * LaneMix is how one track or loose sound sits on one print.
+ */
+export interface LaneMix {
+    "source": string;
+    "gainDb": number;
+
+    /**
+     * Groove: "" = voices stay straight and everything else swings; "swing" or
+     * "straight" says so for this one.
+     */
+    "groove": string;
+}
+
+/**
  * Layout is a print as the Blueprint draws it.
  */
 export interface Layout {
     "score": arrange$0.Score;
     "bodies": { [_ in string]?: arrange$0.Body | null } | null;
+}
+
+/**
+ * Mark is a stretch of a lane where something laid over the blocks is heard.
+ */
+export interface Mark {
+    "source": string;
+    "bar": number;
+    "bars": number;
+
+    /**
+     * a TwistKind's ID, or "swing"
+     */
+    "twist": string;
 }
 
 /**
@@ -249,6 +312,7 @@ export interface Matches {
 export interface Menu {
     "angles": angles$0.Angle[] | null;
     "styles": drums$0.Style[] | null;
+    "twists": TwistKind[] | null;
 }
 
 /**
@@ -314,6 +378,11 @@ export interface Press {
     "breaks": arrange$0.Break[] | null;
     "missing": string[] | null;
     "waiting": number;
+
+    /**
+     * Marks are where the twists and the swing did something, for the bed.
+     */
+    "marks": Mark[] | null;
 }
 
 /**
@@ -355,6 +424,28 @@ export interface Print {
      */
     "outside": boolean;
     "fromAsk": boolean;
+
+    /**
+     * What is laid over the blocks when the print is heard. None of it changes a
+     * block, so all of it can be taken off again.
+     */
+    "mix": LaneMix[] | null;
+
+    /**
+     * 0..1; 1 = triplet feel
+     */
+    "swing": number;
+
+    /**
+     * 8 or 16; 0 = 16
+     */
+    "swingGrid": number;
+    "twists": Twist[] | null;
+
+    /**
+     * the pattern as it was last laid
+     */
+    "drums": Drumming | null;
 }
 
 /**
@@ -380,6 +471,15 @@ export interface RegisterData {
      * what the analyzer heard
      */
     "found": arrange$0.Grid;
+}
+
+/**
+ * RestOfSong is stems of a song on the sheet that lie beside its others and
+ * were never added.
+ */
+export interface RestOfSong {
+    "group": string;
+    "paths": string[] | null;
 }
 
 /**
@@ -429,6 +529,12 @@ export interface SongGroup {
      * HitsOnly: not in 4/4 or drifting; usable for one-shots and textures only.
      */
     "hitsOnly": boolean;
+
+    /**
+     * Must are the parts of this song every new print has to feature: "voice",
+     * "drums", "band" (bass and everything pitched).
+     */
+    "must": string[] | null;
 }
 
 /**
@@ -501,6 +607,11 @@ export interface Track {
     "offsetMs": number;
     "gainDb": number;
     "leaveAs": boolean;
+
+    /**
+     * Ink colours this track alone: an ink ID or "#rrggbb" ("" = its song's).
+     */
+    "ink": string;
 }
 
 /**
@@ -523,4 +634,36 @@ export interface TrackStudy {
     "sung": number[][] | null;
     "heard": boolean;
     "missing": boolean;
+}
+
+/**
+ * Twist is one thing done to a whole print (or part of it). They stack, in order.
+ */
+export interface Twist {
+    /**
+     * a TwistKind
+     */
+    "id": string;
+    "amount": number;
+    "seed": number;
+    "off": boolean;
+}
+
+/**
+ * TwistKind is one twist on offer.
+ */
+export interface TwistKind {
+    "id": string;
+    "name": string;
+
+    /**
+     * Line says what you will hear, in plain words.
+     */
+    "line": string;
+
+    /**
+     * Low and High name the two ends of its amount ("" = it is on or off).
+     */
+    "low": string;
+    "high": string;
 }
