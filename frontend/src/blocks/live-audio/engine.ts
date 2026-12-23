@@ -20,6 +20,8 @@ export interface EngineOptions {
 export interface Engine extends LiveEngine {
   readonly context: AudioContext | null;
   onError(cb: (message: string) => void): () => void;
+  /** Decodes files into the audio thread ahead of a plan that will use them, so what is playing carries on meanwhile. */
+  preload(paths: string[], urlFor: UrlFor): Promise<void>;
 }
 
 function engine(opts: EngineOptions): Engine {
@@ -142,28 +144,29 @@ function engine(opts: EngineOptions): Engine {
     return starting;
   };
 
+  /** Decodes what the audio thread doesn't hold yet, one file at a time so what is playing isn't starved. */
+  const read = async (paths: string[], urlFor: UrlFor | null, signal?: AbortSignal): Promise<PcmBuffer[]> => {
+    const missing = paths.filter((p) => !cache.has(p));
+    if (missing.length && !urlFor) throw new Error("Load the plan's sounds first");
+    const added: PcmBuffer[] = [];
+    for (const path of missing) {
+      throwIfAborted(signal);
+      let p = decoding.get(path);
+      if (!p) {
+        p = decodeFile(path, urlFor!, ctx!).finally(() => decoding.delete(path));
+        decoding.set(path, p);
+      }
+      added.push(await p);
+    }
+    throwIfAborted(signal);
+    return added;
+  };
+
   const hand = async (plan: SoundPlan, urlFor: UrlFor | null, signal: AbortSignal | undefined, fresh: boolean): Promise<void> => {
     await start(plan.sampleRate);
     throwIfAborted(signal);
     const paths = planPaths(plan);
-    const missing = paths.filter((p) => !cache.has(p));
-    if (missing.length && !urlFor) throw new Error("Load the plan's sounds first");
-    const added: PcmBuffer[] = [];
-    let next = 0;
-    const worker = async () => {
-      while (next < missing.length) {
-        const path = missing[next++]!;
-        throwIfAborted(signal);
-        let p = decoding.get(path);
-        if (!p) {
-          p = decodeFile(path, urlFor!, ctx!).finally(() => decoding.delete(path));
-          decoding.set(path, p);
-        }
-        added.push(await p);
-      }
-    };
-    await Promise.all([worker(), worker()]);
-    throwIfAborted(signal);
+    const added = await read(paths, urlFor, signal);
     for (const p of paths) {
       const bytes = cache.get(p);
       if (bytes === undefined) continue;
@@ -203,6 +206,14 @@ function engine(opts: EngineOptions): Engine {
       return queue(async () => {
         await hand(plan, urlFor, signal, true);
         histories.clear();
+      });
+    },
+    preload(paths, urlFor) {
+      return queue(async () => {
+        await start(48000);
+        const added = await read(paths, urlFor);
+        for (const b of added) if (!cache.has(b.id)) cache.set(b.id, pcmBytes(b));
+        if (added.length) send({ t: "buffers", add: added, drop: [] }, added.flatMap((b) => b.channels.map((c) => c.buffer)));
       });
     },
     update(plan) {

@@ -341,7 +341,6 @@ export class JamBoard {
     }
     await this.start();
     const was = this.s.channels;
-    const from = this.s.playing ? this.corePos() : null;
     const songs = new Map<string, string[]>();
     for (const p of audio) if (!was.some((c) => c.path === p)) songs.set(songOf(p), [...(songs.get(songOf(p)) ?? []), p]);
     if (!songs.size) return;
@@ -351,6 +350,13 @@ export class JamBoard {
       const [title, files] = [...songs][0]!;
       return this.put({ ask: { paths: files, title, side: "b", old: songOfSide(was, "b") } });
     }
+    // Read them while what's playing plays on: the stage only stops for the swap.
+    if (this.s.playing) {
+      this.put({ busy: "Opening them" });
+      await this.engine?.preload([...songs.values()].flat().slice(0, Math.max(0, MAX_CHANNELS - was.length)), urlFor).catch(() => {});
+      this.put({ busy: "" });
+    }
+    const from = this.s.playing ? this.corePos() : null;
     await this.endSession();
     let channels = this.s.channels;
     let n = channels.reduce((m, c) => Math.max(m, Number(c.id.slice(1)) || 0), 0);

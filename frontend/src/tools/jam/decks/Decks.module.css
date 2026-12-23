@@ -159,8 +159,9 @@
   .strip > button, .strip > input { display: none; }
   .eq { display: grid; grid-template-columns: auto auto; column-gap: 8px; row-gap: 0; }
   .eq .band, .eq .cfx { display: flex; margin: 0; }
-  .eq [data-size] { --d: 25px; }
-  .eq [data-size] > span:last-child { display: none; }
+  .eq [data-size] { --d: 22px; }
+  .eq [data-size] { gap: 0; }
+  .eq [data-size] > span:last-child { font-size: 8px; letter-spacing: 0.04em; line-height: 9px; }
   .eq [role="slider"] > span:nth-child(2) { inset: 2px; }
   .eq [role="slider"] > span:nth-child(3) { inset: 5px; }
   .kill { right: -6px; top: -1px; width: 8px; height: 8px; }
