@@ -16,6 +16,7 @@ import {
   valueAt,
   DIAL_BLOOM,
 } from "./model";
+import { openForks } from "./forks/open";
 import { pinPress } from "./pin";
 import { knock } from "./preview";
 import type { Session } from "./session";
@@ -87,6 +88,12 @@ export function handleKey(e: KeyboardEvent, session: Session): void {
     case "home":
       done();
       session.walk(0);
+      return;
+    case "f":
+    case "e":
+      if (e.repeat || gathering(doc)) return;
+      done();
+      openForks(session, block ? block.bar + block.bars : st.playing ? bar + 4 : null, key === "f" ? "forks" : "endings");
       return;
     case "p":
       if (e.repeat) return;

@@ -2,7 +2,7 @@
  * Horizon: your sounds as a landscape, a song you draw as one line across it.
  * The painting owns the window; slips and weights appear when they're needed.
  */
-import { useEffect, useRef, useState, type ComponentType } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Button, Icon, IconButton, SegmentedControl, ToolHeader } from "@/components";
 import { useKeepAwake } from "@/desktop/window/hooks";
 import { registerDropTarget } from "@/lib/dropTargets";
@@ -11,6 +11,8 @@ import { useBeforeLeave } from "@/lib/popout";
 import { useWindowKey } from "@/lib/shortcuts";
 import { DepsGate } from "@/tools/_kit";
 import type { ToolViewProps } from "../index";
+import Forks from "./forks";
+import { openForks } from "./forks/open";
 import { handleKey } from "./keys";
 import { activePath, gathering, songBars, type Block } from "./model";
 import { pinPress } from "./pin";
@@ -30,9 +32,6 @@ import { Slip } from "./ui/Slip";
 import { Wall } from "./ui/Wall";
 import { Welcome } from "./ui/Welcome";
 import s from "./ui/horizon.module.css";
-
-/** Where wave C's forks come in: forks/index.tsx, if it exists. */
-const Forks = Object.values(import.meta.glob<{ default: ComponentType<{ session: Session }> }>("./forks/index.tsx", { eager: true }))[0]?.default;
 
 const DROP = "horizon-drop:";
 
@@ -116,6 +115,9 @@ function Header({ session }: { session: Session }) {
         <>
           <Button size="sm" className={s.fold} aria-label="Redraw" variant={redraw ? "secondary" : "ghost"} aria-pressed={redraw} icon="brush" onClick={() => st().set({ redraw: !redraw, blueprint: false })} data-tip="Draw a new horizon. Locked things stay; the old land stays as a trail. (R)">
             Redraw
+          </Button>
+          <Button size="sm" className={s.fold} aria-label="Fork" variant="ghost" icon="workflow" onClick={() => openForks(session, null)} data-tip="Three ways onwards from the end (F). Three endings: E">
+            Fork
           </Button>
           <Button size="sm" className={s.fold} aria-label="Grow again" variant="ghost" icon="sparkles" loading={growing} onClick={() => void session.grow(doc.horizon)} data-tip="Same horizon, different land">
             Again
@@ -323,7 +325,7 @@ export default function HorizonView(_: ToolViewProps) {
             <Banners session={session} />
             {!growing && !pen && <EffectDrawer session={session} />}
             <Slip session={session} />
-            {Forks && <Forks session={session} />}
+            <Forks session={session} />
             {overlay === "pieces" && <Wall session={session} />}
             {overlay === "export" && <ExportSheet session={session} />}
           </div>

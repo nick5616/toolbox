@@ -52,6 +52,9 @@ export class Session {
   private gone = false;
   private booting: Promise<void> | null = null;
   private pendingPlay = false;
+  /** A song being heard without being taken: what to plan instead, and the stretch that goes round. */
+  private trial: { doc: Doc; from: number; to: number } | null = null;
+  private back: { bar: number; playing: boolean } | null = null;
 
   private get s(): HorizonState {
     return useHorizon.getState();
@@ -388,7 +391,7 @@ export class Session {
         plots: res.plots ?? [],
         pin: res.pin ? { ...res.pin, parts: res.pin.parts ?? [] } : null,
       }));
-      this.put({ notes: res.notes ?? [], grewAt: performance.now(), view: { from: -0.5, to: (path.bars || songBars(this.s.doc)) + 0.5 }, sel: null });
+      this.put({ notes: res.notes ?? [], grewAt: performance.now(), grewFrom: 0, view: { from: -0.5, to: (path.bars || songBars(this.s.doc)) + 0.5 }, sel: null });
       knock(0.9);
       this.s.end();
     } catch (e) {
@@ -417,7 +420,9 @@ export class Session {
 
   private async replan(): Promise<void> {
     const seq = ++this.planSeq;
-    const { doc, solo, bodies } = this.s;
+    const { solo, bodies } = this.s;
+    const trial = this.trial;
+    const doc = trial?.doc ?? this.s.doc;
     // not everyone has been looked for yet: hearBodies plans again when they have
     if (doc.parts.some((p) => !bodies[p.path])) return;
     // a sound whose file has gone stays in the piece and out of the music
@@ -445,7 +450,9 @@ export class Session {
       } else await engine.update(plan);
       if (this.s.problem) this.put({ problem: "" });
       this.loop();
-      if (this.pendingPlay) {
+      if (trial && this.trial === trial) {
+        await this.play(trial.from);
+      } else if (this.pendingPlay) {
         this.pendingPlay = false;
         await this.play(0);
       }
@@ -482,9 +489,38 @@ export class Session {
     return 240 / (this.s.doc.tempoBpm || 120);
   }
 
+  // ---------- hearing without taking ----------
+
+  /** Plays another song from a bar, round and round to another, without changing the piece. */
+  hear(doc: Doc, from: number, to: number): void {
+    if (this.s.soundOff) return;
+    this.back ??= { bar: this.barNow(), playing: this.s.playing };
+    this.trial = { doc, from: Math.max(0, from), to };
+    window.clearTimeout(this.planTimer);
+    void this.replan();
+  }
+
+  /** Back to the piece. keep: carry on from where the trial is (it was taken). */
+  unhear(keep = false): void {
+    const back = this.back;
+    if (!back) return;
+    this.trial = null;
+    this.back = null;
+    if (!keep) {
+      if (!back.playing) this.stop();
+      this.put({ bar: back.bar });
+      if (back.playing) this.engine?.seek(back.bar * this.barSec());
+    }
+    this.schedulePlan();
+  }
+
+  get hearing(): boolean {
+    return this.trial !== null;
+  }
+
   /** Gathering goes round; a song ends. */
   private loop(): void {
-    this.engine?.set("master", "loop", gathering(this.s.doc) ? songBars(this.s.doc) * this.barSec() : 0);
+    this.engine?.set("master", "loop", !this.trial && gathering(this.s.doc) ? songBars(this.s.doc) * this.barSec() : 0);
   }
 
   async play(fromBar?: number): Promise<void> {
@@ -512,6 +548,7 @@ export class Session {
   }
 
   toggle(): void {
+    if (this.trial) return this.unhear();
     if (this.s.needsTouch) return this.wake();
     if (this.s.playing) this.stop();
     else void this.play();
@@ -558,6 +595,12 @@ export class Session {
     if (needsTouch !== this.s.needsTouch) this.put({ needsTouch });
     if (!this.s.playing) return;
     const bar = this.barNow();
+    const trial = this.trial;
+    if (trial) {
+      if (bar >= trial.to) e.seek(trial.from * this.barSec());
+      this.put({ bar });
+      return;
+    }
     const end = songBars(this.s.doc);
     if (!gathering(this.s.doc) && bar >= end + 1) {
       this.stop();

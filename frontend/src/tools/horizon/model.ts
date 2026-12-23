@@ -412,3 +412,21 @@ export function branchForStroke(d: Doc): Doc {
 
 export const sameMusic = (a: Doc, b: Doc): boolean =>
   a.parts === b.parts && a.paths === b.paths && a.activeId === b.activeId && a.tempoBpm === b.tempoBpm && a.key === b.key && a.finish === b.finish;
+
+/**
+ * The active path's song replaced by another one (a dare, a crossing): it goes
+ * on a new path, so what was there stays as a trail.
+ */
+export function withSong(d: Doc, blocks: Block[], bars: number, kind: string, reason: string): Doc {
+  const old = activePath(d);
+  const next: Path = { ...old, id: newId("path"), parentId: "", atBar: 0, kind, bars, blocks, locked: [...old.locked], reason, sections: old.sections.filter((x) => x.bar < bars).map((x) => ({ ...x, bars: Math.min(x.bars, bars - x.bar) })) };
+  return { ...d, paths: [...d.paths, next], activeId: next.id };
+}
+
+/** The song as it would be with these blocks, for hearing and painting. Never saved. */
+export function trialDoc(d: Doc, blocks: Block[], bars: number): Doc {
+  return withPath(d, (p) => ({ ...p, parentId: "", atBar: 0, blocks, bars }));
+}
+
+/** The loudest, fullest end of a path's own song: where forks split. */
+export const songEnd = (d: Doc): number => (gathering(d) ? 0 : songBars(d));

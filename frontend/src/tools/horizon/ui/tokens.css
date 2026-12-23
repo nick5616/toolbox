@@ -9,6 +9,8 @@
   --hz-table-2: #262019;
   --hz-table-ink: #e8dcc0;
   --hz-table-soft: #a99c80;
+  --hz-silk: #b3a88c;
+  --hz-silk-ink: #161d20;
   --hz-paper: #efe5cd;
   --hz-paper-2: #e2d4b4;
   --hz-ink: #1b2226;
@@ -32,6 +34,7 @@
   --hz-table-2: #d8cbac;
   --hz-table-ink: #2a251b;
   --hz-table-soft: #5b5340;
+  --hz-silk: #ddd8c5;
   --hz-paper: #f6eeda;
   --hz-paper-2: #ece0c2;
 }

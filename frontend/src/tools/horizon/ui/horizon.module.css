@@ -816,3 +816,25 @@
     animation: none;
   }
 }
+
+/* ---------- where the song ends ---------- */
+
+.whereNext {
+  position: absolute;
+  width: 112px;
+  border: 0;
+  border-radius: 2px 14px 14px 2px;
+  padding: 5px 8px;
+  background: var(--hz-grain), var(--hz-paper);
+  color: var(--hz-ink);
+  font: italic 13px var(--hz-serif);
+  white-space: nowrap;
+  box-shadow: var(--hz-shadow);
+  cursor: pointer;
+  transition: transform 0.2s;
+}
+.whereNext:hover,
+.whereNext:focus-visible {
+  transform: translateX(6px);
+  color: var(--hz-seal);
+}

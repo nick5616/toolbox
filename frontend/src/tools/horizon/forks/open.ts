@@ -1,0 +1,70 @@
+/** Asking for a split, hearing a branch and walking into it. */
+import { toast } from "@/components";
+import { blocksOf, gathering, songBars, trialDoc, type Block, type Doc } from "../model";
+import { knock } from "../preview";
+import type { Session } from "../session";
+import { useHorizon } from "../store";
+import { endings, forks, type Branch } from "./source";
+
+export const phraseAt = (bar: number): number => Math.floor(bar / 4 + 1e-6) * 4;
+
+/** Where a split would be asked: a chosen place inside the song, else its end. */
+export function splitBar(d: Doc, at: number | null): number {
+  const end = songBars(d);
+  if (at === null || at >= end - 2) return end;
+  return Math.max(4, phraseAt(at));
+}
+
+export function openForks(session: Session, at: number | null, kind: "forks" | "endings" = "forks", seed?: number): void {
+  const st = useHorizon.getState();
+  const d = st.doc;
+  if (gathering(d) || !blocksOf(d).length) {
+    toast({ title: "Draw a horizon first: a path can only split once there is one", tone: "warn" });
+    return;
+  }
+  session.unhear();
+  const atBar = splitBar(d, at);
+  const next = seed ?? d.seed + 1;
+  st.set({ forking: { atBar, kind, seed: next, branches: null }, sel: null, crossingAt: null, ghostsOpen: false, blueprint: false, redraw: false });
+  void (kind === "forks" ? forks : endings)(d, atBar, next).then(
+    (branches) => {
+      const now = useHorizon.getState().forking;
+      if (now && now.seed === next && now.atBar === atBar) useHorizon.getState().set({ forking: { ...now, branches } });
+    },
+    (e: unknown) => {
+      useHorizon.getState().set({ forking: null, problem: e instanceof Error ? e.message : String(e) });
+    },
+  );
+}
+
+export function closeForks(session: Session): void {
+  session.unhear();
+  useHorizon.getState().set({ forking: null });
+}
+
+/** The whole song as it would be down a branch. */
+export function branchSong(d: Doc, b: Branch): Block[] {
+  const before = blocksOf(d)
+    .filter((x) => x.bar < b.path.atBar)
+    .map((x) => ({ ...x, bars: Math.min(x.bars, b.path.atBar - x.bar) }));
+  return [...before, ...b.path.blocks];
+}
+
+export function hearBranch(session: Session, b: Branch): void {
+  const d = useHorizon.getState().doc;
+  session.hear(trialDoc(d, branchSong(d, b), b.path.bars), b.from, b.path.bars);
+}
+
+/** It becomes the song; the other two stay as trails. One undo takes it back. */
+export function walk(session: Session, chosen: Branch): void {
+  const st = useHorizon.getState();
+  const forking = st.forking;
+  if (!forking?.branches) return;
+  const kept = forking.branches.map((b) => b.path);
+  st.edit((d) => ({ ...d, seed: forking.seed, paths: [...d.paths, ...kept], activeId: chosen.path.id }));
+  const hearing = session.hearing;
+  session.unhear(true);
+  st.set({ forking: null, grewAt: performance.now(), grewFrom: chosen.path.atBar, view: { from: -0.5, to: chosen.path.bars + 0.5 } });
+  knock(0.9);
+  if (!hearing) session.walk(chosen.from);
+}

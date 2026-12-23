@@ -1,0 +1,183 @@
+.forks {
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  overflow: hidden;
+  background: var(--hz-grain), var(--hz-silk);
+  color: var(--hz-silk-ink);
+  outline: none;
+  animation: in 0.45s ease-out;
+}
+@keyframes in {
+  from {
+    opacity: 0;
+  }
+}
+.painting {
+  display: block;
+}
+.soFar {
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  mask-image: linear-gradient(90deg, transparent, #000 8%, #000 70%, transparent 99%);
+}
+.roads {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  pointer-events: none;
+}
+.road {
+  fill: none;
+  stroke: var(--hz-silk-ink);
+  stroke-width: 2.5;
+  stroke-linecap: round;
+  stroke-dasharray: 1 9;
+  opacity: 0.55;
+}
+.roadOn {
+  stroke: var(--hz-cinnabar);
+  stroke-width: 4;
+  stroke-dasharray: none;
+  opacity: 0.95;
+}
+.knot {
+  fill: var(--hz-orpiment);
+  stroke: var(--hz-silk-ink);
+  stroke-width: 1.5;
+}
+.head {
+  position: absolute;
+  inset: 4px 10px auto 14px;
+  z-index: 3;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  --text: var(--hz-silk-ink);
+}
+.head h2 {
+  flex: 1;
+  margin: 0;
+  font: italic 400 19px var(--hz-serif);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.pane {
+  position: absolute;
+  animation: walkOut 0.7s cubic-bezier(0.2, 0.7, 0.2, 1) backwards;
+  transition:
+    opacity 0.3s,
+    transform 0.3s;
+}
+@keyframes walkOut {
+  from {
+    opacity: 0;
+    transform: translateX(-28px);
+  }
+}
+.paneOn {
+  z-index: 1;
+  transform: translateX(10px);
+}
+.paneOff {
+  opacity: 0.55;
+}
+.way {
+  position: relative;
+  display: block;
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.way canvas {
+  /* each stretch comes out of the split and goes off into the mist */
+  mask-image: linear-gradient(90deg, transparent, #000 14%, #000 58%, transparent 98%), linear-gradient(transparent, #000 18%, #000 86%, transparent);
+  mask-composite: intersect;
+}
+.way:focus-visible {
+  outline: none;
+}
+.way:focus-visible .tag {
+  outline: 2px solid var(--hz-cinnabar);
+  outline-offset: 2px;
+}
+.tag {
+  position: absolute;
+  right: 8px;
+  top: 22%;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  max-width: min(260px, 44%);
+  padding: 4px 10px 6px;
+  text-align: right;
+  background: radial-gradient(closest-side, color-mix(in srgb, var(--hz-silk) 96%, transparent) 70%, transparent);
+}
+.tag strong {
+  font: italic 400 24px/1.1 var(--hz-serif);
+}
+.tag em {
+  font: 13px/1.25 var(--hz-serif);
+}
+.tag small {
+  font: 11px var(--hz-serif);
+  opacity: 0.7;
+}
+.paneOn .tag strong {
+  color: var(--hz-cinnabar);
+}
+.walker {
+  position: absolute;
+  top: 12%;
+  bottom: 8%;
+  width: 2px;
+  margin-left: -1px;
+  background: linear-gradient(transparent, var(--hz-orpiment) 30%, var(--hz-orpiment) 80%, transparent);
+  box-shadow: 0 0 14px 5px color-mix(in srgb, var(--hz-orpiment) 55%, transparent);
+}
+.lead {
+  position: absolute;
+  left: 12%;
+  top: 14%;
+  font: italic 12px var(--hz-serif);
+  opacity: 0.8;
+}
+.wet {
+  display: flex;
+  height: 100%;
+  align-items: center;
+  justify-content: center;
+  font: italic 15px var(--hz-serif);
+  background: radial-gradient(closest-side, color-mix(in srgb, var(--hz-silk-ink) 12%, transparent), transparent);
+  animation: breathe 1.4s ease-in-out infinite alternate;
+}
+@keyframes breathe {
+  to {
+    opacity: 0.4;
+  }
+}
+.foot {
+  position: absolute;
+  left: 14px;
+  bottom: 6px;
+  z-index: 3;
+  margin: 0;
+  max-width: 40%;
+  font: italic 12px var(--hz-serif);
+  opacity: 0.75;
+}
+@media (prefers-reduced-motion: reduce) {
+  .forks,
+  .pane,
+  .wet {
+    animation: none;
+  }
+}
