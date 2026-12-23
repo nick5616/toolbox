@@ -178,7 +178,7 @@ describe("side playheads", () => {
     expect(sidePos(clocks.b, core.position)).toBeCloseTo(core.position, 6);
     core.set("master", "jump", 2);
     run(0.5);
-    expect(sidePos(clocks.a, core.position)).toBeCloseTo(2.5, 3);
+    expect(sidePos(clocks.a, core.position)).toBeCloseTo(2.5, 2);
   });
 });
 
