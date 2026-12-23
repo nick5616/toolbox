@@ -23,8 +23,9 @@ import (
 // mashRequest is a sheet as the engine reads it.
 func mashRequest(doc Document, look Lookup) mash.Request {
 	req := mash.Request{}
+	nick := nicknames(doc)
 	for _, g := range UsableGroups(doc, look) {
-		s := mash.Song{ID: g.ID, Name: g.Name}
+		s := mash.Song{ID: g.ID, Name: nick[g.ID]}
 		for _, t := range g.Tracks {
 			s.Stems = append(s.Stems, mash.Stem{ID: t.ID, Role: t.Role, Grid: trackGrid(g, t), Track: look(t.Path), GainDB: t.GainDB})
 		}
@@ -83,7 +84,7 @@ func pullMash(doc Document, look Lookup, o PrintOptions, form string, lead int) 
 		finish = "clean"
 	}
 	m := &maker{seed: o.Seed, count: len(r.Blocks) + 1000, p: Print{
-		ID: req.ID, Name: shortened(doc, r.Name), Seed: o.Seed, BPM: r.BPM, Bars: r.Bars, Finish: finish, Angle: angles.Plain, State: StateHung,
+		ID: req.ID, Name: r.Name, Seed: o.Seed, BPM: r.BPM, Bars: r.Bars, Finish: finish, Angle: angles.Plain, State: StateHung,
 		Handshake: o.Handshake, Parents: []string{}, Shifts: []Shift{}, Blocks: r.Blocks, Sections: r.Sections, Locked: []string{}, BestBar: r.BestBar,
 	}}
 	for _, g := range doc.Groups {
@@ -98,6 +99,9 @@ func pullMash(doc Document, look Lookup, o PrintOptions, form string, lead int) 
 	m.musts(doc)
 	m.excuse(doc, look)
 	m.p.Key = printKey(doc, m.p)
+	if len(req.Songs) > 1 {
+		m.p.Name = recordName(doc, m.p, r.Form)
+	}
 
 	s := r.Story + fmt.Sprintf(" at %.0f BPM", m.p.BPM)
 	for _, sh := range m.p.Shifts {
@@ -378,3 +382,70 @@ func crossRecords(a, b breed.Parent, id string, rng *rand.Rand, mutation int, ro
 }
 
 func absInt(x int) int { return max(x, -x) }
+
+var formWords = map[string]string{"trade": "Trade", "halves": "Halves", "split": "Split", "choruses": "Choruses"}
+
+// leader is the song with the most of a part on a print.
+func leader(doc Document, p Print, role arrange.Role) string {
+	nick := nicknames(doc)
+	best, most := "", 0.0
+	for _, g := range doc.Groups {
+		n := 0.0
+		for _, b := range p.Blocks {
+			if !b.Muted && slices.ContainsFunc(g.Tracks, func(t Track) bool { return t.ID == b.Source && t.Role == role }) {
+				n += b.Bars
+			}
+		}
+		if n > most {
+			best, most = nick[g.ID], n
+		}
+	}
+	return best
+}
+
+// recordName says what sets one record apart from the next: its form, who
+// sings first and whose drums carry it.
+func recordName(doc Document, p Print, form string) string {
+	nick := nicknames(doc)
+	first, at := "", math.Inf(1)
+	for _, b := range p.Blocks {
+		for _, g := range doc.Groups {
+			if !b.Muted && b.Bar < at && slices.ContainsFunc(g.Tracks, func(t Track) bool { return t.ID == b.Source && isVoice(t.Role) }) {
+				first, at = nick[g.ID], b.Bar
+			}
+		}
+	}
+	name := formWords[form]
+	if name == "" {
+		name = "Mix"
+	}
+	if first != "" {
+		name += ": " + first + " first"
+	}
+	if d := leader(doc, p, arrange.RoleDrums); d != "" {
+		name += ", " + d + " drums"
+	}
+	return name
+}
+
+// apart makes a name unlike every other on the sheet by saying the next thing
+// that differs: whose chords, then the tempo and key.
+func apart(doc Document, p Print) string {
+	used := func(name string) bool {
+		return slices.ContainsFunc(doc.Prints, func(o Print) bool { return o.ID != p.ID && o.Name == name })
+	}
+	name := p.Name
+	if m := leader(doc, p, arrange.RoleMusic); used(name) && m != "" {
+		name += ", " + m + " chords"
+	}
+	if used(name) {
+		name += fmt.Sprintf(" · %.0f BPM", p.BPM)
+	}
+	if used(name) && p.Key != "" {
+		name += " " + p.Key
+	}
+	for n, base := 2, name; used(name); n++ {
+		name = fmt.Sprintf("%s · take %d", base, n)
+	}
+	return name
+}

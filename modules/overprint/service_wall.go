@@ -2,7 +2,6 @@ package overprint
 
 import (
 	"context"
-	"fmt"
 	"math/rand/v2"
 	"slices"
 	"strings"
@@ -161,11 +160,7 @@ func pullWall(doc Document, look Lookup, words PrintOptions, likes plan.Taste, s
 			}
 		}
 		p.State = StateHung
-		// two of a name are told apart
-		base := p.Name
-		for n := 2; slices.ContainsFunc(doc.Prints, func(x Print) bool { return onWall(x) && x.Name == p.Name }); n++ {
-			p.Name = fmt.Sprintf("%s %d", base, n)
-		}
+		p.Name = apart(doc, p)
 		doc.Prints = append(doc.Prints, p)
 		added = append(added, p.ID)
 	}

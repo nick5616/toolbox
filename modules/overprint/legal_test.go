@@ -1,13 +1,17 @@
 package overprint
 
 import (
+	"cmp"
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
 	"toolbox/core/arrange"
+	"toolbox/core/arrange/plan"
+	"toolbox/modules/overprint/angles"
 )
 
 // A song that already rubs against its own backing may go on doing so, whether
@@ -59,12 +63,51 @@ func TestSongsOfOneNameStayTwoSongs(t *testing.T) {
 func TestPrintTitlesStayShortAndApart(t *testing.T) {
 	a, _ := SongName("/m/The Glass Harbour Ensemble - Everything We Left On The Boardwalk (Official Music Video) [Remastered].wav")
 	b, _ := SongName("/m/The Glass Harbour Ensemble - Everything We Left On The Pier (Official Music Video).mp3")
-	if a != "The Glass Harbour Ensemble - Everything We Left On The Boardwalk" {
+	if a != "The Glass Harbour Ensemble – Everything We Left On The Boardwalk" {
 		t.Errorf("name %q", a)
 	}
 	doc := Document{Groups: []SongGroup{{ID: "a", Name: a}, {ID: "b", Name: b}}}
 	got := shortened(doc, a+" over "+b+", next door")
 	if got != "Boardwalk over Pier, next door" {
 		t.Errorf("title %q", got)
+	}
+}
+
+// Nine records on a wall say how they differ, and none is silent for a bar.
+func TestAWallsRecordsDifferByNameAndHaveNoHoles(t *testing.T) {
+	doc, look := sheet(t)
+	d, added, err := pullWall(doc, look, PrintOptions{}, plan.Neutral{}, 3)
+	if err != nil {
+		t.Fatal(err)
+	}
+	seen := map[string]bool{}
+	for _, p := range d.Prints {
+		if !slices.Contains(added, p.ID) {
+			continue
+		}
+		if seen[p.Name] {
+			t.Errorf("two prints called %q", p.Name)
+		}
+		seen[p.Name] = true
+		if p.Angle != angles.Plain {
+			continue
+		}
+		var spans [][2]float64
+		for _, b := range BuildScore(d, p, look).Score.Blocks {
+			if !b.Muted {
+				spans = append(spans, [2]float64{b.Bar, b.Bar + b.Bars})
+			}
+		}
+		slices.SortFunc(spans, func(a, b [2]float64) int { return cmp.Compare(a[0], b[0]) })
+		end := 0.0
+		for _, s := range spans {
+			if s[0]-end > 1 {
+				t.Errorf("%q: nothing plays from bar %.1f to %.1f", p.Name, end, s[0])
+			}
+			end = max(end, s[1])
+		}
+		if p.Bars-end > 1 {
+			t.Errorf("%q: nothing plays after bar %.1f of %.0f", p.Name, end, p.Bars)
+		}
 	}
 }
