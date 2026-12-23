@@ -530,8 +530,10 @@ func (m *maker) legalise(doc Document, look Lookup) []string {
 	find := func(id string) int {
 		return slices.IndexFunc(m.p.Blocks, func(b arrange.Block) bool { return b.ID == id })
 	}
+	var dropped []arrange.Block
 	drop := func(id string) {
 		if i := find(id); i >= 0 {
+			dropped = append(dropped, m.p.Blocks[i])
 			m.p.Blocks = slices.Delete(m.p.Blocks, i, i+1)
 		}
 	}
@@ -580,7 +582,75 @@ func (m *maker) legalise(doc Document, look Lookup) []string {
 			note("left a part out to keep it clean")
 		}
 	}
-	return notes
+	if m.restore(doc, look, dropped) < len(dropped) {
+		return notes
+	}
+	// everything came back from elsewhere in its song: nothing was left out
+	return slices.DeleteFunc(notes, func(n string) bool { return strings.HasPrefix(n, "left a part out") })
+}
+
+// passes reports whether the print still keeps the floor with b added, and
+// adds it if so.
+func (m *maker) passes(doc Document, look Lookup, b arrange.Block) bool {
+	m.p.Blocks = append(m.p.Blocks, b)
+	built := BuildScore(doc, m.p, look)
+	if len(floor.NewChecker(built.Score, built.Tracks).Check(built.Score.Blocks)) == 0 {
+		return true
+	}
+	m.p.Blocks = m.p.Blocks[:len(m.p.Blocks)-1]
+	return false
+}
+
+// restore tries each band part that was left out from other places in its song
+// (the notes that fought may not be there), and gives a section that would be
+// silent the drums. It returns how many came back.
+func (m *maker) restore(doc Document, look Lookup, dropped []arrange.Block) int {
+	length := map[string]float64{}
+	role := map[string]arrange.Role{}
+	for _, g := range doc.Groups {
+		for _, t := range g.Tracks {
+			role[t.ID] = t.Role
+			if tr := look(t.Path); tr != nil {
+				grid, _ := warp.Fold(trackGrid(g, t), m.p.BPM)
+				length[t.ID] = lengthBars(grid, tr.DurationMs)
+			}
+		}
+	}
+	back := 0
+	for _, b := range dropped {
+		if isVoice(role[b.Source]) || b.Loop {
+			continue
+		}
+		tries := 0
+		for off := 0.0; off+b.Bars <= length[b.Source]+0.01 && tries < 24; off += 4 {
+			tries++
+			c := b
+			c.Offset = off
+			if m.passes(doc, look, c) {
+				back++
+				break
+			}
+		}
+	}
+	for _, sec := range m.p.Sections {
+		if slices.ContainsFunc(m.p.Blocks, func(b arrange.Block) bool { return b.Bar < sec.Bar+sec.Bars-0.5 && b.Bar+b.Bars > sec.Bar+0.5 }) {
+			continue
+		}
+		// the nearest drums the print already uses carry it
+		for _, b := range m.p.Blocks {
+			if role[b.Source] != arrange.RoleDrums {
+				continue
+			}
+			c := b
+			m.count++
+			c.ID, c.Bar, c.Bars, c.Section = fmt.Sprintf("%s-%d", m.p.ID, m.count), sec.Bar, sec.Bars, sec.ID
+			c.Loop = c.Offset+c.Bars > length[c.Source]+0.01
+			if m.passes(doc, look, c) {
+				break
+			}
+		}
+	}
+	return back
 }
 
 func describe(doc Document, p Print, voice int, usable []SongGroup, second, band int, notes []string) string {
@@ -589,7 +659,11 @@ func describe(doc Document, p Print, voice int, usable []SongGroup, second, band
 	case voice >= 0 && second != band:
 		s = fmt.Sprintf("“%s” sings over “%s” at %.0f BPM", usable[second].Name, usable[band].Name, p.BPM)
 		if up := shiftFor(p, usable[second].ID) - shiftFor(p, usable[band].ID); up != 0 {
-			s += fmt.Sprintf(", %+.0f semitones", up)
+			word := "semitones"
+			if math.Abs(up) == 1 {
+				word = "semitone"
+			}
+			s += fmt.Sprintf(", %+.0f %s", up, word)
 		}
 	case second != band:
 		s = fmt.Sprintf("“%s” and “%s” take turns at %.0f BPM", usable[band].Name, usable[second].Name, p.BPM)

@@ -7,7 +7,7 @@ import { useEffect, useRef, useState } from "react";
 import { Button, Icon, MenuButton, toast, ToolHeader } from "@/components";
 import { useKeepAwake, useWindowDocument } from "@/desktop/window/hooks";
 import { LastExport } from "@/editor/export/LastExport";
-import { FilesService } from "@/lib/api";
+import { FilesService, OverprintService } from "@/lib/api";
 import { registerDropTarget } from "@/lib/dropTargets";
 import { useToolHandoff } from "@/lib/embed";
 import { useWindowKey } from "@/lib/shortcuts";
@@ -50,7 +50,7 @@ export default function OverprintView(_: ToolViewProps) {
     setSession(next);
     void next.start();
     // a handle for checks in development builds and the browser harness
-    if (import.meta.env.DEV || window.location.port) Object.assign(window, { __overprint: { session: next, store: useOverprint } });
+    if (import.meta.env.DEV || window.location.port) Object.assign(window, { __overprint: { session: next, store: useOverprint, service: OverprintService } });
     return () => {
       held.current = null;
       void next.dispose();

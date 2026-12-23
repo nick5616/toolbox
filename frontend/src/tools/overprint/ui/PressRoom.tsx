@@ -49,7 +49,7 @@ function Bed({ print, session }: { print: Print; session: Session }) {
   const inking = warping.length ? Math.max(0.04, warping.reduce((a, id) => a + (jobs[id]?.progress ?? 0), 0) / warping.length) : undefined;
   const broken = useMemo(() => new Set((press?.breaks ?? []).flatMap((b) => b.blocks ?? [])), [press]);
 
-  const held = rows.find((r) => r.trackId === selection?.trackId) ?? rows[0];
+  const held = rows.find((r) => r.trackId === selection?.trackId) ?? rows.find((r) => r.blocks.length) ?? rows[0];
   useEffect(() => {
     if (!held || selection?.trackId === held.trackId) return;
     const first = held.blocks[0];
