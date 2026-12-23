@@ -59,6 +59,8 @@ export class Session {
   private gone = false;
   private offs: Array<() => void> = [];
   private restored = false;
+  /** The newest file asked for: a slower, earlier one must not replace it. */
+  private opening = 0;
 
   private get state(): CabinetState {
     return useCabinet.getState();
@@ -329,20 +331,24 @@ export class Session {
   // ---------- sources ----------
 
   setLoops(loops: LoopId[]): void {
+    this.opening++; // a file still being read is no longer wanted
     const { source } = this.state;
-    this.put({ source: { ...source, kind: "loops", loops } });
+    this.put({ source: { ...source, kind: "loops", loops }, busy: "" });
     if (!this.state.playing) this.play();
   }
 
   async open(path: string): Promise<void> {
+    const mine = ++this.opening;
     await this.start();
     this.put({ busy: "Listening to your file" });
     try {
       const { file, env } = await readFile(path);
+      if (mine !== this.opening || this.gone) return;
       this.fileEnv = env;
       this.put({ source: { ...this.state.source, kind: "file", file }, busy: "" });
       this.play();
     } catch (e) {
+      if (mine !== this.opening) return;
       this.put({ busy: "" });
       toast({ title: "That file couldn't be read as sound", tone: "danger" });
       console.warn(e);

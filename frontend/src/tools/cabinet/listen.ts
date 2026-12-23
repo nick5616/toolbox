@@ -97,6 +97,13 @@ export function chordsOf(s: Stereo, rate: number, bpm: number, maxSeconds = 600)
   const sr = rate / thin;
   const bar = (240 / bpm) * sr;
   const total = Math.min(Math.floor(s.L.length / thin), Math.floor(maxSeconds * sr));
+  // thinned once: doing it inside the twelve-note loop froze the window on long files
+  const low = new Float32Array(Math.max(0, total));
+  for (let i = 0; i < total; i++) {
+    let v = 0;
+    for (let k = 0; k < thin; k++) v += s.L[i * thin + k]!;
+    low[i] = v / thin;
+  }
   const out: SoundChord[] = [];
   const chroma = new Float64Array(12);
   let last = "";
@@ -108,9 +115,7 @@ export function chordsOf(s: Stereo, rate: number, bpm: number, maxSeconds = 600)
       let s1 = 0;
       let s2 = 0;
       for (let i = Math.floor(start); i < end; i++) {
-        let v = 0;
-        for (let k = 0; k < thin; k++) v += s.L[i * thin + k]!;
-        const s0 = v / thin + coef * s1 - s2;
+        const s0 = low[i]! + coef * s1 - s2;
         s2 = s1;
         s1 = s0;
       }

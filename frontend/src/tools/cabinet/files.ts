@@ -1,5 +1,6 @@
 /** Reading a file of your own: where the engine fetches it, and what the window learns from it first. */
 import { MediaService } from "@/lib/api";
+import { fetchAll } from "@/viz/analysis";
 import { chordsOf, envelope, tempoOf, type Envelope } from "./listen";
 import { builtinUrl, RATE, type Stereo } from "./loops";
 import type { FileSource } from "./plan";
@@ -14,10 +15,10 @@ export async function urlFor(path: string): Promise<string> {
 }
 
 async function decode(path: string): Promise<Stereo> {
-  const res = await fetch(await urlFor(path));
-  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  // media URLs answer a few MiB at a time: one plain fetch would cut a long file short
+  const bytes = await fetchAll(await urlFor(path));
   const ctx = new OfflineAudioContext(2, 1, RATE);
-  const audio = await ctx.decodeAudioData(await res.arrayBuffer());
+  const audio = await ctx.decodeAudioData(bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer);
   const L = audio.getChannelData(0);
   return { L, R: audio.numberOfChannels > 1 ? audio.getChannelData(1) : L };
 }
