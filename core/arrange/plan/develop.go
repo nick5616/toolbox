@@ -182,7 +182,7 @@ func (s *session) finish(d *Draft, seed int64) (Candidate, bool) {
 	}
 	c.sig = s.signature(blocks, d.bars, c.Moves)
 	c.Features = s.features(c.sig, blocks)
-	c.Fit = s.fit(d, c.sig)
+	c.Fit = s.fit(d, c.sig) * s.holds(c.sig)
 	c.Reason = s.reason(d)
 	return c, true
 }
@@ -366,6 +366,27 @@ func (s *session) fit(d *Draft, g *signature) float64 {
 		return 1
 	}
 	return math.Max(0, 1-1.6*miss/float64(n))
+}
+
+// holds is how close a version stays to the level already playing.
+func (s *session) holds(g *signature) float64 {
+	if s.level <= 0 || g.bars == 0 {
+		return 1
+	}
+	miss := 0.0
+	for from := 0; from < g.bars; from += 4 {
+		to := min(g.bars, from+4)
+		miss += math.Abs(mean32(g.energy[from:to])-s.level) * float64(to-from)
+	}
+	return math.Max(0, 1-3*miss/float64(g.bars)/s.level)
+}
+
+func mean32(v []float32) float64 {
+	t := 0.0
+	for _, x := range v {
+		t += float64(x)
+	}
+	return t / float64(max(1, len(v)))
 }
 
 // reason is the version's one sentence: its biggest change.

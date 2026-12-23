@@ -612,7 +612,7 @@ func moveReorder(d *Draft, r *rand.Rand) (string, bool) {
 
 func moveCut(d *Draft, r *rand.Rand) (string, bool) {
 	n := d.Phrases()
-	if n < 3 || d.s.r.From+d.bars <= 0 || len(d.s.fixed) > 0 || d.phraseLen(n-1) != PhraseBars {
+	if n < 3 || d.s.r.Exact || len(d.s.fixed) > 0 || d.phraseLen(n-1) != PhraseBars {
 		return "", false
 	}
 	p := r.IntN(n)
@@ -626,11 +626,11 @@ func moveCut(d *Draft, r *rand.Rand) (string, bool) {
 
 func moveExtend(d *Draft, r *rand.Rand) (string, bool) {
 	n := d.Phrases()
-	longest := 16.0
+	longest := d.s.r.Bars + 16
 	if len(d.s.r.Lengths) > 0 {
 		longest = slices.Max(d.s.r.Lengths)
 	}
-	if d.bars+PhraseBars > longest+1e-9 || len(d.s.fixed) > 0 || d.phraseLen(n-1) != PhraseBars {
+	if d.s.r.Exact || d.bars+PhraseBars > longest+1e-9 || len(d.s.fixed) > 0 || d.phraseLen(n-1) != PhraseBars {
 		return "", false
 	}
 	p := r.IntN(n)
