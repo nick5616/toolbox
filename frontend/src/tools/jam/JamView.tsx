@@ -1,14 +1,15 @@
 /**
- * Jam: the sound on a stage with your hands on it. It records from the first
- * touch, and every take can be opened as a map of its moves.
- *
- * This window is a thin shell: the stage, decks and bends (wave C) replace
- * what is under "Stage"; the session list, the map and the board stay.
+ * Jam: the sound on a stage with your hands on it. The stage is the living
+ * body with the channels standing at its edges; under it, the transport and
+ * the three trays. It opens with sound, records from the first touch, and
+ * every take can be opened as a map of its moves.
  */
 import { useEffect, useRef, useState } from "react";
 import { FromLibraryButton } from "@/blocks/library-picker";
+import { describeGenome } from "@/blocks/looks/body";
+import { useReducedMotion } from "@/blocks/cabinet/SceneCanvas";
 import { Button, Icon, IconButton, SegmentedControl, ToolHeader } from "@/components";
-import { useKeepAwake, useWindowDocument } from "@/desktop/window/hooks";
+import { useFullscreen, useKeepAwake, useWindowDocument } from "@/desktop/window/hooks";
 import { FilesService, JamService } from "@/lib/api";
 import { registerDropTarget } from "@/lib/dropTargets";
 import { useToolHandoff } from "@/lib/embed";
@@ -16,14 +17,23 @@ import { useWindowKey } from "@/lib/shortcuts";
 import type { ToolViewProps } from "../index";
 import { MapView } from "./map/MapView";
 import { renderVersion } from "./map/render";
-import { Body } from "./session/Body";
 import { clock, SessionList, useSessions } from "./session/SessionList";
-import { Strips } from "./session/Strips";
+// The stage's controls join the registry before anything builds a sound plan.
+import "./stage/controls";
+import { Creature, panic } from "./stage/Creature";
+import { Standing } from "./stage/Deep";
+import { fillStage } from "./stage/opening";
+import { Plain } from "./stage/Plain";
+import { Pods } from "./stage/Pods";
+import { stage } from "./stage/shared";
+import { Tray, TrayTabs, type TrayId } from "./stage/Trays";
+import { useGenome } from "./stage/useGenome";
 import { AUDIO_EXTS, holdBoard, jamBoard, urlFor, useJam } from "./store";
 import "./ui/tokens.css";
 import s from "./JamView.module.css";
 
 const DROP = "jam-drop:";
+const TRAY_KEY = "jam.tray";
 
 const typing = (t: EventTarget | null) => t instanceof HTMLElement && (t.isContentEditable || t.tagName === "TEXTAREA" || t.tagName === "SELECT" || (t.tagName === "INPUT" && !["range", "checkbox", "radio"].includes((t as HTMLInputElement).type)));
 
@@ -42,18 +52,80 @@ function Recording() {
   return (
     <span className={s.rec}>
       <span className={s.dot} aria-hidden="true" />
-      <span role="status">Recording</span>
+      <span role="status" className={s.recWord}>
+        Recording
+      </span>
       <span>{clock(since)}</span>
-      <Button size="sm" variant="secondary" onClick={() => void jamBoard().endSession()} data-tip="Stops and files this take">
+      <Button size="sm" variant="ghost" onClick={() => void jamBoard().endSession()} data-tip="Stops and files this take">
         Finish take
       </Button>
     </span>
   );
 }
 
+/**
+ * Starts the stage playing when the window was opened by hand (browsers allow
+ * sound then), or at the first touch otherwise. A take that began by itself and
+ * was never touched is only the loop, so it is thrown away.
+ */
+function useOpensWithSound(root: React.RefObject<HTMLDivElement | null>) {
+  const ready = useJam((j) => j.ready);
+  const count = useJam((j) => j.channels.length);
+  const busy = useJam((j) => j.busy);
+  const last = useJam((j) => j.last);
+  const done = useRef(false);
+  const own = useRef<{ touched: boolean } | null>(null);
+
+  useEffect(() => {
+    if (done.current || !ready || !count || busy) return;
+    const begin = () => {
+      if (done.current) return;
+      done.current = true;
+      if (useJam.getState().playing || useJam.getState().session) return;
+      own.current = { touched: false };
+      void jamBoard().play();
+    };
+    const activation = (navigator as Navigator & { userActivation?: { hasBeenActive: boolean } }).userActivation;
+    if (activation?.hasBeenActive) return begin();
+    const el = root.current;
+    const first = (e: Event) => {
+      // a button says what it wants itself
+      if (!(e.target instanceof HTMLElement && e.target.closest("button, input, select"))) begin();
+    };
+    el?.addEventListener("pointerdown", first);
+    return () => el?.removeEventListener("pointerdown", first);
+  }, [ready, count, busy, root]);
+
+  useEffect(
+    () =>
+      useJam.subscribe((now, was) => {
+        if (own.current && now.values !== was.values && Object.keys(now.values).length) own.current.touched = true;
+      }),
+    [],
+  );
+
+  useEffect(() => {
+    const take = own.current;
+    if (!last || !take) return;
+    own.current = null;
+    if (take.touched) return;
+    void JamService.DeleteSession(last.id)
+      .then(() => useJam.setState((j) => ({ last: null, stamp: j.stamp + 1 })))
+      .catch(() => {});
+  }, [last]);
+}
+
 export default function JamView(_: ToolViewProps) {
   const [mode, setMode] = useState<"stage" | "map">("stage");
   const [mapId, setMapId] = useState("");
+  const [tray, setTray] = useState<TrayId | null>(() => {
+    const t = window.localStorage.getItem(TRAY_KEY);
+    return t === "decks" || t === "bend" || t === "deep" ? t : null;
+  });
+  const [full, setFull] = useState(false);
+  const [plain, setPlain] = useState(false);
+  const [takes, setTakes] = useState(false);
+  const [studio, setStudio] = useFullscreen();
   const channels = useJam((j) => j.channels);
   const playing = useJam((j) => j.playing);
   const pass = useJam((j) => j.pass);
@@ -65,14 +137,32 @@ export default function JamView(_: ToolViewProps) {
   const snap = useJam((j) => j.snap);
   const session = useJam((j) => j.session);
   const sessions = useSessions();
+  const still = useReducedMotion();
+  const { genome, heard } = useGenome(channels);
+  const root = useRef<HTMLDivElement>(null);
   const wasPass = useRef(false);
+  const emptied = useRef(false);
 
   useEffect(() => {
     const release = holdBoard();
     // a handle for checks in development builds and the browser harness
-    if (import.meta.env.DEV || window.location.port) Object.assign(window, { __jam: { board: jamBoard(), store: useJam, service: JamService, renderVersion, urlFor } });
+    if (import.meta.env.DEV || window.location.port) Object.assign(window, { __jam: { board: jamBoard(), store: useJam, service: JamService, renderVersion, urlFor, stage } });
     return release;
   }, []);
+
+  // Never an empty stage: with nothing kept from last time, it fetches its own.
+  useEffect(() => {
+    if (!ready || channels.length || emptied.current) return;
+    emptied.current = true;
+    void fillStage().catch((e: unknown) => useJam.setState({ problem: e instanceof Error ? e.message : String(e) }));
+  }, [ready, channels.length]);
+  useOpensWithSound(root);
+
+  const openTray = (id: TrayId | null) => {
+    setTray(id);
+    if (!id) setFull(false);
+    window.localStorage.setItem(TRAY_KEY, id ?? "");
+  };
 
   // A pass over the map ends back on the map.
   useEffect(() => {
@@ -87,6 +177,7 @@ export default function JamView(_: ToolViewProps) {
 
   const addFiles = (paths: string[]) => {
     setMode("stage");
+    emptied.current = true;
     void jamBoard().addFiles(paths);
   };
   const addRef = useRef(addFiles);
@@ -102,6 +193,7 @@ export default function JamView(_: ToolViewProps) {
   const openMap = (id: string) => {
     setMapId(id);
     setMode("map");
+    setTakes(false);
   };
   const shownMap = mapId && sessions.some((x) => x.id === mapId) ? mapId : (sessions[0]?.id ?? "");
 
@@ -115,9 +207,15 @@ export default function JamView(_: ToolViewProps) {
       if (key === " " && !(e.target instanceof HTMLElement && e.target.closest("button, a, [role=menuitem]"))) {
         e.preventDefault();
         jamBoard().toggleTransport();
-      } else if (key === "escape" && (playing || session)) {
+      } else if (key === "b") {
         e.preventDefault();
-        jamBoard().panic();
+        setPlain((v) => !v);
+      } else if (key === "escape") {
+        if (takes) setTakes(false);
+        else if (playing || session) panic();
+        else if (studio) setStudio(false);
+        else return;
+        e.preventDefault();
       }
     }
   });
@@ -133,7 +231,7 @@ export default function JamView(_: ToolViewProps) {
 
   const add = (
     <>
-      <Button size="sm" variant="secondary" icon="plus" onClick={() => void choose()}>
+      <Button size="sm" variant="ghost" icon="plus" onClick={() => void choose()} data-tip="Up to eight sounds; drop files anywhere">
         Add sounds
       </Button>
       <FromLibraryButton onPick={addFiles} exts={AUDIO_EXTS} multiple />
@@ -141,7 +239,7 @@ export default function JamView(_: ToolViewProps) {
   );
 
   return (
-    <div className={s.root} data-design="jam" id={`${DROP}window`} data-file-drop-target="">
+    <div ref={root} className={s.root} data-design="jam" data-mode={mode} id={`${DROP}window`} data-file-drop-target="">
       <ToolHeader aria-label="Jam">
         <SegmentedControl
           aria-label="Stage or performance map"
@@ -152,90 +250,135 @@ export default function JamView(_: ToolViewProps) {
             { value: "map", label: "Map" },
           ]}
         />
-        <IconButton icon="file-plus" size="sm" label="New stage" onClick={() => void jamBoard().newProject()} />
+        <IconButton
+          icon="file-plus"
+          size="sm"
+          label="New stage (opens empty)"
+          onClick={() => {
+            emptied.current = true;
+            void jamBoard().newProject();
+          }}
+        />
       </ToolHeader>
 
-      <SessionList
-        sessions={sessions}
-        selected={mode === "map" ? shownMap : undefined}
-        onOpen={openMap}
-      />
-
-      <main className={s.main}>
-        {mode === "map" ? (
-          shownMap ? (
-            <MapView key={shownMap} sessionId={shownMap} />
-          ) : (
-            <div className={s.empty}>
-              <p>No takes yet. Touch anything on the stage and it is recorded.</p>
-              <Button size="sm" variant="secondary" onClick={() => setMode("stage")}>
-                To the stage
-              </Button>
-            </div>
-          )
-        ) : channels.length === 0 ? (
-          <div className={s.empty}>
-            <Icon name="audio-lines" size={40} />
-            <p className={s.lead}>Put some stems on the stage.</p>
-            <p>Drop up to eight sounds here: the parts of one song, or loops of your own. They listen to each other and start in time.</p>
-            <div className={s.emptyActions}>{ready ? add : null}</div>
-            {busy && <p role="status">{busy}…</p>}
-          </div>
-        ) : (
-          <div className={s.stage}>
-            <div className={s.room}>
-              <Body />
-              <div className={s.transport}>
-                <Button variant="primary" icon={playing ? "square" : "play"} onClick={() => jamBoard().toggleTransport()} data-tip="Space">
-                  {pass ? "Finish the pass" : playing ? "Stop" : "Play"}
+      {mode === "map" ? (
+        <>
+          <SessionList sessions={sessions} selected={shownMap} onOpen={openMap} />
+          <main className={s.map}>
+            {shownMap ? (
+              <MapView key={shownMap} sessionId={shownMap} />
+            ) : (
+              <div className={s.empty}>
+                <p>No takes yet. Touch anything on the stage and it is recorded.</p>
+                <Button size="sm" variant="secondary" onClick={() => setMode("stage")}>
+                  To the stage
                 </Button>
-                <SegmentedControl
-                  aria-label="Snap jumps, loops and mutes"
-                  value={snap}
-                  onChange={(v) => jamBoard().setSnap(v as "off" | "beat" | "bar")}
-                  options={[
-                    { value: "off", label: "Off" },
-                    { value: "beat", label: "Beat" },
-                    { value: "bar", label: "Bar" },
-                  ]}
-                />
-                <Button size="sm" variant="secondary" onClick={() => jamBoard().panic()} data-tip="Everything back to rest on the next beat (Esc)">
-                  Panic
-                </Button>
-                <Recording />
-                {pass && <span className={s.pass}>Playing over “{pass.version.name}”. Only what you touch is replaced.</span>}
               </div>
-              <div className={s.add}>{add}</div>
+            )}
+          </main>
+        </>
+      ) : (
+        <main className={s.stage} data-full={full && tray ? true : undefined}>
+          <div className={s.room}>
+            <Creature genome={genome} still={still} />
+            <Pods genome={genome} heard={heard} />
+            <Standing />
+            {plain && <Plain genome={genome} />}
+            <div className={s.corner}>
+              <Button size="sm" variant="ghost" icon="history" aria-expanded={takes} onClick={() => setTakes(!takes)} data-tip="Every take, with its length and drawing">
+                Takes{sessions.length ? ` ${sessions.length}` : ""}
+              </Button>
               {busy && (
-                <p className={s.busy} role="status">
+                <span className={s.busy} role="status">
                   {busy}…
-                </p>
-              )}
-              {!session && !pass && last && (
-                <div className={s.last}>
-                  <span>
-                    {last.name}, {clock(last.lengthMs)}
-                  </span>
-                  <Button size="sm" variant="primary" onClick={() => openMap(last.id)}>
-                    Open its map
-                  </Button>
-                  <IconButton icon="x" size="sm" label="Dismiss" onClick={() => useJam.setState({ last: null })} />
-                </div>
+                </span>
               )}
             </div>
-            <Strips />
+            <div className={s.add}>
+              {add}
+              <IconButton icon="sliders-horizontal" size="sm" label="Plain controls (B)" aria-pressed={plain} onClick={() => setPlain(!plain)} />
+              <IconButton
+                icon={studio ? "minimize-2" : "maximize-2"}
+                size="sm"
+                label={studio ? "Leave studio mode" : "Studio mode: the whole screen"}
+                aria-pressed={studio}
+                onClick={() => {
+                  if (!studio) openTray(null);
+                  setStudio(!studio);
+                }}
+              />
+            </div>
+            {genome && !plain && <p className={s.species}>{describeGenome(genome)}</p>}
+            {!channels.length && (
+              <div className={s.arriving}>
+                <p>{busy ? "Something is assembling." : ready ? "The water is empty. Drop stems anywhere." : "Filling the tank."}</p>
+                {ready && !busy && (
+                  <div>
+                    {add}
+                    <Button size="sm" variant="primary" onClick={() => void fillStage()}>
+                      Fill it for me
+                    </Button>
+                  </div>
+                )}
+              </div>
+            )}
+            {channels.length > 0 && !playing && !busy && !session && ready && (
+              <button type="button" className={s.wake} onClick={() => void jamBoard().play()}>
+                <Icon name="play" size={14} /> Wake it
+              </button>
+            )}
+            {!session && !pass && last && (
+              <div className={s.last}>
+                <span>
+                  {last.name}, {clock(last.lengthMs)}
+                </span>
+                <Button size="sm" variant="primary" onClick={() => openMap(last.id)}>
+                  Open its map
+                </Button>
+                <IconButton icon="x" size="sm" label="Dismiss" onClick={() => useJam.setState({ last: null })} />
+              </div>
+            )}
+            {takes && (
+              <div className={s.drawer}>
+                <SessionList sessions={sessions} onOpen={openMap} />
+              </div>
+            )}
           </div>
-        )}
-        {problem && (
-          <div className={s.problem} role="alert">
-            <Icon name="triangle-alert" size={14} />
-            <span>{problem}</span>
-            <Button size="sm" variant="ghost" onClick={() => useJam.setState({ problem: "" })}>
-              Dismiss
+
+          <div className={s.bar}>
+            <Button variant="primary" size="sm" icon={playing ? "square" : "play"} onClick={() => jamBoard().toggleTransport()} data-tip="Space">
+              {pass ? "Finish the pass" : playing ? "Stop" : "Play"}
             </Button>
+            <SegmentedControl
+              aria-label="Snap jumps, loops and mutes"
+              value={snap}
+              onChange={(v) => jamBoard().setSnap(v as "off" | "beat" | "bar")}
+              options={[
+                { value: "off", label: "Off" },
+                { value: "beat", label: "Beat" },
+                { value: "bar", label: "Bar" },
+              ]}
+            />
+            <Button size="sm" variant="secondary" onClick={panic} data-tip="Everything back to rest on the next beat (Esc)">
+              Panic
+            </Button>
+            <Recording />
+            {pass && <span className={s.pass}>Playing over “{pass.version.name}”. Only what you touch is replaced.</span>}
+            <span className={s.spacer} />
+            <TrayTabs open={tray} onOpen={openTray} />
           </div>
-        )}
-      </main>
+          <Tray open={tray} full={full} onFull={setFull} onFold={() => openTray(null)} />
+        </main>
+      )}
+      {problem && (
+        <div className={s.problem} role="alert">
+          <Icon name="triangle-alert" size={14} />
+          <span>{problem}</span>
+          <Button size="sm" variant="ghost" onClick={() => useJam.setState({ problem: "" })}>
+            Dismiss
+          </Button>
+        </div>
+      )}
     </div>
   );
 }

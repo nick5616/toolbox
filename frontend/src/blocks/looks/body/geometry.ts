@@ -209,7 +209,7 @@ export function buildBody(input: BodyInput, w: number, h: number, detail = 1): B
 
 function buildMantle(k: Kit, x: Part, bounds: BodyMesh["bounds"]) {
   const { form, g, R, mesh, input } = k;
-  const { pose, time } = input;
+  const { pose } = input;
   const s = x.stem;
   const pal = g.palette;
   const rows = Math.max(8, Math.round(form.rows * k.detail));
