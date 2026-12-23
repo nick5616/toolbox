@@ -2,12 +2,13 @@
 import { useEffect, useRef, useState } from "react";
 import { Button, IconButton, toast } from "@/components";
 import { LastExport } from "@/editor/export/LastExport";
-import { FilesService, HorizonService, JobStatus, type Job } from "@/lib/api";
+import { FilesService, HorizonService, JobStatus } from "@/lib/api";
 import { toAppError } from "@/lib/errors";
 import { useJobs } from "@/state/jobs";
+import { addResult, followExports } from "../follow";
 import { makeLoop, printCover, printScroll } from "../pictures";
 import type { Session } from "../session";
-import { useHorizon, type FileResult } from "../store";
+import { useHorizon } from "../store";
 import s from "./horizon.module.css";
 
 const MIXES: Array<[string, string]> = [
@@ -58,29 +59,6 @@ function LiveSet({ on, set }: { on: boolean; set(v: boolean): void }) {
       )}
     </>
   );
-}
-
-const addResult = (r: FileResult) => useHorizon.getState().set({ results: [r, ...useHorizon.getState().results.filter((x) => x.path !== r.path)].slice(0, 12) });
-
-/** Follows export and video jobs into the result list. */
-function follow(session: Session, jobs: Job[]) {
-  for (const j of jobs) {
-    // The copy Submit returns says "queued"; if the job has already reported
-    // itself, that would put a running export back in the queue.
-    if (!useJobs.getState().byId[j.id]) useJobs.getState().upsert(j);
-    useHorizon.getState().set({ jobs: [...useHorizon.getState().jobs, j.id] });
-    session.watchJob(j.id, {
-      onDone: (job) => {
-        useHorizon.getState().set({ jobs: useHorizon.getState().jobs.filter((x) => x !== job.id) });
-        if (job.status === JobStatus.JobFailed) return toast({ title: job.error || "The export didn't finish", tone: "danger" });
-        if (job.status !== JobStatus.JobDone) return;
-        const out = job.outputs;
-        const first = out.find((o) => / unmastered\b/.test(o.name) === false) ?? out[0];
-        if (!first) return;
-        addResult({ path: first.path, outputId: first.id, label: out.length > 1 ? `${first.name} and ${out.length - 1} more` : first.name });
-      },
-    });
-  }
 }
 
 function Progress({ id }: { id: string }) {
@@ -136,7 +114,7 @@ export function ExportSheet({ session }: { session: Session }) {
 
   const sound = () =>
     make("sound", async (id) => {
-      follow(session, (await HorizonService.ExportPiece(id, { mix, stems, sourceStems: bySource, dryStems: dry, stemFormat: flac ? "flac" : "wav", midi, sheet, ableton })) ?? []);
+      followExports(session, (await HorizonService.ExportPiece(id, { mix, stems, sourceStems: bySource, dryStems: dry, stemFormat: flac ? "flac" : "wav", midi, sheet, ableton })) ?? []);
     });
   const print = (kind: "scroll" | "cover") =>
     make(kind, async (id) => {
@@ -148,7 +126,7 @@ export function ExportSheet({ session }: { session: Session }) {
     make("loop", async (id) => {
       const { doc: d, bodies } = useHorizon.getState();
       abort.current = new AbortController();
-      follow(session, await makeLoop(id, d, bodies, (at) => setMaking({ what: "loop", at }), abort.current.signal));
+      followExports(session, await makeLoop(id, d, bodies, (at) => setMaking({ what: "loop", at }), abort.current.signal));
     });
 
   return (

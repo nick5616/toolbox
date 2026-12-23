@@ -11,6 +11,7 @@ import { toAppError } from "@/lib/errors";
 import { useJobs, type JobView } from "@/state/jobs";
 import { maybeOfferLinger } from "./ghosts/ghosts";
 import { fillPlot, findJoins, keepPlot } from "./crossings/cross";
+import { followExports } from "./follow";
 import { isAudioPath } from "./files";
 import { activePath, addParts, branchForStroke, emptyDoc, gathering, normDoc, normPart, firstSong, normPath, regrown, sameMusic, songBars, type Doc, type Point } from "./model";
 import { knock, stopPreview } from "./preview";
@@ -55,6 +56,8 @@ export class Session {
   private offs: Array<() => void> = [];
   private ticker = 0;
   private gone = false;
+  /** Which piece is on the table: what was asked for one never lands on another. */
+  private piece = 0;
   private booting: Promise<void> | null = null;
   private pendingPlay = false;
   /** A song being heard without being taken: what to plan instead, and the stretch that goes round. */
@@ -85,10 +88,11 @@ export class Session {
     this.offs.push(useHorizon.subscribe((s, p) => this.watch(s, p)));
     this.offs.push(useJobs.subscribe(() => this.follow()));
     this.ticker = window.setInterval(() => this.tick(), 100);
-    if (this.s.ready && this.s.doc.parts.length) {
+    if (this.s.ready && (this.s.doc.parts.length || this.s.arriving.length || this.s.doc.horizon.length)) {
       // the store outlived the window (it slept): carry on where it was
-      this.saved = this.s.doc;
+      this.saved = this.s.projectId ? this.s.doc : null;
       this.savedName = this.s.name;
+      this.pickUp();
       void this.hearBodies();
       this.schedulePlan();
       return;
@@ -100,12 +104,37 @@ export class Session {
     else await this.fromLibrary();
   }
 
+  /** Jobs still running when the window went away are watched again. */
+  private pickUp(): void {
+    const waiting = this.s.arriving.map((a) => a.path);
+    this.put({ arriving: [], growing: false });
+    // asking again is cheap: what has been heard since is in the cache
+    if (waiting.length) void this.listen(waiting);
+    const jobs = this.s.jobs;
+    if (!jobs.length) return;
+    this.put({ jobs: [] });
+    const byId = useJobs.getState().byId;
+    followExports(
+      this,
+      jobs.flatMap((id) => byId[id] ?? []),
+    );
+  }
+
+  /** Another piece is coming: nothing still on its way belongs to it. */
+  private leave(): void {
+    this.piece++;
+    this.forPlot.clear();
+    this.landing = null;
+    this.put({ arriving: [] });
+  }
+
   async openPiece(id: string, autoplay = false): Promise<void> {
     await this.flush();
     try {
       const doc = normDoc(await HorizonService.Get(id));
       const info = ((await HorizonService.List()) ?? []).find((p) => p.id === id);
       this.stop();
+      this.leave();
       this.plan = null;
       this.loaded = false;
       this.saved = doc;
@@ -126,6 +155,7 @@ export class Session {
   async newPiece(): Promise<void> {
     await this.flush();
     this.stop();
+    this.leave();
     this.plan = null;
     this.loaded = false;
     this.saved = null;
@@ -363,13 +393,14 @@ export class Session {
 
   /** bpm: what is already known about these files (0 = find out). */
   private async listen(paths: string[], bpm = 0): Promise<void> {
+    const piece = this.piece;
     this.put({ arriving: [...this.s.arriving.filter((a) => !paths.includes(a.path)), ...paths.map((path) => ({ path, progress: 0, jobId: "" }))] });
     const drop = (list: string[]) => this.put({ arriving: this.s.arriving.filter((a) => !list.includes(a.path)) });
     try {
       const groups = bpm ? [paths] : ((await ArrangeService.Groups(paths)) ?? paths.map((p) => [p]));
       // one bad file never takes the rest with it: a group that is refused is asked for one by one
       const queue = groups.map((g) => (g ?? []).filter(Boolean)).filter((g) => g.length);
-      for (let list = queue.shift(); list; list = queue.shift()) {
+      for (let list = queue.shift(); list && piece === this.piece; list = queue.shift()) {
         try {
           await this.prepare(list, bpm);
         } catch (e) {
@@ -390,6 +421,7 @@ export class Session {
   }
 
   private async prepare(list: string[], bpm: number): Promise<void> {
+    const piece = this.piece;
     const drop = (gone: string[]) => this.put({ arriving: this.s.arriving.filter((a) => !gone.includes(a.path)) });
     const jobs = (await ArrangeService.Prepare(
       list.map((path) => ({ path, role: "" as Arrange.Role, words: [] })),
@@ -402,6 +434,7 @@ export class Session {
       this.watches.set(j.id, {
         onProgress: (job) => this.put({ arriving: this.s.arriving.map((a) => (inputs.includes(a.path) ? { ...a, progress: job.progress } : a)) }),
         onDone: (job) => {
+          if (piece !== this.piece) return;
           if (job.status === JobStatus.JobDone) void this.arrived(inputs);
           else {
             drop(inputs);
@@ -415,9 +448,11 @@ export class Session {
   }
 
   private async arrived(paths: string[]): Promise<void> {
+    const piece = this.piece;
     try {
       const heard = (await HorizonService.Hear(paths)) ?? [];
       const bodies = await ArrangeService.Bodies(paths);
+      if (piece !== this.piece) return;
       this.put({ bodies: { ...this.s.bodies, ...(bodies as HorizonState["bodies"]) }, arriving: this.s.arriving.filter((a) => !paths.includes(a.path)) });
       const parts = heard.filter((h) => h.prepared).map((h) => normPart(h.part));
       const bad = heard.filter((h) => h.problem);
