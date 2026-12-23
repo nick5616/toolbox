@@ -92,6 +92,8 @@ export interface HorizonState {
   /** The crossing slip that is open, by bar. */
   crossingAt: number | null;
   ghostsOpen: boolean;
+  /** "This turns a lot: stay longer?" (once a piece). */
+  lingerOffer: boolean;
   /** A new stretch is drying from this bar on (with grewAt). */
   grewFrom: number;
 
@@ -147,6 +149,7 @@ export function firstState() {
     joins: [] as Join[],
     crossingAt: null,
     ghostsOpen: false,
+    lingerOffer: false,
     grewFrom: 0,
   };
 }
@@ -185,7 +188,7 @@ export const useHorizon = create<HorizonState>((set, get) => ({
     if (next) set({ doc: next, past: push(past, doc), future: future.slice(1) });
   },
   open(projectId, name, doc) {
-    set({ projectId, name, doc, past: [], future: [], base: null, sel: null, solo: [], redraw: false, bloomPen: false, grewAt: null, growing: false, notes: [], problem: "", results: [], bar: 0, ready: true, forking: null, dare: null, joins: [], crossingAt: null, ghostsOpen: false, grewFrom: 0 });
+    set({ projectId, name, doc, past: [], future: [], base: null, sel: null, solo: [], redraw: false, bloomPen: false, grewAt: null, growing: false, notes: [], problem: "", results: [], bar: 0, ready: true, forking: null, dare: null, joins: [], crossingAt: null, ghostsOpen: false, lingerOffer: false, grewFrom: 0 });
   },
   select(sel) {
     set({ sel, ...(sel ? {} : { bloomPen: false }) });

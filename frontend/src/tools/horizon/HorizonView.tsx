@@ -12,6 +12,8 @@ import { useWindowKey } from "@/lib/shortcuts";
 import { DepsGate } from "@/tools/_kit";
 import type { ToolViewProps } from "../index";
 import { CrossSlip, PLOT_DROP } from "./crossings";
+import { GhostSlip } from "./ghosts";
+import { linger } from "./ghosts/ghosts";
 import { DareCard, Deck } from "./dares/Card";
 import Forks from "./forks";
 import { openForks } from "./forks/open";
@@ -47,6 +49,7 @@ function Header({ session }: { session: Session }) {
   const view = useHorizon((x) => x.view);
   const blueprint = useHorizon((x) => x.blueprint);
   const redraw = useHorizon((x) => x.redraw);
+  const ghostsOpen = useHorizon((x) => x.ghostsOpen);
   const soundOff = useHorizon((x) => x.soundOff);
   const growing = useHorizon((x) => x.growing);
   const st = useHorizon.getState;
@@ -107,6 +110,11 @@ function Header({ session }: { session: Session }) {
             { value: "scene", label: "Scene", tip: "Close enough to take hold of things (2)" },
           ]}
         />
+      )}
+      {has && (
+        <Button size="sm" className={s.fold} icon="layers" aria-label="Ghosts" variant={ghostsOpen ? "secondary" : "ghost"} aria-pressed={ghostsOpen} onClick={() => st().set({ ghostsOpen: !ghostsOpen, sel: null, blueprint: false, crossingAt: null })} data-tip="Lay finished songs' shapes under yours">
+          Ghosts
+        </Button>
       )}
       {has && (
         <Button size="sm" className={s.fold} icon="map" aria-label="Blueprint" variant={blueprint ? "secondary" : "ghost"} aria-pressed={blueprint} onClick={() => st().set({ blueprint: !blueprint })} data-tip="The same song as a plan (B)">
@@ -183,6 +191,42 @@ function Banners({ session }: { session: Session }) {
 const KINDS: Record<string, string> = { drawn: "Drawn", stay: "Stayed", turn: "Turned", leap: "Leapt", ending: "Ending", dare: "Dared", cross: "Crossed", linger: "Lingered", jam: "Jam" };
 
 const pathName = (p: { kind: string; atBar: number }, i: number): string => `${KINDS[p.kind] ?? "Path"} ${p.atBar > 0 ? `at ${Math.round(p.atBar) + 1}` : i + 1}`;
+
+/** Offered once: long flat ground can be beautiful. */
+function LingerOffer({ session }: { session: Session }) {
+  const offer = useHorizon((x) => x.lingerOffer);
+  const ghosts = useHorizon((x) => x.doc.ghosts);
+  if (!offer) return null;
+  const done = () => useHorizon.getState().set({ lingerOffer: false });
+  const marked = () => useHorizon.getState().edit((d) => ({ ...d, lingered: true }));
+  return (
+    <div className={s.banner} role="status">
+      <span>
+        This turns a lot more often than {ghosts.length ? "your ghosts do" : "finished songs do"}. Stay with one idea, twice as long?
+      </span>
+      <Button
+        size="sm"
+        variant="primary"
+        onClick={() => {
+          done();
+          void linger(session, -1);
+        }}
+      >
+        Linger
+      </Button>
+      <Button
+        size="sm"
+        variant="ghost"
+        onClick={() => {
+          done();
+          marked();
+        }}
+      >
+        No, keep moving
+      </Button>
+    </div>
+  );
+}
 
 /** Untaken paths: earlier lands, one press away. */
 function Trails() {
@@ -333,6 +377,8 @@ export default function HorizonView(_: ToolViewProps) {
             {!growing && !pen && <EffectDrawer session={session} />}
             <Slip session={session} />
             <CrossSlip session={session} />
+            <GhostSlip session={session} />
+            <LingerOffer session={session} />
             <Forks session={session} />
             <DareCard session={session} />
             {overlay === "pieces" && <Wall session={session} />}

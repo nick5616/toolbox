@@ -19,6 +19,7 @@ import {
 import { crossAt } from "./crossings/cross";
 import { dealDare, keepDare, takeBack } from "./dares/deal";
 import { openForks } from "./forks/open";
+import { linger } from "./ghosts/ghosts";
 import { pinPress } from "./pin";
 import { knock } from "./preview";
 import type { Session } from "./session";
@@ -68,6 +69,7 @@ export function handleKey(e: KeyboardEvent, session: Session): void {
         session.unhear();
         st.set({ forking: null });
       } else if (st.dare) st.set({ dare: null });
+      else if (st.ghostsOpen) st.set({ ghostsOpen: false });
       else if (st.crossingAt !== null) {
         session.unhear();
         st.set({ crossingAt: null });
@@ -116,6 +118,11 @@ export function handleKey(e: KeyboardEvent, session: Session): void {
     case "home":
       done();
       session.walk(0);
+      return;
+    case "g":
+      if (e.repeat || gathering(doc)) return;
+      done();
+      void linger(session, block ? block.bar : bar);
       return;
     case "x":
       if (e.repeat || gathering(doc)) return;

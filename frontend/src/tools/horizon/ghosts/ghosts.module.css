@@ -1,0 +1,112 @@
+.tracing {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.note {
+  font: italic 12px var(--hz-serif);
+  paint-order: stroke;
+  stroke: rgba(247, 240, 220, 0.85);
+  stroke-width: 3px;
+}
+.slip {
+  position: absolute;
+  top: 26px;
+  left: 10px;
+  z-index: 4;
+  width: 250px;
+  max-height: calc(100% - 40px);
+  overflow: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  padding: 10px 12px;
+  border-radius: 3px;
+  background: var(--hz-grain), var(--hz-paper);
+  color: var(--hz-ink);
+  box-shadow: var(--hz-shadow);
+  --text: var(--hz-ink);
+  cursor: default;
+}
+.head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+.head h2 {
+  margin: 0;
+  font: italic 600 16px var(--hz-serif);
+}
+.head strong {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font: italic 600 14px var(--hz-serif);
+}
+.line {
+  margin: 0;
+  font: italic 12px/1.35 var(--hz-serif);
+  color: var(--hz-ink-soft);
+}
+.ghost {
+  border-left: 3px solid;
+  padding-left: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+.ghost input {
+  width: 100%;
+  accent-color: var(--hz-brass-lo);
+}
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.row > button:not([class*="btn"]),
+.ghost .row button {
+  border: 1px solid var(--hz-line);
+  border-radius: 2px;
+  padding: 1px 8px;
+  background: transparent;
+  color: inherit;
+  font: 12px var(--hz-serif);
+  cursor: pointer;
+}
+.ghost .row button.on {
+  background: var(--hz-ink);
+  color: var(--hz-paper);
+}
+.find {
+  border: 1px solid var(--hz-line);
+  border-radius: 2px;
+  padding: 2px 6px;
+  background: transparent;
+  color: inherit;
+  font: 12px var(--hz-serif);
+}
+.songs {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  max-height: 180px;
+  overflow: auto;
+}
+.songs button {
+  width: 100%;
+  border: 0;
+  padding: 3px 4px;
+  background: transparent;
+  color: inherit;
+  text-align: left;
+  font: 12px var(--hz-serif);
+  cursor: pointer;
+}
+.songs button:hover {
+  background: var(--hz-line);
+}
+.songs small {
+  color: var(--hz-ink-soft);
+}

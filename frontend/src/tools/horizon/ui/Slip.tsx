@@ -29,6 +29,7 @@ import {
 import { knock } from "../preview";
 import type { Session } from "../session";
 import { useHorizon } from "../store";
+import { linger } from "../ghosts/ghosts";
 import s from "./horizon.module.css";
 
 const ROLES: Array<[string, string]> = [
@@ -253,6 +254,9 @@ export function Slip({ session }: { session: Session }) {
             </button>
             <button type="button" className={s.tab} data-tip="Cut at the walker (C)" disabled={!(bar > block.bar && bar < block.bar + block.bars)} onClick={() => st().edit((d) => splitBlock(d, block.id, bar))}>
               Cut here
+            </button>
+            <button type="button" className={s.tab} data-tip="Hold this idea twice as long while it slowly changes (G)" onClick={() => void linger(session, block.bar)}>
+              Linger here
             </button>
             <button type="button" className={s.tab} data-tip="Delete" disabled={lock || stretchLock} onClick={() => st().edit((d) => removeBlock(d, block.id))}>
               Remove

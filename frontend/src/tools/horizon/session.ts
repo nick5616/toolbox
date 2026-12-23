@@ -9,6 +9,7 @@ import { toast } from "@/components";
 import { Arrange, ArrangeService, FilesService, HorizonService, JobStatus, LibraryService, LibrarySort, MediaService, OutputKind } from "@/lib/api";
 import { toAppError } from "@/lib/errors";
 import { useJobs, type JobView } from "@/state/jobs";
+import { maybeOfferLinger } from "./ghosts/ghosts";
 import { fillPlot, findJoins } from "./crossings/cross";
 import { isAudioPath } from "./files";
 import { activePath, addParts, branchForStroke, emptyDoc, gathering, normDoc, normPart, normPath, sameMusic, songBars, type Doc, type Point } from "./model";
@@ -505,6 +506,7 @@ export class Session {
       this.put({ notes: res.notes ?? [], grewAt: performance.now(), grewFrom: 0, view: { from: -0.5, to: (path.bars || songBars(this.s.doc)) + 0.5 }, sel: null });
       knock(0.9);
       this.s.end();
+      window.setTimeout(() => void maybeOfferLinger(), GROW_MS);
     } catch (e) {
       this.s.cancel();
       say(e, "Nothing grew");
