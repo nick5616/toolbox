@@ -1,11 +1,15 @@
 /** The songs on the sheet: each one an ink, its files under it; loose sounds below. */
-import { useState, type DragEvent } from "react";
+import { useEffect, useState, type DragEvent } from "react";
 import { FromLibraryButton } from "@/blocks/library-picker";
 import { songName } from "@/lib/songName";
 import { AUDIO_EXTS } from "../files";
-import { baseName, INK_IDS, inkHex, inkName, ROLES, type Group } from "../model";
+import { firstPhrase } from "../known";
+import { barMs, baseName, INK_IDS, inkHex, inkName, ROLES, type Group, type Study } from "../model";
 import { useOverprint, type Session } from "../session";
+import { OverprintService } from "@/lib/api";
+import { HearButton } from "./HearButton";
 import { Mark } from "./Mark";
+import { Moments } from "./Moments";
 import { Threads } from "./Threads";
 import s from "./Overprint.module.css";
 
@@ -20,10 +24,29 @@ export interface SongsRoomProps {
 
 const exts = AUDIO_EXTS;
 
+/** A stem is heard from its first sound, not from the silence before it. */
+function firstSoundSec(study: Study | undefined, g: Group, offsetMs: number): number {
+  const bar = study ? firstPhrase(study).bar : 0;
+  return bar > 0 ? Math.max(0, (barMs(g.grid, bar) + offsetMs) / 1000) : 0;
+}
+
 export function SongsRoom({ session, onChoose, onFiles, dropId }: SongsRoomProps) {
   const doc = useOverprint((x) => x.history.present);
   const listening = useOverprint((x) => x.listening.length > 0);
   const ready = useOverprint((x) => x.ready);
+  const [rest, setRest] = useState<{ group: string; paths: string[] }[]>([]);
+  const files = doc.groups.flatMap((g) => g.tracks.map((t) => t.path)).join("|");
+  useEffect(() => {
+    let live = true;
+    if (!files) return setRest([]);
+    void Promise.resolve(OverprintService.Rest(useOverprint.getState().history.present as never)).then(
+      (got) => live && setRest((got ?? []).map((r) => ({ group: r.group, paths: r.paths ?? [] })).filter((r) => r.paths.length)),
+      () => {},
+    );
+    return () => {
+      live = false;
+    };
+  }, [files]);
 
   if (!doc.groups.length && !doc.sounds.length) {
     return (
@@ -49,6 +72,25 @@ export function SongsRoom({ session, onChoose, onFiles, dropId }: SongsRoomProps
 
   return (
     <div className={s.songs}>
+      {rest.map((r) => {
+        const g = doc.groups.find((x) => x.id === r.group);
+        if (!g) return null;
+        return (
+          <div key={r.group} className={s.rest} role="status">
+            <span>
+              <b>{g.name}</b> has {r.paths.length} more {r.paths.length === 1 ? "stem" : "stems"} in that folder: {r.paths.map((p) => songName(p).part || baseName(p)).join(", ")}.
+            </span>
+            {r.paths.map((p) => (
+              <HearButton key={p} path={p} what={`${songName(p).part}, ${g.name}`}>
+                {songName(p).part}
+              </HearButton>
+            ))}
+            <button type="button" className={`${s.key} ${s.primary}`} onClick={() => void session.addSongs(r.paths)}>
+              Add {r.paths.length === 1 ? "it" : "them"}
+            </button>
+          </div>
+        );
+      })}
       {doc.groups.map((g) => (
         <SongCard key={g.id} group={g} session={session} />
       ))}
@@ -64,6 +106,7 @@ export function SongsRoom({ session, onChoose, onFiles, dropId }: SongsRoomProps
           Pull a print
         </button>
       </div>
+      <Moments session={session} />
       <Threads session={session} />
       <section className={`${s.paper} ${s.loose}`} id={dropId} data-file-drop-target="" aria-label="Loose sounds">
         <h3 className={s.wood}>
@@ -75,6 +118,7 @@ export function SongsRoom({ session, onChoose, onFiles, dropId }: SongsRoomProps
         {!doc.sounds.length && <p className={s.hint}>One-shots, loops, risers, textures and vocal tags that a print may use. Drop them here.</p>}
         {doc.sounds.map((x) => (
           <div key={x.id} className={s.sound}>
+            <HearButton path={x.path} what={baseName(x.path)} />
             <span className={s.fileName} title={x.path}>
               {baseName(x.path)}
             </span>
@@ -177,6 +221,7 @@ function SongCard({ group: g, session }: { group: Group; session: Session }) {
               e.dataTransfer.effectAllowed = "move";
             }}
           >
+            <HearButton path={t.path} from={firstSoundSec(studies.get(t.id), g, t.offsetMs)} what={`${songName(t.path).part || "the whole song"}, ${g.name}`} />
             <span className={s.fileName} title={t.path}>
               {songName(t.path).part || "Whole song"}
               {studies.get(t.id)?.missing ? " (missing)" : unreadable.includes(t.path) ? " (unreadable)" : ""}

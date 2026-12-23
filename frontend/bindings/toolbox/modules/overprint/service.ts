@@ -230,7 +230,7 @@ export function Meet(doc: $models.Document, group: string, files: string[] | nul
 }
 
 /**
- * Menu returns the angles and drum styles.
+ * Menu returns the twists and drum styles.
  */
 export function Menu(): $CancellablePromise<$models.Menu> {
     return $Call.ByID(2054041594);
@@ -264,6 +264,14 @@ export function NewDocument(): $CancellablePromise<$models.Document> {
  */
 export function NineMore(doc: $models.Document, seed: number, fill: boolean): $CancellablePromise<$models.Hanging> {
     return $Call.ByID(3960644656, doc, seed, fill);
+}
+
+/**
+ * Phrases says where a voice's lines start and end, and where the sections of
+ * other stems do. The bed snaps and splits with these.
+ */
+export function Phrases(doc: $models.Document, source: string): $CancellablePromise<$models.Phrase[] | null> {
+    return $Call.ByID(509149345, doc, source);
 }
 
 /**

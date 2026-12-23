@@ -8,6 +8,7 @@ export {
 
 export type {
     Added,
+    Angle,
     AskOffer,
     Candidate,
     Document,
@@ -25,6 +26,7 @@ export type {
     Matches,
     Menu,
     Options,
+    Phrase,
     Press,
     Print,
     Pulled,

@@ -97,7 +97,7 @@ function Press({ print, session }: { print: Print; session: Session }) {
         <div className={s.sheetBox}>
           <canvas ref={sheet} role="img" aria-label={`The print: ${print.reason}`} />
         </div>
-        <SheetSide print={print} session={session} at={at} time={time} />
+        <SheetSide print={print} session={session} from={at * barSec} time={time} />
       </div>
 
       <div className={s.bedSide}>

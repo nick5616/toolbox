@@ -3,7 +3,7 @@
  * rooms of one print shop: the songs, putting them in register, the press bed
  * where a print is made by hand, and the wall it hangs on.
  */
-import { useEffect, useRef, useState } from "react";
+import { Fragment, useEffect, useRef, useState } from "react";
 import { OverprintAsk } from "@/blocks/ask/OverprintAsk";
 import { Button, Icon, MenuButton, toast, ToolHeader } from "@/components";
 import { useAppWindow } from "@/desktop/window/context";
@@ -16,11 +16,11 @@ import { useWindowKey } from "@/lib/shortcuts";
 import { useJobs } from "@/state/jobs";
 import { DepsGate } from "../_kit";
 import type { ToolViewProps } from "../index";
+import { hush } from "./hear";
 import { AUDIO_EXTS, chooseSound, isAudioPath } from "./files";
 import { baseName } from "./model";
 import { openPrint, Session, useOverprint, type Room } from "./session";
 import { normalize } from "./model";
-import { AngleRoom } from "./ui/AngleRoom";
 import { ExportSheet } from "./ui/ExportSheet";
 import { PressRoom } from "./ui/PressRoom";
 import { MatchRoom } from "./ui/MatchRoom";
@@ -31,13 +31,15 @@ import "./ui/tokens.css";
 import s from "./ui/Overprint.module.css";
 
 const DROP = "overprint-drop:";
+/** Rooms on the main path; Export follows them. */
+const MAIN = 3;
 
 const ROOMS: { id: Room; label: string }[] = [
   { id: "songs", label: "Songs" },
-  { id: "register", label: "Register" },
-  { id: "angle", label: "Angle" },
-  { id: "press", label: "Press" },
   { id: "wall", label: "Wall" },
+  { id: "press", label: "Press" },
+  // side rooms, set smaller after the path
+  { id: "register", label: "Register" },
   { id: "match", label: "Match" },
 ];
 
@@ -92,6 +94,9 @@ export default function OverprintView(_: ToolViewProps) {
   useEffect(() => {
     if (focused && session && useOverprint.getState().ready) void session.refresh();
   }, [session, room, focused]);
+
+  // an audition belongs to the room it was started in
+  useEffect(() => () => hush(), [room]);
 
   // the register room owns the sound while you are in it
   const group = state.group || doc.groups[0]?.id || "";
@@ -158,9 +163,6 @@ export default function OverprintView(_: ToolViewProps) {
         />
         <Button size="sm" variant="ghost" icon="undo-2" aria-label="Undo" data-tip="Undo (Ctrl+Z)" disabled={!state.history.past.length} onClick={() => session?.undo()} />
         <Button size="sm" variant="ghost" icon="redo-2" aria-label="Redo" data-tip="Redo (Ctrl+Shift+Z)" disabled={!state.history.future.length} onClick={() => session?.undo(false)} />
-        <Button size="sm" variant="primary" icon="download" disabled={!print} onClick={() => setExporting(true)}>
-          Export
-        </Button>
         {print && <Button size="sm" variant="ghost" icon="message-square" aria-label="Ask" aria-pressed={asking} data-tip="Ask the local model for another print (optional)" onClick={() => setAsking((a) => !a)} />}
       </ToolHeader>
 
@@ -168,11 +170,23 @@ export default function OverprintView(_: ToolViewProps) {
 
       <div className={s.tabs} role="tablist" aria-label="Rooms">
         {ROOMS.map((r, i) => (
+          <Fragment key={r.id}>
+          {i > 0 && i < MAIN && <span className={s.arrow} aria-hidden>→</span>}
+          {i === MAIN && (
+            <>
+              <span className={s.arrow} aria-hidden>→</span>
+              <button type="button" className={`${s.tab} ${s.exportTab}`} disabled={!print} onClick={() => setExporting(true)}>
+                <Icon name="download" size={13} />
+                Export
+              </button>
+              <span className={s.gap} aria-hidden />
+            </>
+          )}
           <button
-            key={r.id}
             type="button"
             role="tab"
-            className={s.tab}
+            data-room={r.id}
+            className={i < MAIN ? s.tab : `${s.tab} ${s.quietTab}`}
             aria-selected={room === r.id}
             tabIndex={room === r.id ? 0 : -1}
             onClick={() => useOverprint.setState({ room: r.id })}
@@ -182,11 +196,12 @@ export default function OverprintView(_: ToolViewProps) {
               e.preventDefault();
               const next = ROOMS[(i + d + ROOMS.length) % ROOMS.length]!;
               useOverprint.setState({ room: next.id });
-              (e.currentTarget.parentElement?.children[(i + d + ROOMS.length) % ROOMS.length] as HTMLElement | undefined)?.focus();
+              e.currentTarget.parentElement?.querySelector<HTMLElement>(`[data-room="${next.id}"]`)?.focus();
             }}
           >
             {r.label}
           </button>
+          </Fragment>
         ))}
         <div className={s.tabsSide}>
           {(busy || state.wallBusy === "wall") && working && (
@@ -223,7 +238,6 @@ export default function OverprintView(_: ToolViewProps) {
       <div className={s.room} role="tabpanel" aria-label={ROOMS.find((r) => r.id === room)?.label}>
         {session && room === "songs" && <SongsRoom session={session} onChoose={(loose) => void choose(loose)} onFiles={take} dropId={`${DROP}sounds`} />}
         {session && room === "register" && <RegisterRoom session={session} />}
-        {session && room === "angle" && <AngleRoom session={session} />}
         {session && room === "press" && <PressRoom session={session} />}
         {session && room === "wall" && <Wall session={session} />}
         {session && room === "match" && <MatchRoom session={session} onChoose={() => void choose()} />}

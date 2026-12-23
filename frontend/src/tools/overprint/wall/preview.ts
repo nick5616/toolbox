@@ -6,6 +6,7 @@
 import { decodeFile, pcmBytes, planPaths, type UrlFor } from "@/blocks/live-audio/decode";
 import type { SoundPlan } from "@/blocks/live-audio/types";
 import type { FromPreview, ToPreview } from "./preview.worker";
+import { hush } from "../hear";
 import { recall, remember, unpack } from "./previewStore";
 
 export const PREVIEW_SECONDS = 8;
@@ -374,6 +375,7 @@ export class Previews {
   async play(key: string, id: string): Promise<void> {
     if (this.now?.id === id && this.sources.length) return;
     const asked = performance.now();
+    hush();
     this.silence();
     this.now = { id, held: false };
     this.onChange();

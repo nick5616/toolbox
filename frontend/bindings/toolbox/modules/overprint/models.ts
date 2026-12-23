@@ -12,9 +12,6 @@ import * as ask$0 from "../../core/arrange/ask/models.js";
 import * as render$0 from "../../core/arrange/render/models.js";
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
 // @ts-ignore: Unused imports
-import * as angles$0 from "./angles/models.js";
-// eslint-disable-next-line @typescript-eslint/ban-ts-comment
-// @ts-ignore: Unused imports
 import * as drums$0 from "./drums/models.js";
 
 /**
@@ -28,6 +25,15 @@ export interface Added {
      */
     "groups": string[] | null;
     "notes": string[] | null;
+}
+
+/**
+ * Angle is what a print once was pulled by.
+ */
+export interface Angle {
+    "id": string;
+    "name": string;
+    "promise": string;
 }
 
 /**
@@ -310,7 +316,10 @@ export interface Matches {
  * Menu is what there is to choose from.
  */
 export interface Menu {
-    "angles": angles$0.Angle[] | null;
+    /**
+     * Angles is always empty: twists took their place.
+     */
+    "angles": Angle[] | null;
     "styles": drums$0.Style[] | null;
     "twists": TwistKind[] | null;
 }
@@ -320,7 +329,7 @@ export interface Menu {
  */
 export interface Options {
     /**
-     * Action is "print" (the pipeline step) or "export" (the tool's own job).
+     * Action is "print" (the pipeline step), "export" or "lanes" (the tool's own jobs).
      */
     "action": string;
     "project": string;
@@ -361,6 +370,21 @@ export interface Options {
     "doc"?: Document | null;
     "print"?: string;
     "export"?: ExportChoices | null;
+
+    /**
+     * Lanes are the sources the "lanes" action writes to one file.
+     */
+    "lanes"?: string[] | null;
+}
+
+/**
+ * Phrase is one line of a voice, or one section of anything else, in the bars
+ * of its own song.
+ */
+export interface Phrase {
+    "bar": number;
+    "bars": number;
+    "label": string;
 }
 
 /**

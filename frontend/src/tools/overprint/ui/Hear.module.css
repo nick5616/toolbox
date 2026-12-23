@@ -1,0 +1,6 @@
+.hear { display: inline-flex; flex: none; align-items: center; justify-content: center; gap: 6px; min-width: 24px; height: 24px; padding: 0; border: 1.5px solid currentColor; border-radius: 999px; background: transparent; color: inherit; cursor: pointer; font: 700 11.5px/1 var(--op-type); }
+.hear[data-words="true"] { padding: 0 10px; }
+.hear:hover { background: color-mix(in srgb, currentColor 14%, transparent); }
+.hear[data-on="true"] { background: var(--ink, #ff4394); border-color: var(--ink, #ff4394); color: #15121b; }
+.spin { width: 9px; height: 9px; border-radius: 50%; border: 2px solid currentColor; border-top-color: transparent; animation: turn 0.7s linear infinite; }
+@keyframes turn { to { transform: rotate(360deg); } }
