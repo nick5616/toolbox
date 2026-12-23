@@ -41,7 +41,7 @@ export const ANGLES: Choice[] = [
   { value: "call-and-answer", label: "Call and answer", line: "The voice sings, then the music answers on its own." },
   { value: "build-ups", label: "Big build-ups", line: "The sound thins and the drums roll into each chorus." },
   { value: "drop-everything", label: "Drop everything", line: "A moment of silence just before each chorus." },
-  { value: "half-time", label: "Half-time break", line: "Drums and bass go half speed for a stretch." },
+  { value: "half-time", label: "Half-time break", line: "The drums drop to half speed for a stretch." },
   { value: "record-stuck", label: "Record gets stuck", line: "The end of a section catches and repeats." },
   { value: "telephone", label: "Telephone voice", line: "The voice comes down a phone line." },
   { value: "strip-back", label: "Strip it back", line: "Loses a layer each time round, and all of it returns for the end." },
