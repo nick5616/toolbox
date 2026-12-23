@@ -163,6 +163,14 @@ func Make(req Request) (Record, error) {
 	slots := m.layOut()
 	slots = m.fit(slots)
 	m.place(slots)
+	full := make([]float64, len(slots))
+	for i, x := range slots {
+		full[i] = map[string]float64{Verse: -1, Chorus: 1, "trade": 0.01}[x.kind]
+		if x.noDrums || x.build {
+			full[i] = 0
+		}
+	}
+	m.level(full)
 	m.loose(slots)
 	m.account()
 	m.rec.Bars = 0
