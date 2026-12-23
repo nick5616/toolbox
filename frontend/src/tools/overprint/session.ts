@@ -4,19 +4,22 @@
  * export. The window reads the store; everything that does something is here.
  */
 import type { Break } from "@bindings/core/arrange/models";
-import type { Document, Drumming, Menu, Sung, TrackStudy } from "@bindings/modules/overprint/models";
+import type { State as TasteState } from "@bindings/core/arrange/taste/models";
+import type { Document, Drumming, Matches, Menu, Sung, TrackStudy } from "@bindings/modules/overprint/models";
 import { create } from "zustand";
 import { createLiveEngine, type Engine } from "@/blocks/live-audio";
 import { SOUND_PLAN_VERSION, type SoundClip, type SoundPlan as LivePlan } from "@/blocks/live-audio/types";
 import { toast } from "@/components";
 import { JobStatus, MediaService, OverprintService, StemsService, type ProjectInfo } from "@/lib/api";
+import * as TasteService from "@bindings/core/arrange/taste/service";
 import { toAppError } from "@/lib/errors";
 import { newHistory, pushHistory, redo, undo, type History } from "@/lib/history";
 import { muteWhenDone, useJobs, type JobView } from "@/state/jobs";
 import { CLICK, CLICK_DOWN, clickUrl } from "./click";
+import { Previews, type Take } from "./wall/preview";
 import { barMs, baseName, beatsBetween, lay, moveBlock, normalize, removeBlock, resizeBlock, setMuted, toggleKeepsake, trackIndex, type Doc, type Fragment, type Grid, type Print, type Sound, type Study } from "./model";
 
-export type Room = "songs" | "register" | "angle" | "press" | "wall";
+export type Room = "songs" | "register" | "angle" | "press" | "wall" | "match";
 
 export interface PressInfo {
   notes: string[];
@@ -72,6 +75,17 @@ export interface OverprintState {
   wordJobs: string[];
   /** The thread whose moment is playing. */
   auditioning: string;
+  /** Prints being printed on the wall right now, in the order they go up. */
+  inking: string[];
+  /** The wall or a litter is being made. */
+  wallBusy: "" | "wall" | "breed" | "reprint";
+  /** The litter on the breeding table. */
+  brood: { a: string; b: string; ids: string[] } | null;
+  taste: TasteState | null;
+  matches: Matches | null;
+  matching: boolean;
+  /** Library songs being listened to. */
+  hearing: string[];
 }
 
 const first = (): OverprintState => ({
@@ -102,6 +116,13 @@ const first = (): OverprintState => ({
   words: { sung: [], cost: "" },
   wordJobs: [],
   auditioning: "",
+  inking: [],
+  wallBusy: "",
+  brood: null,
+  taste: null,
+  matches: null,
+  matching: false,
+  hearing: [],
 });
 
 export function emptyDoc(): Doc {
@@ -142,6 +163,9 @@ export class Session {
   private audit = "";
   private auditTimer = 0;
   private threadSeq = 0;
+  private previews: Previews | null = null;
+  private warpQueue: string[] = [];
+  private warpingWall: string[] = [];
   /** A print should be pulled as soon as the songs are heard. */
   private pullWhenHeard = false;
 
@@ -236,10 +260,11 @@ export class Session {
   async open(id: string): Promise<void> {
     await this.save();
     this.stop();
+    this.previews?.release();
     try {
       const doc = normalize(await OverprintService.Get(id));
       const info = this.s.projects.find((p) => p.id === id);
-      this.put({ history: newHistory(doc), projectId: id, name: info?.name ?? "", studies: new Map(), press: null, solo: [], selection: null, group: doc.groups[0]?.id ?? "", result: null, room: doc.openId ? "press" : doc.prints.length ? "wall" : "songs" });
+      this.put({ brood: null, matches: null, inking: [], history: newHistory(doc), projectId: id, name: info?.name ?? "", studies: new Map(), press: null, solo: [], selection: null, group: doc.groups[0]?.id ?? "", result: null, room: doc.openId ? "press" : doc.prints.length ? "wall" : "songs" });
       await this.refresh();
       this.replan();
       // closed while it was still listening: carry on
@@ -255,6 +280,7 @@ export class Session {
   async fresh(): Promise<void> {
     await this.save();
     this.stop();
+    this.previews?.release();
     this.put({ history: newHistory(emptyDoc()), projectId: "", name: "", studies: new Map(), unheard: [], missing: [], press: null, solo: [], selection: null, group: "", result: null, room: "songs" });
   }
 
@@ -445,7 +471,17 @@ export class Session {
       const j = byId[id];
       return j && j.status !== JobStatus.JobQueued && j.status !== JobStatus.JobRunning ? j : null;
     };
-    const { listening, warping, splitting, exporting, wordJobs } = this.s;
+    const { listening, warping, splitting, exporting, wordJobs, hearing } = this.s;
+    if (this.warpingWall.length && this.warpingWall.every((id) => done(id))) {
+      this.warpingWall = [];
+      this.doneWarp();
+      void this.nextWarp();
+    }
+    const listened = hearing.filter((id) => done(id));
+    if (listened.length) {
+      this.put({ hearing: hearing.filter((id) => !listened.includes(id)) });
+      if (this.s.group) void this.findMatch(this.s.group);
+    }
     const worded = wordJobs.filter((id) => done(id));
     if (worded.length) {
       this.put({ wordJobs: wordJobs.filter((id) => !worded.includes(id)) });
@@ -502,7 +538,8 @@ export class Session {
 
   private async ensureEngine(): Promise<Engine | null> {
     if (this.engine) return this.engine;
-    const engine = await createLiveEngine();
+    // whole songs are held in the audio thread: enough for a sheet, not a hoard
+    const engine = await createLiveEngine({ maxBytes: 400 * 1024 * 1024 });
     if (this.gone) {
       await engine.dispose();
       return null;
@@ -736,13 +773,245 @@ export class Session {
 
   hang(id: string): void {
     this.stop();
-    this.put({ solo: [], selection: null, press: null, room: id ? "press" : "wall" });
+    this.put({ solo: [], selection: null, press: null, room: id ? "press" : "wall", brood: null });
     this.commit({ ...this.doc, openId: id });
   }
 
-  tear(id: string): void {
-    this.commit({ ...this.doc, prints: this.doc.prints.filter((p) => p.id !== id), openId: this.doc.openId === id ? "" : this.doc.openId });
-    toast({ title: "Torn off the wall", action: { label: "Undo", onClick: () => this.undo() } });
+  /** Keeps, hangs, tears or puts away a print. Tearing can be undone. */
+  async choose(id: string, what: "keep" | "hang" | "tear" | "drawer"): Promise<void> {
+    try {
+      this.previews?.leave(id);
+      if (what === "tear" && this.previews?.playing?.id === id) this.previews.stop();
+      this.replace(await OverprintService.Choose(wire(this.doc), id, what));
+      if (what === "tear") toast({ title: "Torn. It's in the drawer.", action: { label: "Undo", onClick: () => this.undo() } });
+      void this.loadTaste();
+    } catch (e) {
+      say(e, "Couldn't do that");
+    }
+  }
+
+  // ---------- the wall ----------
+
+  /** New prints up. With `fill`, only the empty places. */
+  async nineMore(fill = false): Promise<void> {
+    if (this.s.wallBusy || !usable(this.doc)) return;
+    this.previews?.stop();
+    this.put({ wallBusy: "wall" });
+    try {
+      const got = await OverprintService.NineMore(wire(this.doc), 1 + Math.floor(Math.random() * 1e6), fill);
+      this.put({ inking: got.added ?? [] });
+      this.replace(got.doc);
+      void this.loadTaste();
+    } catch (e) {
+      say(e, "Couldn't print the wall");
+    } finally {
+      this.put({ wallBusy: "" });
+    }
+  }
+
+  printed(id: string): void {
+    if (this.s.inking.includes(id)) this.put({ inking: this.s.inking.filter((x) => x !== id) });
+  }
+
+  async breed(a: string, b: string): Promise<void> {
+    if (this.s.wallBusy) return;
+    this.previews?.stop();
+    this.put({ wallBusy: "breed", brood: { a, b, ids: [] } });
+    try {
+      const got = await OverprintService.Breed(wire(this.doc), a, b);
+      this.put({ inking: got.added ?? [], brood: { a, b, ids: got.added ?? [] } });
+      this.replace(got.doc);
+      void this.loadTaste();
+    } catch (e) {
+      this.put({ brood: null });
+      say(e, "Couldn't breed them");
+    } finally {
+      this.put({ wallBusy: "" });
+    }
+  }
+
+  closeBrood(): void {
+    this.previews?.stop();
+    this.put({ brood: null });
+  }
+
+  setMutation(mutation: number): void {
+    this.commit({ ...this.doc, mutation }, "mutation");
+  }
+
+  /** Locks or unlocks a layer (a source id) or one block on the open print. */
+  toggleLock(key: string): void {
+    this.editPrint((p) => ({ ...p, locked: p.locked.includes(key) ? p.locked.filter((x) => x !== key) : [...p.locked, key] }));
+  }
+
+  /** Makes the open print again, keeping what is locked. */
+  async reprint(): Promise<void> {
+    const print = openPrint(this.doc);
+    if (!print || this.s.wallBusy) return;
+    this.put({ wallBusy: "reprint" });
+    try {
+      this.replace(await OverprintService.Reprint(wire(this.doc), print.id, 1 + Math.floor(Math.random() * 1e6)));
+    } catch (e) {
+      say(e, "Couldn't reprint");
+    } finally {
+      this.put({ wallBusy: "" });
+    }
+  }
+
+  async loadTaste(): Promise<void> {
+    try {
+      this.put({ taste: await TasteService.State() });
+    } catch {
+      this.put({ taste: null }); // the panel simply isn't there
+    }
+  }
+
+  async pauseTaste(on: boolean): Promise<void> {
+    try {
+      this.put({ taste: await TasteService.Pause(on) });
+    } catch (e) {
+      say(e, "Couldn't change that");
+    }
+  }
+
+  async resetTaste(): Promise<void> {
+    try {
+      this.put({ taste: await TasteService.Reset() });
+    } catch (e) {
+      say(e, "Couldn't forget that");
+    }
+  }
+
+  // ---------- the wall's sound ----------
+
+  get preview(): Previews {
+    this.previews ??= new Previews((id) => this.take(id), urlFor);
+    return this.previews;
+  }
+
+  /** What a preview of a print depends on. */
+  previewKey(p: Print): string {
+    const text = JSON.stringify([p.blocks, p.bpm, p.shifts, p.bestBar, this.doc.groups.map((g) => [g.grid.bpm, g.grid.firstMs, g.tracks.map((t) => [t.path, t.gainDb, t.offsetMs])])]);
+    let h = 2166136261;
+    for (let i = 0; i < text.length; i++) h = Math.imul(h ^ text.charCodeAt(i), 16777619);
+    return `${p.id}:${h >>> 0}:${this.warpedFor.has(p.id) ? 1 : 0}`;
+  }
+
+  private warpedFor = new Set<string>();
+
+  private async take(id: string): Promise<Take> {
+    const doc = this.doc;
+    const print = doc.prints.find((p) => p.id === id);
+    if (!print) throw new Error("That print is gone");
+    const got = await OverprintService.Plan(wire(doc), id);
+    if (got.waiting > 0) this.wantWarp(id);
+    const plan = got.plan as unknown as LivePlan;
+    const from = Math.min(Math.max(0, plan.seconds - 1), (print.bestBar * 240) / (print.bpm || 120));
+    return { plan, from, rest: plan.seconds - from };
+  }
+
+  /** Stretching for previews happens quietly, one print at a time. */
+  private wantWarp(id: string): void {
+    if (this.warpQueue.includes(id) || this.warpedFor.has(id)) return;
+    this.warpQueue.push(id);
+    void this.nextWarp();
+  }
+
+  private async nextWarp(): Promise<void> {
+    while (!this.warpingWall.length && this.warpQueue.length && !this.gone) {
+      const id = this.warpQueue[0]!;
+      try {
+        const jobs = (await OverprintService.Warp(wire(this.doc), id)) ?? [];
+        for (const j of jobs) muteWhenDone(j.id);
+        if (jobs.length) {
+          this.warpingWall = jobs.map((j) => j.id);
+          return;
+        }
+      } catch {
+        // tape speed will do for a preview
+      }
+      this.doneWarp();
+    }
+  }
+
+  private doneWarp(): void {
+    const id = this.warpQueue.shift();
+    if (!id) return;
+    this.warpedFor.add(id);
+    useOverprint.setState({}); // its preview is out of date
+  }
+
+  /** Leaving the wall gives back the decoded songs. */
+  leaveWall(): void {
+    this.previews?.release();
+  }
+
+  /** The live engine holds whole songs; it isn't needed on the wall. */
+  async releaseEngine(): Promise<void> {
+    const e = this.engine;
+    if (!e) return;
+    this.stop();
+    this.engine = null;
+    this.loaded = false;
+    await e.dispose();
+  }
+
+  // ---------- find a match ----------
+
+  async findMatch(group: string): Promise<void> {
+    this.put({ matching: true });
+    try {
+      this.put({ matches: await OverprintService.FindMatch(wire(this.doc), group) });
+    } catch (e) {
+      this.put({ matches: null });
+      say(e, "Couldn't look for a match");
+    } finally {
+      this.put({ matching: false });
+    }
+  }
+
+  async hearLibrary(songs: string[][]): Promise<void> {
+    try {
+      const jobs = (await OverprintService.HearLibrary(songs)) ?? [];
+      for (const j of jobs) muteWhenDone(j.id);
+      this.put({ hearing: [...this.s.hearing, ...jobs.map((j) => j.id)] });
+    } catch (e) {
+      say(e, "Couldn't start listening");
+    }
+  }
+
+  async meet(group: string, files: string[], why: string, key: string): Promise<void> {
+    this.stop();
+    if (this.s.auditioning === key) return this.put({ auditioning: "" });
+    this.put({ auditioning: key });
+    try {
+      const got = await OverprintService.Meet(wire(this.doc), group, files, why);
+      this.audit = key;
+      await this.give(got.plan as unknown as LivePlan);
+      await this.play(0);
+      window.clearTimeout(this.auditTimer);
+      this.auditTimer = window.setTimeout(() => {
+        this.audit = "";
+        this.stop();
+        this.put({ auditioning: "" });
+      }, got.plan.seconds * 1000 + 300);
+    } catch (e) {
+      this.put({ auditioning: "" });
+      this.audit = "";
+      say(e, "Couldn't play that");
+    }
+  }
+
+  async startSheet(group: string, files: string[], why: string): Promise<void> {
+    try {
+      const got = await OverprintService.StartSheet(wire(this.doc), group, files, why);
+      await this.fresh();
+      this.commit(normalize(got.doc));
+      this.put({ room: "press", group: got.doc.groups?.[0]?.id ?? "" });
+      await this.listen([]);
+    } catch (e) {
+      say(e, "Couldn't start the sheet");
+    }
   }
 
   async exportPrint(name: string, choices: { mix: string[]; stems: boolean; sourceStems: boolean; dryStems: boolean; midi: boolean }, pictures: { kind: "print" | "cover"; data: string }[]): Promise<void> {
@@ -889,6 +1158,8 @@ export class Session {
     window.clearTimeout(this.planTimer);
     window.clearTimeout(this.auditTimer);
     this.offs.forEach((f) => f());
+    this.previews?.dispose();
+    this.previews = null;
     await this.engine?.dispose();
     this.engine = null;
   }

@@ -4,6 +4,7 @@
  * you're holding, to cut a stretch from and lay down.
  */
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent } from "react";
+import { Icon } from "@/components";
 import { useJobs } from "@/state/jobs";
 import { clock, energyAt, factor, inkHex, ownBarAt, pressPrintOf, rowsOf, roleLabel, trackIndex, type Block, type Print, type Row, type Study } from "../model";
 import { openPrint, useOverprint, type Session } from "../session";
@@ -40,6 +41,7 @@ function Bed({ print, session }: { print: Print; session: Session }) {
   const selection = useOverprint((x) => x.selection);
   const blueprint = useOverprint((x) => x.blueprint);
   const warping = useOverprint((x) => x.warping);
+  const busy = useOverprint((x) => x.wallBusy);
   const jobs = useJobs((j) => j.byId);
   const [at, setAt] = useState(0); // where the next stretch goes, in print bars
 
@@ -113,7 +115,10 @@ function Bed({ print, session }: { print: Print; session: Session }) {
             {playing ? "Stop" : "Play"}
           </button>
           <span ref={time} className={s.time} />
-          <button type="button" className={s.key} style={{ marginLeft: "auto" }} data-tip="Another version from the same songs" onClick={() => void session.pull()}>
+          <button type="button" className={s.key} style={{ marginLeft: "auto" }} disabled={!!busy} data-tip={print.locked.length ? "Makes the rest again. What's locked stays exactly as it is." : "Lock layers or blocks, then make the rest again"} onClick={() => void session.reprint()}>
+            {busy === "reprint" ? "Inking…" : print.locked.length ? "Reprint the rest" : "Reprint"}
+          </button>
+          <button type="button" className={s.key} data-tip="Another version from the same songs" onClick={() => void session.pull()}>
             Pull another
           </button>
         </div>
@@ -138,7 +143,7 @@ function Bed({ print, session }: { print: Print; session: Session }) {
         ) : (
           <div className={`${s.paper} ${s.bed}`} role="group" aria-label="Separations on the press bed">
             <span id="op-block-keys" hidden>
-              Arrows move, shift and arrows resize, delete removes.
+              Arrows move, shift and arrows resize, delete removes, L locks.
             </span>
             <div className={`${s.line} ${s.ruler}`}>
               <div className={s.label} style={{ boxShadow: "none" }}>
@@ -257,17 +262,20 @@ function Layer({ row, print, session, study, held, solo, broken, columns }: Laye
         <button type="button" className={`${s.key} ${s.small}`} aria-pressed={solo} aria-label={`Solo ${name}`} onClick={() => session.toggleSolo(row.trackId)}>
           S
         </button>
+        <button type="button" className={`${s.key} ${s.small}`} aria-pressed={print.locked.includes(row.trackId)} aria-label={`Lock ${name}`} data-tip="Lock the layer: reprinting and breeding keep it as it is" disabled={!row.blocks.length && !print.locked.includes(row.trackId)} onClick={() => session.toggleLock(row.trackId)}>
+          <Icon name={print.locked.includes(row.trackId) ? "lock" : "lock-open"} size={11} />
+        </button>
       </div>
       <div className={s.lane}>
         {row.blocks.map((b) => (
-          <Piece key={b.id} block={b} print={print} session={session} study={study} f={f} name={name} broken={broken.has(b.id)} onHold={() => hold(Math.max(0, Math.round(b.offset / f)), Math.max(1, Math.round(b.bars / f)))} />
+          <Piece key={b.id} locked={print.locked.includes(b.id) || print.locked.includes(row.trackId)} block={b} print={print} session={session} study={study} f={f} name={name} broken={broken.has(b.id)} onHold={() => hold(Math.max(0, Math.round(b.offset / f)), Math.max(1, Math.round(b.bars / f)))} />
         ))}
       </div>
     </div>
   );
 }
 
-function Piece({ block: b, print, session, study, f, name, broken, onHold }: { block: Block; print: Print; session: Session; study: Study | undefined; f: number; name: string; broken: boolean; onHold(): void }) {
+function Piece({ block: b, print, session, study, f, name, broken, onHold, locked }: { locked: boolean; block: Block; print: Print; session: Session; study: Study | undefined; f: number; name: string; broken: boolean; onHold(): void }) {
   const [drag, setDrag] = useState<{ kind: "move" | "size"; x: number; bars: number; perBar: number; delta: number } | null>(null);
   const bar = b.bar + (drag?.kind === "move" ? drag.delta : 0);
   const bars = Math.max(1, b.bars + (drag?.kind === "size" ? drag.delta : 0));
@@ -301,6 +309,7 @@ function Piece({ block: b, print, session, study, f, name, broken, onHold }: { b
       if (e.shiftKey) session.resizeBlock(b.id, b.bars + step, `size:${b.id}`);
       else session.moveBlock(b.id, b.bar + step, `move:${b.id}`);
     } else if (e.key === "Delete" || e.key === "Backspace") session.removeBlock(b.id);
+    else if (e.key.toLowerCase() === "l") session.toggleLock(b.id);
     else return;
     e.preventDefault();
     e.stopPropagation();
@@ -312,10 +321,12 @@ function Piece({ block: b, print, session, study, f, name, broken, onHold }: { b
       className={s.block}
       data-muted={b.muted}
       data-broken={broken}
+      data-locked={locked}
+      onDoubleClick={() => session.toggleLock(b.id)}
       style={{ left: `${(100 * bar) / print.bars}%`, width: `calc(${(100 * bars) / print.bars}% - 1px)` }}
-      aria-label={`${name}: bar ${Math.floor(b.bar) + 1}, ${Math.round(b.bars * 4) / 4} bars${b.muted ? ", muted" : ""}${broken ? ", breaks a promise" : ""}`}
+      aria-label={`${name}: bar ${Math.floor(b.bar) + 1}, ${Math.round(b.bars * 4) / 4} bars${b.muted ? ", muted" : ""}${broken ? ", breaks a promise" : ""}${locked ? ", locked" : ""}`}
       aria-describedby="op-block-keys"
-      data-tip={`Bar ${Math.floor(b.bar) + 1}, ${Math.round(b.bars * 4) / 4} bars`}
+      data-tip={`Bar ${Math.floor(b.bar) + 1}, ${Math.round(b.bars * 4) / 4} bars${locked ? ", locked" : ""} (L or double-click locks)`}
       onFocus={onHold}
       onKeyDown={keys}
       onPointerDown={(e) => start(e, "move")}

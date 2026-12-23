@@ -79,13 +79,11 @@ func Find(songs []Song) []Found {
 		}
 	}
 	Rank(out)
-	// A polite one is said once: three of the same shrug are no better.
+	// A sentence is said once: the same thread found at two places is one
+	// thread, and the rarer finding comes first.
 	said := map[string]bool{}
 	return slices.DeleteFunc(out, func(f Found) bool {
-		if f.Rarity >= 0.5 {
-			return false
-		}
-		k := f.Kind + f.A + f.B + f.Why
+		k := f.A + f.B + f.Why
 		was := said[k]
 		said[k] = true
 		return was

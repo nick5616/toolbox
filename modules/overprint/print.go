@@ -32,12 +32,22 @@ type PrintOptions struct {
 	Handshake string
 	// Words returns a file's transcribed words (nil = none).
 	Words func(path string) []arrange.Word
+	// BPM holds the tempo (0 = chosen for the songs).
+	BPM float64
+	// Frozen blocks are on the print as they are: what was locked. Lanes are
+	// sources only they may play; Shifts hold their songs' keys.
+	Frozen []arrange.Block
+	Lanes  []string
+	Shifts []Shift
 }
 
 type maker struct {
 	seed  int64
 	p     Print
 	count int
+	// frozen are block IDs nothing may move; held are songs whose key is fixed.
+	frozen map[string]bool
+	held   map[string]float64
 }
 
 // UsableGroups are the songs that can carry a print (the rest give hits only).
@@ -239,6 +249,10 @@ func Pull(doc Document, look Lookup, o PrintOptions) (Print, error) {
 		bpm = tempoFor(doc, used, sung, angle.Tempo)
 	}
 
+	if o.BPM > 0 {
+		bpm = o.BPM
+	}
+
 	// Several takes, and the planner picks one that differs from the wall.
 	var takes []angles.Sheet
 	var views []plan.Candidate
@@ -281,13 +295,16 @@ func Pull(doc Document, look Lookup, o PrintOptions) (Print, error) {
 	}}
 	m.count = len(sheet.Blocks)
 	notes := slices.Clone(sheet.Notes)
+	m.freeze(doc, o.Frozen, o.Lanes, o.Shifts)
 	m.tune(doc, look)
 	m.agree(doc)
 	notes = append(notes, m.legalise(doc, look)...)
 	if len(m.p.Blocks) == 0 {
 		return Print{}, core.ValidationError("Nothing in these songs could be printed", nil).WithHint(Suggest(doc, m.p, look))
 	}
-	m.drum(doc, look)
+	if !slices.ContainsFunc(o.Frozen, func(b arrange.Block) bool { return isDrumBlock(b.ID) }) {
+		m.drum(doc, look)
+	}
 	if s := Suggest(doc, m.p, look); s != "" {
 		notes = append(notes, s)
 	}
@@ -480,6 +497,11 @@ func (m *maker) tune(doc Document, look Lookup) {
 	for _, g := range doc.Groups {
 		if s, ok := shifts[g.ID]; ok {
 			m.p.Shifts = append(m.p.Shifts, Shift{Group: g.ID, Semitones: s})
+		}
+	}
+	for i := range m.p.Shifts {
+		if st, ok := m.held[m.p.Shifts[i].Group]; ok {
+			m.p.Shifts[i].Semitones = st
 		}
 	}
 	m.p.Key = printKey(doc, m.p)

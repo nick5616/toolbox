@@ -88,6 +88,9 @@ func (b *bench) shifts() {
 		if low == 0 {
 			return
 		}
+		if _, held := b.m.held[b.m.p.Shifts[i].Group]; held {
+			continue
+		}
 		best := b.m.p.Shifts[i].Semitones
 		for _, d := range []float64{-1, 1, -2, 2} {
 			want := best + d
@@ -189,10 +192,14 @@ func (m *maker) legalise(doc Document, look Lookup) []string {
 	find := func(id string) int {
 		return slices.IndexFunc(m.p.Blocks, func(x arrange.Block) bool { return x.ID == id })
 	}
-	drop := func(id string) {
-		if i := find(id); i >= 0 {
-			m.p.Blocks = slices.Delete(m.p.Blocks, i, i+1)
+	// drop removes one block; a locked one is never removed.
+	drop := func(id string) bool {
+		i := find(id)
+		if i < 0 || m.frozen[id] {
+			return false
 		}
+		m.p.Blocks = slices.Delete(m.p.Blocks, i, i+1)
+		return true
 	}
 	excuse := func(ids []string, p arrange.Promise) {
 		for _, id := range ids {
@@ -225,18 +232,40 @@ func (m *maker) legalise(doc Document, look Lookup) []string {
 					}
 				}
 			}
-			if i := find(victim); i >= 0 && !tried[victim] {
+			if m.frozen[victim] {
+				for _, id := range br.Blocks {
+					if find(id) >= 0 && !m.frozen[id] {
+						victim = id
+					}
+				}
+			}
+			if i := find(victim); i >= 0 && !tried[victim] && !m.frozen[victim] {
 				tried[victim] = true
 				if done := b.instead(i); done != "" {
 					note(done)
 					continue
 				}
 			}
-			drop(victim)
-			note("left a part out where the notes fought")
+			if drop(victim) {
+				note("left a part out where the notes fought")
+			} else {
+				excuse(br.Blocks, br.Promise)
+				note("kept a locked clash, on purpose")
+			}
 		default:
-			drop(br.Blocks[len(br.Blocks)-1])
-			note("left a part out to keep it clean")
+			victim := br.Blocks[len(br.Blocks)-1]
+			for _, id := range br.Blocks {
+				if !m.frozen[victim] {
+					break
+				}
+				victim = id
+			}
+			if drop(victim) {
+				note("left a part out to keep it clean")
+			} else {
+				excuse(br.Blocks, br.Promise)
+				note("kept what was locked, on purpose")
+			}
 		}
 	}
 	m.fill(b)
@@ -256,7 +285,11 @@ func (m *maker) fill(b *bench) {
 			}
 			c := x
 			m.count++
-			c.ID, c.Bar, c.Bars, c.Section = fmt.Sprintf("%s-%d", m.p.ID, m.count), sec.Bar, sec.Bars, sec.ID
+			tag := ""
+			if i := strings.IndexByte(x.ID, '~'); i >= 0 {
+				tag = x.ID[i:]
+			}
+			c.ID, c.Bar, c.Bars, c.Section = fmt.Sprintf("%s-%d%s", m.p.ID, m.count, tag), sec.Bar, sec.Bars, sec.ID
 			if !c.Loop {
 				c.Loop, c.LoopBars = true, x.Bars
 			}
