@@ -1,0 +1,62 @@
+.knob {
+  display: grid;
+  justify-items: center;
+  gap: 1px;
+  padding: 3px 4px;
+  border-radius: 8px;
+  cursor: ns-resize;
+  touch-action: none;
+  user-select: none;
+  font-size: 12px;
+}
+
+/* two inks on one dot, further out of register the higher it goes */
+.print {
+  --slip: calc((var(--v) - 0.5) * 9px);
+  position: relative;
+  width: 40px;
+  height: 40px;
+  margin: 2px;
+  isolation: isolate;
+  border-radius: 50%;
+  background: radial-gradient(circle, transparent 17px, #17263f 17.5px 18.5px, transparent 19px);
+}
+
+.print::before,
+.print::after {
+  content: "";
+  position: absolute;
+  left: calc(50% - 13px);
+  top: calc(50% - 13px);
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  mix-blend-mode: multiply;
+  mask: radial-gradient(circle, #000 calc(20% + var(--v) * 46%), transparent calc(26% + var(--v) * 46%)), radial-gradient(circle, #000 42%, transparent 46%) 0 0 / 5px 5px;
+  mask-composite: add;
+}
+
+.print::before {
+  background: #ff3d7f;
+  transform: translate(calc(var(--slip) * -0.5), 0);
+}
+
+.print::after {
+  background: #0096a6;
+  transform: translate(calc(var(--slip) * 0.5), calc(var(--slip) * -0.3));
+}
+
+.label {
+  line-height: 1.2;
+  font-weight: 600;
+}
+
+.text {
+  font-size: 11px;
+  line-height: 1.3;
+  color: var(--fx-soft);
+  font-variant-numeric: tabular-nums;
+  cursor: text;
+  min-width: 4ch;
+  text-align: center;
+}
