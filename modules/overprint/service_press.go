@@ -135,7 +135,7 @@ type Pulled struct {
 
 // FirstPrint makes a print from the songs on the sheet, hangs it and opens it.
 func (s *Service) FirstPrint(doc Document, seed int64) (Pulled, error) {
-	p, err := FirstPrint(doc, s.m.look, seed)
+	p, err := Pull(doc, s.m.look, PrintOptions{Seed: seed, Words: s.m.words(context.Background())})
 	if err != nil {
 		return Pulled{}, err
 	}
@@ -223,7 +223,12 @@ func (s *Service) Plan(doc Document, id string) (Press, error) {
 	if err != nil {
 		return Press{}, err
 	}
-	built := BuildScore(doc, doc.Prints[i], s.m.look)
+	return s.press(doc, doc.Prints[i])
+}
+
+// press lays one print out; it needn't be on the sheet.
+func (s *Service) press(doc Document, p Print) (Press, error) {
+	built := BuildScore(doc, p, s.m.look)
 	in := s.m.cfg.Work.RenderInput(built.Score)
 	in.Tracks = built.Tracks
 	in.Mix = true
@@ -232,6 +237,7 @@ func (s *Service) Plan(doc Document, id string) (Press, error) {
 		return Press{}, err
 	}
 	out := Press{Plan: res.Plan, Lanes: res.Lanes, Missing: built.Missing, Waiting: len(s.m.cfg.Work.WarpMissing(built.Score))}
+	out.Plan.Master = masterFor(built.Score.Finish, p.Seed)
 	out.Notes = append(append([]string{}, built.Notes...), res.Notes...)
 	if out.Waiting > 0 { // the "no copy yet" notes are only true until the warps finish
 		out.Notes = append([]string{}, built.Notes...)

@@ -32,5 +32,5 @@ type ExportChoices struct {
 
 // DefaultOptions are what a new step starts with.
 func DefaultOptions() Options {
-	return Options{Action: "print", Angle: "between-the-words", Finish: "clean", Mutation: 35, Keep: DefaultKeep, Seed: 1, Stems: true, Name: "{name}"}
+	return Options{Action: "print", Angle: "", Finish: "clean", Mutation: 35, Keep: DefaultKeep, Seed: 1, Stems: true, Name: "{name}"}
 }
