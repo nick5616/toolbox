@@ -1,7 +1,7 @@
 # Phase 29: ready-made music workflows
 
-Twenty concepts (SPEC "Ready-made workflows"). Nicole approved the build before
-starring, so the building agent chose. Fourteen ship, in
+Twenty concepts (SPEC "Ready-made workflows"). The build was approved before
+the concepts were starred, so the building agent chose. Fourteen ship, in
 `modules/pipelines/templates_music.go`.
 
 ## The twenty
@@ -52,7 +52,7 @@ by swapping their noun: the steps have to change.
 | Arrangement solitaire | Cards and a table, not a mix. | yes: cards, rules, page | Splitter, Loop kit, print, page. | Every deal is a new game; every song a new deck. | Cut out the cards; the page plays your row. |
 | Field guide | Names and drawings come from the sounds. | yes: a folded book | Print and fold, page. | A new walk, new species. | Fold it and carry it. |
 | Blind date sleeve | A meeting of two songs; with one it is only a print. | yes: a sleeve | Splitter, Overprint, Print and fold. | Every pair is a new date. | Hand it to someone; open the print in Overprint. |
-| Same hands | Change the moves and it is a different hand. | no: a mix and stems | Splitter and Jam. | Run it on ten songs to hear the hand. | Open the performance in Jam. |
+| Same hands | Change the moves and it is a different hand. | no: a mix and stems | Splitter and Jam. | Run it on ten songs to hear the hand. | The mix and stems open in any tool. |
 
 Eleven leave something that is not a song, stems or video; at least five were
 required. Same hands is the weakest of the fourteen.
