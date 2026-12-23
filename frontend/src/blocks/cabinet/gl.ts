@@ -1,4 +1,5 @@
 /** The few WebGL2 helpers the pictures share. */
+import { tame } from "@/blocks/looks/common/tame";
 
 export function webgl(canvas: HTMLCanvasElement, antialias: boolean): WebGL2RenderingContext {
   const gl = canvas.getContext("webgl2", { antialias, alpha: false, premultipliedAlpha: false, powerPreference: "high-performance" });
@@ -15,7 +16,7 @@ export function program(gl: WebGL2RenderingContext, vs: string, fs: string) {
   ] as const) {
     const s = gl.createShader(type);
     if (!s) throw new Error("The picture didn't start");
-    gl.shaderSource(s, src);
+    gl.shaderSource(s, tame(src));
     gl.compileShader(s);
     if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) console.error(gl.getShaderInfoLog(s));
     gl.attachShader(p, s);

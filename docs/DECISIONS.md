@@ -1381,3 +1381,4 @@ Collected from the seven builders' commits and code comments, plus the integrati
 - **What she places by hand is on purpose:** the craft floor doesn't flag it, and a drum pattern she picks is laid whole even where a song's drummer plays.
 - **Splits don't fade.** Blocks that read straight on are joined before the plan is built.
 - "Register" is called "Line up" and its stamp "Beat found by ear" / "Beat checked".
+- **Shaders of the looks and the Cabinet go through `looks/common/tame.ts`** (safe `pow` and `normalize`). Jam flashed black squares on a real graphics card: one not-a-number pixel in the creature's skin, spread by the glow. The software renderer used for checks never shows this; to look for it, scale `normalize` up by half a millionth and read the float targets.

@@ -85,7 +85,9 @@ void main(){
     a*=pow(max(0.,1.-length(uvm.xy)),1.6);
   }
   a=min(a,1.);
-  o=vec4(c*a, a*cover);
+  // the glow spreads whatever is written here: nothing but sane numbers
+  if(isnan(a)||isinf(a)||isnan(c.r+c.g+c.b)||isinf(c.r+c.g+c.b)) discard;
+  o=vec4(min(c,vec3(40.))*a, a*cover);
 }`;
 
 const QUAD_VS = `#version 300 es

@@ -1,7 +1,12 @@
 /** The little WebGL2 the looks need: no float targets, so it runs anywhere WebGL2 does. */
-import { Program } from "@/viz/gl/core";
+import { Program as Plain } from "@/viz/gl/core";
+import { tame } from "./tame";
 
-export { Program };
+export class Program extends Plain {
+  constructor(gl: WebGL2RenderingContext, vs: string, fs: string, attribs?: Record<string, number>) {
+    super(gl, tame(vs), tame(fs), attribs);
+  }
+}
 
 export type GLCanvas = HTMLCanvasElement | OffscreenCanvas;
 
