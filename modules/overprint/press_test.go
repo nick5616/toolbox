@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"slices"
 	"testing"
 
 	"toolbox/core/arrange"
@@ -132,28 +133,15 @@ func TestFirstPrintIsSeededAndLegal(t *testing.T) {
 		if br := floor.NewChecker(built.Score, built.Tracks).Check(built.Score.Blocks); len(br) > 0 {
 			t.Fatalf("seed %d breaks %v", seed, br)
 		}
-		sings, plays := map[string]bool{}, map[string]bool{}
-		for _, b := range p.Blocks {
-			for _, g := range doc.Groups {
-				for _, tr := range g.Tracks {
-					if tr.ID != b.Source {
-						continue
-					}
-					if isVoice(tr.Role) {
-						sings[g.ID] = true
-					} else {
-						plays[g.ID] = true
-					}
+		for _, g := range doc.Groups {
+			for _, tr := range g.Tracks {
+				if !slices.ContainsFunc(p.Blocks, func(b arrange.Block) bool { return b.Source == tr.ID }) {
+					t.Errorf("seed %d left out the %s of %s (%s)", seed, tr.Role, g.Name, p.Reason)
 				}
 			}
 		}
-		if len(sings) != 1 || len(plays) == 0 {
-			t.Errorf("seed %d: %d singers, %d bands (%s)", seed, len(sings), len(plays), p.Reason)
-		}
-		for id := range sings {
-			if plays[id] {
-				t.Errorf("seed %d: the singer's own band plays too", seed)
-			}
+		if secs := p.Bars * 240 / p.BPM; secs < 150 || secs > 240 {
+			t.Errorf("seed %d lasts %.0f seconds", seed, secs)
 		}
 		again, _ := FirstPrint(doc, look, seed)
 		again.ID, again.Blocks = p.ID, normalise(p, again)

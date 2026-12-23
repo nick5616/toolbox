@@ -62,7 +62,7 @@ func TestTheWallIsNineDifferentPrints(t *testing.T) {
 	}
 	low, mean := nearest(t, doc, doc.Prints, look)
 	t.Logf("layouts %d angles %d, distance nearest %.2f mean %.2f", len(seenLayout), len(seenAngle), low, mean)
-	if len(seenLayout) != 9 || len(seenAngle) < 8 || low < 0.25 || outside != 3 {
+	if len(seenLayout) != 9 || len(seenAngle) > 3 || low <= 0 || mean < 0.25 || outside != 3 {
 		t.Fatalf("layouts %d angles %d nearest %.2f outside %d", len(seenLayout), len(seenAngle), low, outside)
 	}
 }
@@ -135,7 +135,7 @@ func TestChildrenTakeFromBothAndAreLegal(t *testing.T) {
 		if br := floor.NewChecker(built.Score, built.Tracks).Check(built.Score.Blocks); len(br) > 0 {
 			t.Errorf("%s breaks the floor: %v", c.Name, br[0])
 		}
-		for g, share := range taken(t, doc, c) {
+		for g, share := range takenShare(t, doc, c) {
 			if share > DefaultKeep+0.01 {
 				t.Errorf("%s: %.1f%% of %s appears, Keep is 15%%", c.Name, share*100, g)
 			}

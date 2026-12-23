@@ -116,8 +116,10 @@ function SongCard({ group: g, session }: { group: Group; session: Session }) {
   const studies = useOverprint((x) => x.studies);
   const splitting = useOverprint((x) => x.splitting.some((y) => y.group === g.id));
   const [over, setOver] = useState(false);
+  const unreadable = useOverprint((x) => x.unreadable);
+  const bad = g.tracks.filter((t) => unreadable.includes(t.path)).length;
   const heard = g.tracks.every((t) => studies.get(t.id)?.heard || studies.get(t.id)?.missing);
-  const canSplit = g.tracks.length === 1 && g.tracks[0]!.role === "full-mix";
+  const canSplit = !bad && g.tracks.length === 1 && g.tracks[0]!.role === "full-mix";
 
   const drop = (e: DragEvent) => {
     const id = e.dataTransfer.getData(DRAG);
@@ -142,7 +144,7 @@ function SongCard({ group: g, session }: { group: Group; session: Session }) {
       onDrop={drop}
     >
       <header className={s.songHead}>
-        <input className={s.songName} value={g.name} aria-label="Song name" onChange={(e) => session.editGroup(g.id, { name: e.target.value }, `name:${g.id}`)} />
+        <input className={s.songName} value={g.name} title={g.name} aria-label="Song name" onChange={(e) => session.editGroup(g.id, { name: e.target.value }, `name:${g.id}`)} />
         <select value={g.ink} aria-label={`Ink for ${g.name}`} onChange={(e) => session.editGroup(g.id, { ink: e.target.value })}>
           {INK_IDS.map((i) => (
             <option key={i} value={i}>
@@ -159,7 +161,7 @@ function SongCard({ group: g, session }: { group: Group; session: Session }) {
             <span className={`${s.stamp} ${g.grid.confirmed ? "" : s.stampOut}`}>{g.grid.confirmed ? "In register" : "Out of register"}</span>
           </>
         ) : (
-          <span className={s.dim}>{heard ? "No beat found" : "Listening…"}</span>
+          <span className={s.dim}>{bad ? "Can’t read this file" : heard ? "No beat found" : "Listening…"}</span>
         )}
         {g.hitsOnly && <span className={s.dim}>{g.grid.problem === "not-4-4" ? "Not in 4/4" : "The tempo drifts"}: only its hits and textures are used until you set the grid.</span>}
       </div>
@@ -176,7 +178,7 @@ function SongCard({ group: g, session }: { group: Group; session: Session }) {
           >
             <span className={s.fileName} title={t.path}>
               {baseName(t.path)}
-              {studies.get(t.id)?.missing ? " (missing)" : ""}
+              {studies.get(t.id)?.missing ? " (missing)" : unreadable.includes(t.path) ? " (unreadable)" : ""}
             </span>
             <select className={`${s.field} ${s.select}`} aria-label={`Role of ${baseName(t.path)}`} value={t.role} onChange={(e) => session.editTrack(t.id, { role: e.target.value })}>
               {ROLES.map((r) => (
