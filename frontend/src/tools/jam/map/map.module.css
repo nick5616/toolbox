@@ -1,0 +1,43 @@
+.map { display: flex; flex-direction: column; min-width: 0; min-height: 0; height: 100%; background: var(--jam-rail); color: var(--jam-rail-ink); }
+.empty { margin: auto; color: var(--jam-rail-dim); font-size: 13px; }
+.bar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 6px 10px; border-bottom: 1px solid var(--jam-rail-line); }
+.meta { margin-left: auto; font-size: 12px; color: var(--jam-rail-dim); white-space: nowrap; }
+.frame { position: relative; flex: 1; min-height: 180px; display: flex; background: var(--jam-ground); }
+.laneLabels { position: relative; width: 46px; flex: none; background: var(--jam-ground-deep); }
+.laneLabels span {
+  position: absolute; left: 0; width: 100%; display: flex; align-items: center; justify-content: center;
+  writing-mode: vertical-rl; transform: rotate(180deg);
+  font-size: 10px; letter-spacing: 0.22em; text-transform: uppercase; color: var(--jam-ink-dim);
+}
+.scroller { flex: 1; min-width: 0; overflow-x: auto; overflow-y: hidden; }
+.surface { position: relative; }
+.surface canvas { display: block; }
+.barNo { position: absolute; top: 4px; margin-left: 3px; font-size: 10px; color: var(--jam-ink-dim); pointer-events: none; font-variant-numeric: tabular-nums; }
+.hit { position: absolute; }
+.hit button { position: absolute; inset: 0; width: 100%; border: 0; padding: 0; background: transparent; border-radius: 6px; cursor: grab; touch-action: none; }
+.hit button:hover { background: color-mix(in srgb, var(--jam-ink) 7%, transparent); }
+.hit button:focus-visible { outline: 2px solid var(--jam-focus); outline-offset: 1px; }
+.hit[data-on] button { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--jam-ink) 35%, transparent); }
+.edge { position: absolute; top: 0; bottom: 0; width: 8px; cursor: ew-resize; touch-action: none; }
+.edge[data-side="start"] { left: -8px; border-right: 2px solid var(--jam-ink); }
+.edge[data-side="end"] { right: -8px; border-left: 2px solid var(--jam-ink); }
+.handle { position: absolute; width: 11px; height: 11px; margin: -6px 0 0 -6px; border-radius: 50%; border: 2px solid; background: var(--jam-ground-deep); cursor: ns-resize; touch-action: none; z-index: 1; }
+.tag { position: absolute; left: 0; bottom: 100%; white-space: nowrap; font-size: 11px; text-shadow: 0 0 6px var(--jam-ground-deep); pointer-events: none; }
+.restoreCut { position: absolute; bottom: 6px; transform: translateX(-50%); font-size: 10px; border: 1px solid var(--jam-rule); border-radius: 999px; background: var(--jam-scrim); color: var(--jam-ink); padding: 2px 8px; cursor: pointer; white-space: nowrap; }
+.none { position: absolute; inset: auto 0 12px; margin: 0; text-align: center; font-size: 12px; color: var(--jam-ink-dim); pointer-events: none; }
+
+.inspector { display: flex; flex-direction: column; gap: 6px; padding: 8px 10px; border-top: 1px solid var(--jam-rail-line); min-height: 40px; }
+.hint { margin: 0; font-size: 12px; color: var(--jam-rail-dim); }
+.sentence { margin: 0; display: flex; align-items: center; gap: 8px; font-size: 14px; font-family: ui-serif, Georgia, "Times New Roman", serif; }
+.swatch { width: 10px; height: 10px; border-radius: 50%; box-shadow: 0 0 8px currentColor; flex: none; }
+.fields, .actions, .exportRow { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.field { display: inline-flex; align-items: center; gap: 4px; font-size: 11px; color: var(--jam-rail-dim); }
+.field input { width: 68px; height: 24px; border-radius: 4px; border: 1px solid var(--jam-rail-line); background: var(--jam-rail-raise); color: var(--jam-rail-ink); padding: 0 6px; font-size: 12px; }
+.field input:focus-visible, .naming input:focus-visible { outline: 2px solid var(--jam-focus); }
+.unit { min-width: 10px; }
+.naming { display: inline-flex; gap: 4px; }
+.naming input { height: 26px; border-radius: 4px; border: 1px solid var(--jam-rail-line); background: var(--jam-rail-raise); color: var(--jam-rail-ink); padding: 0 8px; }
+
+.exports { display: flex; flex-direction: column; gap: 6px; padding: 6px 10px; border-top: 1px solid var(--jam-rail-line); background: var(--jam-rail-raise); }
+.busy { font-size: 12px; color: var(--jam-rail-dim); }
+.srOnly { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }

@@ -1,0 +1,20 @@
+.knob { display: flex; flex-direction: column; align-items: center; gap: 2px; min-width: 40px; }
+.dial {
+  position: relative; width: 34px; height: 34px; border-radius: 50%;
+  cursor: ns-resize; touch-action: none; outline: none;
+}
+.dial:focus-visible { box-shadow: 0 0 0 2px var(--jam-focus); }
+.arc {
+  position: absolute; inset: 0; border-radius: 50%;
+  background: conic-gradient(from 225deg, transparent var(--from), var(--knob-color, var(--jam-rail-ink)) var(--from) var(--to), transparent var(--to));
+  mask: radial-gradient(circle, transparent 13px, #000 13.5px);
+}
+.cap {
+  position: absolute; inset: 5px; border-radius: 50%;
+  background: radial-gradient(circle at 35% 28%, var(--jam-metal-hi), var(--jam-metal) 60%, var(--jam-metal-lo));
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.35), inset 0 0 0 1px var(--jam-rail-line);
+}
+.mark { position: absolute; inset: 0; display: block; }
+.mark::after { content: ""; position: absolute; left: 50%; top: 2px; width: 2px; height: 7px; margin-left: -1px; border-radius: 1px; background: var(--jam-rail-ink); }
+.dial[data-moved] .mark::after { background: var(--knob-color, var(--jam-hot)); }
+.label { font-size: 10px; line-height: 1; color: var(--jam-rail-dim); white-space: nowrap; }

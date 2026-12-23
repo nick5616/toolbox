@@ -1,0 +1,52 @@
+/*
+ * Jam's design language: a dark stage where the sound is the light source.
+ * Scoped to <div data-design="jam">. The stage and the long exposure stay dark
+ * in both themes; the furniture around them follows the app's light or dark.
+ * Wave C (stage, decks, bend) extends these.
+ */
+[data-design="jam"] {
+  /* the stage */
+  --jam-ground: #0c0a12;
+  --jam-ground-deep: #050408;
+  --jam-ink: #f4efe6;
+  --jam-ink-dim: #a9a2b6;
+  --jam-rule: #6d6480;
+  --jam-cloud: #8f86b8;
+  --jam-scrim: rgba(12, 10, 18, 0.82);
+
+  /* each sound's light (the Black Hole colours) */
+  --jam-voice: #ff5d62;
+  --jam-drums: #e9ecff;
+  --jam-bass: #4ea1ff;
+  --jam-music: #ffc24e;
+  --jam-other: #b58cff;
+  --jam-more: #52dfc0;
+  --jam-all: #ff9ad5;
+  --jam-side-a: #ffa46b;
+  --jam-side-b: #6fe3ff;
+
+  /* the furniture */
+  --jam-rail: #14111c;
+  --jam-rail-raise: #1d1928;
+  --jam-rail-line: #302a40;
+  --jam-rail-ink: #efeaf6;
+  --jam-rail-dim: #a59db8;
+  --jam-metal: #262233;
+  --jam-metal-hi: #3a3550;
+  --jam-metal-lo: #0e0c15;
+  --jam-hot: #ff5d62;
+  --jam-focus: #ffe08a;
+}
+
+:root[data-theme="light"] [data-design="jam"] {
+  --jam-rail: #ece9f1;
+  --jam-rail-raise: #f8f6fb;
+  --jam-rail-line: #cdc7da;
+  --jam-rail-ink: #1d1928;
+  --jam-rail-dim: #5d5670;
+  --jam-metal: #fbfaff;
+  --jam-metal-hi: #ffffff;
+  --jam-metal-lo: #b4adc5;
+  --jam-hot: #c22832;
+  --jam-focus: #6b4a00;
+}
