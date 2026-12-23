@@ -25,6 +25,8 @@ export function SheetSide({ print, session, from, time }: { print: Print; sessio
   const percent = warping.length ? Math.round((100 * warping.reduce((a, id) => a + (jobs[id]?.progress ?? 0), 0)) / warping.length) : 0;
   const unheard = useOverprint((x) => x.change.spans.length > 0 && !x.change.heard);
   const first = useOverprint((x) => x.change.spans[0]?.[0] ?? 0);
+  // the last step (writing and reading the copies) has no progress of its own
+  const made = (n: number) => (n >= 99 ? "Almost there…" : `${n}%`);
   const barSec = 240 / (print.bpm || 120);
   const bar = (sec: number) => Math.floor(sec / barSec + 1e-6);
 
@@ -61,20 +63,20 @@ export function SheetSide({ print, session, from, time }: { print: Print; sessio
         {heard.state === "making" && (
           <>
             <span className={k.bar} style={{ ["--p" as string]: `${heard.percent}%` }} />
-            Your change is being made{heard.percent > 0 ? ` ${heard.percent}%` : "…"}
+            Your change is being made{heard.percent > 0 ? ` ${made(heard.percent)}` : "…"}
             {playing ? " You hear the old one until then." : ""}
           </>
         )}
         {heard.state === "rough" && (
           <>
             <span className={k.bar} style={{ ["--p" as string]: `${heard.percent}%` }} />
-            {playing ? "You hear it roughly." : "Plays roughly for now."} The clean version is being made {heard.percent}%
+            {playing ? "You hear it roughly." : "Plays roughly for now."} The clean version is being made: {made(heard.percent)}
           </>
         )}
         {heard.state === "quiet" && warming && (
           <>
             <span className={k.bar} style={{ ["--p" as string]: `${percent}%` }} />
-            Getting the songs ready {percent}%
+            Getting the songs ready: {made(percent)}
           </>
         )}
         {heard.state === "now" && <>You’re hearing your change.</>}

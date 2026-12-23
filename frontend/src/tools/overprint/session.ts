@@ -749,10 +749,7 @@ export class Session {
     const print = openPrint(this.doc);
     if (!print) return;
     const sec = (Math.max(0, bar) * 240) / (print.bpm || 120);
-    if (this.stale) {
-      window.clearTimeout(this.planTimer);
-      await this.plan();
-    }
+    // playing: go now (what's still being made arrives when it's ready)
     if (this.s.playing) this.seek(sec);
     else await this.play(sec);
   }
