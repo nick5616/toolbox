@@ -1,0 +1,73 @@
+/** What to write: the mix, stems, MIDI and the print itself as a picture. */
+import { useMemo, useState } from "react";
+import { Modal } from "@/components";
+import { PAPER, SHEET } from "./paper";
+import { pressPrintOf } from "../model";
+import { openPrint, useOverprint, type Session } from "../session";
+import { pullSheet } from "./press";
+import s from "./Overprint.module.css";
+
+const WIDTH = 2400;
+
+const png = (c: HTMLCanvasElement) => c.toDataURL("image/png").split(",")[1] ?? "";
+
+function cover(sheet: HTMLCanvasElement): HTMLCanvasElement {
+  const c = document.createElement("canvas");
+  c.width = c.height = 3000;
+  const g = c.getContext("2d")!;
+  g.fillStyle = PAPER;
+  g.fillRect(0, 0, 3000, 3000);
+  const h = 2880;
+  g.drawImage(sheet, (3000 - h / SHEET) / 2, 60, h / SHEET, h);
+  return c;
+}
+
+export function ExportSheet({ session, onClose }: { session: Session; onClose(): void }) {
+  const doc = useOverprint((x) => x.history.present);
+  const studies = useOverprint((x) => x.studies);
+  const print = openPrint(doc);
+  const [name, setName] = useState(print?.name ?? "");
+  const [mix, setMix] = useState<string[]>(["wav"]);
+  const [on, setOn] = useState({ stems: true, sourceStems: false, dryStems: false, midi: true, picture: true });
+  const pp = useMemo(() => (print ? pressPrintOf(doc, print, studies) : null), [doc, print, studies]);
+  if (!print || !pp) return null;
+
+  const tick = (label: string, checked: boolean, set: (v: boolean) => void) => (
+    <label>
+      <input type="checkbox" checked={checked} onChange={(e) => set(e.target.checked)} />
+      {label}
+    </label>
+  );
+
+  const go = () => {
+    const pictures: { kind: "print" | "cover"; data: string }[] = [];
+    if (on.picture && pp.groups.length) {
+      const sheet = pullSheet(pp, WIDTH);
+      pictures.push({ kind: "print", data: png(sheet) }, { kind: "cover", data: png(cover(sheet)) });
+    }
+    void session.exportPrint(name.trim() || print.name, { mix, stems: on.stems, sourceStems: on.sourceStems, dryStems: on.dryStems, midi: on.midi }, pictures);
+    onClose();
+  };
+
+  return (
+    <Modal title="Export this print" confirmLabel="Export" confirmDisabled={!mix.length && !on.stems} onConfirm={go} onClose={onClose}>
+      <div className={s.checks}>
+        <label>
+          Name
+          <input className={s.field} style={{ flex: 1 }} value={name} onChange={(e) => setName(e.target.value)} />
+        </label>
+        {["wav", "flac", "mp3"].map((f) => (
+          <label key={f}>
+            <input type="checkbox" checked={mix.includes(f)} onChange={(e) => setMix(e.target.checked ? [...mix, f] : mix.filter((x) => x !== f))} />
+            Mix as {f.toUpperCase()}
+          </label>
+        ))}
+        {tick("Stems of the new mix", on.stems, (v) => setOn({ ...on, stems: v }))}
+        {tick("Each source part on its own track", on.sourceStems, (v) => setOn({ ...on, sourceStems: v }))}
+        {tick("Dry stems (no effects)", on.dryStems, (v) => setOn({ ...on, dryStems: v }))}
+        {tick("MIDI: tempo map and markers", on.midi, (v) => setOn({ ...on, midi: v }))}
+        {tick("The print as a picture, and a square cover", on.picture, (v) => setOn({ ...on, picture: v }))}
+      </div>
+    </Modal>
+  );
+}

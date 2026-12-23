@@ -1,0 +1,229 @@
+/** The songs on the sheet: each one an ink, its files under it; loose sounds below. */
+import { useState, type DragEvent } from "react";
+import { FromLibraryButton } from "@/blocks/library-picker";
+import { AUDIO_EXTS } from "../files";
+import { baseName, INK_IDS, inkHex, inkName, ROLES, type Group } from "../model";
+import { useOverprint, type Session } from "../session";
+import { Mark } from "./Mark";
+import s from "./Overprint.module.css";
+
+const DRAG = "application/x-overprint-track";
+
+export interface SongsRoomProps {
+  session: Session;
+  onChoose(loose: boolean): void;
+  onFiles(paths: string[], loose: boolean): void;
+  dropId: string;
+}
+
+const exts = AUDIO_EXTS;
+
+export function SongsRoom({ session, onChoose, onFiles, dropId }: SongsRoomProps) {
+  const doc = useOverprint((x) => x.history.present);
+  const listening = useOverprint((x) => x.listening.length > 0);
+  const ready = useOverprint((x) => x.ready);
+
+  if (!doc.groups.length && !doc.sounds.length) {
+    return (
+      <div className={`${s.paper} ${s.blank}`}>
+        <Mark at="tl" />
+        <Mark at="tr" />
+        <Mark at="bl" />
+        <Mark at="br" />
+        <h2 className={s.wood}>Drop two songs on the bench</h2>
+        <p>Whole songs, stems or both. Each song gets its own ink, and a print is one laid over another.</p>
+        <div className={s.row}>
+          <button type="button" className={`${s.key} ${s.primary}`} onClick={() => onChoose(false)} disabled={!ready}>
+            Add songs…
+          </button>
+          <FromLibraryButton exts={exts} multiple onPick={(p) => onFiles(p, false)} />
+          <button type="button" className={s.key} onClick={() => onChoose(true)}>
+            Add loose sounds…
+          </button>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className={s.songs}>
+      {doc.groups.map((g) => (
+        <SongCard key={g.id} group={g} session={session} />
+      ))}
+      <div className={`${s.paper} ${s.blank}`} style={{ margin: 0, minHeight: 150, padding: 18 }}>
+        <p>{doc.groups.length >= 8 ? "Eight songs is a full sheet." : "Another song, another ink."}</p>
+        <div className={s.row}>
+          <button type="button" className={s.key} disabled={doc.groups.length >= 8} onClick={() => onChoose(false)}>
+            Add songs…
+          </button>
+          <FromLibraryButton exts={exts} multiple onPick={(p) => onFiles(p, false)} />
+        </div>
+        <button type="button" className={`${s.key} ${s.primary}`} disabled={listening || !doc.groups.length} onClick={() => void session.pull()}>
+          Pull a print
+        </button>
+      </div>
+      <section className={`${s.paper} ${s.loose}`} id={dropId} data-file-drop-target="" aria-label="Loose sounds">
+        <h3 className={s.wood}>
+          Loose sounds
+          <button type="button" className={`${s.key} ${s.small}`} onClick={() => onChoose(true)}>
+            Add…
+          </button>
+        </h3>
+        {!doc.sounds.length && <p className={s.hint}>One-shots, loops, risers, textures and vocal tags that a print may use. Drop them here.</p>}
+        {doc.sounds.map((x) => (
+          <div key={x.id} className={s.sound}>
+            <span className={s.fileName} title={x.path}>
+              {baseName(x.path)}
+            </span>
+            <select className={`${s.field} ${s.select}`} aria-label={`Kind of ${baseName(x.path)}`} value={x.kind} onChange={(e) => session.editSound(x.id, { kind: e.target.value })}>
+              <option value="one-shot">One-shot</option>
+              <option value="loop">Loop</option>
+              <option value="riser">Riser</option>
+              <option value="texture">Texture</option>
+              <option value="vocal-tag">Vocal tag</option>
+            </select>
+            {x.kind === "one-shot" ? (
+              <select className={`${s.field} ${s.select}`} aria-label={`Hit of ${baseName(x.path)}`} value={x.hit} onChange={(e) => session.editSound(x.id, { hit: e.target.value })}>
+                <option value="kick">Kick</option>
+                <option value="snare">Snare</option>
+                <option value="hat">Hat</option>
+                <option value="clap">Clap</option>
+                <option value="perc">Percussion</option>
+                <option value="">Other</option>
+              </select>
+            ) : (
+              <span />
+            )}
+            <select className={`${s.field} ${s.select}`} aria-label={`Use of ${baseName(x.path)}`} value={x.use} onChange={(e) => session.editSound(x.id, { use: e.target.value })}>
+              <option value="must">Must use</option>
+              <option value="can">Can use</option>
+              <option value="hand">Only by hand</option>
+            </select>
+            <button type="button" className={`${s.key} ${s.small}`} aria-label={`Remove ${baseName(x.path)}`} onClick={() => session.removeSound(x.id)}>
+              ✕
+            </button>
+          </div>
+        ))}
+      </section>
+    </div>
+  );
+}
+
+function SongCard({ group: g, session }: { group: Group; session: Session }) {
+  const doc = useOverprint((x) => x.history.present);
+  const studies = useOverprint((x) => x.studies);
+  const splitting = useOverprint((x) => x.splitting.some((y) => y.group === g.id));
+  const [over, setOver] = useState(false);
+  const heard = g.tracks.every((t) => studies.get(t.id)?.heard || studies.get(t.id)?.missing);
+  const canSplit = g.tracks.length === 1 && g.tracks[0]!.role === "full-mix";
+
+  const drop = (e: DragEvent) => {
+    const id = e.dataTransfer.getData(DRAG);
+    setOver(false);
+    if (!id) return;
+    e.preventDefault();
+    session.moveTrack(id, g.id);
+  };
+
+  return (
+    <section
+      className={`${s.paper} ${s.song} ${over ? s.dropping : ""}`}
+      style={{ "--ink": inkHex(g.ink) } as React.CSSProperties}
+      aria-label={g.name}
+      onDragOver={(e) => {
+        if (e.dataTransfer.types.includes(DRAG)) {
+          e.preventDefault();
+          setOver(true);
+        }
+      }}
+      onDragLeave={() => setOver(false)}
+      onDrop={drop}
+    >
+      <header className={s.songHead}>
+        <input className={s.songName} value={g.name} aria-label="Song name" onChange={(e) => session.editGroup(g.id, { name: e.target.value }, `name:${g.id}`)} />
+        <select value={g.ink} aria-label={`Ink for ${g.name}`} onChange={(e) => session.editGroup(g.id, { ink: e.target.value })}>
+          {INK_IDS.map((i) => (
+            <option key={i} value={i}>
+              {inkName(i)}
+            </option>
+          ))}
+        </select>
+      </header>
+      <div className={s.songMeta}>
+        {g.grid.bpm > 0 ? (
+          <>
+            <span className={s.num}>{Math.round(g.grid.bpm * 10) / 10} BPM</span>
+            <span>{g.key || "no key"}</span>
+            <span className={`${s.stamp} ${g.grid.confirmed ? "" : s.stampOut}`}>{g.grid.confirmed ? "In register" : "Out of register"}</span>
+          </>
+        ) : (
+          <span className={s.dim}>{heard ? "No beat found" : "Listening…"}</span>
+        )}
+        {g.hitsOnly && <span className={s.dim}>{g.grid.problem === "not-4-4" ? "Not in 4/4" : "The tempo drifts"}: only its hits and textures are used until you set the grid.</span>}
+      </div>
+      <ul className={s.files}>
+        {g.tracks.map((t) => (
+          <li
+            key={t.id}
+            className={s.file}
+            draggable
+            onDragStart={(e) => {
+              e.dataTransfer.setData(DRAG, t.id);
+              e.dataTransfer.effectAllowed = "move";
+            }}
+          >
+            <span className={s.fileName} title={t.path}>
+              {baseName(t.path)}
+              {studies.get(t.id)?.missing ? " (missing)" : ""}
+            </span>
+            <select className={`${s.field} ${s.select}`} aria-label={`Role of ${baseName(t.path)}`} value={t.role} onChange={(e) => session.editTrack(t.id, { role: e.target.value })}>
+              {ROLES.map((r) => (
+                <option key={r.id} value={r.id}>
+                  {r.label}
+                </option>
+              ))}
+            </select>
+            <select
+              className={`${s.field} ${s.select}`}
+              style={{ width: 50 }}
+              aria-label={`Move or remove ${baseName(t.path)}`}
+              value=""
+              onChange={(e) => (e.target.value === "remove" ? session.removeTrack(t.id) : session.moveTrack(t.id, e.target.value))}
+            >
+              <option value="">⋯</option>
+              {doc.groups
+                .filter((o) => o.id !== g.id)
+                .map((o) => (
+                  <option key={o.id} value={o.id}>
+                    Move to {o.name}
+                  </option>
+                ))}
+              {g.tracks.length > 1 && doc.groups.length < 8 && <option value="new">Make it its own song</option>}
+              <option value="remove">Take off the sheet</option>
+            </select>
+          </li>
+        ))}
+      </ul>
+      <footer className={s.songFoot}>
+        {canSplit && (
+          <button type="button" className={s.key} disabled={splitting} onClick={() => void session.split(g.id)}>
+            {splitting ? "Splitting…" : "Split into stems"}
+          </button>
+        )}
+        <button
+          type="button"
+          className={s.key}
+          disabled={!g.grid.bpm}
+          onClick={() => {
+            useOverprint.setState({ group: g.id, room: "register" });
+          }}
+        >
+          {g.grid.confirmed ? "Check the register" : "Put in register"}
+        </button>
+        <button type="button" className={s.key} onClick={() => session.removeGroup(g.id)}>
+          Remove
+        </button>
+      </footer>
+    </section>
+  );
+}

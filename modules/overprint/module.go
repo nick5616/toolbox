@@ -6,7 +6,9 @@ import (
 
 	"toolbox/core"
 	"toolbox/core/arrange"
+	"toolbox/core/deps"
 	"toolbox/core/projectdocs"
+	"toolbox/core/sidecar"
 	"toolbox/modules/arrangework"
 )
 
@@ -56,6 +58,7 @@ func (m *Module) Descriptor() core.Descriptor {
 		Tagline:      "Print songs on top of each other and breed the results",
 		Description:  "Remix or mash up any number of songs, each one an ink printed over the others. Find the places where they already know each other, choose an angle, hang nine prints on the wall and breed them.",
 		Status:       core.StatusReady,
+		Requires:     []string{sidecar.DepID, deps.FFmpeg, deps.RubberBand},
 		Accepts:      core.Accepts{Extensions: core.AudioExtensions},
 		OutputSubdir: OutputSubdir, Order: 102, MaxConcurrent: 1,
 	}

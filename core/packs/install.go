@@ -15,16 +15,17 @@ import (
 
 // installerModules maps a dependency to the hidden module that installs it.
 var installerModules = map[string]string{
-	deps.YtDlp:    deps.UpdateModuleID,
-	deps.ExifTool: deps.ExifToolUpdateModuleID,
-	deps.Upscayl:  deps.UpscalerInstallModuleID,
-	sidecar.DepID: sidecar.SetupModuleID,
-	deps.Llama:    deps.LlamaInstallModuleID,
-	deps.FFmpeg:   deps.FFmpegInstallModuleID,
-	deps.Deno:     deps.DenoInstallModuleID,
-	deps.Pandoc:   deps.PandocInstallModuleID,
-	deps.Typst:    deps.TypstInstallModuleID,
-	deps.Monolith: deps.MonolithInstallModuleID,
+	deps.YtDlp:      deps.UpdateModuleID,
+	deps.ExifTool:   deps.ExifToolUpdateModuleID,
+	deps.Upscayl:    deps.UpscalerInstallModuleID,
+	sidecar.DepID:   sidecar.SetupModuleID,
+	deps.Llama:      deps.LlamaInstallModuleID,
+	deps.FFmpeg:     deps.FFmpegInstallModuleID,
+	deps.Deno:       deps.DenoInstallModuleID,
+	deps.Pandoc:     deps.PandocInstallModuleID,
+	deps.Typst:      deps.TypstInstallModuleID,
+	deps.Monolith:   deps.MonolithInstallModuleID,
+	deps.RubberBand: deps.RubberBandInstallModuleID,
 }
 
 // installModule is the hidden system-pack-install module: one job installs

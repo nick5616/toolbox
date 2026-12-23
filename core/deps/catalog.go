@@ -133,6 +133,18 @@ func Catalog() []Spec {
 			},
 		},
 		{
+			ID: RubberBand, Name: "Rubber Band", Purpose: "Stretches time and shifts pitch for Overprint (≈2 MB, GPL, run as its own program)",
+			Binary: "rubberband", VersionArgs: []string{"--version"},
+			VersionRegex: regexp.MustCompile(`(\d+\.\d+(?:\.\d+)?)`),
+			Managed:      true, ArchiveDir: "rubberband", VersionFile: "VERSION", PinnedVersion: RubberBandVersion, AllowSystem: true,
+			MinVersion: RubberBandMinVersion,
+			InstallHint: map[string]string{
+				"darwin":  "Not pinned for the Mac yet: use your own copy (brew install rubberband)",
+				"windows": "Install it in Settings → Tool packs",
+				"linux":   "sudo apt install rubberband-cli",
+			},
+		},
+		{
 			ID: Llama, Name: "Chat engine", Purpose: "llama.cpp runtime for Local Chat (≈40 MB)",
 			Binary: "llama-server", Managed: true, ArchiveDir: "llama",
 			VersionFile: "VERSION", PinnedVersion: LlamaVersion,

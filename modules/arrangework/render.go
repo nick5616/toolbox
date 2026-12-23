@@ -19,7 +19,7 @@ type PlanResult struct {
 // RenderInput gathers a score's cached tracks and stages. Tools use it to plan
 // (render.Build) and to export (export.Run).
 func (m *Module) RenderInput(score arrange.Score) render.Input {
-	return export.Input(m.Cfg.CacheDir, score, nil)
+	return export.Input(m.Cfg.CacheDir, score, m.warped(score))
 }
 
 // Plan lays a score out for the mixer.
