@@ -64,6 +64,27 @@ export interface Document {
 }
 
 /**
+ * ExportChoice is what to take with you (SPEC "Export"). The unmastered mix is
+ * always written.
+ */
+export interface ExportChoice {
+    /**
+     * wav, flac, mp3
+     */
+    "mix": string[] | null;
+    "stems": boolean;
+    "sourceStems": boolean;
+    "dryStems": boolean;
+
+    /**
+     * wav or flac
+     */
+    "stemFormat": string;
+    "midi": boolean;
+    "sheet": boolean;
+}
+
+/**
  * GhostRef lays a finished song's shape under this one. It carries no audio.
  */
 export interface GhostRef {
@@ -96,11 +117,36 @@ export interface GhostRef {
 }
 
 /**
+ * GrowResult is a grown path and what there is to say about it.
+ */
+export interface GrowResult {
+    "path": Path;
+    "pin": Pin | null;
+    "plots": Plot[] | null;
+    "notes": string[] | null;
+}
+
+/**
+ * Heard is one prepared file as a part of a piece.
+ */
+export interface Heard {
+    "part": Part;
+
+    /**
+     * Prepared is false until arrange.prepare has listened to it.
+     */
+    "prepared": boolean;
+    "missing": boolean;
+    "problem": string;
+    "seconds": number;
+}
+
+/**
  * Options are the module's job options, also the "Grow a path" step's.
  */
 export interface Options {
     /**
-     * Action is "grow" (the pipeline step) or an internal job of the tool.
+     * Action is "grow" (the pipeline step), "export" or "video" (the tool's own jobs).
      */
     "action": string;
 
@@ -137,6 +183,17 @@ export interface Options {
     "stems": boolean;
     "scroll": boolean;
     "name": string;
+
+    /**
+     * Export is what the tool's "export" job writes.
+     */
+    "export"?: ExportChoice | null;
+
+    /**
+     * Upload and FPS are the "video" job's frames.
+     */
+    "upload"?: string;
+    "fps"?: number;
 }
 
 /**

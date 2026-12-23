@@ -6,6 +6,37 @@
 import * as arrange$0 from "../../core/arrange/models.js";
 
 /**
+ * AudioExport says what an uploaded render is.
+ */
+export interface AudioExport {
+    "session": string;
+
+    /**
+     * Label follows the session's name: "version 2", "drums".
+     */
+    "label": string;
+
+    /**
+     * wav | flac | mp3
+     */
+    "format": string;
+    "stem": boolean;
+    "sampleRate": number;
+}
+
+/**
+ * BeginSpec starts a session.
+ */
+export interface BeginSpec {
+    "project": string;
+    "name": string;
+    "sampleRate": number;
+    "tempoBpm": number;
+    "plan": arrange$0.SoundPlan;
+    "controls": Control[] | null;
+}
+
+/**
  * Binding ties a hardware control to a control on the board.
  */
 export interface Binding {
@@ -45,6 +76,46 @@ export interface Channel {
     "group": string;
     "grid": arrange$0.Grid;
     "gainDb": number;
+}
+
+/**
+ * Control says how one control of a session maps onto the mixer. The window's
+ * registry writes these; Go never guesses a range.
+ */
+export interface Control {
+    /**
+     * the move's target: channel ID, "a", "b", "master"
+     */
+    "target": string;
+
+    /**
+     * "filter", "eq.low", "mute", "jump"
+     */
+    "id": string;
+
+    /**
+     * EngineTarget and Engine are what the mixer is told.
+     */
+    "engineTarget": string;
+
+    /**
+     * "c1/filter.amount", "mute", "jump"
+     */
+    "engine": string;
+    "min": number;
+    "max": number;
+    "neutral": number;
+
+    /**
+     * the value when the session began
+     */
+    "initial": number;
+    "kind": string;
+
+    /**
+     * not shown on the map
+     */
+    "hidden": boolean;
 }
 
 /**
@@ -101,6 +172,15 @@ export interface Document {
 }
 
 /**
+ * File is one thing written to the Library.
+ */
+export interface File {
+    "path": string;
+    "name": string;
+    "outputId": string;
+}
+
+/**
  * Gesture is one move, in session time: the tempo can be played too.
  */
 export interface Gesture {
@@ -135,6 +215,14 @@ export interface Gesture {
 }
 
 /**
+ * KeepResult is a kept session and its recording in the Library.
+ */
+export interface KeepResult {
+    "session": SessionInfo;
+    "file": File;
+}
+
+/**
  * Options are the module's job options, also the "Replay a performance" step's.
  */
 export interface Options {
@@ -151,6 +239,18 @@ export interface Options {
     "version": string;
     "stems": boolean;
     "name": string;
+}
+
+/**
+ * Performance is everything the map needs about one session.
+ */
+export interface Performance {
+    "info": SessionInfo;
+    "asPlayed": Gesture[] | null;
+    "versions": Version[] | null;
+    "controls": Control[] | null;
+    "tempo": TempoPoint[] | null;
+    "bpm": number;
 }
 
 /**
@@ -185,6 +285,32 @@ export interface Placed {
 export interface Point {
     "t": number;
     "v": number;
+}
+
+/**
+ * Rendering is a version ready for the mixer.
+ */
+export interface Rendering {
+    "plan": arrange$0.SoundPlan;
+    "lengthMs": number;
+    "tempo": TempoPoint[] | null;
+}
+
+/**
+ * SavedMove is a gesture kept in the personal library (<support>/arrange/moves.json),
+ * available in Horizon and Overprint as arrange.MoveSaved.
+ */
+export interface SavedMove {
+    "id": string;
+    "name": string;
+    "savedAt": number;
+    "bars": number;
+    "tempoBpm": number;
+
+    /**
+     * StartMs from the first one
+     */
+    "moves": Gesture[] | null;
 }
 
 /**
@@ -223,6 +349,42 @@ export interface Session {
      */
     "kept": boolean;
     "versions": Version[] | null;
+}
+
+/**
+ * SessionInfo is a session as the list shows it.
+ */
+export interface SessionInfo {
+    "id": string;
+    "name": string;
+    "project": string;
+    "recording": string;
+    "rawLog": string;
+    "lengthMs": number;
+    "startedAt": number;
+    "kept": boolean;
+    "open": boolean;
+    "recovered": boolean;
+    "versions": number;
+    "peaks": number[] | null;
+    "sketch": Gesture[] | null;
+}
+
+/**
+ * Take is a session being written: the token orders its pieces.
+ */
+export interface Take {
+    "id": string;
+    "token": string;
+}
+
+/**
+ * TempoPoint is where the beat count stands from Ms on, at BPM (0 = stopped).
+ */
+export interface TempoPoint {
+    "ms": number;
+    "beat": number;
+    "bpm": number;
 }
 
 /**

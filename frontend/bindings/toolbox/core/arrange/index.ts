@@ -11,6 +11,7 @@ export {
 export type {
     Block,
     Body,
+    Break,
     CurvePoint,
     EffectUse,
     Grid,

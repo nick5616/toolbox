@@ -213,9 +213,9 @@ export function addClip(c: Clip, outL: Float32Array, outR: Float32Array, from: n
     if (shaped) {
       const local = pos + i * dt - c.atSec;
       if (c.env) g *= curveAt(c.env, local);
-      if (local < c.fadeIn) g *= Math.sin((Math.max(0, local) / c.fadeIn) * HALF_PI);
+      if (c.fadeIn > 0 && local < c.fadeIn) g *= Math.sin((Math.max(0, local) / c.fadeIn) * HALF_PI);
       const rem = c.sec - local;
-      if (rem < c.fadeOut) g *= Math.sin((Math.max(0, rem) / c.fadeOut) * HALF_PI);
+      if (c.fadeOut > 0 && rem < c.fadeOut) g *= Math.sin((Math.max(0, rem) / c.fadeOut) * HALF_PI);
       if (c.endSec !== Infinity) g *= Math.min(1, Math.max(0, (c.endSec - (pos + i * dt)) / 0.005));
     }
     outL[from + i]! += l * g;

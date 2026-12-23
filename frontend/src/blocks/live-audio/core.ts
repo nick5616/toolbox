@@ -550,6 +550,8 @@ export class BoardCore {
         }
         if (t.ghostLeft > 0) n = Math.min(n, t.ghostLeft);
       }
+      // A clip change crossfades to exactly its end: overshooting it would tick.
+      for (const l of this.lanes) if (l.swap > 0) n = Math.min(n, l.swap);
       if (this.marks.length) n = Math.min(n, Math.max(1, this.framesTo(this.master, this.marks[0]!.at)));
       for (const ins of this.inserts) {
         for (const edge of [ins.fromSec, ins.toSec]) {

@@ -12,6 +12,7 @@ import (
 
 	"toolbox/core"
 	"toolbox/core/arrange"
+	"toolbox/core/arrange/render"
 	"toolbox/core/sidecar"
 )
 
@@ -33,6 +34,8 @@ type Config struct {
 	ModelsDir string
 	Jobs      *core.Jobs
 	Emitter   core.Emitter
+	// Saved finds a move saved from Jam (nil = none); set by the Jam wiring.
+	Saved func(ref string) (render.Saved, bool)
 }
 
 // Action is one kind of work.

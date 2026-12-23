@@ -20,6 +20,20 @@ import * as core$0 from "../../core/models.js";
 import * as $models from "./models.js";
 
 /**
+ * AddSongs files songs and stems into groups.
+ */
+export function AddSongs(doc: $models.Document, paths: string[] | null): $CancellablePromise<$models.Added> {
+    return $Call.ByID(1252879346, doc, paths);
+}
+
+/**
+ * AddSounds adds loose sounds (one-shots, loops, risers, textures, tags).
+ */
+export function AddSounds(doc: $models.Document, paths: string[] | null): $CancellablePromise<$models.Document> {
+    return $Call.ByID(1058913096, doc, paths);
+}
+
+/**
  * Create stores a new project.
  */
 export function Create(name: string, doc: $models.Document): $CancellablePromise<core$0.ProjectInfo> {
@@ -55,6 +69,20 @@ export function Enqueue(inputs: string[] | null, opts: $models.Options): $Cancel
 }
 
 /**
+ * Export queues writing a print to the Library.
+ */
+export function Export(doc: $models.Document, id: string, name: string, c: $models.ExportChoices): $CancellablePromise<core$0.Job[] | null> {
+    return $Call.ByID(1897049715, doc, id, name, c);
+}
+
+/**
+ * FirstPrint makes a print from the songs on the sheet, hangs it and opens it.
+ */
+export function FirstPrint(doc: $models.Document, seed: number): $CancellablePromise<$models.Pulled> {
+    return $Call.ByID(4126660172, doc, seed);
+}
+
+/**
  * Get returns a project's document.
  */
 export function Get(id: string): $CancellablePromise<$models.Document> {
@@ -69,6 +97,14 @@ export function List(): $CancellablePromise<core$0.ProjectInfo[] | null> {
 }
 
 /**
+ * Listen queues hearing the given groups (all when none are named) and any
+ * loose sounds that haven't been heard.
+ */
+export function Listen(doc: $models.Document, groups: string[] | null): $CancellablePromise<core$0.Job[] | null> {
+    return $Call.ByID(3996699238, doc, groups);
+}
+
+/**
  * NewDocument is an empty document.
  */
 export function NewDocument(): $CancellablePromise<$models.Document> {
@@ -76,8 +112,67 @@ export function NewDocument(): $CancellablePromise<$models.Document> {
 }
 
 /**
+ * Plan lays a print out for live playing: exactly the clips an export renders.
+ */
+export function Plan(doc: $models.Document, id: string): $CancellablePromise<$models.Press> {
+    return $Call.ByID(2555610834, doc, id);
+}
+
+/**
+ * Read fills grids, keys and lengths from the cache and draws every file.
+ */
+export function Read(doc: $models.Document): $CancellablePromise<$models.Sheet> {
+    return $Call.ByID(3408822661, doc);
+}
+
+/**
+ * Registration returns the hits of one song, for the register strips.
+ */
+export function Registration(doc: $models.Document, group: string): $CancellablePromise<$models.RegisterData> {
+    return $Call.ByID(1962591800, doc, group);
+}
+
+/**
+ * Relink points every use of a moved file at its new place.
+ */
+export function Relink(doc: $models.Document, $from: string, to: string): $CancellablePromise<$models.Document> {
+    return $Call.ByID(2158988224, doc, $from, to);
+}
+
+/**
+ * Retune chooses the print's tempo again (0) or sets it, keeping every block on
+ * the music it was on, and chooses the shifts again.
+ */
+export function Retune(doc: $models.Document, id: string, bpm: number): $CancellablePromise<$models.Document> {
+    return $Call.ByID(1532285118, doc, id, bpm);
+}
+
+/**
  * Save replaces a project's name and document.
  */
 export function Save(id: string, name: string, doc: $models.Document): $CancellablePromise<core$0.ProjectInfo> {
     return $Call.ByID(3377458952, id, name, doc);
+}
+
+/**
+ * StagePicture keeps a PNG the window drew ("print" or "cover", base64) until
+ * an export takes it, and returns its path.
+ */
+export function StagePicture(kind: string, data: string): $CancellablePromise<string> {
+    return $Call.ByID(2924899089, kind, data);
+}
+
+/**
+ * SwapStems puts a song's freshly split stems where its whole mix was, on the
+ * sheet and on every print.
+ */
+export function SwapStems(doc: $models.Document, group: string, stems: string[] | null): $CancellablePromise<$models.Document> {
+    return $Call.ByID(3777949320, doc, group, stems);
+}
+
+/**
+ * Warp queues the stretching a print still needs.
+ */
+export function Warp(doc: $models.Document, id: string): $CancellablePromise<core$0.Job[] | null> {
+    return $Call.ByID(2336839791, doc, id);
 }

@@ -86,3 +86,11 @@ export function Stages(path: string): $CancellablePromise<bloom$0.Set | null> {
 export function Track(path: string): $CancellablePromise<arrange$0.Track | null> {
     return $Call.ByID(3830438012, path);
 }
+
+/**
+ * Warps queues the stretching a score still needs (one job; none when
+ * everything is cached).
+ */
+export function Warps(score: arrange$0.Score): $CancellablePromise<core$0.Job[] | null> {
+    return $Call.ByID(1033549460, score);
+}

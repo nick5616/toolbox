@@ -20,6 +20,13 @@ import * as core$0 from "../../core/models.js";
 import * as $models from "./models.js";
 
 /**
+ * Builtins writes the built-in sounds (once) and returns their paths.
+ */
+export function Builtins(): $CancellablePromise<string[] | null> {
+    return $Call.ByID(220541811);
+}
+
+/**
  * Create stores a new project.
  */
 export function Create(name: string, doc: $models.Document): $CancellablePromise<core$0.ProjectInfo> {
@@ -55,6 +62,13 @@ export function Enqueue(inputs: string[] | null, opts: $models.Options): $Cancel
 }
 
 /**
+ * ExportPiece queues writing a saved piece to <library>/Horizon.
+ */
+export function ExportPiece(id: string, c: $models.ExportChoice): $CancellablePromise<core$0.Job[] | null> {
+    return $Call.ByID(3335064025, id, c);
+}
+
+/**
  * Get returns a project's document.
  */
 export function Get(id: string): $CancellablePromise<$models.Document> {
@@ -62,10 +76,33 @@ export function Get(id: string): $CancellablePromise<$models.Document> {
 }
 
 /**
+ * Grow raises the land on the document's active path from its horizon. The
+ * document is not saved: the window applies the result (and can undo it).
+ */
+export function Grow(d: $models.Document, pathID: string, seed: number): $CancellablePromise<$models.GrowResult> {
+    return $Call.ByID(3909694080, d, pathID, seed);
+}
+
+/**
+ * Hear describes files as parts: role, length in bars, key and grid. The window
+ * gives them IDs and pigments.
+ */
+export function Hear(paths: string[] | null): $CancellablePromise<$models.Heard[] | null> {
+    return $Call.ByID(2673925735, paths);
+}
+
+/**
  * List returns the projects, most recently updated first.
  */
 export function List(): $CancellablePromise<core$0.ProjectInfo[] | null> {
     return $Call.ByID(1581846707);
+}
+
+/**
+ * MakeVideo queues the uploaded frames into a looping MP4.
+ */
+export function MakeVideo(id: string, projectID: string, fps: number): $CancellablePromise<core$0.Job[] | null> {
+    return $Call.ByID(2503328232, id, projectID, fps);
 }
 
 /**
@@ -80,4 +117,47 @@ export function NewDocument(): $CancellablePromise<$models.Document> {
  */
 export function Save(id: string, name: string, doc: $models.Document): $CancellablePromise<core$0.ProjectInfo> {
     return $Call.ByID(2485669830, id, name, doc);
+}
+
+/**
+ * SavePicture files an uploaded PNG as the piece's long print ("scroll") or
+ * square cover ("cover").
+ */
+export function SavePicture(id: string, projectID: string, kind: string): $CancellablePromise<core$0.Output> {
+    return $Call.ByID(3725689644, id, projectID, kind);
+}
+
+/**
+ * SaveThumb stores a piece's little scroll (JPEG, base64) for the wall of pieces.
+ */
+export function SaveThumb(id: string, jpegBase64: string): $CancellablePromise<void> {
+    return $Call.ByID(2946906710, id, jpegBase64);
+}
+
+/**
+ * UploadCancel throws an upload away.
+ */
+export function UploadCancel(id: string): $CancellablePromise<void> {
+    return $Call.ByID(3170217108, id);
+}
+
+/**
+ * UploadFrame stores one JPEG frame of a video.
+ */
+export function UploadFrame(id: string, index: number, b64: string): $CancellablePromise<void> {
+    return $Call.ByID(4221961199, id, index, b64);
+}
+
+/**
+ * UploadPiece appends to a picture.
+ */
+export function UploadPiece(id: string, b64: string): $CancellablePromise<void> {
+    return $Call.ByID(1323275152, id, b64);
+}
+
+/**
+ * UploadStart opens a place for a picture or a video's frames.
+ */
+export function UploadStart(): $CancellablePromise<string> {
+    return $Call.ByID(3382833966);
 }

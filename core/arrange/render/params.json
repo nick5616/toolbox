@@ -1,5 +1,5 @@
 {
- "source": "f21d906bc2157407a823b367049cf9f316fd3b06c8ee441c4808fa7e559c2135",
+ "source": "46e5e5419fcc6a14d486b7366dc735853a6e0b549ab9ced6e5ab80a0935a4d29",
  "devices": {
   "black-hole": {
    "params": [
@@ -298,6 +298,94 @@
     }
    ]
   },
+  "laser-box": {
+   "params": [
+    {
+     "id": "aim",
+     "min": -75,
+     "max": 75,
+     "def": -23,
+     "scale": "lin"
+    },
+    {
+     "id": "height",
+     "min": 0,
+     "max": 1,
+     "def": 0.72,
+     "scale": "lin"
+    },
+    {
+     "id": "turn1",
+     "min": 0,
+     "max": 180,
+     "def": 40,
+     "scale": "lin"
+    },
+    {
+     "id": "turn2",
+     "min": 0,
+     "max": 180,
+     "def": 148,
+     "scale": "lin"
+    },
+    {
+     "id": "turn3",
+     "min": 0,
+     "max": 180,
+     "def": 150,
+     "scale": "lin"
+    },
+    {
+     "id": "prismX",
+     "min": 0,
+     "max": 1,
+     "def": 0.37,
+     "scale": "lin"
+    },
+    {
+     "id": "prismY",
+     "min": 0,
+     "max": 1,
+     "def": 0.4,
+     "scale": "lin"
+    },
+    {
+     "id": "size",
+     "min": 0.125,
+     "max": 4,
+     "def": 0.75,
+     "scale": "log"
+    },
+    {
+     "id": "bounces",
+     "min": 1,
+     "max": 64,
+     "def": 18,
+     "scale": "int"
+    },
+    {
+     "id": "gloss",
+     "min": 0,
+     "max": 1,
+     "def": 0.62,
+     "scale": "lin"
+    },
+    {
+     "id": "heat",
+     "min": 0,
+     "max": 1,
+     "def": 0.2,
+     "scale": "lin"
+    },
+    {
+     "id": "snap",
+     "min": 0,
+     "max": 1,
+     "def": 1,
+     "scale": "toggle"
+    }
+   ]
+  },
   "limiter": {
    "params": [
     {
@@ -320,6 +408,105 @@
      "max": 1,
      "def": 0.12,
      "scale": "log"
+    }
+   ]
+  },
+  "misprint": {
+   "params": [
+    {
+     "id": "shift",
+     "min": 0,
+     "max": 1,
+     "def": 0.24,
+     "scale": "lin"
+    },
+    {
+     "id": "pitch",
+     "min": -12,
+     "max": 12,
+     "def": 0.12,
+     "scale": "lin"
+    },
+    {
+     "id": "dots",
+     "min": 0,
+     "max": 1,
+     "def": 0.2,
+     "scale": "lin"
+    },
+    {
+     "id": "ink",
+     "min": 0,
+     "max": 1,
+     "def": 0.35,
+     "scale": "lin"
+    },
+    {
+     "id": "plate",
+     "min": 0,
+     "max": 1,
+     "def": 0.85,
+     "scale": "lin"
+    },
+    {
+     "id": "reprint",
+     "min": 0,
+     "max": 0.8,
+     "def": 0,
+     "scale": "lin"
+    }
+   ]
+  },
+  "no-far-side": {
+   "params": [
+    {
+     "id": "far",
+     "min": 0,
+     "max": 1,
+     "def": 0.55,
+     "scale": "lin"
+    },
+    {
+     "id": "sink",
+     "min": 0,
+     "max": 200,
+     "def": 40,
+     "scale": "lin"
+    },
+    {
+     "id": "memory",
+     "min": 0,
+     "max": 1,
+     "def": 0.6,
+     "scale": "lin"
+    },
+    {
+     "id": "dread",
+     "min": 0,
+     "max": 1,
+     "def": 0.4,
+     "scale": "lin"
+    },
+    {
+     "id": "light",
+     "min": 0,
+     "max": 1,
+     "def": 0.45,
+     "scale": "lin"
+    },
+    {
+     "id": "mix",
+     "min": 0,
+     "max": 1,
+     "def": 0.55,
+     "scale": "lin"
+    },
+    {
+     "id": "hold",
+     "min": 0,
+     "max": 1,
+     "def": 0,
+     "scale": "toggle"
     }
    ]
   },
@@ -436,6 +623,126 @@
      "max": 2,
      "def": 0.25,
      "scale": "log"
+    }
+   ]
+  },
+  "thing": {
+   "params": [
+    {
+     "id": "weight",
+     "min": 0,
+     "max": 1,
+     "def": 0.45,
+     "scale": "lin"
+    },
+    {
+     "id": "growl",
+     "min": 0,
+     "max": 1,
+     "def": 0.5,
+     "scale": "lin"
+    },
+    {
+     "id": "gurgle",
+     "min": 0,
+     "max": 1,
+     "def": 0.25,
+     "scale": "lin"
+    },
+    {
+     "id": "whisper",
+     "min": 0,
+     "max": 1,
+     "def": 0.3,
+     "scale": "lin"
+    },
+    {
+     "id": "shriek",
+     "min": 0,
+     "max": 1,
+     "def": 0.12,
+     "scale": "lin"
+    },
+    {
+     "id": "choir",
+     "min": 0,
+     "max": 1,
+     "def": 0.35,
+     "scale": "lin"
+    },
+    {
+     "id": "hunger",
+     "min": 0,
+     "max": 1,
+     "def": 0.45,
+     "scale": "lin"
+    },
+    {
+     "id": "well",
+     "min": 0,
+     "max": 1,
+     "def": 0.35,
+     "scale": "lin"
+    }
+   ]
+  },
+  "weather": {
+   "params": [
+    {
+     "id": "wind",
+     "min": 0,
+     "max": 1,
+     "def": 0.3,
+     "scale": "lin"
+    },
+    {
+     "id": "rain",
+     "min": 0,
+     "max": 1,
+     "def": 0.35,
+     "scale": "lin"
+    },
+    {
+     "id": "fog",
+     "min": 0,
+     "max": 1,
+     "def": 0.25,
+     "scale": "lin"
+    },
+    {
+     "id": "press",
+     "min": 0,
+     "max": 1,
+     "def": 0.5,
+     "scale": "lin"
+    },
+    {
+     "id": "storm",
+     "min": 0,
+     "max": 1,
+     "def": 0.55,
+     "scale": "lin"
+    },
+    {
+     "id": "lean",
+     "min": -1,
+     "max": 1,
+     "def": -0.6,
+     "scale": "lin"
+    },
+    {
+     "id": "front",
+     "min": 0,
+     "max": 1,
+     "def": 0.35,
+     "scale": "lin"
+    },
+    {
+     "id": "bar",
+     "min": 0,
+     "max": 256,
+     "def": 0,
+     "scale": "int"
     }
    ]
   },

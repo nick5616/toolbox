@@ -12,6 +12,7 @@ func init() {
 			Store: d.DB, ProjectsDir: d.projectsDir(), StateDir: d.stateDir(), Work: d.Work, Host: d.Host, Resolve: d.resolve(),
 			Jobs: d.Jobs, Outputs: d.DB, Lineage: d.DB, Emitter: d.Emitter, LibraryDir: d.Library, Text: d.Text,
 		})
+		d.Work.Cfg.Saved = m.Resolve // Horizon and Overprint play moves saved here
 		if err := jam.Register(d.Reg, m); err != nil {
 			return nil, err
 		}

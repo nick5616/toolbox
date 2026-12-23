@@ -154,6 +154,16 @@ export interface Body {
 }
 
 /**
+ * Break is one broken promise, in words a person can use.
+ */
+export interface Break {
+    "promise": Promise;
+    "bar": number;
+    "blocks": string[] | null;
+    "message": string;
+}
+
+/**
  * CurvePoint is one point of a value drawn across a block: linear between
  * points, held before the first and after the last. At is in bars from the
  * block's start.

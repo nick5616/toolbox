@@ -14,10 +14,35 @@ import { Call as $Call, CancellablePromise as $CancellablePromise } from "@wails
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
 // @ts-ignore: Unused imports
 import * as core$0 from "../../core/models.js";
+// eslint-disable-next-line @typescript-eslint/ban-ts-comment
+// @ts-ignore: Unused imports
+import * as arrange$0 from "../../core/arrange/models.js";
 
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
 // @ts-ignore: Unused imports
 import * as $models from "./models.js";
+
+/**
+ * AppendAudio adds piece seq (from 0) of the recording: base64 of interleaved
+ * stereo 24-bit PCM.
+ */
+export function AppendAudio(token: string, seq: number, b64: string): $CancellablePromise<void> {
+    return $Call.ByID(3185136376, token, seq, b64);
+}
+
+/**
+ * AppendLog adds piece seq (from 0) of the raw log, as JSON lines.
+ */
+export function AppendLog(token: string, seq: number, lines: string): $CancellablePromise<void> {
+    return $Call.ByID(2170782756, token, seq, lines);
+}
+
+/**
+ * BeginSession starts recording a session.
+ */
+export function BeginSession(spec: $models.BeginSpec): $CancellablePromise<$models.Take> {
+    return $Call.ByID(629796281, spec);
+}
 
 /**
  * Create stores a new project.
@@ -41,10 +66,31 @@ export function Delete(id: string): $CancellablePromise<void> {
 }
 
 /**
+ * DeleteMove forgets one.
+ */
+export function DeleteMove(id: string): $CancellablePromise<void> {
+    return $Call.ByID(3286271572, id);
+}
+
+/**
+ * DeleteSession forgets one. Files already in the Library stay there.
+ */
+export function DeleteSession(id: string): $CancellablePromise<void> {
+    return $Call.ByID(1320264503, id);
+}
+
+/**
  * Duplicate copies a project.
  */
 export function Duplicate(id: string): $CancellablePromise<core$0.ProjectInfo> {
     return $Call.ByID(475319835, id);
+}
+
+/**
+ * EndSession closes a session; an empty one is discarded (no ID comes back).
+ */
+export function EndSession(token: string): $CancellablePromise<$models.SessionInfo> {
+    return $Call.ByID(540717905, token);
 }
 
 /**
@@ -55,10 +101,53 @@ export function Enqueue(inputs: string[] | null, opts: $models.Options): $Cancel
 }
 
 /**
+ * ExportAudio writes an uploaded render (24-bit stereo PCM) into the Library.
+ */
+export function ExportAudio(token: string, spec: $models.AudioExport): $CancellablePromise<$models.File> {
+    return $Call.ByID(3258203074, token, spec);
+}
+
+/**
+ * ExportMIDI writes a version's moves as MIDI control changes, one track each.
+ * names gives each "target/control" its track name.
+ */
+export function ExportMIDI(id: string, v: $models.Version, names: { [_ in string]?: string } | null): $CancellablePromise<$models.File> {
+    return $Call.ByID(2743353617, id, v, names);
+}
+
+/**
+ * ExportMap writes the map as .json and, from the window's sentences, .txt.
+ */
+export function ExportMap(id: string, v: $models.Version, text: string): $CancellablePromise<$models.File[] | null> {
+    return $Call.ByID(706406894, id, v, text);
+}
+
+/**
+ * ExportPicture writes the uploaded PNG of the performance as a drawing.
+ */
+export function ExportPicture(token: string, session: string): $CancellablePromise<$models.File> {
+    return $Call.ByID(824867386, token, session);
+}
+
+/**
+ * ExportRecording copies the untouched recording.
+ */
+export function ExportRecording(id: string): $CancellablePromise<$models.File> {
+    return $Call.ByID(1345513107, id);
+}
+
+/**
  * Get returns a project's document.
  */
 export function Get(id: string): $CancellablePromise<$models.Document> {
     return $Call.ByID(1526788790, id);
+}
+
+/**
+ * KeepSession moves a session into <library>/Jams/ so it is never pruned.
+ */
+export function KeepSession(id: string): $CancellablePromise<$models.KeepResult> {
+    return $Call.ByID(3985086569, id);
 }
 
 /**
@@ -76,8 +165,104 @@ export function NewDocument(): $CancellablePromise<$models.Document> {
 }
 
 /**
+ * Overdub lays a pass played over a version on a new layer. log is the pass's
+ * control changes as JSON lines; controls describes any control the session
+ * didn't have yet.
+ */
+export function Overdub(id: string, v: $models.Version, log: string, controls: $models.Control[] | null): $CancellablePromise<$models.Version> {
+    return $Call.ByID(2575529923, id, v, log, controls);
+}
+
+/**
+ * Performance reads a finished session.
+ */
+export function Performance(id: string): $CancellablePromise<$models.Performance> {
+    return $Call.ByID(135964508, id);
+}
+
+/**
+ * RenameSession names one.
+ */
+export function RenameSession(id: string, name: string): $CancellablePromise<void> {
+    return $Call.ByID(93327456, id, name);
+}
+
+/**
  * Save replaces a project's name and document.
  */
 export function Save(id: string, name: string, doc: $models.Document): $CancellablePromise<core$0.ProjectInfo> {
     return $Call.ByID(1229923111, id, name, doc);
+}
+
+/**
+ * SaveMove keeps a move in the library.
+ */
+export function SaveMove(move: $models.SavedMove): $CancellablePromise<$models.SavedMove> {
+    return $Call.ByID(3340671518, move);
+}
+
+/**
+ * SaveVersions keeps a session's edited versions. The recording and the log are
+ * never touched.
+ */
+export function SaveVersions(id: string, versions: $models.Version[] | null): $CancellablePromise<void> {
+    return $Call.ByID(671200718, id, versions);
+}
+
+/**
+ * SavedMoves lists the personal library.
+ */
+export function SavedMoves(): $CancellablePromise<$models.SavedMove[] | null> {
+    return $Call.ByID(3494977841);
+}
+
+/**
+ * SendToHorizon writes a version's path into the Library.
+ */
+export function SendToHorizon(id: string, v: $models.Version): $CancellablePromise<$models.File> {
+    return $Call.ByID(923180676, id, v);
+}
+
+/**
+ * Sessions lists a project's sessions ("" = all), newest first, after closing
+ * any that a crash left open.
+ */
+export function Sessions(project: string): $CancellablePromise<$models.SessionInfo[] | null> {
+    return $Call.ByID(3834739415, project);
+}
+
+/**
+ * UpdateSessionPlan replaces a running session's plan.
+ */
+export function UpdateSessionPlan(token: string, plan: arrange$0.SoundPlan, controls: $models.Control[] | null): $CancellablePromise<void> {
+    return $Call.ByID(2807150442, token, plan, controls);
+}
+
+/**
+ * UploadBegin opens a place for the window to send a render or a picture.
+ */
+export function UploadBegin(): $CancellablePromise<string> {
+    return $Call.ByID(1986410576);
+}
+
+/**
+ * UploadCancel throws an upload away.
+ */
+export function UploadCancel(token: string): $CancellablePromise<void> {
+    return $Call.ByID(1010968009, token);
+}
+
+/**
+ * UploadChunk appends piece seq (from 0) as base64.
+ */
+export function UploadChunk(token: string, seq: number, b64: string): $CancellablePromise<void> {
+    return $Call.ByID(530906260, token, seq, b64);
+}
+
+/**
+ * VersionPlan is a version as the mixer plays it (nil = the performance as it
+ * was played).
+ */
+export function VersionPlan(id: string, v: $models.Version | null): $CancellablePromise<$models.Rendering> {
+    return $Call.ByID(3856522701, id, v);
 }

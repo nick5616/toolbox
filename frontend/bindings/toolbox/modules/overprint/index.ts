@@ -7,13 +7,21 @@ export {
 };
 
 export type {
+    Added,
     Document,
+    ExportChoices,
     Fragment,
     Handshake,
+    Hit,
     Options,
+    Press,
     Print,
+    Pulled,
+    RegisterData,
+    Sheet,
     Shift,
     SongGroup,
     Sound,
-    Track
+    Track,
+    TrackStudy
 } from "./models.js";

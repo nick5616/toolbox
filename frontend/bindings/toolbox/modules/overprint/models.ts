@@ -4,6 +4,22 @@
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
 // @ts-ignore: Unused imports
 import * as arrange$0 from "../../core/arrange/models.js";
+// eslint-disable-next-line @typescript-eslint/ban-ts-comment
+// @ts-ignore: Unused imports
+import * as render$0 from "../../core/arrange/render/models.js";
+
+/**
+ * Added is what adding files did.
+ */
+export interface Added {
+    "doc": Document;
+
+    /**
+     * new or changed
+     */
+    "groups": string[] | null;
+    "notes": string[] | null;
+}
 
 /**
  * Document is an Overprint sheet (projectdocs kind "overprint"). Frozen.
@@ -44,6 +60,26 @@ export interface Document {
     "onPurpose": arrange$0.Promise[] | null;
     "askUsed": boolean;
     "seed": number;
+}
+
+/**
+ * ExportChoices are the export sheet's ticks.
+ */
+export interface ExportChoices {
+    /**
+     * wav, flac, mp3
+     */
+    "mix": string[] | null;
+    "stems": boolean;
+    "sourceStems": boolean;
+    "dryStems": boolean;
+    "stemFormat": string;
+    "midi": boolean;
+
+    /**
+     * Pictures are PNGs the window drew, to go beside the sound.
+     */
+    "pictures": string[] | null;
 }
 
 /**
@@ -103,11 +139,19 @@ export interface Handshake {
 }
 
 /**
+ * Hit is one drum or note onset.
+ */
+export interface Hit {
+    "ms": number;
+    "strength": number;
+}
+
+/**
  * Options are the module's job options, also the "Pull a print" step's.
  */
 export interface Options {
     /**
-     * Action is "print" (the pipeline step) or an internal job of the tool.
+     * Action is "print" (the pipeline step) or "export" (the tool's own job).
      */
     "action": string;
     "project": string;
@@ -130,6 +174,30 @@ export interface Options {
     "seed": number;
     "stems": boolean;
     "name": string;
+
+    /**
+     * Doc, Print and Export describe what the "export" action writes.
+     */
+    "doc"?: Document | null;
+    "print"?: string;
+    "export"?: ExportChoices | null;
+}
+
+/**
+ * Press is a print laid out for the mixer, and what's wrong with it.
+ */
+export interface Press {
+    "plan": arrange$0.SoundPlan;
+    "lanes": render$0.Lane[] | null;
+    "notes": string[] | null;
+
+    /**
+     * Breaks are the craft floor's broken promises; Missing are files gone;
+     * Waiting is how many files still need stretching (they play varispeed).
+     */
+    "breaks": arrange$0.Break[] | null;
+    "missing": string[] | null;
+    "waiting": number;
 }
 
 /**
@@ -171,6 +239,45 @@ export interface Print {
      */
     "outside": boolean;
     "fromAsk": boolean;
+}
+
+/**
+ * Pulled is a new print and the document holding it.
+ */
+export interface Pulled {
+    "doc": Document;
+    "print": Print;
+}
+
+/**
+ * RegisterData is what the registration strips show of one song.
+ */
+export interface RegisterData {
+    /**
+     * the file the grid is read from
+     */
+    "path": string;
+    "durationMs": number;
+    "hits": Hit[] | null;
+
+    /**
+     * what the analyzer heard
+     */
+    "found": arrange$0.Grid;
+}
+
+/**
+ * Sheet is everything the window needs to draw a document's songs.
+ */
+export interface Sheet {
+    "doc": Document;
+
+    /**
+     * Tracks is each file's study; Unheard are groups with files still to hear.
+     */
+    "tracks": TrackStudy[] | null;
+    "unheard": string[] | null;
+    "missing": string[] | null;
 }
 
 /**
@@ -249,4 +356,26 @@ export interface Track {
     "offsetMs": number;
     "gainDb": number;
     "leaveAs": boolean;
+}
+
+/**
+ * TrackStudy is what the press and the song strips draw of one file, per bar of
+ * the group's own grid (not folded).
+ */
+export interface TrackStudy {
+    "id": string;
+    "group": string;
+    "bars": number;
+
+    /**
+     * Energy is 0..1 per quarter bar, from the sound's own envelope.
+     */
+    "energy": number[] | null;
+
+    /**
+     * Sung are the sung stretches in bars.
+     */
+    "sung": number[][] | null;
+    "heard": boolean;
+    "missing": boolean;
 }

@@ -7,16 +7,27 @@ export {
 };
 
 export type {
+    AudioExport,
+    BeginSpec,
     Binding,
     Channel,
+    Control,
     Cue,
     Cut,
     Document,
+    File,
     Gesture,
+    KeepResult,
     Options,
+    Performance,
     Placed,
     Point,
+    Rendering,
+    SavedMove,
     Scene,
     Session,
+    SessionInfo,
+    Take,
+    TempoPoint,
     Version
 } from "./models.js";

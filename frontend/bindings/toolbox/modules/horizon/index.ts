@@ -9,7 +9,10 @@ export {
 export type {
     DareUse,
     Document,
+    ExportChoice,
     GhostRef,
+    GrowResult,
+    Heard,
     Options,
     Part,
     Path,
