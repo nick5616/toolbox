@@ -10,28 +10,32 @@ import { Sheet } from "./Sheet";
 import { onWall, useSheet } from "./Wall";
 import s from "./Wall.module.css";
 
-const W = 76;
-const CELL = W + 40;
-const ROW = W * 1.2 + 78;
+/** The smallest a sheet gets before the tree scrolls instead. */
+const SMALL = 76;
+const BIG = 150;
 
 export function Tree({ session, onClose, onBreed }: { session: Session; onClose(): void; onBreed(a: string, b: string): void }) {
   const doc = useOverprint((x) => x.history.present);
   const family = useMemo(() => familyOf(doc.prints), [doc.prints]);
   const [picked, setPicked] = useState("");
   const [mate, setMate] = useState("");
-  const [room, setRoom] = useState(800);
+  const [room, setRoom] = useState({ w: 800, h: 480 });
   const scroll = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const el = scroll.current;
     if (!el) return;
     el.focus();
-    setRoom(el.clientWidth);
+    setRoom({ w: el.clientWidth, h: el.clientHeight });
     el.scrollTop = el.scrollHeight;
   }, []);
-  const width = Math.max(room - 12, family.widest * CELL);
-  const height = family.rows * ROW + 12;
+  // a small family is shown large; a long one shrinks, then scrolls
+  const fit = Math.min(room.w / Math.max(1, family.widest) - 40, (room.h / Math.max(1, family.rows) - 78) / 1.2);
+  const w = Math.round(Math.min(BIG, Math.max(SMALL, fit)));
+  const row = w * 1.2 + 78;
+  const width = Math.max(room.w - 12, family.widest * (w + 40));
+  const height = family.rows * row + 12;
   const at = new Map(family.nodes.map((n) => [n.print.id, n]));
-  const xy = (n: Node) => ({ x: n.x * width, y: n.row * ROW + 14 });
+  const xy = (n: Node) => ({ x: n.x * width, y: n.row * row + 14 });
   const chosen = doc.prints.find((p) => p.id === picked);
   // the line of descent of the print in hand
   const kin = new Set<string>();
@@ -68,7 +72,7 @@ export function Tree({ session, onClose, onBreed }: { session: Session; onClose(
                 if (!from) return null;
                 const a = xy(from);
                 const b = xy(n);
-                const y0 = a.y + W * 1.2 + 20;
+                const y0 = a.y + w * 1.2 + 20;
                 const y1 = b.y - 6;
                 const lit = picked && kin.has(n.print.id) && kin.has(q);
                 return <path key={`${n.print.id}-${q}`} d={`M${a.x} ${y0} C ${a.x} ${(y0 + y1) / 2 + 12}, ${b.x} ${(y0 + y1) / 2 - 12}, ${b.x} ${y1}`} data-side={i ? "b" : "a"} data-lit={!!lit} data-dim={!!picked && !lit} />;
@@ -76,7 +80,7 @@ export function Tree({ session, onClose, onBreed }: { session: Session; onClose(
             )}
           </svg>
           {family.nodes.map((n) => (
-            <Leaf key={n.print.id} node={n} session={session} {...xy(n)} picked={picked === n.print.id} dim={!!picked && !kin.has(n.print.id)} onPick={() => pick(n.print.id)} />
+            <Leaf key={n.print.id} width={w} node={n} session={session} {...xy(n)} picked={picked === n.print.id} dim={!!picked && !kin.has(n.print.id)} onPick={() => pick(n.print.id)} />
           ))}
         </div>
       </div>
@@ -100,13 +104,13 @@ export function Tree({ session, onClose, onBreed }: { session: Session; onClose(
   );
 }
 
-function Leaf({ node, session, x, y, picked, dim, onPick }: { node: Node; session: Session; x: number; y: number; picked: boolean; dim: boolean; onPick(): void }) {
+function Leaf({ node, width, session, x, y, picked, dim, onPick }: { node: Node; width: number; session: Session; x: number; y: number; picked: boolean; dim: boolean; onPick(): void }) {
   const print: Print = node.print;
   const sheet = useSheet(session, print);
   return (
-    <div className={s.leaf} data-picked={picked} data-dim={dim} style={{ left: x - W / 2 - 4, top: y }}>
-      <Sheet id={print.id} width={W} kept={print.state === "kept"} {...sheet} inking={undefined} torn={print.state === "torn"} label={`${print.name}, generation ${node.row + 1}${print.state === "kept" ? ", kept" : ""}${print.state === "torn" ? ", torn" : ""}. Enter picks it.`} onOpen={onPick} />
-      <span className={s.leafName}>{print.name}</span>
+    <div className={s.leaf} data-picked={picked} data-dim={dim} style={{ left: x - width / 2 - 4, top: y, width: width + 8 }}>
+      <Sheet id={print.id} width={width} kept={print.state === "kept"} {...sheet} inking={undefined} torn={print.state === "torn"} label={`${print.name}, generation ${node.row + 1}${print.state === "kept" ? ", kept" : ""}${print.state === "torn" ? ", torn" : ""}. Enter picks it.`} onOpen={onPick} />
+      <span className={s.leafName} style={{ maxWidth: width + 34 }}>{print.name}</span>
     </div>
   );
 }

@@ -49,6 +49,7 @@ export class Previews {
   /** Files a render is about to read; these are not given back. */
   private pins = new Map<string, number>();
   private decoding = new Map<string, Promise<void>>();
+  private lane: Promise<void> = Promise.resolve();
   private waiting = new Map<number, { resolve: (b: [Float32Array, Float32Array]) => void; reject: (e: Error) => void }>();
   private ready = new Map<string, AudioBuffer>(); // by key
   private making = new Map<string, Making>();
@@ -129,27 +130,33 @@ export class Previews {
 
   private async hear(plan: SoundPlan): Promise<void> {
     const ctx = this.context();
-    await Promise.all(
-      planPaths(plan).map((path) => {
-        const had = this.held.get(path);
-        if (had !== undefined) {
-          this.held.delete(path);
-          this.held.set(path, had);
-          return Promise.resolve();
-        }
-        let p = this.decoding.get(path);
-        if (!p) {
-          p = decodeFile(path, this.urlFor, ctx)
-            .then((b) => {
-              this.held.set(path, pcmBytes(b));
-              this.post({ t: "buffers", add: [b], drop: [] }, b.channels.map((c) => c.buffer as ArrayBuffer));
-            })
-            .finally(() => this.decoding.delete(path));
-          this.decoding.set(path, p);
-        }
-        return p;
-      }),
-    );
+    // one file at a time: decoding costs several times the file while it runs
+    for (const path of planPaths(plan)) await this.load(path, ctx);
+  }
+
+  private load(path: string, ctx: AudioContext): Promise<void> {
+    const had = this.held.get(path);
+    if (had !== undefined) {
+      this.held.delete(path);
+      this.held.set(path, had);
+      return Promise.resolve();
+    }
+    let p = this.decoding.get(path);
+    if (!p) {
+      const worker = this.ensureWorker();
+      p = this.lane
+        .then(async () => {
+          if (this.worker !== worker) throw new Error("Closed");
+          const b = await decodeFile(path, this.urlFor, ctx);
+          if (this.worker !== worker) throw new Error("Closed");
+          this.held.set(path, pcmBytes(b));
+          this.post({ t: "buffers", add: [b], drop: [] }, b.channels.map((c) => c.buffer as ArrayBuffer));
+        })
+        .finally(() => this.decoding.delete(path));
+      this.lane = p.catch(() => {});
+      this.decoding.set(path, p);
+    }
+    return p;
   }
 
   private pin(paths: string[], by: 1 | -1): void {
