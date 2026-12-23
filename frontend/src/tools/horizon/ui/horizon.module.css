@@ -26,6 +26,7 @@
   color: inherit;
   font: italic 600 15px var(--hz-serif, Georgia, serif);
   padding: 2px 2px;
+  text-overflow: ellipsis;
 }
 .name:hover,
 .name:focus-visible {

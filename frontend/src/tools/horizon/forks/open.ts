@@ -20,7 +20,7 @@ export function openForks(session: Session, at: number | null, kind: "forks" | "
   const st = useHorizon.getState();
   const d = st.doc;
   if (gathering(d) || !blocksOf(d).length) {
-    toast({ title: "Draw a horizon first: a path can only split once there is one", tone: "warn" });
+    toast({ title: gathering(d) ? "Draw a horizon first: a path can only split once there is one" : "A sketch has no paths to split yet. Drop some sounds on it first.", tone: "warn" });
     return;
   }
   session.unhear();

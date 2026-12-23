@@ -16,7 +16,7 @@ export async function dealDare(session: Session): Promise<void> {
   if (dealing) return;
   const doc = st().doc;
   if (gathering(doc) || !blocksOf(doc).length) {
-    toast({ title: "Dares need a song to ruin. Draw a horizon first.", tone: "warn" });
+    toast({ title: gathering(doc) ? "Dares need a song to ruin. Draw a horizon first." : "Dares need a song to ruin. This one has no sounds in it yet.", tone: "warn" });
     return;
   }
   dealing = true;
