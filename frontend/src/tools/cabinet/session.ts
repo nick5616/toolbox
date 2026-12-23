@@ -94,6 +94,7 @@ export class Session {
     if (src.file) {
       try {
         this.fileEnv = (await readFile(src.file.path)).env;
+        this.put({ read: this.state.read + 1 });
       } catch {
         toast({ title: `${src.file.name} is no longer there`, tone: "warn" });
         this.put({ source: { ...src, file: null, loop: null, recent: src.recent.filter((p) => p !== src.file!.path) } });
@@ -390,7 +391,7 @@ export class Session {
       this.fileEnv = env;
       const recent = [path, ...this.state.source.recent.filter((p) => p !== path)].slice(0, 8);
       this.rest = 0;
-      this.put({ source: { file, loop: null, recent }, busy: "" });
+      this.put({ source: { file, loop: null, recent }, busy: "", read: this.state.read + 1 });
       this.play(0);
       void this.listen(path);
     } catch (e) {

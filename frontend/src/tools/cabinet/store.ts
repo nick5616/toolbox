@@ -40,6 +40,8 @@ export interface CabinetState extends Remembered {
   recording: number | null;
   jobs: string[];
   problem: string;
+  /** Goes up each time a file has been read, so its overview is drawn again. */
+  read: number;
 }
 
 let slotCount = 0;
@@ -68,6 +70,7 @@ export function firstState(): CabinetState {
     recording: null,
     jobs: [],
     problem: "",
+    read: 0,
   };
 }
 

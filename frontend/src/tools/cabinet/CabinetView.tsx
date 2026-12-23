@@ -95,7 +95,7 @@ export default function CabinetView(_: ToolViewProps) {
     }
   };
 
-  const overview = useCallback((n: number) => session?.overview(n) ?? new Float32Array(n), [session]);
+  const overview = useCallback((n: number) => session?.overview(n) ?? new Float32Array(n), [session, state.read]);
   const position = useCallback(() => session?.position() ?? 0, [session]);
   const slot = state.slots.find((x) => x.id === state.active) ?? state.slots[0]!;
 
