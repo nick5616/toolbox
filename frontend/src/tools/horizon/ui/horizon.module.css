@@ -417,6 +417,7 @@
 
 .slip {
   position: absolute;
+  z-index: 3; /* over the painting's plots */
   top: 26px;
   right: 10px;
   width: 244px;
@@ -576,6 +577,7 @@
 
 .drawer {
   position: absolute;
+  z-index: 3;
   left: 10px;
   bottom: 48px;
   width: min(460px, 62cqw);
@@ -587,18 +589,22 @@
   background: var(--hz-table);
   box-shadow: var(--hz-shadow);
 }
-/* a small window keeps its painting: slimmer slips, and the part slip folds
-   to its head while an effect is open */
+/* a small window keeps its painting: slimmer slips, and an open effect takes
+   the part slip's place on the right instead of a second column */
 @container (max-width: 1100px) {
   .slip {
     width: 214px;
   }
   .drawer {
-    width: min(340px, 40cqw);
-    height: min(300px, 70cqh);
+    left: auto;
+    right: 10px;
+    top: 26px;
+    bottom: 48px;
+    width: 312px;
+    height: auto;
   }
   .drawer ~ .slip {
-    max-height: 150px;
+    display: none;
   }
 }
 
