@@ -1,0 +1,584 @@
+/**
+ * The running Horizon: one live engine, the plan it plays, sounds being heard
+ * and grown, and the piece being saved. The window reads the store; everything
+ * that makes noise or talks to Go happens here.
+ */
+import { createLiveEngine, type Engine } from "@/blocks/live-audio";
+import type { SoundPlan } from "@/blocks/live-audio/types";
+import { toast } from "@/components";
+import { Arrange, ArrangeService, FilesService, HorizonService, JobStatus, LibraryService, LibrarySort, MediaService, OutputKind } from "@/lib/api";
+import { toAppError } from "@/lib/errors";
+import { useJobs, type JobView } from "@/state/jobs";
+import { isAudioPath } from "./files";
+import { activePath, addParts, branchForStroke, emptyDoc, gathering, normDoc, normPart, normPath, sameMusic, songBars, type Doc, type Point } from "./model";
+import { knock, stopPreview } from "./preview";
+import { scoreOf } from "./score";
+import { saveThumb } from "./pictures";
+import { useHorizon, type HorizonState } from "./store";
+
+export const PLAN_DELAY_MS = 70;
+export const SAVE_DELAY_MS = 800;
+export const THUMB_DELAY_MS = 2500;
+export const GROW_MS = 2600;
+
+const say = (e: unknown, what: string) => toast({ title: `${what}: ${toAppError(e).message}`, tone: "danger" });
+
+const active = (j: JobView) => j.status === JobStatus.JobQueued || j.status === JobStatus.JobRunning;
+
+interface Watch {
+  onDone(j: JobView): void;
+  onProgress?(j: JobView): void;
+}
+
+export class Session {
+  private engine: Engine | null = null;
+  private starting: Promise<Engine> | null = null;
+  private loaded = false;
+  private plan: SoundPlan | null = null;
+  private planTimer = 0;
+  private planSeq = 0;
+  private saveTimer = 0;
+  private thumbTimer = 0;
+  private saving: Promise<void> | null = null;
+  private saved: Doc | null = null;
+  private savedName = "";
+  private watches = new Map<string, Watch>();
+  private growingPaths = new Set<string>();
+  private offs: Array<() => void> = [];
+  private ticker = 0;
+  private gone = false;
+  private booting: Promise<void> | null = null;
+  private pendingPlay = false;
+
+  private get s(): HorizonState {
+    return useHorizon.getState();
+  }
+  private put(p: Partial<HorizonState>): void {
+    this.s.set(p);
+  }
+
+  // ---------- coming and going ----------
+
+  start(): Promise<void> {
+    this.booting ??= this.boot().catch((e: unknown) => {
+      this.put({ ready: true, problem: toAppError(e).message });
+    });
+    return this.booting;
+  }
+
+  private async boot(): Promise<void> {
+    this.offs.push(useHorizon.subscribe((s, p) => this.watch(s, p)));
+    this.offs.push(useJobs.subscribe(() => this.follow()));
+    this.ticker = window.setInterval(() => this.tick(), 100);
+    if (this.s.ready && this.s.doc.parts.length) {
+      // the store outlived the window (it slept): carry on where it was
+      this.saved = this.s.doc;
+      this.savedName = this.s.name;
+      void this.hearBodies();
+      this.schedulePlan();
+      return;
+    }
+    const pieces = (await HorizonService.List()) ?? [];
+    if (this.gone) return;
+    const last = pieces[0];
+    if (last) await this.openPiece(last.id, true);
+    else await this.fromLibrary();
+  }
+
+  async openPiece(id: string, autoplay = false): Promise<void> {
+    await this.flush();
+    try {
+      const doc = normDoc(await HorizonService.Get(id));
+      const info = ((await HorizonService.List()) ?? []).find((p) => p.id === id);
+      this.stop();
+      this.plan = null;
+      this.loaded = false;
+      this.saved = doc;
+      this.savedName = info?.name ?? "Untitled scroll";
+      this.s.open(id, this.savedName, doc);
+      this.put({ view: { from: -0.5, to: songBars(doc) + 0.5 }, overlay: null });
+      if (doc.soundOff && !this.s.soundOff) this.put({ soundOff: true });
+      await this.hearBodies();
+      this.pendingPlay = autoplay && doc.parts.length > 0;
+      this.schedulePlan();
+    } catch (e) {
+      say(e, "Couldn't open that piece");
+      this.put({ ready: true });
+    }
+  }
+
+  async newPiece(): Promise<void> {
+    await this.flush();
+    this.stop();
+    this.plan = null;
+    this.loaded = false;
+    this.saved = null;
+    this.s.open("", "Untitled scroll", emptyDoc());
+    this.put({ view: { from: -0.5, to: 128.5 }, overlay: null, bodies: {} });
+  }
+
+  /** Nothing saved yet: three sounds from the Library, already moving. */
+  private async fromLibrary(): Promise<void> {
+    let picks: string[] = [];
+    try {
+      const page = await LibraryService.Query({ moduleId: "", search: "", kinds: [OutputKind.KindAudio], exts: [], since: 0, until: 0, sort: LibrarySort.SortNewest, folder: "", limit: 40, cursor: "" });
+      const items = (page?.items ?? []).filter((o) => !o.missing && isAudioPath(o.path));
+      // stems of one song first: they were made to play together
+      const stem = /\((vocals|drums|bass|other|instrumental)\)/i;
+      const titles = new Map<string, string[]>();
+      for (const o of items) {
+        if (!stem.test(o.name)) continue;
+        const key = o.path.replace(stem, "");
+        titles.set(key, [...(titles.get(key) ?? []), o.path]);
+      }
+      const set = [...titles.values()].find((v) => v.length >= 3);
+      picks = set ? set.slice(0, 3) : items.filter((o) => o.moduleId !== "horizon" && o.moduleId !== "jam").slice(0, 3).map((o) => o.path);
+    } catch {
+      picks = [];
+    }
+    this.put({ ready: true });
+    if (picks.length && !this.gone) {
+      this.pendingPlay = true;
+      await this.add(picks, { quiet: true });
+    }
+  }
+
+  async dispose(): Promise<void> {
+    await this.flush();
+    this.gone = true;
+    window.clearInterval(this.ticker);
+    window.clearTimeout(this.planTimer);
+    window.clearTimeout(this.thumbTimer);
+    this.offs.forEach((f) => f());
+    this.offs = [];
+    stopPreview();
+    await this.engine?.dispose();
+    this.engine = null;
+    this.put({ playing: false });
+  }
+
+  // ---------- watching the store ----------
+
+  private watch(s: HorizonState, p: HorizonState): void {
+    if (s.doc !== p.doc || s.solo !== p.solo) {
+      if (s.doc === p.doc || !sameMusic(s.doc, p.doc)) this.schedulePlan();
+    }
+    if ((s.doc !== p.doc || s.name !== p.name) && !s.base) this.scheduleSave();
+    if (s.soundOff !== p.soundOff) {
+      if (s.soundOff) this.stop();
+      if (s.doc.soundOff !== s.soundOff) queueMicrotask(() => useHorizon.setState((x) => ({ doc: { ...x.doc, soundOff: s.soundOff } })));
+    }
+    if (s.base === null && p.base !== null) this.scheduleSave();
+  }
+
+  // ---------- saving ----------
+
+  private scheduleSave(): void {
+    window.clearTimeout(this.saveTimer);
+    this.saveTimer = window.setTimeout(() => void this.save(), SAVE_DELAY_MS);
+  }
+
+  private dirty(): boolean {
+    const { doc, name, projectId } = this.s;
+    if (!projectId) return doc.parts.length > 0 || doc.horizon.length > 0;
+    return doc !== this.saved || name !== this.savedName;
+  }
+
+  private async save(): Promise<void> {
+    if (this.saving) {
+      await this.saving;
+    }
+    if (!this.dirty()) return;
+    const { doc, name, projectId } = this.s;
+    this.saving = (async () => {
+      try {
+        if (!projectId) {
+          const info = await HorizonService.Create(name, doc);
+          if (this.s.projectId === "") this.put({ projectId: info.id, name: info.name });
+          this.saved = doc;
+          this.savedName = info.name;
+        } else {
+          await HorizonService.Save(projectId, name, doc);
+          this.saved = doc;
+          this.savedName = name;
+        }
+        this.thumbSoon();
+      } catch (e) {
+        say(e, "Not saved");
+      }
+    })();
+    await this.saving;
+    this.saving = null;
+  }
+
+  /** Saves what is pending, now. */
+  async flush(): Promise<void> {
+    window.clearTimeout(this.saveTimer);
+    this.s.end();
+    await this.save();
+  }
+
+  private thumbSoon(): void {
+    window.clearTimeout(this.thumbTimer);
+    this.thumbTimer = window.setTimeout(() => {
+      const { projectId, doc, bodies } = this.s;
+      if (projectId) void saveThumb(projectId, doc, bodies).catch(() => {});
+    }, THUMB_DELAY_MS);
+  }
+
+  // ---------- sounds arriving ----------
+
+  async hearBodies(): Promise<void> {
+    const paths = this.s.doc.parts.map((p) => p.path);
+    if (!paths.length) return;
+    const got = await ArrangeService.Bodies(paths);
+    this.put({ bodies: { ...this.s.bodies, ...(got as HorizonState["bodies"]) } });
+    // a part whose cache was pruned is heard again, quietly
+    const again = paths.filter((p) => got?.[p] && !got[p]?.prepared && !got[p]?.missing);
+    if (again.length) await this.listen(again);
+  }
+
+  /** Files dropped, picked or handed over. */
+  async add(paths: string[], o: { quiet?: boolean } = {}): Promise<void> {
+    const have = new Set([...this.s.doc.parts.map((p) => p.path), ...this.s.arriving.map((a) => a.path)]);
+    const audio = paths.filter(isAudioPath);
+    const fresh = [...new Set(audio.filter((p) => !have.has(p)))];
+    if (!audio.length && paths.length && !o.quiet) toast({ title: "Horizon takes sound (or video with sound)", tone: "warn" });
+    if (!fresh.length) return;
+    // the first sounds start playing as soon as they're heard
+    if (!this.s.doc.parts.length && gathering(this.s.doc)) this.pendingPlay = true;
+    this.put({ ready: true });
+    await this.listen(fresh);
+  }
+
+  private async listen(paths: string[]): Promise<void> {
+    this.put({ arriving: [...this.s.arriving.filter((a) => !paths.includes(a.path)), ...paths.map((path) => ({ path, progress: 0, jobId: "" }))] });
+    const drop = (list: string[]) => this.put({ arriving: this.s.arriving.filter((a) => !list.includes(a.path)) });
+    try {
+      const groups = (await ArrangeService.Groups(paths)) ?? paths.map((p) => [p]);
+      for (const g of groups) {
+        const list = (g ?? []).filter(Boolean);
+        if (!list.length) continue;
+        const jobs = (await ArrangeService.Prepare(
+          list.map((path) => ({ path, role: "" as Arrange.Role, words: [] })),
+          { bpm: 0, group: list.length > 1, force: false },
+        )) ?? [];
+        for (const j of jobs) {
+          useJobs.getState().upsert(j);
+          const inputs = j.inputs ?? list;
+          this.put({ arriving: this.s.arriving.map((a) => (inputs.includes(a.path) ? { ...a, jobId: j.id } : a)) });
+          this.watches.set(j.id, {
+            onProgress: (job) => this.put({ arriving: this.s.arriving.map((a) => (inputs.includes(a.path) ? { ...a, progress: job.progress } : a)) }),
+            onDone: (job) => {
+              if (job.status === JobStatus.JobDone) void this.arrived(inputs);
+              else {
+                drop(inputs);
+                if (job.status === JobStatus.JobFailed) toast({ title: `Couldn't listen: ${job.error || "it didn't say why"}`, tone: "danger" });
+              }
+            },
+          });
+        }
+      }
+      this.follow();
+    } catch (e) {
+      drop(paths);
+      this.put({ problem: toAppError(e).message });
+    }
+  }
+
+  private async arrived(paths: string[]): Promise<void> {
+    try {
+      const heard = (await HorizonService.Hear(paths)) ?? [];
+      const bodies = await ArrangeService.Bodies(paths);
+      this.put({ bodies: { ...this.s.bodies, ...(bodies as HorizonState["bodies"]) }, arriving: this.s.arriving.filter((a) => !paths.includes(a.path)) });
+      const parts = heard.filter((h) => h.prepared).map((h) => normPart(h.part));
+      const bad = heard.filter((h) => h.problem);
+      if (bad.length) this.put({ notes: bad.map((h) => `${h.part.name}: ${PROBLEMS[h.problem] ?? h.problem}`) });
+      const before = this.s.doc;
+      const sketch = !gathering(before) && before.parts.length === 0;
+      this.s.edit((d) => {
+        // a moved file that was relinked keeps its place
+        return addParts(d, parts);
+      });
+      if (sketch) await this.grow(this.s.doc.horizon);
+      else if (!gathering(before) && this.s.doc.parts.length > before.parts.length) {
+        this.put({ notes: ["New sounds wait in the tray. Grow again to bring them in."] });
+      }
+    } catch (e) {
+      say(e, "Couldn't take those in");
+      this.put({ arriving: this.s.arriving.filter((a) => !paths.includes(a.path)) });
+    }
+  }
+
+  async choose(): Promise<void> {
+    try {
+      await this.add((await FilesService.PickWith("Choose sounds", AUDIO_DOTS, true)) ?? []);
+    } catch {
+      // closing the chooser is not a mistake
+    }
+  }
+
+  async builtins(): Promise<void> {
+    try {
+      this.pendingPlay = true;
+      await this.add((await HorizonService.Builtins()) ?? []);
+    } catch (e) {
+      say(e, "Couldn't make the built-in sounds");
+    }
+  }
+
+  async relink(partId: string): Promise<void> {
+    const part = this.s.doc.parts.find((p) => p.id === partId);
+    if (!part) return;
+    let path = "";
+    try {
+      path = ((await FilesService.PickWith(`Where is ${part.name} now?`, AUDIO_DOTS, false)) ?? [])[0] ?? "";
+    } catch {
+      return;
+    }
+    if (!path) return;
+    this.s.edit((d) => ({ ...d, parts: d.parts.map((p) => (p.id === partId ? { ...p, path } : p)) }));
+    await this.hearBodies();
+  }
+
+  // ---------- jobs ----------
+
+  private follow(): void {
+    const byId = useJobs.getState().byId;
+    for (const [id, w] of this.watches) {
+      const j = byId[id];
+      if (!j) continue;
+      if (active(j)) w.onProgress?.(j);
+      else {
+        this.watches.delete(id);
+        w.onDone(j);
+      }
+    }
+  }
+
+  watchJob(id: string, w: Watch): void {
+    this.watches.set(id, w);
+    this.follow();
+  }
+
+  // ---------- the stroke and the land ----------
+
+  /** A horizon was drawn: grow the land under it. One undo takes it back. */
+  async grow(points: Point[], seed?: number): Promise<void> {
+    if (this.s.growing || points.length < 2) return;
+    this.put({ growing: true, redraw: false });
+    this.s.begin();
+    try {
+      this.s.edit((d) => ({ ...branchForStroke(d), horizon: points }));
+      const doc = this.s.doc;
+      const next = seed ?? (activePath(doc).seed || doc.seed) + 1;
+      const res = await HorizonService.Grow(doc, doc.activeId, next);
+      const path = normPath(res.path);
+      this.s.edit((d) => ({
+        ...d,
+        seed: next,
+        paths: d.paths.map((p) => (p.id === path.id ? path : p)),
+        plots: res.plots ?? [],
+        pin: res.pin ? { ...res.pin, parts: res.pin.parts ?? [] } : null,
+      }));
+      this.put({ notes: res.notes ?? [], grewAt: performance.now(), view: { from: -0.5, to: (path.bars || songBars(this.s.doc)) + 0.5 }, sel: null });
+      knock(0.9);
+      this.s.end();
+    } catch (e) {
+      this.s.cancel();
+      say(e, "Nothing grew");
+    } finally {
+      this.put({ growing: false });
+    }
+  }
+
+  // ---------- the plan and the transport ----------
+
+  private schedulePlan(): void {
+    window.clearTimeout(this.planTimer);
+    this.planTimer = window.setTimeout(() => void this.replan(), PLAN_DELAY_MS);
+  }
+
+  private ensureEngine(): Promise<Engine> {
+    this.starting ??= createLiveEngine().then((e) => {
+      this.engine = e;
+      this.offs.push(e.onError((m) => this.put({ problem: m })));
+      return e;
+    });
+    return this.starting;
+  }
+
+  private async replan(): Promise<void> {
+    const seq = ++this.planSeq;
+    const { doc, solo } = this.s;
+    const score = scoreOf(doc, solo);
+    if (!score.blocks?.length) {
+      if (this.plan) this.stop();
+      this.plan = null;
+      this.loaded = false;
+      return;
+    }
+    try {
+      const res = await ArrangeService.Plan(score, false);
+      if (seq !== this.planSeq || this.gone) return;
+      const plan = res.plan as unknown as SoundPlan;
+      plan.lanes ??= [];
+      for (const l of plan.lanes) l.duck ??= [];
+      soften(plan);
+      this.plan = plan;
+      void this.growStages(res.missing ?? []);
+      const engine = await this.ensureEngine();
+      if (seq !== this.planSeq || this.gone) return;
+      if (!this.loaded) {
+        this.loaded = true;
+        await engine.load(plan, (p) => MediaService.URLFor(p) as Promise<string>);
+      } else await engine.update(plan);
+      this.loop();
+      if (this.pendingPlay) {
+        this.pendingPlay = false;
+        await this.play(0);
+      }
+    } catch (e) {
+      this.loaded = false;
+      this.put({ problem: toAppError(e).message });
+    }
+  }
+
+  /** Bloom stages the plan wants and doesn't have yet: grown once, then heard. */
+  private async growStages(paths: string[]): Promise<void> {
+    const want = paths.filter((p) => !this.growingPaths.has(p));
+    if (!want.length) return;
+    want.forEach((p) => this.growingPaths.add(p));
+    const roles = new Map(this.s.doc.parts.map((p) => [p.path, p.role]));
+    try {
+      const jobs = (await ArrangeService.Bloom(want.map((path) => ({ path, role: roles.get(path) ?? ("" as Arrange.Role), bpm: 0, firstMs: 0, seed: 0, variants: 0 })))) ?? [];
+      for (const j of jobs) {
+        useJobs.getState().upsert(j);
+        this.watchJob(j.id, {
+          onDone: (job) => {
+            if (job.status === JobStatus.JobDone) this.schedulePlan();
+            else want.forEach((p) => this.growingPaths.delete(p));
+          },
+        });
+      }
+    } catch (e) {
+      want.forEach((p) => this.growingPaths.delete(p));
+      say(e, "Couldn't grow the Bloom stages");
+    }
+  }
+
+  private barSec(): number {
+    return 240 / (this.s.doc.tempoBpm || 120);
+  }
+
+  /** Gathering goes round; a song ends. */
+  private loop(): void {
+    this.engine?.set("master", "loop", gathering(this.s.doc) ? songBars(this.s.doc) * this.barSec() : 0);
+  }
+
+  async play(fromBar?: number): Promise<void> {
+    if (this.s.soundOff) {
+      toast({ title: "Sound is off", tone: "warn" });
+      return;
+    }
+    stopPreview();
+    if (!this.engine || !this.loaded) {
+      this.pendingPlay = true;
+      this.schedulePlan();
+      return;
+    }
+    const at = Math.max(0, (fromBar ?? this.s.bar) * this.barSec());
+    const going = this.s.playing;
+    this.put({ playing: true, bar: at / this.barSec() });
+    if (going) this.engine.seek(at);
+    else await this.engine.play(at);
+    this.loop();
+  }
+
+  stop(): void {
+    this.engine?.stop();
+    this.put({ playing: false });
+  }
+
+  toggle(): void {
+    if (this.s.needsTouch) return this.wake();
+    if (this.s.playing) this.stop();
+    else void this.play();
+  }
+
+  /** Walk from a bar. */
+  walk(bar: number): void {
+    const to = Math.max(0, Math.min(songBars(this.s.doc) - 0.25, bar));
+    this.put({ bar: to });
+    if (this.s.playing) this.engine?.seek(to * this.barSec());
+    else void this.play(to);
+  }
+
+  /** Browsers hold sound back until there's been a touch. */
+  wake(): void {
+    const ctx = this.engine?.context;
+    if (ctx && ctx.state === "suspended") void ctx.resume().then(() => this.put({ needsTouch: false }));
+  }
+
+  /** The bar being heard now, for the picture. */
+  barNow(): number {
+    const e = this.engine;
+    if (!e || !this.s.playing) return this.s.bar;
+    return e.state().sec / this.barSec();
+  }
+
+  levels(laneFor: string): number {
+    const lane = this.plan?.lanes.find((l) => l.id.split("/")[1]?.split("#")[0] === laneFor);
+    return lane && this.engine ? this.engine.levels(lane.id).rms : 0;
+  }
+
+  get liveEngine(): Engine | null {
+    return this.engine;
+  }
+
+  get livePlan(): SoundPlan | null {
+    return this.plan;
+  }
+
+  private tick(): void {
+    const e = this.engine;
+    if (!e) return;
+    const needsTouch = e.context?.state === "suspended" && this.s.playing;
+    if (needsTouch !== this.s.needsTouch) this.put({ needsTouch });
+    if (!this.s.playing) return;
+    const bar = this.barNow();
+    const end = songBars(this.s.doc);
+    if (!gathering(this.s.doc) && bar >= end + 1) {
+      this.stop();
+      this.put({ bar: 0 });
+      return;
+    }
+    this.put({ bar });
+  }
+
+  /** For checks. */
+  peek() {
+    return { state: this.engine?.state() ?? null, master: this.engine?.levels("master") ?? null, context: this.engine?.context?.state ?? "none", lanes: this.plan?.lanes.map((l) => l.id) ?? [], seconds: this.plan?.seconds ?? 0 };
+  }
+}
+
+/**
+ * A clip with no fade at all can come out as silence-forever in the live engine
+ * (0/0 on the first or last sample). A tenth of a millisecond is inaudible.
+ */
+export function soften(plan: SoundPlan): void {
+  for (const lane of plan.lanes) {
+    for (const c of lane.clips ?? []) {
+      c.fadeIn = Math.max(c.fadeIn, 1e-4);
+      c.fadeOut = Math.max(c.fadeOut, 1e-4);
+    }
+  }
+}
+
+const AUDIO_DOTS = ["wav", "mp3", "flac", "m4a", "aac", "ogg", "opus", "aif", "aiff", "wma", "mp4", "mov", "mkv", "webm"].map((x) => `.${x}`);
+
+export const PROBLEMS: Record<string, string> = {
+  "not-4-4": "isn't in four. It can be used for one-shots and textures only.",
+  drifts: "changes tempo too much to loop. One-shots and textures only.",
+  "no-beat": "has no beat to line up with.",
+};
