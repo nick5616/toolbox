@@ -136,7 +136,7 @@ export default function OverprintView(_: ToolViewProps) {
   };
 
   const jobs = useJobs((j) => j.byId);
-  const working = state.wordJobs.length ? "Listening for words" : state.splitting.length ? "Splitting into stems" : state.listening.length ? "Listening to the songs" : state.exporting.length ? "Printing the export" : state.warping.length ? "Laying down the second ink" : "";
+  const working = state.wordJobs.length ? "Listening for words" : state.splitting.length ? "Splitting into stems" : state.listening.length ? "Listening to the songs" : state.exporting.length ? "Printing the export" : state.warping.length ? "Laying down the second ink" : state.wallBusy === "wall" ? "Printing nine" : "";
   const progress = [...state.wordJobs, ...state.splitting.map((x) => x.job), ...state.listening, ...state.exporting, ...state.warping].map((id) => jobs[id]?.progress ?? 0);
   const percent = progress.length ? Math.round((100 * progress.reduce((a, b) => a + b, 0)) / progress.length) : 0;
 
@@ -189,7 +189,7 @@ export default function OverprintView(_: ToolViewProps) {
           </button>
         ))}
         <div className={s.tabsSide}>
-          {busy && working && (
+          {(busy || state.wallBusy === "wall") && working && (
             <span className={s.working} role="status">
               <span className={s.dot} aria-hidden />
               {working}

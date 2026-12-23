@@ -400,7 +400,11 @@ export class Session {
   private async pullIfAsked(): Promise<void> {
     if (!this.pullWhenHeard || this.s.listening.length || this.s.unheard.length || !usable(this.doc)) return;
     this.pullWhenHeard = false;
-    await this.pull();
+    // the whole wall goes up by itself, with its first print the open one
+    if (this.s.room === "songs") this.put({ room: "wall" });
+    await this.nineMore(true);
+    const first = this.doc.prints.find((p) => p.state === "hung" || p.state === "kept");
+    if (first && !this.doc.openId) this.settle({ ...this.doc, openId: first.id });
   }
 
   /** Pulls a new print from the sheet and puts it on the bed. */
