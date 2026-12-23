@@ -306,3 +306,25 @@ func TestGrowHearsEveryPart(t *testing.T) {
 		}
 	}
 }
+
+// One 4-bar loop becomes a two-minute piece that goes somewhere: its Bloom and
+// its level travel with the stroke.
+func TestGrowOneSoundTravels(t *testing.T) {
+	for seed := int64(1); seed <= 20; seed++ {
+		d := piece(fakePart("chords", arrange.RoleMusic, 4))
+		d.Horizon = stroke(64, 0.15, 0.4, 0.85, 0.35, 0.95, 0.15)
+		res := Grow(d, nil, "root", seed)
+		lo, hi, quiet, loud := 5.0, -1.0, 0.0, -100.0
+		for _, b := range res.Path.Blocks {
+			for _, p := range b.Bloom {
+				lo, hi = math.Min(lo, p.V), math.Max(hi, p.V)
+			}
+			for _, p := range b.Gain {
+				quiet, loud = math.Min(quiet, p.V), math.Max(loud, p.V)
+			}
+		}
+		if hi-lo < 3 || loud-quiet < 6 {
+			t.Fatal("seed", seed, "bloom", lo, hi, "level", quiet, loud)
+		}
+	}
+}

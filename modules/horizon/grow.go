@@ -574,10 +574,15 @@ func (g *grower) runs(k int) []segment {
 
 func (g *grower) phraseOf(bar float64) int { return max(0, min(g.n-1, int(bar/g.ph+1e-9))) }
 
-// gainAt is the level the height asks for, in dB.
+// gainAt is the level the height asks for, in dB. A sound on its own has no
+// company to leave or join, so its level has to travel further.
 func (g *grower) gainAt(points []arrange.Point, bar float64) float64 {
 	h, _ := strokeAt(points, bar)
-	return math.Round(clamp((h-0.75)*7, -5, 0)*10) / 10
+	slope, floor := 7.0, -5.0
+	if len(g.loops) == 1 {
+		slope, floor = 13, -9
+	}
+	return math.Round(clamp((h-0.75)*slope, floor, 0)*10) / 10
 }
 
 // curves samples Bloom and level every half phrase across a block.
@@ -603,6 +608,11 @@ func (g *grower) curves(v voice, points []arrange.Point, b *arrange.Block) {
 		switch {
 		case few:
 			// Up, then down: one sound has to travel to stay interesting.
+			// Alone, it also takes the whole dial: low ground is nearly a
+			// seed, high ground overgrown.
+			if len(g.loops) == 1 && v.kind != kBeat && v.kind != kSung && v.kind != kBass {
+				x = clamp(0.3+3.7*h, 0.3, 4)
+			}
 			swing := 0.35 + g.rnd("breathe", v.part.ID, slot)
 			if (slot+v.index)%2 == 0 {
 				swing = -swing
