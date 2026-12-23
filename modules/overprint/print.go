@@ -224,8 +224,8 @@ func Pull(doc Document, look Lookup, o PrintOptions) (Print, error) {
 		return Print{}, why(doc, look)
 	}
 	angle, ok := angles.ByID(doc.Angle)
-	if !ok {
-		angle = angles.All[0]
+	if !ok || angle.ID == angles.Plain {
+		return pullBeside(doc, look, o)
 	}
 	finish := doc.Finish
 	if finish == "" {
@@ -290,7 +290,7 @@ func Pull(doc Document, look Lookup, o PrintOptions) (Print, error) {
 	}
 
 	m := &maker{seed: seed, p: Print{
-		ID: id, Name: sheet.Name, Seed: seed, BPM: bpm, Bars: sheet.Bars, Finish: finish, Angle: angle.ID, State: "hung", Handshake: o.Handshake,
+		ID: id, Name: shortened(doc, sheet.Name), Seed: seed, BPM: bpm, Bars: sheet.Bars, Finish: finish, Angle: angle.ID, State: "hung", Handshake: o.Handshake,
 		Parents: []string{}, Shifts: []Shift{}, Blocks: sheet.Blocks, Sections: sheet.Sections, Locked: []string{},
 	}}
 	m.count = len(sheet.Blocks)
@@ -305,6 +305,7 @@ func Pull(doc Document, look Lookup, o PrintOptions) (Print, error) {
 	if !slices.ContainsFunc(o.Frozen, func(b arrange.Block) bool { return isDrumBlock(b.ID) }) {
 		m.drum(doc, look)
 	}
+	m.everybody(doc, look)
 	if s := Suggest(doc, m.p, look); s != "" {
 		notes = append(notes, s)
 	}

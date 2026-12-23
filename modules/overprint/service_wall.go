@@ -2,8 +2,10 @@ package overprint
 
 import (
 	"context"
+	"fmt"
 	"math/rand/v2"
 	"slices"
+	"strings"
 
 	"toolbox/core"
 	"toolbox/core/arrange/plan"
@@ -59,7 +61,6 @@ func pullWall(doc Document, look Lookup, words PrintOptions, likes plan.Taste, s
 	keepHung := len(fill) > 0 && fill[0]
 	doc.Prints = slices.Clone(doc.Prints)
 	var chosen []plan.Candidate
-	usedAngle := map[string]int{}
 	usedLayout := map[string]bool{}
 	up := 0
 	for i, p := range doc.Prints {
@@ -71,7 +72,6 @@ func pullWall(doc Document, look Lookup, words PrintOptions, likes plan.Taste, s
 			continue
 		}
 		up++
-		usedAngle[p.Angle]++
 		usedLayout[layoutOf(p.Seed)] = true
 		if v, ok := View(doc, p, look); ok {
 			chosen = append(chosen, v)
@@ -83,75 +83,76 @@ func pullWall(doc Document, look Lookup, words PrintOptions, likes plan.Taste, s
 	}
 
 	rng := rand.New(rand.NewPCG(uint64(seed), 0x3a11))
-	// The angle the sheet asks for gets three places; every other angle one.
-	allowed := func(angle string) int {
-		if angle == doc.Angle && doc.Angle != angles.Plain {
-			return 3
-		}
-		return 1
-	}
-	type take struct {
-		p Print
-		v plan.Candidate
-	}
-	var takes []take
-	var firstErr error
 	bare := doc
 	bare.Prints = nil
-	try := func(angle string, n int) {
-		bare.Angle = angle
-		for range n {
-			o := words
-			o.Seed = 1 + rng.Int64N(1<<30)
-			p, err := Pull(bare, look, o)
-			if err != nil {
-				if firstErr == nil {
-					firstErr = err
-				}
-				continue
-			}
-			if v, ok := View(doc, p, look); ok {
-				v.Seed = int64(len(takes))
-				takes = append(takes, take{p, v})
-			}
-		}
-	}
-	for _, a := range angles.All {
-		n := 2
-		if a.ID == doc.Angle && a.ID != angles.Plain {
-			n = 5
-		}
-		try(a.ID, n)
-	}
+	bare.Angle = angles.Plain
+	takes, firstErr := wallTakes(bare, look, words, rng)
 	if len(takes) == 0 {
+		if firstErr == nil {
+			firstErr = errWall
+		}
 		return doc, nil, firstErr
 	}
-	var added []string
-	taken := make([]bool, len(takes))
-	for len(added) < want {
-		var pool []plan.Candidate
-		// one of each angle first; when those run out, any
-		for _, strict := range []bool{true, false} {
-			for i, t := range takes {
-				if !taken[i] && (!strict || usedAngle[t.p.Angle] < allowed(t.p.Angle)) {
-					pool = append(pool, t.v)
-				}
-			}
-			if len(pool) > 0 {
+	// Two strange ones at most, and only on a full wall.
+	var strange []Print
+	if want >= 5 {
+		all := slices.Clone(angles.All[1:])
+		rng.Shuffle(len(all), func(i, j int) { all[i], all[j] = all[j], all[i] })
+		if i := slices.IndexFunc(all, func(a angles.Angle) bool { return a.ID == doc.Angle }); i > 0 {
+			all[0], all[i] = all[i], all[0]
+		}
+		for _, a := range all {
+			if len(strange) == 2 {
 				break
 			}
+			x := words
+			x.Seed = 1 + rng.Int64N(1<<30)
+			bare.Angle = a.ID
+			if p, err := Pull(bare, look, x); err == nil {
+				strange = append(strange, p)
+			}
 		}
-		if len(pool) == 0 {
+	}
+	for _, p := range strange {
+		if v, ok := View(doc, p, look); ok {
+			chosen = append(chosen, v)
+		}
+	}
+	// The records, each as unlike what is up as can be found.
+	var pool []plan.Candidate
+	for i, p := range takes {
+		if v, ok := View(doc, p, look); ok {
+			v.Seed = int64(i)
+			pool = append(pool, v)
+		}
+	}
+	var picked []Print
+	taken := map[int64]bool{}
+	for len(picked) < want-len(strange) {
+		left := slices.DeleteFunc(slices.Clone(pool), func(v plan.Candidate) bool { return taken[v.Seed] })
+		if len(left) == 0 {
 			break
 		}
-		got := plan.PickBeside(chosen, pool, 1, likes)
-		if len(got) == 0 {
-			// every take left is one already up: no more that differ
-			break
+		// nothing that is all but up already, unless there is no other
+		apart := slices.DeleteFunc(slices.Clone(left), func(v plan.Candidate) bool {
+			return slices.ContainsFunc(chosen, func(c plan.Candidate) bool { return plan.Distance(v, c) < 0.1 })
+		})
+		if len(apart) > 0 {
+			left = apart
 		}
-		k := int(got[0].Seed)
+		k := left[0].Seed
+		outside := false
+		if got := plan.PickBeside(chosen, left, 1, likes); len(got) > 0 {
+			k, outside = got[0].Seed, got[0].Outside
+			chosen = append(chosen, got[0])
+		}
 		taken[k] = true
-		p := takes[k].p
+		p := takes[k]
+		p.Outside = outside
+		picked = append(picked, p)
+	}
+	var added []string
+	for _, p := range append(picked, strange...) {
 		for _, l := range rng.Perm(len(layouts)) {
 			if name := layouts[l]; !usedLayout[name] {
 				p.Seed = seedFor(name, p.Seed)
@@ -159,10 +160,12 @@ func pullWall(doc Document, look Lookup, words PrintOptions, likes plan.Taste, s
 				break
 			}
 		}
-		p.Outside = got[0].Outside
 		p.State = StateHung
-		chosen = append(chosen, got[0])
-		usedAngle[p.Angle]++
+		// two of a name are told apart
+		base := p.Name
+		for n := 2; slices.ContainsFunc(doc.Prints, func(x Print) bool { return onWall(x) && x.Name == p.Name }); n++ {
+			p.Name = fmt.Sprintf("%s %d", base, n)
+		}
 		doc.Prints = append(doc.Prints, p)
 		added = append(added, p.ID)
 	}
@@ -261,7 +264,13 @@ func reprint(doc Document, look Lookup, was Print, o PrintOptions) (Print, error
 	if err != nil {
 		return Print{}, err
 	}
-	p.ID, p.Name, p.Parents, p.State, p.Locked = was.ID, was.Name, was.Parents, was.State, was.Locked
+	name := was.Name
+	// A new pull may give the singing to the other song: a title that says who
+	// is over whom mustn't then say it backwards.
+	if x, y, ok := strings.Cut(p.Name, " over "); ok && strings.HasPrefix(was.Name, y+" over "+x) {
+		name = p.Name
+	}
+	p.ID, p.Name, p.Parents, p.State, p.Locked = was.ID, name, was.Parents, was.State, was.Locked
 	p.Seed = seedFor(layoutOf(was.Seed), o.Seed)
 	return p, nil
 }
