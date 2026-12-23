@@ -498,6 +498,14 @@ func (b *desk) put(l *lane, x stretch, at float64) arrange.Block {
 		// cut in breaths here, by the song's own bar lines
 		blk.OnPurpose = append(blk.OnPurpose, arrange.PromiseWords)
 	}
+	if l.role == arrange.RoleOneShot { // a hit on every downbeat
+		blk.Bar, blk.Bars, blk.Offset, blk.Loop = at, 0.25, 0, false
+		for k := 1; k < x.bars; k++ {
+			hit := blk
+			hit.ID, hit.Bar = newID("b"), at+float64(k)
+			b.p.Blocks = append(b.p.Blocks, hit)
+		}
+	}
 	b.p.Blocks = append(b.p.Blocks, blk)
 	return blk
 }
@@ -584,7 +592,12 @@ func (b *desk) fill(l *lane, from, bars float64) (made, error) {
 	b.shift(l.group)
 	if bars > 0 { // asked for by hand: it plays there, full stop
 		b.clear(from, from+bars, mine)
+		start := len(b.p.Blocks)
 		x, n := b.lay(l, from, from+bars)
+		for i := start; i < len(b.p.Blocks); i++ {
+			// her call: a second kit or bass here is meant
+			b.p.Blocks[i].OnPurpose = append(b.p.Blocks[i].OnPurpose, arrange.PromiseLowEnd)
+		}
 		if n == 0 {
 			return made{}, errSilent
 		}

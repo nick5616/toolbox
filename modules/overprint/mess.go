@@ -313,6 +313,9 @@ func messWith(doc Document, id string, amount float64, seed int64, look Lookup) 
 			m.from, m.bars = c.from, c.bars
 		}
 	}
+	if m.bars == 0 {
+		m.from, m.bars = 0, 8
+	}
 	text := strings.Join(said, "; ")
 	m.said = strings.ToUpper(text[:1]) + text[1:]
 	return idea(doc, i, best, m), nil

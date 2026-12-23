@@ -218,7 +218,9 @@ func TestMessingWithItReadsAsWellAndKeepsWhatIsLocked(t *testing.T) {
 		if reads(req, q) < reads(req, p)-1e-9 || got.Said == "" {
 			t.Errorf("seed %d reads worse: %s", seed, got.Said)
 		}
-		if !slices.ContainsFunc(q.Blocks, func(x arrange.Block) bool { return x.ID == locked.ID && x.Bar == locked.Bar && x.Offset == locked.Offset }) {
+		if !slices.ContainsFunc(q.Blocks, func(x arrange.Block) bool {
+			return x.ID == locked.ID && x.Bar == locked.Bar && x.Offset == locked.Offset
+		}) {
 			t.Errorf("seed %d moved the locked block: %s", seed, got.Said)
 		}
 		again, _ := messWith(doc, p.ID, float64(seed)/4, seed, look)
