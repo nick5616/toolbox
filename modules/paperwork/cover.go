@@ -8,6 +8,7 @@ import (
 	"math"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"time"
 
@@ -89,7 +90,9 @@ func linerNotes(set material.Set) []string {
 		out = append(out, sh.Notes...)
 		var made []string
 		for _, s := range sh.Sources {
-			made = append(made, s.Name)
+			if !slices.Contains(made, s.Name) {
+				made = append(made, s.Name)
+			}
 		}
 		if len(made) > 0 {
 			out = append(out, "Made from: "+strings.Join(made, ", ")+".")
@@ -147,10 +150,12 @@ func drawSleeve(d *pdfDoc, o Options, set material.Set, audio []material.PCM) er
 	if err := front(d, p, set, audio, x, y, s, s); err != nil {
 		return err
 	}
-	p.fill(rgb{0.985, 0.97, 0.935})
-	p.rect(x+6, y+s-27, s-12, 21, "f")
-	p.text(x+11, y+s-17, serif, 19, ink, clipText(serif, 19, s-22, o.Title))
-	p.text(x+11, y+s-10, italic, 9, soft, factsLine(set))
+	if len(set.Pictures) == 0 { // a made picture carries its own title
+		p.fill(rgb{0.985, 0.97, 0.935})
+		p.rect(x+6, y+s-27, s-12, 21, "f")
+		p.text(x+11, y+s-17, serif, 19, ink, clipText(serif, 19, s-22, o.Title))
+		p.text(x+11, y+s-10, italic, 9, soft, factsLine(set))
+	}
 
 	// the back is printed upside down: folding brings it upright
 	by := y + s

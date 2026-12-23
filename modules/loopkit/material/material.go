@@ -72,16 +72,21 @@ func PieceName(paths []string) string {
 	if piece != "" {
 		return piece
 	}
-	dir := filepath.Dir(paths[0])
-	for _, p := range paths[1:] {
-		if filepath.Dir(p) != dir {
-			return part
+	if len(paths) == 1 {
+		return part
+	}
+	// two folders of stems are two songs: name both
+	var from []string
+	for _, p := range paths {
+		n := strings.TrimSpace(strings.TrimSuffix(filepath.Base(filepath.Dir(p)), "stems"))
+		if !slices.Contains(from, n) {
+			from = append(from, n)
 		}
 	}
-	if len(paths) > 1 {
-		return strings.TrimSpace(strings.TrimSuffix(filepath.Base(dir), "stems"))
+	if len(from) > 2 {
+		return part
 	}
-	return part
+	return strings.Join(from, " and ")
 }
 
 // Read sorts the files a step was given. The unmastered mix of an export is
