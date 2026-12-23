@@ -80,7 +80,8 @@ func moveEvents(g Gesture, c Control, seq *int, out *[]timed) {
 			emit(p.T, p.V)
 		}
 	}
-	if c.Kind == KindSwitch {
+	// A switch lets go at its end, unless the move was itself the letting go.
+	if c.Kind == KindSwitch && math.Abs(c.real(g.To)-c.Neutral) > 1e-9 {
 		add(g.StartMs+g.DurationMs, c.Neutral, glide, priority)
 	}
 }
@@ -324,6 +325,38 @@ func applyCuts(list []timed, cuts []Cut, opening []arrange.SoundEvent, controls 
 		out = append(out, e)
 	}
 	return out
+}
+
+// reach is the furthest any playhead gets while the version plays, in seconds
+// of the song. A plan has to be at least that long: the mixer stops every
+// source there, and jumps can carry the song far past the take's own length.
+func reach(events []arrange.SoundEvent, lengthMs float64) float64 {
+	tr := newTransport()
+	at, far := 0.0, 0.0
+	note := func(sec float64) {
+		tr.advance(math.Max(0, sec-at))
+		at = math.Max(at, sec)
+		for _, d := range tr.decks {
+			far = math.Max(far, d.pos)
+			if d.loopLen > 0 {
+				far = math.Max(far, d.loopStart+d.loopLen)
+			}
+		}
+	}
+	for _, e := range events {
+		// Look often enough that a stretch which ends in a jump back is seen.
+		for at+0.1 < e.Sec {
+			note(at + 0.1)
+		}
+		note(e.Sec)
+		tr.apply(e.Target, e.Control, e.Value)
+		note(e.Sec)
+	}
+	for at+0.1 < lengthMs/1000 {
+		note(at + 0.1)
+	}
+	note(lengthMs / 1000)
+	return far
 }
 
 // TempoPoint is where the beat count stands from Ms on, at BPM (0 = stopped).

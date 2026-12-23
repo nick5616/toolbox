@@ -70,6 +70,12 @@ func (m *Module) run(ctx context.Context, job *core.JobContext) error {
 	if err != nil {
 		return internal(err, "The render didn't arrive")
 	}
+	// The plan can be longer than the take (see reach); the take's length counts.
+	trim := func(pcm [2][]float64, rate int) [2][]float64 {
+		n := min(len(pcm[0]), int(math.Round(r.LengthMs/1000*float64(rate))))
+		return [2][]float64{pcm[0][:n], pcm[1][:n]}
+	}
+	mix = trim(mix, rate)
 	gain := 1.0
 	for _, side := range mix {
 		for _, v := range side {
@@ -105,11 +111,11 @@ func (m *Module) run(ctx context.Context, job *core.JobContext) error {
 		if !ok {
 			continue
 		}
-		pcm, _, err := readStereo(src)
+		pcm, sr, err := readStereo(src)
 		if err != nil {
 			return internal(err, "A stem didn't arrive")
 		}
-		if err := write(core.UniquePath(dir, name+" "+cleanName(lane.Name), ".wav"), pcm); err != nil {
+		if err := write(core.UniquePath(dir, name+" "+cleanName(lane.Name), ".wav"), trim(pcm, sr)); err != nil {
 			return err
 		}
 	}

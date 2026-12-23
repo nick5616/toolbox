@@ -317,3 +317,15 @@ func TestPathAndSavedMoves(t *testing.T) {
 }
 
 func ff(v float64) string { b, _ := json.Marshal(v); return string(b) }
+
+// A jump can carry the song past the take's length; the plan must reach there.
+func TestReachCoversJumps(t *testing.T) {
+	events := []arrange.SoundEvent{
+		{Sec: 0, Target: "master", Control: "play", Value: 1},
+		{Sec: 2, Target: "a", Control: "jump", Value: 55},
+		{Sec: 4, Target: "a", Control: "jump", Value: 1},
+	}
+	if got := reach(events, 10000); got < 57 || got > 57.2 {
+		t.Fatalf("reach %.3f, want about 57", got)
+	}
+}

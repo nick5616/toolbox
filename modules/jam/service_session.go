@@ -129,7 +129,7 @@ func (m *Module) rendering(id string, v *Version) (Rendering, sessionFile, error
 	}
 	events, length := VersionEvents(plan.Events, moves, cuts, f.Controls, f.Session.LengthMs)
 	plan.Events = events
-	plan.Seconds = math.Max(0.1, length/1000)
+	plan.Seconds = math.Min(plan.Seconds, math.Max(math.Max(0.1, length/1000), reach(events, length)+0.5))
 	plan.Mix, plan.Stems, plan.Dry = true, false, false
 	return Rendering{Plan: plan, LengthMs: length, Tempo: TempoMap(events, f.TempoBPM)}, f, nil
 }

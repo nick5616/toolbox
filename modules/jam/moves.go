@@ -160,7 +160,11 @@ func Gestures(log []LogLine, controls []Control, rate int, lengthMs float64) []G
 		case KindSwitch:
 			if cur == nil {
 				if math.Abs(l.Value-c.Neutral) < 1e-9 {
-					continue // letting go of something held before the session
+					// Letting go of something held since before the session.
+					m := &openMove{c: c, start: at, last: at, from: c.norm(prev), times: []float64{at}, values: []float64{v}, released: true}
+					order = append(order, m)
+					done = append(done, m)
+					continue
 				}
 				cur = &openMove{c: c, start: at, last: at, from: c.norm(c.Neutral), times: []float64{at}, values: []float64{v}}
 				open[k] = cur
