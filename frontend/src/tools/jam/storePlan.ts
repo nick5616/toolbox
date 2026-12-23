@@ -4,7 +4,7 @@
  * table a session is saved with.
  */
 import type { SoundClip, SoundInsert, SoundLane, SoundPlan, SoundEvent, SoundChord } from "@/blocks/live-audio/types";
-import { controlsOn, engineControl, placeOf, type ControlDef } from "./controls";
+import { controls, controlsOn, engineControl, placeOf, type ControlDef } from "./controls";
 
 export const SAMPLE_RATE = 48000;
 /** How long a loop keeps going: longer than anyone plays. */
@@ -21,6 +21,8 @@ export interface BoardChannel {
   bpm: number;
   firstMs: number;
   durationMs: number;
+  /** "drums", "bass", … (who rolls on Tension). */
+  role?: string;
 }
 
 export interface Board {
@@ -66,14 +68,22 @@ export function clipOf(channel: BoardChannel, tempoBpm: number): SoundClip {
   return { id: `${channel.id}-clip`, buffer: channel.id, atSec: 0, sec: TIMELINE_SEC, inSec, loopSec, rate: rateOf(channel, tempoBpm), reverse: false, env: [], fadeIn: 0, fadeOut: 0 };
 }
 
-function insertsFor(target: string): SoundInsert[] {
-  const out = new Map<string, SoundInsert>();
-  for (const def of controlsOn(placeOf(target))) {
+/** The devices standing on a lane, in the order the sound goes through them. */
+function insertsFor(board: Board, target: string): SoundInsert[] {
+  const place = placeOf(target);
+  const out = new Map<string, { insert: SoundInsert; order: number }>();
+  for (const def of controls()) {
     const spec = def.insert;
-    if (!spec || !spec.param || out.has(spec.id)) continue;
-    out.set(spec.id, { id: `${target}/${spec.id}`, device: spec.device, off: !!spec.off, params: { ...spec.params }, curves: {}, aux: [], fromSec: 0, toSec: 0, seed: 0 });
+    if (!spec || !spec.param || spec.param.startsWith("!") || out.has(spec.id)) continue;
+    // A fanned device is turned from "master" but stands on every channel.
+    if (spec.fan ? place !== "channel" : !def.on.includes(place)) continue;
+    const insert: SoundInsert = { id: `${target}/${spec.id}`, device: spec.device, off: !!spec.off, params: { ...spec.params }, curves: {}, aux: [], fromSec: 0, toSec: 0, seed: 0 };
+    if (spec.fan) insert.params.side = board.channels.find((c) => c.id === target)?.side === "b" ? 1 : 0;
+    if (spec.aux === "channels") insert.aux = board.channels.map((c) => c.id);
+    if (spec.aux === "drums") insert.aux = board.channels.filter((c) => c.role === "drums").map((c) => c.id);
+    out.set(spec.id, { insert, order: spec.order ?? 100 });
   }
-  return [...out.values()];
+  return [...out.values()].sort((a, b) => a.order - b.order).map((x) => x.insert);
 }
 
 /** Everything away from rest, as events at the start. */
@@ -100,7 +110,7 @@ export function planOf(board: Board): SoundPlan {
     gainDb: c.gainDb,
     pan: 0,
     clips: c.durationMs > 0 ? [clipOf(c, board.tempoBpm)] : [],
-    inserts: insertsFor(c.id),
+    inserts: insertsFor(board, c.id),
     duck: [],
   }));
   return {
@@ -110,7 +120,7 @@ export function planOf(board: Board): SoundPlan {
     tempoBpm: board.tempoBpm,
     buffers: board.channels.map((c) => ({ id: c.id, path: c.path })),
     lanes,
-    master: insertsFor("master"),
+    master: insertsFor(board, "master"),
     events: openingEvents(board),
     seed: board.seed || 1,
     stems: false,
