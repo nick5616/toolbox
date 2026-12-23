@@ -6,7 +6,7 @@
 import { createLiveEngine, type Engine } from "@/blocks/live-audio";
 import type { SoundPlan } from "@/blocks/live-audio/types";
 import { toast } from "@/components";
-import { Arrange, ArrangeService, FilesService, HorizonService, JobStatus, MediaService, OutputKind } from "@/lib/api";
+import { Arrange, ArrangeService, FilesService, HorizonService, JobStatus, MediaService } from "@/lib/api";
 import { toAppError } from "@/lib/errors";
 import { useJobs, type JobView } from "@/state/jobs";
 import { maybeOfferLinger } from "./ghosts/ghosts";
