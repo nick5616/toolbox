@@ -364,35 +364,50 @@ export class Session {
     const drop = (list: string[]) => this.put({ arriving: this.s.arriving.filter((a) => !list.includes(a.path)) });
     try {
       const groups = bpm ? [paths] : ((await ArrangeService.Groups(paths)) ?? paths.map((p) => [p]));
-      for (const g of groups) {
-        const list = (g ?? []).filter(Boolean);
-        if (!list.length) continue;
-        const jobs = (await ArrangeService.Prepare(
-          list.map((path) => ({ path, role: "" as Arrange.Role, words: [] })),
-          { bpm, group: list.length > 1, force: false },
-        )) ?? [];
-        for (const j of jobs) {
-          useJobs.getState().upsert(j);
-          const inputs = j.inputs ?? list;
-          this.put({ arriving: this.s.arriving.map((a) => (inputs.includes(a.path) ? { ...a, jobId: j.id } : a)) });
-          this.watches.set(j.id, {
-            onProgress: (job) => this.put({ arriving: this.s.arriving.map((a) => (inputs.includes(a.path) ? { ...a, progress: job.progress } : a)) }),
-            onDone: (job) => {
-              if (job.status === JobStatus.JobDone) void this.arrived(inputs);
-              else {
-                drop(inputs);
-                if (job.status === JobStatus.JobFailed) toast({ title: `Couldn't listen: ${job.error || "it didn't say why"}`, tone: "danger" });
-                // a set doesn't wait for a sound that couldn't be heard
-                if (this.landing && !this.s.arriving.some((a) => this.landing?.files.includes(a.path))) void this.landSet();
-              }
-            },
-          });
+      // one bad file never takes the rest with it: a group that is refused is asked for one by one
+      const queue = groups.map((g) => (g ?? []).filter(Boolean)).filter((g) => g.length);
+      for (let list = queue.shift(); list; list = queue.shift()) {
+        try {
+          await this.prepare(list, bpm);
+        } catch (e) {
+          if (list.length > 1) queue.unshift(...list.map((p) => [p]));
+          else {
+            drop(list);
+            toast({ title: toAppError(e).message, tone: "danger" });
+          }
         }
       }
       this.follow();
+      // a set doesn't wait for a sound that was refused
+      if (this.landing && !this.s.arriving.some((a) => this.landing?.files.includes(a.path))) await this.landSet();
     } catch (e) {
       drop(paths);
       this.put({ problem: toAppError(e).message });
+    }
+  }
+
+  private async prepare(list: string[], bpm: number): Promise<void> {
+    const drop = (gone: string[]) => this.put({ arriving: this.s.arriving.filter((a) => !gone.includes(a.path)) });
+    const jobs = (await ArrangeService.Prepare(
+      list.map((path) => ({ path, role: "" as Arrange.Role, words: [] })),
+      { bpm, group: list.length > 1, force: false },
+    )) ?? [];
+    for (const j of jobs) {
+      useJobs.getState().upsert(j);
+      const inputs = j.inputs ?? list;
+      this.put({ arriving: this.s.arriving.map((a) => (inputs.includes(a.path) ? { ...a, jobId: j.id } : a)) });
+      this.watches.set(j.id, {
+        onProgress: (job) => this.put({ arriving: this.s.arriving.map((a) => (inputs.includes(a.path) ? { ...a, progress: job.progress } : a)) }),
+        onDone: (job) => {
+          if (job.status === JobStatus.JobDone) void this.arrived(inputs);
+          else {
+            drop(inputs);
+            if (job.status === JobStatus.JobFailed) toast({ title: `Couldn't listen to ${inputs.map((p) => p.split(/[/\\]/).pop()).join(", ")}: ${job.error || "it didn't say why"}`, tone: "danger" });
+            // a set doesn't wait for a sound that couldn't be heard
+            if (this.landing && !this.s.arriving.some((a) => this.landing?.files.includes(a.path))) void this.landSet();
+          }
+        },
+      });
     }
   }
 

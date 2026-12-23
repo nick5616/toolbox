@@ -25,9 +25,13 @@ const saved = (): Record<string, Seat> => {
   }
 };
 
-/** Where a sound sits until someone moves it: an arc across the clearing. */
-const home = (i: number, n: number): Seat => {
+/**
+ * Where a sound sits until someone moves it: an arc across the clearing, and
+ * with a crowd, three shallow ranks so no one stands on a neighbour's name.
+ */
+export const home = (i: number, n: number): Seat => {
   const t = n < 2 ? 0.5 : i / (n - 1);
+  if (n > 7) return { x: 0.5 + (t - 0.5) * 0.82, y: [0.42, 0.22, 0.62][i % 3]! };
   const spread = Math.min(0.7, 0.19 * (n - 1));
   return { x: 0.5 + (t - 0.5) * spread, y: 0.42 + (i % 2 === 0 ? 0.1 : -0.08) };
 };

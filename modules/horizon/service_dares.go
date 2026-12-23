@@ -68,6 +68,10 @@ func (s *Service) DealDare(d Document, recent []string) (dares.Dealt, error) {
 	dareMu.Lock()
 	defer dareMu.Unlock()
 	stats := s.m.dareStats()
+	// Every deal turns the deck: a card taken back doesn't come straight round again.
+	for _, st := range stats {
+		in.Seed += int64(st.Dealt)
+	}
 	card, ok := dares.Deal(in, stats, recent)
 	if !ok {
 		return dares.Dealt{}, core.ValidationError("Nothing to dare yet. Draw a horizon or add a couple of sounds.", nil)
