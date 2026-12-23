@@ -6,6 +6,8 @@ import (
 	"fmt"
 	"math"
 	"path/filepath"
+	"runtime"
+	"sync"
 
 	"toolbox/core"
 	"toolbox/core/arrange"
@@ -125,39 +127,93 @@ func (m *Module) warpTools(ctx context.Context) (warp.Tools, error) {
 	return t, err
 }
 
-// Warp makes every copy that isn't cached, one at a time, reporting progress
+// warpWorkers is how many copies are stretched at once: Rubber Band uses about
+// one core, and the window has to stay quick.
+func warpWorkers() int { return max(1, min(4, runtime.NumCPU()/2)) }
+
+// Warp makes every copy that isn't cached, a few at a time, reporting progress
 // over the whole lot. It is used by the warp job and by exports.
 func (m *Module) Warp(ctx context.Context, job *core.JobContext, items []warp.Spec) error {
-	var tools warp.Tools
-	for i, s := range items {
-		if err := ctx.Err(); err != nil {
-			return core.Errorf(core.CodeCancelled, "Cancelled").WithCause(err)
-		}
+	type todo struct {
+		key  string
+		spec warp.Spec
+	}
+	var list []todo
+	for _, s := range items {
 		key, err := m.Tracks().Key(s.Path)
 		if err != nil {
 			return core.Errorf(core.CodeNotFound, "%s has moved or been deleted", filepath.Base(s.Path)).WithCause(err)
 		}
-		if _, ok := warp.Lookup(m.Cfg.CacheDir, key, s); ok {
-			continue
-		}
-		if tools.RubberBand == "" {
-			if tools, err = m.warpTools(ctx); err != nil {
-				return err
-			}
-		}
-		unlock, err := m.state().locks.lock(ctx, []string{"warp:" + key + warp.Name(s)})
-		if err != nil {
-			return err
-		}
-		lo, n := float64(i), float64(len(items))
-		msg := fmt.Sprintf("Stretching %s", filepath.Base(s.Path))
-		_, err = warp.Run(ctx, tools, m.Cfg.CacheDir, key, s, func(p float64) { job.Progress((lo+p)/n, msg) })
-		unlock()
-		if err != nil {
-			return err
+		if _, ok := warp.Lookup(m.Cfg.CacheDir, key, s); !ok {
+			list = append(list, todo{key, s})
 		}
 	}
-	return nil
+	if len(list) == 0 {
+		return ctx.Err()
+	}
+	tools, err := m.warpTools(ctx)
+	if err != nil {
+		return err
+	}
+	ctx, cancel := context.WithCancel(ctx)
+	defer cancel()
+	var (
+		mu    sync.Mutex
+		wg    sync.WaitGroup
+		first error
+		done  = make([]float64, len(list))
+		slots = make(chan struct{}, warpWorkers())
+	)
+	report := func(i int, p float64, msg string) {
+		mu.Lock()
+		defer mu.Unlock()
+		done[i] = p
+		sum := 0.0
+		for _, v := range done {
+			sum += v
+		}
+		job.Progress(sum/float64(len(done)), msg)
+	}
+	for i, t := range list {
+		slots <- struct{}{}
+		if ctx.Err() != nil {
+			<-slots
+			break
+		}
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			defer func() { <-slots }()
+			err := func() error {
+				unlock, err := m.state().locks.lock(ctx, []string{"warp:" + t.key + warp.Name(t.spec)})
+				if err != nil {
+					return err
+				}
+				defer unlock()
+				if _, ok := warp.Lookup(m.Cfg.CacheDir, t.key, t.spec); ok {
+					return nil
+				}
+				msg := fmt.Sprintf("Stretching %s", filepath.Base(t.spec.Path))
+				_, err = warp.Run(ctx, tools, m.Cfg.CacheDir, t.key, t.spec, func(p float64) { report(i, p, msg) })
+				return err
+			}()
+			if err != nil {
+				mu.Lock()
+				if first == nil {
+					first = err
+				}
+				mu.Unlock()
+				cancel()
+				return
+			}
+			report(i, 1, "")
+		}()
+	}
+	wg.Wait()
+	if first == nil && ctx.Err() != nil {
+		return core.Errorf(core.CodeCancelled, "Cancelled").WithCause(ctx.Err())
+	}
+	return first
 }
 
 func init() {

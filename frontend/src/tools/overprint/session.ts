@@ -317,7 +317,7 @@ export class Session {
       let touched = false;
       const groups = this.doc.groups.map((g) => {
         const f = by.get(g.id);
-        if (!f || g.grid.confirmed) return g;
+        if (!f) return g;
         if (JSON.stringify([f.grid, f.key, f.bars, f.hitsOnly]) === JSON.stringify([g.grid, g.key, g.bars, g.hitsOnly])) return g;
         touched = true;
         return { ...g, grid: f.grid, key: f.key, bars: f.bars, hitsOnly: f.hitsOnly };
@@ -514,9 +514,10 @@ export class Session {
       if (seq !== this.planSeq || this.gone || this.clicking) return;
       const lanes = (got.lanes ?? []).map((l) => ({ id: l.id, source: l.source }));
       this.put({ press: { notes: got.notes ?? [], breaks: got.breaks ?? [], missing: got.missing ?? [], waiting: got.waiting, seconds: got.plan.seconds, lanes } });
+      // stretching starts at once; until it's done the engine plays at tape speed
+      if (got.waiting > 0 && !this.s.warping.length) void this.warp(print.id);
       await this.give(got.plan as unknown as LivePlan);
       this.applySolo();
-      if (got.waiting > 0 && !this.s.warping.length) await this.warp(print.id);
     } catch (e) {
       say(e, "Couldn't lay out the print");
     }
@@ -637,13 +638,13 @@ export class Session {
   setGrid(groupId: string, grid: Grid, key = "grid"): void {
     const g = this.doc.groups.find((x) => x.id === groupId);
     if (!g) return;
-    this.editGroup(groupId, { grid, hitsOnly: false }, `${key}:${groupId}`);
+    this.editGroup(groupId, { grid, gridFrom: "hand", hitsOnly: false }, `${key}:${groupId}`);
   }
 
   confirmGrid(groupId: string, confirmed = true): void {
     const g = this.doc.groups.find((x) => x.id === groupId);
     if (!g) return;
-    this.editGroup(groupId, { grid: { ...g.grid, confirmed, problem: confirmed ? "" : g.grid.problem }, hitsOnly: confirmed ? false : g.hitsOnly });
+    this.editGroup(groupId, { grid: { ...g.grid, confirmed, problem: confirmed ? "" : g.grid.problem }, gridFrom: "hand", hitsOnly: confirmed ? false : g.hitsOnly });
     if (confirmed) toast({ title: `${g.name} is in register`, tone: "success" });
   }
 

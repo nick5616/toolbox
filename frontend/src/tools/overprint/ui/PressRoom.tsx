@@ -131,6 +131,9 @@ function Bed({ print, session }: { print: Print; session: Session }) {
           <Blueprint doc={doc} print={print} session={session} />
         ) : (
           <div className={`${s.paper} ${s.bed}`} role="group" aria-label="Separations on the press bed">
+            <span id="op-block-keys" hidden>
+              Arrows move, shift and arrows resize, delete removes.
+            </span>
             <div className={`${s.line} ${s.ruler}`}>
               <div className={s.label} style={{ boxShadow: "none" }}>
                 <button type="button" className={`${s.key} ${s.small}`} data-tip="Blocks by number (B)" onClick={() => useOverprint.setState({ blueprint: true })}>
@@ -165,7 +168,7 @@ function Bed({ print, session }: { print: Print; session: Session }) {
                 ))}
               </div>
             </div>
-            <div style={{ position: "relative" }}>
+            <div className={s.layers}>
               {rows.map((r) => (
                 <Layer key={r.trackId} row={r} print={print} session={session} study={studies.get(r.trackId)} held={held?.trackId === r.trackId} solo={solo.includes(r.trackId)} broken={broken} columns={columns} />
               ))}
@@ -282,7 +285,9 @@ function Piece({ block: b, print, session, study, f, name, broken, onHold }: { b
       data-muted={b.muted}
       data-broken={broken}
       style={{ left: `${(100 * bar) / print.bars}%`, width: `calc(${(100 * bars) / print.bars}% - 1px)` }}
-      aria-label={`${name}: bar ${Math.floor(b.bar) + 1}, ${Math.round(b.bars * 4) / 4} bars${b.muted ? ", muted" : ""}${broken ? ", breaks a promise" : ""}. Arrows move, shift and arrows resize, delete removes.`}
+      aria-label={`${name}: bar ${Math.floor(b.bar) + 1}, ${Math.round(b.bars * 4) / 4} bars${b.muted ? ", muted" : ""}${broken ? ", breaks a promise" : ""}`}
+      aria-describedby="op-block-keys"
+      data-tip={`Bar ${Math.floor(b.bar) + 1}, ${Math.round(b.bars * 4) / 4} bars`}
       onFocus={onHold}
       onKeyDown={keys}
       onPointerDown={(e) => start(e, "move")}

@@ -224,8 +224,11 @@ func gridRank(r arrange.Role) int {
 	return 5
 }
 
+// gridByHand in GridFrom marks a grid a person has set: listening leaves it.
+const gridByHand = "hand"
+
 // SyncGroups fills grids, keys and lengths from what has been heard. A grid a
-// person confirmed is never touched. It returns the groups still unheard.
+// person set or confirmed is never touched. It returns the groups still unheard.
 func SyncGroups(doc Document, look Lookup) (Document, []string) {
 	doc.Groups = slices.Clone(doc.Groups)
 	unheard := []string{}
@@ -266,7 +269,7 @@ func SyncGroups(doc Document, look Lookup) (Document, []string) {
 			continue
 		}
 		g.Key = key
-		if !g.Grid.Confirmed {
+		if !g.Grid.Confirmed && g.GridFrom != gridByHand {
 			grid := ref.Grid
 			grid.FirstMs -= refOffset
 			g.Grid = grid

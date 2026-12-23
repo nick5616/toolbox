@@ -185,7 +185,7 @@ function SongCard({ group: g, session }: { group: Group; session: Session }) {
             </select>
             <select
               className={`${s.field} ${s.select}`}
-              style={{ width: 30 }}
+              style={{ width: 50 }}
               aria-label={`Move or remove ${baseName(t.path)}`}
               value=""
               onChange={(e) => (e.target.value === "remove" ? session.removeTrack(t.id) : session.moveTrack(t.id, e.target.value))}

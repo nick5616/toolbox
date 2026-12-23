@@ -225,3 +225,13 @@ func TestTempoLeansToTheVoice(t *testing.T) {
 		t.Errorf("half and double time should not stretch: %v", got)
 	}
 }
+
+func TestAGridSetByHandStays(t *testing.T) {
+	doc, look := sheet(t)
+	doc.Groups[0].Grid.Confirmed = false
+	doc.Groups[0].Grid.BPM, doc.Groups[0].GridFrom = 99, gridByHand
+	got, _ := SyncGroups(doc, look)
+	if got.Groups[0].Grid.BPM != 99 {
+		t.Errorf("listening replaced a hand-set grid: %v", got.Groups[0].Grid.BPM)
+	}
+}

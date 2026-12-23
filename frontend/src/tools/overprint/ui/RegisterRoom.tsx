@@ -68,7 +68,8 @@ function Bench({ group: g, session, heard }: { group: Group; session: Session; h
   const windows = useMemo(() => {
     if (!data || !(grid.bpm > 0)) return null;
     const beat = 60000 / grid.bpm;
-    const busy = (bar: number) => hits.filter((h) => h.ms >= barMs(grid, bar) - 40 && h.ms < barMs(grid, bar + 2) && h.strength > 0.2).length >= 4;
+    const inBar = (bar: number) => hits.filter((h) => h.ms >= barMs(grid, bar) - 40 && h.ms < barMs(grid, bar + 1) - 40 && h.strength > 0.2).length;
+    const busy = (bar: number) => inBar(bar) >= 3 && inBar(bar + 1) >= 3;
     const last = Math.max(0, Math.floor(barAt(grid, data.durationMs)) - 2);
     let near = 0;
     while (near < last && !busy(near)) near++;
@@ -301,7 +302,7 @@ function Strip({ session, group: g, hits, window: w, title, onSlide, onDone, onL
     drag.current = null;
   };
 
-  const says = err === null ? "nothing to line up here" : snapped ? "in register" : `beats ${Math.round(Math.abs(err))} ms ${err > 0 ? "late" : "early"}`;
+  const says = err === null ? "nothing to line up here" : snapped ? "lined up" : `beats ${Math.round(Math.abs(err))} ms ${err > 0 ? "late" : "early"}`;
 
   return (
     <div className={`${s.paper} ${s.strip}`}>
