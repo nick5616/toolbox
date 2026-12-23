@@ -1,5 +1,5 @@
 {
- "source": "46e5e5419fcc6a14d486b7366dc735853a6e0b549ab9ced6e5ab80a0935a4d29",
+ "source": "26e75e5af97c986ee677117ac5081f896875617a957ccd61a434273c1173aa08",
  "devices": {
   "black-hole": {
    "params": [
@@ -36,6 +36,17 @@
      "min": 0,
      "max": 1,
      "def": 0.55,
+     "scale": "lin"
+    }
+   ]
+  },
+  "density": {
+   "params": [
+    {
+     "id": "amount",
+     "min": -1,
+     "max": 1,
+     "def": 0,
      "scale": "lin"
     }
    ]
@@ -138,6 +149,38 @@
      "min": 0,
      "max": 1,
      "def": 0.25,
+     "scale": "lin"
+    }
+   ]
+  },
+  "freeze": {
+   "params": [
+    {
+     "id": "hold",
+     "min": 0,
+     "max": 1,
+     "def": 0,
+     "scale": "toggle"
+    },
+    {
+     "id": "note",
+     "min": -12,
+     "max": 12,
+     "def": 0,
+     "scale": "int"
+    },
+    {
+     "id": "level",
+     "min": 0,
+     "max": 1,
+     "def": 0.75,
+     "scale": "lin"
+    },
+    {
+     "id": "over",
+     "min": 0,
+     "max": 1,
+     "def": 0.3,
      "scale": "lin"
     }
    ]
@@ -298,6 +341,24 @@
     }
    ]
   },
+  "groove-steal": {
+   "params": [
+    {
+     "id": "amount",
+     "min": 0,
+     "max": 1,
+     "def": 0,
+     "scale": "lin"
+    },
+    {
+     "id": "from",
+     "min": 0,
+     "max": 7,
+     "def": 0,
+     "scale": "int"
+    }
+   ]
+  },
   "laser-box": {
    "params": [
     {
@@ -386,6 +447,24 @@
     }
    ]
   },
+  "lift": {
+   "params": [
+    {
+     "id": "amount",
+     "min": 0,
+     "max": 1,
+     "def": 0,
+     "scale": "lin"
+    },
+    {
+     "id": "apart",
+     "min": 0,
+     "max": 1,
+     "def": 0,
+     "scale": "lin"
+    }
+   ]
+  },
   "limiter": {
    "params": [
     {
@@ -408,6 +487,24 @@
      "max": 1,
      "def": 0.12,
      "scale": "log"
+    }
+   ]
+  },
+  "memory": {
+   "params": [
+    {
+     "id": "amount",
+     "min": 0,
+     "max": 1,
+     "def": 0,
+     "scale": "lin"
+    },
+    {
+     "id": "bars",
+     "min": 1,
+     "max": 8,
+     "def": 8,
+     "scale": "int"
     }
    ]
   },
@@ -556,6 +653,39 @@
     }
    ]
   },
+  "shed": {
+   "params": [
+    {
+     "id": "amount",
+     "min": 0,
+     "max": 1,
+     "def": 0,
+     "scale": "lin"
+    }
+   ]
+  },
+  "smear": {
+   "params": [
+    {
+     "id": "amount",
+     "min": 0,
+     "max": 1,
+     "def": 0,
+     "scale": "lin"
+    }
+   ]
+  },
+  "squeeze": {
+   "params": [
+    {
+     "id": "amount",
+     "min": 0,
+     "max": 1,
+     "def": 0,
+     "scale": "lin"
+    }
+   ]
+  },
   "stutter": {
    "params": [
     {
@@ -626,6 +756,17 @@
     }
    ]
   },
+  "tension": {
+   "params": [
+    {
+     "id": "amount",
+     "min": 0,
+     "max": 100,
+     "def": 0,
+     "scale": "int"
+    }
+   ]
+  },
   "thing": {
    "params": [
     {
@@ -683,6 +824,38 @@
      "max": 1,
      "def": 0.35,
      "scale": "lin"
+    }
+   ]
+  },
+  "trade": {
+   "params": [
+    {
+     "id": "on",
+     "min": 0,
+     "max": 1,
+     "def": 0,
+     "scale": "toggle"
+    },
+    {
+     "id": "split",
+     "min": 0,
+     "max": 1,
+     "def": 0.5,
+     "scale": "lin"
+    },
+    {
+     "id": "flip",
+     "min": 0,
+     "max": 1,
+     "def": 0,
+     "scale": "toggle"
+    },
+    {
+     "id": "side",
+     "min": 0,
+     "max": 1,
+     "def": 0,
+     "scale": "int"
     }
    ]
   },

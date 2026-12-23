@@ -150,7 +150,9 @@ func writeSoundPlan(dir string, p arrange.SoundPlan, urlFor func(string) (string
 }
 
 // RenderSound implements arrange.AudioHost: the main window renders the plan
-// with the live mixer, offline. WAVs land in job.TempDir.
+// with the live mixer, offline. Every render gets its own folder in job.TempDir:
+// stems are named by lane, so a second render of the same piece (the dry stems)
+// would otherwise write over the first.
 func (b *RenderBroker) RenderSound(ctx context.Context, job *core.JobContext, plan arrange.SoundPlan) (arrange.SoundResult, error) {
 	var none arrange.SoundResult
 	if err := b.WaitForHost(); err != nil {
@@ -178,12 +180,19 @@ func (b *RenderBroker) RenderSound(ctx context.Context, job *core.JobContext, pl
 	if _, err := rand.Read(tok); err != nil {
 		return none, fmt.Errorf("render token: %w", err)
 	}
+	if err := os.MkdirAll(job.TempDir, 0o755); err != nil {
+		return none, fmt.Errorf("create temp folder: %w", err)
+	}
+	dir, err := os.MkdirTemp(job.TempDir, "sound-")
+	if err != nil {
+		return none, fmt.Errorf("create render folder: %w", err)
+	}
 	s := &soundJob{sampleRate: plan.SampleRate, outputs: outputsOf(plan)}
 	r := &render{
-		token: hex.EncodeToString(tok), job: job, tempDir: job.TempDir, sound: s,
+		token: hex.EncodeToString(tok), job: job, tempDir: dir, sound: s,
 		events: make(chan renderEvent, 64), touch: make(chan struct{}, 1), done: make(chan struct{}),
 	}
-	planURL, err := writeSoundPlan(job.TempDir, plan, b.urlFor)
+	planURL, err := writeSoundPlan(dir, plan, b.urlFor)
 	if err != nil {
 		return none, core.Errorf(core.CodeInternal, "Couldn't prepare the sound").WithCause(err)
 	}

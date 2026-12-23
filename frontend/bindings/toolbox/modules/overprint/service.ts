@@ -14,6 +14,9 @@ import { Call as $Call, CancellablePromise as $CancellablePromise } from "@wails
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
 // @ts-ignore: Unused imports
 import * as core$0 from "../../core/models.js";
+// eslint-disable-next-line @typescript-eslint/ban-ts-comment
+// @ts-ignore: Unused imports
+import * as arrange$0 from "../../core/arrange/models.js";
 
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
 // @ts-ignore: Unused imports
@@ -38,6 +41,13 @@ export function AddSounds(doc: $models.Document, paths: string[] | null): $Cance
  */
 export function Create(name: string, doc: $models.Document): $CancellablePromise<core$0.ProjectInfo> {
     return $Call.ByID(2164186397, name, doc);
+}
+
+/**
+ * CutHits cuts one-shots and a texture out of a song and adds them to the sheet.
+ */
+export function CutHits(doc: $models.Document, group: string): $CancellablePromise<$models.Added> {
+    return $Call.ByID(2059914021, doc, group);
 }
 
 /**
@@ -90,6 +100,35 @@ export function Get(id: string): $CancellablePromise<$models.Document> {
 }
 
 /**
+ * Handshakes finds the threads between the sheet's songs.
+ */
+export function Handshakes(doc: $models.Document): $CancellablePromise<$models.Threads> {
+    return $Call.ByID(614741647, doc);
+}
+
+/**
+ * HearWords queues Transcribe on every voice whose words aren't known.
+ */
+export function HearWords(doc: $models.Document): $CancellablePromise<core$0.Job[] | null> {
+    return $Call.ByID(121782826, doc);
+}
+
+/**
+ * LayDrums replaces a print's drum pattern.
+ */
+export function LayDrums(doc: $models.Document, id: string, d: $models.Drumming): $CancellablePromise<$models.Document> {
+    return $Call.ByID(1992759162, doc, id, d);
+}
+
+/**
+ * Layout returns a print's score, with the blocks as the document has them, and
+ * each source's picture.
+ */
+export function Layout(doc: $models.Document, id: string): $CancellablePromise<$models.Layout> {
+    return $Call.ByID(2109554111, doc, id);
+}
+
+/**
  * List returns the projects, most recently updated first.
  */
 export function List(): $CancellablePromise<core$0.ProjectInfo[] | null> {
@@ -102,6 +141,20 @@ export function List(): $CancellablePromise<core$0.ProjectInfo[] | null> {
  */
 export function Listen(doc: $models.Document, groups: string[] | null): $CancellablePromise<core$0.Job[] | null> {
     return $Call.ByID(3996699238, doc, groups);
+}
+
+/**
+ * Menu returns the angles and drum styles.
+ */
+export function Menu(): $CancellablePromise<$models.Menu> {
+    return $Call.ByID(2054041594);
+}
+
+/**
+ * Moment lays out the audition of one handshake.
+ */
+export function Moment(doc: $models.Document, id: string): $CancellablePromise<$models.Press> {
+    return $Call.ByID(1403947101, doc, id);
 }
 
 /**
@@ -119,6 +172,13 @@ export function Plan(doc: $models.Document, id: string): $CancellablePromise<$mo
 }
 
 /**
+ * PullThread makes a print built round a handshake.
+ */
+export function PullThread(doc: $models.Document, id: string, seed: number): $CancellablePromise<$models.Pulled> {
+    return $Call.ByID(773936042, doc, id, seed);
+}
+
+/**
  * Read fills grids, keys and lengths from the cache and draws every file.
  */
 export function Read(doc: $models.Document): $CancellablePromise<$models.Sheet> {
@@ -130,6 +190,13 @@ export function Read(doc: $models.Document): $CancellablePromise<$models.Sheet> 
  */
 export function Registration(doc: $models.Document, group: string): $CancellablePromise<$models.RegisterData> {
     return $Call.ByID(1962591800, doc, group);
+}
+
+/**
+ * Regrid follows a fixed grid through every print of a song, then re-tunes them.
+ */
+export function Regrid(doc: $models.Document, group: string, old: arrange$0.Grid): $CancellablePromise<$models.Document> {
+    return $Call.ByID(3564570496, doc, group, old);
 }
 
 /**
@@ -152,6 +219,13 @@ export function Retune(doc: $models.Document, id: string, bpm: number): $Cancell
  */
 export function Save(id: string, name: string, doc: $models.Document): $CancellablePromise<core$0.ProjectInfo> {
     return $Call.ByID(3377458952, id, name, doc);
+}
+
+/**
+ * SetKey moves every pitched part of a print so that it sounds in key.
+ */
+export function SetKey(doc: $models.Document, id: string, key: string): $CancellablePromise<$models.Document> {
+    return $Call.ByID(1769478682, doc, id, key);
 }
 
 /**

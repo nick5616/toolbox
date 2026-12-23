@@ -14,10 +14,36 @@ import { Call as $Call, CancellablePromise as $CancellablePromise } from "@wails
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
 // @ts-ignore: Unused imports
 import * as core$0 from "../../core/models.js";
+// eslint-disable-next-line @typescript-eslint/ban-ts-comment
+// @ts-ignore: Unused imports
+import * as arrange$0 from "../../core/arrange/models.js";
+// eslint-disable-next-line @typescript-eslint/ban-ts-comment
+// @ts-ignore: Unused imports
+import * as ghost$0 from "../../core/arrange/ghost/models.js";
+// eslint-disable-next-line @typescript-eslint/ban-ts-comment
+// @ts-ignore: Unused imports
+import * as crossings$0 from "./crossings/models.js";
+// eslint-disable-next-line @typescript-eslint/ban-ts-comment
+// @ts-ignore: Unused imports
+import * as dares$0 from "./dares/models.js";
 
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
 // @ts-ignore: Unused imports
 import * as $models from "./models.js";
+
+/**
+ * BetrayGhost does the opposite of a ghost from a bar on (-1 = make peace).
+ */
+export function BetrayGhost(ref: $models.GhostRef, $from: number, bars: number): $CancellablePromise<$models.GhostView> {
+    return $Call.ByID(2281608093, ref, $from, bars);
+}
+
+/**
+ * Breaks are the craft-floor promises the piece's active path breaks.
+ */
+export function Breaks(d: $models.Document): $CancellablePromise<arrange$0.Break[] | null> {
+    return $Call.ByID(978176503, d);
+}
 
 /**
  * Builtins writes the built-in sounds (once) and returns their paths.
@@ -31,6 +57,23 @@ export function Builtins(): $CancellablePromise<string[] | null> {
  */
 export function Create(name: string, doc: $models.Document): $CancellablePromise<core$0.ProjectInfo> {
     return $Call.ByID(2593579323, name, doc);
+}
+
+/**
+ * Crossings finds the places in the active path where neighbours don't belong
+ * together, with ways across made from the piece's own sounds. at >= 0 asks
+ * about one bar, however smooth it is. Nothing is saved.
+ */
+export function Crossings(d: $models.Document, at: number): $CancellablePromise<crossings$0.Join[] | null> {
+    return $Call.ByID(1389012668, d, at);
+}
+
+/**
+ * DealDare writes a card for the piece, already done. recent are the cards
+ * just seen, oldest first. Nothing is saved but the fact that it was dealt.
+ */
+export function DealDare(d: $models.Document, recent: string[] | null): $CancellablePromise<dares$0.Dealt> {
+    return $Call.ByID(1744498251, d, recent);
 }
 
 /**
@@ -69,10 +112,33 @@ export function ExportPiece(id: string, c: $models.ExportChoice): $CancellablePr
 }
 
 /**
+ * Forks are three next stretches from a bar (below 0 = the end): stay, turn
+ * and leap. Ask again with another seed for three more.
+ */
+export function Forks(d: $models.Document, atBar: number, seed: number): $CancellablePromise<$models.Branch[] | null> {
+    return $Call.ByID(1434763748, d, atBar, seed);
+}
+
+/**
  * Get returns a project's document.
  */
 export function Get(id: string): $CancellablePromise<$models.Document> {
     return $Call.ByID(3670526437, id);
+}
+
+/**
+ * GhostCandidates lists the songs under a folder ("" = the Library, which
+ * holds the stems folder).
+ */
+export function GhostCandidates(dir: string): $CancellablePromise<$models.GhostCandidate[] | null> {
+    return $Call.ByID(1971487468, dir);
+}
+
+/**
+ * GhostStats sets the ghosts side by side.
+ */
+export function GhostStats(refs: $models.GhostRef[] | null): $CancellablePromise<ghost$0.Stats> {
+    return $Call.ByID(489921357, refs);
 }
 
 /**
@@ -92,10 +158,54 @@ export function Hear(paths: string[] | null): $CancellablePromise<$models.Heard[
 }
 
 /**
+ * KeepDare remembers that a card was kept, so it comes up a little more.
+ */
+export function KeepDare(id: string): $CancellablePromise<void> {
+    return $Call.ByID(1678770596, id);
+}
+
+/**
+ * LandSet lays a set over a document: partOf says which part (already in the
+ * document) is the export of each track, by track index. It doesn't save.
+ */
+export function LandSet(d: $models.Document, path: string, partOf: { [_ in `${number}`]?: string } | null): $CancellablePromise<$models.Document> {
+    return $Call.ByID(2954774590, d, path, partOf);
+}
+
+/**
+ * LeanOnGhost is the horizon that follows a ghost over so many bars (0 = its
+ * own length).
+ */
+export function LeanOnGhost(ref: $models.GhostRef, bars: number): $CancellablePromise<arrange$0.Point[] | null> {
+    return $Call.ByID(1588725065, ref, bars);
+}
+
+/**
+ * Life grows a piece of so many bars from the sounds using only Bloom.
+ */
+export function Life(d: $models.Document, bars: number, seed: number): $CancellablePromise<$models.Branch> {
+    return $Call.ByID(1360339161, d, bars, seed);
+}
+
+/**
+ * Linger holds the idea at a bar (below 0 = the last) twice as long.
+ */
+export function Linger(d: $models.Document, atBar: number, seed: number): $CancellablePromise<$models.Lingering> {
+    return $Call.ByID(229774040, d, atBar, seed);
+}
+
+/**
  * List returns the projects, most recently updated first.
  */
 export function List(): $CancellablePromise<core$0.ProjectInfo[] | null> {
     return $Call.ByID(1581846707);
+}
+
+/**
+ * MakeGhost traces a song from its file or its stems.
+ */
+export function MakeGhost(name: string, paths: string[] | null): $CancellablePromise<$models.GhostMade> {
+    return $Call.ByID(3643958564, name, paths);
 }
 
 /**
@@ -110,6 +220,21 @@ export function MakeVideo(id: string, projectID: string, fps: number): $Cancella
  */
 export function NewDocument(): $CancellablePromise<$models.Document> {
     return $Call.ByID(3661863198);
+}
+
+/**
+ * OffersLinger says whether to offer Linger now. Set Lingered once offered.
+ */
+export function OffersLinger(d: $models.Document): $CancellablePromise<boolean> {
+    return $Call.ByID(4244093255, d);
+}
+
+/**
+ * ReadSet reads a set and looks for its sounds: in what was dropped with it
+ * (beside), else in folders next to the set.
+ */
+export function ReadSet(path: string, beside: string[] | null): $CancellablePromise<$models.SetPreview> {
+    return $Call.ByID(2684244261, path, beside);
 }
 
 /**
@@ -132,6 +257,13 @@ export function SavePicture(id: string, projectID: string, kind: string): $Cance
  */
 export function SaveThumb(id: string, jpegBase64: string): $CancellablePromise<void> {
     return $Call.ByID(2946906710, id, jpegBase64);
+}
+
+/**
+ * ThreeFromHere grows three complete endings from a bar.
+ */
+export function ThreeFromHere(d: $models.Document, atBar: number, seed: number): $CancellablePromise<$models.Branch[] | null> {
+    return $Call.ByID(677499863, d, atBar, seed);
 }
 
 /**

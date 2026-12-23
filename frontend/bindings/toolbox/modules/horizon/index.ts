@@ -7,15 +7,22 @@ export {
 };
 
 export type {
+    Branch,
     DareUse,
     Document,
     ExportChoice,
+    GhostCandidate,
+    GhostMade,
     GhostRef,
+    GhostView,
     GrowResult,
     Heard,
+    Lingering,
     Options,
     Part,
     Path,
     Pin,
-    Plot
+    Plot,
+    SetPreview,
+    SetTrack
 } from "./models.js";

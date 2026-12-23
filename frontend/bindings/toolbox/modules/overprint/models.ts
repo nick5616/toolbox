@@ -7,6 +7,12 @@ import * as arrange$0 from "../../core/arrange/models.js";
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
 // @ts-ignore: Unused imports
 import * as render$0 from "../../core/arrange/render/models.js";
+// eslint-disable-next-line @typescript-eslint/ban-ts-comment
+// @ts-ignore: Unused imports
+import * as angles$0 from "./angles/models.js";
+// eslint-disable-next-line @typescript-eslint/ban-ts-comment
+// @ts-ignore: Unused imports
+import * as drums$0 from "./drums/models.js";
 
 /**
  * Added is what adding files did.
@@ -59,6 +65,17 @@ export interface Document {
     "handshakes": Handshake[] | null;
     "onPurpose": arrange$0.Promise[] | null;
     "askUsed": boolean;
+    "seed": number;
+}
+
+/**
+ * Drumming is how a pattern is laid.
+ */
+export interface Drumming {
+    "style": string;
+    "swing": number;
+    "humanise": number;
+    "fills": boolean;
     "seed": number;
 }
 
@@ -144,6 +161,22 @@ export interface Handshake {
 export interface Hit {
     "ms": number;
     "strength": number;
+}
+
+/**
+ * Layout is a print as the Blueprint draws it.
+ */
+export interface Layout {
+    "score": arrange$0.Score;
+    "bodies": { [_ in string]?: arrange$0.Body | null } | null;
+}
+
+/**
+ * Menu is what there is to choose from.
+ */
+export interface Menu {
+    "angles": angles$0.Angle[] | null;
+    "styles": drums$0.Style[] | null;
 }
 
 /**
@@ -340,6 +373,35 @@ export interface Sound {
     "key": string;
     "grid": arrange$0.Grid;
     "gainDb": number;
+}
+
+/**
+ * Sung is one song's singing and whether its words are known.
+ */
+export interface Sung {
+    "group": string;
+    "path": string;
+
+    /**
+     * its words are known
+     */
+    "heard": boolean;
+}
+
+/**
+ * Threads are the sheet's handshakes and what's left to listen for.
+ */
+export interface Threads {
+    /**
+     * with Handshakes filled
+     */
+    "doc": Document;
+    "words": Sung[] | null;
+
+    /**
+     * Cost says what listening for the missing words would take ("" = nothing).
+     */
+    "cost": string;
 }
 
 /**

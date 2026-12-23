@@ -2,8 +2,6 @@ package horizon
 
 import (
 	"context"
-	"fmt"
-	"os"
 	"path/filepath"
 
 	"toolbox/core"
@@ -82,28 +80,10 @@ func (m *Module) export(ctx context.Context, job *core.JobContext, d Document, n
 		return none, err
 	}
 	rest := job.Scoped(0.2, 1)
-	return export.Run(ctx, rest, m.cfg.Work.RenderInput(score), &apart{AudioHost: m.cfg.Host}, ffmpeg, export.Options{
+	return export.Run(ctx, rest, m.cfg.Work.RenderInput(score), m.cfg.Host, ffmpeg, export.Options{
 		Dir: dir, Name: name, Mix: c.Mix, Stems: c.Stems, SourceStems: c.SourceStems, DryStems: c.DryStems,
 		StemFormat: c.StemFormat, MIDI: c.MIDI, Sheet: c.Sheet, AskUsed: d.AskUsed,
 	})
-}
-
-// apart gives every render of a job its own folder. A host names its stem files
-// by lane, so the dry render would otherwise write over the wet one, and the
-// "with effects" stems and mixes would come out dry.
-type apart struct {
-	arrange.AudioHost
-	n int
-}
-
-func (a *apart) RenderSound(ctx context.Context, job *core.JobContext, plan arrange.SoundPlan) (arrange.SoundResult, error) {
-	own := *job
-	a.n++
-	own.TempDir = filepath.Join(job.TempDir, fmt.Sprintf("render-%d", a.n))
-	if err := os.MkdirAll(own.TempDir, 0o700); err != nil {
-		return arrange.SoundResult{}, fmt.Errorf("create render folder: %w", err)
-	}
-	return a.AudioHost.RenderSound(ctx, &own, plan)
 }
 
 // grow makes the Bloom stages the piece reads and doesn't have yet.

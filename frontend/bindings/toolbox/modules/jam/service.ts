@@ -130,7 +130,7 @@ export function ExportPicture(token: string, session: string): $CancellablePromi
 }
 
 /**
- * ExportRecording copies the untouched recording.
+ * ExportRecording puts the untouched recording in the Library (once).
  */
 export function ExportRecording(id: string): $CancellablePromise<$models.File> {
     return $Call.ByID(1345513107, id);

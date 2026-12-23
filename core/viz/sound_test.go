@@ -68,7 +68,7 @@ func TestRenderSoundWritesFloatWAVs(t *testing.T) {
 	if st.Kind != "sound" {
 		t.Fatalf("kind %q", st.Kind)
 	}
-	raw, err := os.ReadFile(filepath.Join(h.job.TempDir, "sound-plan.json"))
+	raw, err := os.ReadFile(onlyMatch(t, filepath.Join(h.job.TempDir, "sound-*", "sound-plan.json")))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -104,7 +104,7 @@ func TestRenderSoundWritesFloatWAVs(t *testing.T) {
 		t.Fatalf("result %+v", got.res)
 	}
 	odd := filepath.Base(got.res.Stems["../odd:name"])
-	if filepath.Dir(got.res.Stems["../odd:name"]) != h.job.TempDir || strings.ContainsAny(odd, ":/") {
+	if filepath.Dir(filepath.Dir(got.res.Stems["../odd:name"])) != h.job.TempDir || strings.ContainsAny(odd, ":/") {
 		t.Fatalf("stem path %q", got.res.Stems["../odd:name"])
 	}
 	for path, v := range map[string]float32{got.res.Mix: 0.5, got.res.Stems["drums"]: 0.25} {
@@ -148,7 +148,7 @@ func TestRenderSoundFailures(t *testing.T) {
 			if got.err == nil || !strings.Contains(appErr(t, got.err).Message, tc.want) {
 				t.Fatalf("got %v, want %q", got.err, tc.want)
 			}
-			if left, _ := filepath.Glob(filepath.Join(h.job.TempDir, "*.wav")); len(left) != 0 {
+			if left, _ := filepath.Glob(filepath.Join(h.job.TempDir, "*", "*.wav")); len(left) != 0 {
 				t.Errorf("left %v", left)
 			}
 		})
@@ -180,4 +180,15 @@ func TestRenderSoundCancelAndHost(t *testing.T) {
 	if !errors.As(err, &ae) || !strings.Contains(ae.Message, "gone.wav") {
 		t.Fatalf("missing file: %v", err)
 	}
+}
+
+// onlyMatch is the one file a pattern finds. Each render has its own folder, so
+// an export's dry render never lands on the wet one.
+func onlyMatch(t *testing.T, pattern string) string {
+	t.Helper()
+	m, err := filepath.Glob(pattern)
+	if err != nil || len(m) != 1 {
+		t.Fatalf("%s: %v %v", pattern, m, err)
+	}
+	return m[0]
 }

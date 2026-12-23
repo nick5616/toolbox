@@ -9,10 +9,13 @@ export {
 export type {
     Added,
     Document,
+    Drumming,
     ExportChoices,
     Fragment,
     Handshake,
     Hit,
+    Layout,
+    Menu,
     Options,
     Press,
     Print,
@@ -22,6 +25,8 @@ export type {
     Shift,
     SongGroup,
     Sound,
+    Sung,
+    Threads,
     Track,
     TrackStudy
 } from "./models.js";

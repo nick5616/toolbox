@@ -3,7 +3,30 @@
 
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
 // @ts-ignore: Unused imports
+import * as core$0 from "../../core/models.js";
+// eslint-disable-next-line @typescript-eslint/ban-ts-comment
+// @ts-ignore: Unused imports
 import * as arrange$0 from "../../core/arrange/models.js";
+// eslint-disable-next-line @typescript-eslint/ban-ts-comment
+// @ts-ignore: Unused imports
+import * as ghost$0 from "../../core/arrange/ghost/models.js";
+
+/**
+ * Branch is one way onwards, ready to add to the tree.
+ */
+export interface Branch {
+    "path": Path;
+
+    /**
+     * Context is the four bars before the split, to hear it from.
+     */
+    "context": arrange$0.Block[] | null;
+
+    /**
+     * where to start playing
+     */
+    "from": number;
+}
 
 /**
  * DareUse is a dealt dare.
@@ -85,6 +108,29 @@ export interface ExportChoice {
 }
 
 /**
+ * GhostCandidate is a song that could be traced: one file, or a set of stems.
+ */
+export interface GhostCandidate {
+    "name": string;
+    "paths": string[] | null;
+    "stems": boolean;
+
+    /**
+     * Ready is true when every file has already been listened to.
+     */
+    "ready": boolean;
+}
+
+/**
+ * GhostMade is a new ghost, or the listening that has to happen first: when
+ * the jobs finish, ask again.
+ */
+export interface GhostMade {
+    "ghost": GhostRef | null;
+    "jobs": core$0.Job[] | null;
+}
+
+/**
  * GhostRef lays a finished song's shape under this one. It carries no audio.
  */
 export interface GhostRef {
@@ -117,6 +163,18 @@ export interface GhostRef {
 }
 
 /**
+ * GhostView is a ghost as it now stands, with the stroke it would give.
+ */
+export interface GhostView {
+    /**
+     * what the document keeps
+     */
+    "ref": GhostRef;
+    "shown": ghost$0.Ghost;
+    "stroke": arrange$0.Point[] | null;
+}
+
+/**
  * GrowResult is a grown path and what there is to say about it.
  */
 export interface GrowResult {
@@ -139,6 +197,25 @@ export interface Heard {
     "missing": boolean;
     "problem": string;
     "seconds": number;
+}
+
+/**
+ * Lingering is the piece with one idea held longer.
+ */
+export interface Lingering {
+    "path": Path;
+
+    /**
+     * Pin and Horizon are the document's, moved along with what they sat on.
+     */
+    "pin": Pin | null;
+    "horizon": arrange$0.Point[] | null;
+
+    /**
+     * where the added bars start
+     */
+    "at": number;
+    "added": number;
 }
 
 /**
@@ -274,4 +351,37 @@ export interface Plot {
     "role": arrange$0.Role;
     "note": string;
     "filledBy": string;
+}
+
+/**
+ * SetPreview is what a set holds, before it becomes land.
+ */
+export interface SetPreview {
+    "path": string;
+    "name": string;
+    "live": number;
+    "tempo": number;
+    "bars": number;
+
+    /**
+     * where the sounds were found
+     */
+    "folder": string;
+    "tracks": SetTrack[] | null;
+    "notes": string[] | null;
+}
+
+/**
+ * SetTrack is a track of a set that has something on the arrangement.
+ */
+export interface SetTrack {
+    "index": number;
+    "name": string;
+    "kind": string;
+    "color": number;
+
+    /**
+     * the sound that answers to it, "" = none found
+     */
+    "file": string;
 }
