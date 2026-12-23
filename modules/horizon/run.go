@@ -18,7 +18,7 @@ func (m *Module) run(ctx context.Context, job *core.JobContext) error {
 	case "video":
 		return m.runVideo(ctx, job, o)
 	case "grow", "":
-		return m.runGrow(ctx, job, o)
+		return m.runStep(ctx, job, o)
 	}
 	return core.ValidationError("Horizon doesn't know that job", nil)
 }

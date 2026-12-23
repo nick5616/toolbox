@@ -6,6 +6,8 @@ import (
 	"encoding/json"
 	"fmt"
 	"path/filepath"
+	"regexp"
+	"slices"
 	"sort"
 	"strings"
 
@@ -49,6 +51,13 @@ func plainProblem(err error) error {
 // StepDefaults implements core.Chainable.
 func (m *Module) StepDefaults() any { return DefaultOptions() }
 
+// stemName matches a file named like one part of a song.
+var stemName = regexp.MustCompile(`(?i)(^|[ _\-(])(vocals|drums|bass|other|instrumental|guitar|piano)\)?$`)
+
+func isStem(path string) bool {
+	return stemName.MatchString(strings.TrimSuffix(filepath.Base(path), filepath.Ext(path)))
+}
+
 // DescribeStep implements core.Chainable.
 func (m *Module) DescribeStep(options json.RawMessage) (core.StepInfo, error) {
 	o, err := decodeStep(options)
@@ -89,6 +98,9 @@ func (m *Module) PrepareStep(ctx context.Context, req core.StepRequest) ([]core.
 	}
 	if len(inputs) == 0 {
 		return nil, core.ValidationError("There's no file to split", nil)
+	}
+	if o.SkipReady && !slices.ContainsFunc(inputs, func(p string) bool { return !isStem(p) }) {
+		return nil, nil // no jobs: the files go on as they are
 	}
 	raw, err := json.Marshal(o)
 	if err != nil {

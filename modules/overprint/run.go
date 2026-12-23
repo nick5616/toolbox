@@ -79,51 +79,6 @@ func (m *Module) batches(ctx context.Context, doc Document, ids []string) []arra
 	return out
 }
 
-// runPrint is the pipeline step "Pull a print".
-func (m *Module) runPrint(ctx context.Context, job *core.JobContext, o Options) error {
-	if len(job.Inputs) == 0 {
-		return core.ValidationError("Add at least one song", map[string]string{"inputs": "Add at least one song"})
-	}
-	doc := NewDocument()
-	doc.Seed = max(o.Seed, 1)
-	if o.Finish != "" {
-		doc.Finish = o.Finish
-	}
-	doc.Angle = o.Angle
-	if o.Keep > 0 {
-		doc.Keep = math.Min(1, math.Max(0.05, o.Keep))
-	}
-	if o.Mutation > 0 {
-		doc.Mutation = min(o.Mutation, 100)
-	}
-	doc, _, notes := AddFiles(doc, job.Inputs, m.origin(ctx))
-	for _, n := range notes {
-		job.Logf("%s", n)
-	}
-	batches := m.batches(ctx, doc, nil)
-	if len(batches) == 0 {
-		return core.ValidationError("None of these files is there any more", nil)
-	}
-	for i, d := range batches {
-		if err := m.cfg.Work.EnsurePrepared(ctx, job.Scoped(0.4*float64(i)/float64(len(batches)), 0.4*float64(i+1)/float64(len(batches))), d); err != nil {
-			return err
-		}
-	}
-	doc, _ = SyncGroups(doc, m.look)
-	p, err := Pull(doc, m.look, PrintOptions{Seed: doc.Seed, Words: m.words(ctx)})
-	if err != nil {
-		return err
-	}
-	job.Logf("%s", p.Reason)
-	doc.Prints = []Print{p}
-	name := strings.TrimSpace(o.Name)
-	if name == "" || name == "{name}" {
-		name = p.Name
-	}
-	job.SetTitle("Printing " + name)
-	return m.write(ctx, job, doc, p, name, ExportChoices{Mix: []string{"wav"}, Stems: o.Stems, MIDI: true})
-}
-
 func (m *Module) runExport(ctx context.Context, job *core.JobContext, o Options) error {
 	if o.Doc == nil {
 		return core.ValidationError("There's nothing to export", nil)
@@ -142,20 +97,25 @@ func (m *Module) runExport(ctx context.Context, job *core.JobContext, o Options)
 		name = p.Name
 	}
 	job.SetTitle("Printing " + name)
-	return m.write(ctx, job, *o.Doc, p, name, choices)
+	res, _, err := m.write(ctx, job, *o.Doc, p, name, choices)
+	if err != nil {
+		return err
+	}
+	return job.SetResult(res)
 }
 
 // write stretches what needs it, renders the print and writes the Library
 // folder (SPEC "Export").
-func (m *Module) write(ctx context.Context, job *core.JobContext, doc Document, p Print, name string, c ExportChoices) error {
+func (m *Module) write(ctx context.Context, job *core.JobContext, doc Document, p Print, name string, c ExportChoices) (ExportResult, []export.File, error) {
+	var none ExportResult
 	built := BuildScore(doc, p, m.look)
 	if len(built.Missing) > 0 {
-		return core.Errorf(core.CodeNotFound, "A sound has moved or been deleted: %s", filepath.Base(built.Missing[0])).
+		return none, nil, core.Errorf(core.CodeNotFound, "A sound has moved or been deleted: %s", filepath.Base(built.Missing[0])).
 			WithHint("Relink it, then export again")
 	}
 	if warps := m.cfg.Work.WarpMissing(built.Score); len(warps) > 0 {
 		if err := m.cfg.Work.Warp(ctx, job.Scoped(0.4, 0.6), warps); err != nil {
-			return err
+			return none, nil, err
 		}
 	}
 	in := m.cfg.Work.RenderInput(built.Score)
@@ -164,7 +124,7 @@ func (m *Module) write(ctx context.Context, job *core.JobContext, doc Document, 
 	if m.cfg.Resolve != nil {
 		var err error
 		if ffmpeg, err = m.cfg.Resolve(ctx, deps.FFmpeg); err != nil {
-			return err
+			return none, nil, err
 		}
 	}
 	names := map[string]string{}
@@ -177,7 +137,7 @@ func (m *Module) write(ctx context.Context, job *core.JobContext, doc Document, 
 		TargetLUFS: m.hostLoudness(doc),
 	})
 	if err != nil {
-		return err
+		return none, nil, err
 	}
 	for _, pic := range c.Pictures {
 		if !m.staged(pic) {
@@ -185,10 +145,10 @@ func (m *Module) write(ctx context.Context, job *core.JobContext, doc Document, 
 		}
 		to := filepath.Join(res.Dir, export.SafeName(name)+" "+filepath.Base(pic))
 		if err := copyFile(pic, to); err != nil {
-			return fmt.Errorf("save the picture: %w", err)
+			return none, nil, fmt.Errorf("save the picture: %w", err)
 		}
 		if _, err := job.OutputFrom(to, job.Inputs...); err != nil {
-			return err
+			return none, nil, err
 		}
 		_ = os.Remove(pic)
 	}
@@ -196,7 +156,7 @@ func (m *Module) write(ctx context.Context, job *core.JobContext, doc Document, 
 	for _, b := range res.Breaks {
 		notes = append(notes, b.Message)
 	}
-	return job.SetResult(ExportResult{Dir: res.Dir, Seconds: res.Seconds, LUFS: res.LUFS, TruePeakDB: res.TruePeakDB, Notes: notes})
+	return ExportResult{Dir: res.Dir, Seconds: res.Seconds, LUFS: res.LUFS, TruePeakDB: res.TruePeakDB, Notes: notes}, res.Files, nil
 }
 
 // ExportResult is the export job's result.

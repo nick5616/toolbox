@@ -12,6 +12,11 @@ type Options struct {
 	Seed     int64   `json:"seed"`
 	Stems    bool    `json:"stems"`
 	Name     string  `json:"name"`
+	// AskGrid makes the pipeline step wait in Needs you while a song's beat grid
+	// is a guess; off = print with the guess.
+	AskGrid bool `json:"askGrid"`
+	// Picture also saves the print as a two-ink picture.
+	Picture bool `json:"picture"`
 	// Doc, Print and Export describe what the "export" action writes.
 	Doc    *Document      `json:"doc,omitempty"`
 	Print  string         `json:"print,omitempty"`
@@ -32,5 +37,5 @@ type ExportChoices struct {
 
 // DefaultOptions are what a new step starts with.
 func DefaultOptions() Options {
-	return Options{Action: "print", Angle: "", Finish: "clean", Mutation: 35, Keep: DefaultKeep, Seed: 1, Stems: true, Name: "{name}"}
+	return Options{Action: "print", Angle: "", Finish: "clean", Mutation: 35, Keep: DefaultKeep, Seed: 1, Stems: true, AskGrid: true, Picture: true, Name: "{name}"}
 }

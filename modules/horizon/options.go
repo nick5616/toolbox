@@ -8,8 +8,16 @@ type Options struct {
 	Project  string  `json:"project"`
 	TempoBPM float64 `json:"tempoBpm"` // 0 = from the sounds
 	Bars     int     `json:"bars"`     // the song's length
-	Shape    string  `json:"shape"`    // rise | wave | flat | valley | cliff | ghost
+	Shape    string  `json:"shape"`    // rise | wave | flat | valley | cliff | drawn | ghost
 	Ghost    string  `json:"ghost"`    // a song whose shape to follow ("" = Shape)
+	// Stroke is a drawn horizon as heights, left to right ("0.2 0.6 0.9 0.4").
+	Stroke string `json:"stroke"` // used when Shape is "drawn"
+	// Form builds an arrangement instead of following a shape: "" | edm | pop.
+	Form string `json:"form"`
+	// Twin also writes the piece with its horizon upside down.
+	Twin bool `json:"twin"`
+	// Pick keeps only the sounds that fit each other best (0 = all of them).
+	Pick int `json:"pick"`
 	Finish   string  `json:"finish"`   // clean | club | hyperpop
 	Seed     int64   `json:"seed"`
 	Stems    bool    `json:"stems"`
