@@ -64,7 +64,7 @@ function kindOf(role: string, alone: boolean): Kind {
 }
 
 /** How strongly a stream is pulled down for standing lower than the top one: an exponent on power. */
-const YIELD: Record<Kind, number> = { voice: 3, bass: 3, drums: 2.5, music: 2, full: 3 };
+const YIELD: Record<Kind, number> = { voice: 1.5, bass: 1.5, drums: 1.25, music: 1, full: 1.5 };
 /** How much of a stem's loudness its low end carries, for the estimate. */
 const LOW_SHARE: Record<Kind, number> = { voice: 0, bass: 0.7, drums: 0.4, music: 0.15, full: 0.4 };
 
