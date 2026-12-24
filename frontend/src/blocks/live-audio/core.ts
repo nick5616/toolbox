@@ -70,6 +70,29 @@ class Transport {
 }
 
 /** Gain, pan, mute and solo of a lane, a side or the master. */
+// The mixer's inner loops, each a small function of its own: inside `render`
+// they were re-read from the objects on every frame, and that function is too
+// big for the engine to keep compiled well.
+function ramped(from: Float32Array, to: Float32Array, g: number, d: number, n: number): void {
+  for (let i = 0; i < n; i++) to[i] = from[i]! * (g + d * (i + 1));
+}
+function times(x: Float32Array, by: Float32Array, n: number): void {
+  for (let i = 0; i < n; i++) x[i] = x[i]! * by[i]!;
+}
+function added(from: Float32Array, to: Float32Array, n: number): void {
+  for (let i = 0; i < n; i++) to[i] = to[i]! + from[i]!;
+}
+function copied(from: Float32Array, to: Float32Array, n: number): void {
+  for (let i = 0; i < n; i++) to[i] = from[i]!;
+}
+function ringed(from: Float32Array, ring: Float32Array, frame: number, n: number): void {
+  for (let i = 0; i < n; i++) ring[(frame + i) & 255] = from[i]!;
+}
+
+function unringed(ring: Float32Array, to: Float32Array, frame: number, n: number): void {
+  for (let i = 0; i < n; i++) to[i] = ring[(frame + i - BLOCK) & 255]!;
+}
+
 class Strip {
   gain = new Ramp(1);
   pan = new Ramp(0);
@@ -107,6 +130,12 @@ interface Lane {
   oldClips: Clip[];
   groove: Groove;
   oldGroove: Groove;
+  /** What it sounded like a block ago, for lanes processed before it. */
+  late: StereoBlock;
+  /** Its place in the processing order. */
+  at: number;
+  /** Right down, nothing listening: it adds nothing this block. */
+  quiet: boolean;
   swap: number;
   inserts: Insert[];
   /** The order to take once the old one has faded out. */
@@ -180,6 +209,8 @@ export class BoardCore {
   private master = new Transport();
   private masterStrip = new Strip();
   /** Every deck, made the first time anything names it. "a" and "b" share the crossfader. */
+  /** Heard by an insert whose aux lane isn't there. */
+  private readonly nothing = stereo();
   private sides = new Map<string, Side>();
   private transports: Transport[] = [this.master];
   private cues: ReadonlyArray<{ sec: number; side?: string }> = [];
@@ -349,6 +380,9 @@ export class BoardCore {
         oldClips: [],
         groove: { late: 0, slice: 0 },
         oldGroove: { late: 0, slice: 0 },
+        late: stereo(),
+        at: 0,
+        quiet: false,
         swap: 0,
         inserts: [],
         pending: null,
@@ -561,6 +595,10 @@ export class BoardCore {
     };
     for (const l of this.lanes) visit(l);
     this.order = out;
+    out.forEach((l, i) => (l.at = i));
+    // looked up again at the next block (a chain waiting to come in too)
+    for (const x of [...this.lanes, ...this.sides.values()]) for (const ins of [...x.inserts, ...(x.pending ?? [])]) ins.auxLanes = [];
+    for (const ins of [...this.masterInserts, ...(this.masterPending ?? [])]) ins.auxLanes = [];
     const heard = new Set([...this.lanes.flatMap((l) => [...l.inserts.flatMap((i) => i.aux), ...l.duck.map((d) => d.key)]), ...this.masterInserts.flatMap((i) => i.aux)]);
     for (const l of this.lanes) l.fed = heard.has(l.id);
   }
@@ -893,6 +931,12 @@ export class BoardCore {
     const fading = this.stopping || this.fade.value !== 1;
     if (fading) for (let i = 0; i < n; i++) this.fadeGains[i] = this.fade.next();
 
+    for (const lane of this.lanes) {
+      if (!lane.fed) continue;
+      unringed(lane.ring.L, lane.late.L, this.frame, n);
+      unringed(lane.ring.R, lane.late.R, this.frame, n);
+    }
+
     for (const lane of this.order) {
       const work = lane.work;
       work.L.fill(0, 0, n);
@@ -916,8 +960,8 @@ export class BoardCore {
       lane.gr = gr;
       const dl = (gl - gl0) / n;
       const dr = (gr - gr0) / n;
-      // Right down, with nothing listening and no device to keep going: it costs nothing.
-      const silent = gl0 === 0 && gr0 === 0 && gl === 0 && gr === 0 && !lane.fed && !lane.duck.length && lane.inserts.every((i) => i.gone && i.idleOff);
+      // Right down with no device to keep going: it costs nothing (whoever listens hears it after its fader).
+      const silent = gl0 === 0 && gr0 === 0 && gl === 0 && gr === 0 && !lane.duck.length && lane.inserts.every((i) => i.gone && i.idleOff);
       if (silent) {
         lane.swap = lane.auto.move = 0;
         lane.oldClips = [];
@@ -925,27 +969,28 @@ export class BoardCore {
         if (playing) this.sources(lane, deck ? deck.t : this.master, n);
         for (const ins of lane.inserts) {
           if (ins.asleep) continue;
-          for (let a = 0; a < ins.aux.length; a++) this.feedAux(ins.block.aux[a]!, ins.aux[a]!, lane, n);
+          for (let a = 0; a < ins.aux.length; a++) ins.block.aux[a] = this.feedAux(ins, a, lane);
           this.context(ins, sec, beat, bpm, playing);
           ins.process(work, n, sec, endSec, glide);
         }
         for (const d of lane.duck) this.duck(d, work, n);
         lane.auto.lowCut(work, n);
       }
-      for (let i = 0; i < n; i++) {
-        lane.post.L[i] = work.L[i]! * (gl0 + dl * (i + 1));
-        lane.post.R[i] = work.R[i]! * (gr0 + dr * (i + 1));
-      }
-      if (fading) {
-        for (let i = 0; i < n; i++) {
-          lane.post.L[i] = lane.post.L[i]! * this.fadeGains[i]!;
-          lane.post.R[i] = lane.post.R[i]! * this.fadeGains[i]!;
+      lane.quiet = silent;
+      if (silent) {
+        lane.post.L.fill(0, 0, n);
+        lane.post.R.fill(0, 0, n);
+      } else {
+        ramped(work.L, lane.post.L, gl0, dl, n);
+        ramped(work.R, lane.post.R, gr0, dr, n);
+        if (fading) {
+          times(lane.post.L, this.fadeGains, n);
+          times(lane.post.R, this.fadeGains, n);
         }
       }
-      for (let i = 0; i < n; i++) {
-        const at = (this.frame + i) & 255;
-        lane.ring.L[at] = lane.post.L[i]!;
-        lane.ring.R[at] = lane.post.R[i]!;
+      if (lane.fed) {
+        ringed(lane.post.L, lane.ring.L, this.frame, n);
+        ringed(lane.post.R, lane.ring.R, this.frame, n);
       }
     }
 
@@ -960,18 +1005,16 @@ export class BoardCore {
       const bus = deck?.bus ?? null;
       // a deck with a chain joins the mix after it
       const direct = !deck || deck.inserts.length === 0;
-      for (let i = 0; i < n; i++) {
-        const l = lane.post.L[i]!;
-        const r = lane.post.R[i]!;
-        stem.L[i] = l;
-        stem.R[i] = r;
+      copied(lane.post.L, stem.L, n);
+      copied(lane.post.R, stem.R, n);
+      if (!lane.quiet) {
         if (direct) {
-          q.L[i] = q.L[i]! + l;
-          q.R[i] = q.R[i]! + r;
+          added(lane.post.L, q.L, n);
+          added(lane.post.R, q.R, n);
         }
         if (bus) {
-          bus.L[i] = bus.L[i]! + l;
-          bus.R[i] = bus.R[i]! + r;
+          added(lane.post.L, bus.L, n);
+          added(lane.post.R, bus.R, n);
         }
       }
       lane.meter.add(lane.post.L, lane.post.R, n);
@@ -979,21 +1022,19 @@ export class BoardCore {
     for (const deck of this.sides.values()) {
       if (deck.inserts.length) {
         for (const ins of deck.inserts) {
-          for (let a = 0; a < ins.aux.length; a++) this.feedAux(ins.block.aux[a]!, ins.aux[a]!, null, n);
+          for (let a = 0; a < ins.aux.length; a++) ins.block.aux[a] = this.feedAux(ins, a, null);
           this.context(ins, sec, beat, bpm, playing);
           ins.process(deck.bus, n, sec, endSec, glide);
         }
-        for (let i = 0; i < n; i++) {
-          q.L[i] = q.L[i]! + deck.bus.L[i]!;
-          q.R[i] = q.R[i]! + deck.bus.R[i]!;
-        }
+        added(deck.bus.L, q.L, n);
+        added(deck.bus.R, q.R, n);
       }
       deck.meter.add(deck.bus.L, deck.bus.R, n);
     }
 
     if (this.applyMaster) {
       for (const ins of this.masterInserts) {
-        for (let a = 0; a < ins.aux.length; a++) this.feedAux(ins.block.aux[a]!, ins.aux[a]!, null, n);
+        for (let a = 0; a < ins.aux.length; a++) ins.block.aux[a] = this.feedAux(ins, a, null);
         this.context(ins, sec, beat, bpm, playing);
         ins.process(q, n, sec, endSec, glide);
       }
@@ -1099,24 +1140,14 @@ export class BoardCore {
     }
   }
 
-  private feedAux(into: StereoBlock, id: string, self: Lane | null, n: number): void {
-    const src = this.byId.get(id);
-    if (!src) {
-      into.L.fill(0, 0, n);
-      into.R.fill(0, 0, n);
-      return;
-    }
-    // Already processed this segment? Else (a loop of sends) read one block ago.
-    if (!self || this.order.indexOf(src) < this.order.indexOf(self)) {
-      into.L.set(src.post.L);
-      into.R.set(src.post.R);
-      return;
-    }
-    for (let i = 0; i < n; i++) {
-      const at = (this.frame + i - BLOCK) & 255;
-      into.L[i] = src.ring.L[at]!;
-      into.R[i] = src.ring.R[at]!;
-    }
+  /** What an insert's `a`th aux lane sounds like now: read in place, never copied unless it must be. */
+  private feedAux(ins: Insert, a: number, self: Lane | null): StereoBlock {
+    if (ins.auxLanes.length !== ins.aux.length) ins.auxLanes = ins.aux.map((id) => this.byId.get(id));
+    const src = ins.auxLanes[a] as Lane | undefined;
+    // already processed this segment
+    if (src && (!self || src.at < self.at)) return src.post;
+    // else (a loop of sends) one block ago, copied once a block for everyone
+    return src ? src.late : this.nothing;
   }
 
   private context(ins: Insert, sec: number, beat: number, bpm: number, playing: boolean): void {

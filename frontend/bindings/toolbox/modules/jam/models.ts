@@ -70,9 +70,14 @@ export interface Channel {
     "role": arrange$0.Role;
 
     /**
-     * a | b
+     * its stream: a, b, s3, …
      */
     "side": string;
+
+    /**
+     * ShiftSec is how far along its stream's timeline it reads (a moved stem).
+     */
+    "shiftSec": number;
     "group": string;
     "grid": arrange$0.Grid;
     "gainDb": number;
@@ -169,6 +174,27 @@ export interface Document {
     "chords": arrange$0.SoundChord[] | null;
     "sections": arrange$0.Section[] | null;
     "seed": number;
+
+    /**
+     * Streams are the faders: any set of channels (a channel's Side is its
+     * stream). Empty in an older Jam, whose sides are its streams.
+     */
+    "streams": Stream[] | null;
+
+    /**
+     * Strict: a fader moves nothing but itself.
+     */
+    "strict": boolean;
+
+    /**
+     * Chains are each stream's and each channel's own effects, by their ID.
+     */
+    "chains": { [_ in string]?: Fx[] | null } | null;
+
+    /**
+     * Queue is what comes in next.
+     */
+    "queue": Queued[] | null;
 }
 
 /**
@@ -178,6 +204,16 @@ export interface File {
     "path": string;
     "name": string;
     "outputId": string;
+}
+
+/**
+ * Fx is one device in a stream's or a channel's chain.
+ */
+export interface Fx {
+    "id": string;
+    "device": string;
+    "off": boolean;
+    "params": { [_ in string]?: number } | null;
 }
 
 /**
@@ -295,6 +331,15 @@ export interface Point {
 }
 
 /**
+ * Queued is a song waiting to come in.
+ */
+export interface Queued {
+    "id": string;
+    "name": string;
+    "paths": string[] | null;
+}
+
+/**
  * Rendering is a version ready for the mixer.
  */
 export interface Rendering {
@@ -375,6 +420,21 @@ export interface SessionInfo {
     "versions": number;
     "peaks": number[] | null;
     "sketch": Gesture[] | null;
+}
+
+/**
+ * Stream is one fader with its own transport and chain.
+ */
+export interface Stream {
+    "id": string;
+    "name": string;
+    "color": string;
+
+    /**
+     * 0..1
+     */
+    "fader": number;
+    "muted": boolean;
 }
 
 /**

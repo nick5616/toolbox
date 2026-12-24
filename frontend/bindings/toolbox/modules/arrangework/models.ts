@@ -3,6 +3,9 @@
 
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
 // @ts-ignore: Unused imports
+import * as core$0 from "../../core/models.js";
+// eslint-disable-next-line @typescript-eslint/ban-ts-comment
+// @ts-ignore: Unused imports
 import * as arrange$0 from "../../core/arrange/models.js";
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
 // @ts-ignore: Unused imports
@@ -22,6 +25,39 @@ export interface BloomItem {
     "firstMs": number;
     "seed": number;
     "variants": number;
+}
+
+/**
+ * FitItem is a sound to be brought to a tempo, pitch kept.
+ */
+export interface FitItem {
+    "path": string;
+    "grid": arrange$0.Grid;
+}
+
+/**
+ * FitResult is what is ready now and the job making the rest.
+ */
+export interface FitResult {
+    "ready": Fitted[] | null;
+    "jobs": core$0.Job[] | null;
+}
+
+/**
+ * Fitted is a finished copy: steady at the tempo, its first downbeat at FirstMs.
+ */
+export interface Fitted {
+    /**
+     * the original
+     */
+    "path": string;
+
+    /**
+     * the copy
+     */
+    "file": string;
+    "firstMs": number;
+    "sec": number;
 }
 
 /**

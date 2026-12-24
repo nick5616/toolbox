@@ -32,11 +32,13 @@ interface Param {
 export class Insert {
   readonly def: DspDef;
   readonly dev: DspDevice;
-  readonly block: DspBlock;
+  readonly block: DspBlock & { aux: StereoBlock[] };
   private params: Param[];
   /** The plan's id for this insert (controls and meters use it). */
   blockId = "";
   aux: string[] = [];
+  /** The lanes it hears, looked up once a plan (the mixer's own type). */
+  auxLanes: unknown[] = [];
   fromSec = 0;
   toSec = 0;
   private planOff = false;

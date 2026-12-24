@@ -10,6 +10,9 @@ export {
 
 export type {
     BloomItem,
+    FitItem,
+    FitResult,
+    Fitted,
     LooseFile,
     LooseShelf,
     PlanResult,

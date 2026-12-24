@@ -51,6 +51,15 @@ export function CacheDir(): $CancellablePromise<string> {
 }
 
 /**
+ * Fit gives the cached tempo-fitted copy of each whole file and queues one warp
+ * job for those still to make (ask again when it has finished). Files that can
+ * play as they are appear in neither list.
+ */
+export function Fit(items: $models.FitItem[] | null, tempo: number): $CancellablePromise<$models.FitResult> {
+    return $Call.ByID(514809452, items, tempo);
+}
+
+/**
  * Groups suggests which files should be prepared together: the stems or loops
  * in one folder whose lengths say they were made to play together (equal, or
  * one a 2, 4 or 8 times repeat of another). Files that aren't prepared are
