@@ -548,7 +548,16 @@ export class Session {
 
   /** Whole songs don't loop on the table: sixteen good bars, then where to next. */
   private async startSong(): Promise<void> {
-    const doc = normDoc(await HorizonService.Start(this.s.doc));
+    const piece = this.piece;
+    let doc: Doc;
+    // Go answers with a whole piece: sounds that arrived while it was thinking
+    // would be lost with the one it was given, so it is asked again.
+    for (;;) {
+      const asked = this.s.doc;
+      doc = normDoc(await HorizonService.Start(asked));
+      if (piece !== this.piece || !gathering(this.s.doc)) return;
+      if (this.s.doc.parts === asked.parts) break;
+    }
     this.s.edit(() => doc);
     this.put({ view: { from: -0.5, to: songBars(doc) + 0.5 }, bar: 0, grewAt: performance.now(), grewFrom: 0 });
     this.pendingPlay = true;
