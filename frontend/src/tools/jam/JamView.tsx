@@ -21,6 +21,8 @@ import { Controllers } from "./controllers/Controllers";
 import { setLearning, useControllers } from "./controllers/store";
 import { KeyMap, useKeyMap } from "./KeyMap";
 import { MapView } from "./map/MapView";
+import { mix, useMix } from "./mix/board";
+import { Mixer } from "./mix/Mixer";
 import { renderVersion } from "./map/render";
 import { clock, SessionList, useSessions } from "./session/SessionList";
 // The stage's controls join the registry before anything builds a sound plan.
@@ -99,7 +101,8 @@ function useOpensWithSound(root: React.RefObject<HTMLDivElement | null>) {
 }
 
 export default function JamView(_: ToolViewProps) {
-  const [mode, setMode] = useState<"stage" | "map">("stage");
+  // The place she is: the mixer as soon as a second song is on stage, until she says otherwise.
+  const [mode, setMode] = useState<"stage" | "mix" | "map">("stage");
   const [mapId, setMapId] = useState("");
   const [tray, setTray] = useState<TrayId | null>(() => {
     const t = window.localStorage.getItem(TRAY_KEY);
@@ -127,6 +130,16 @@ export default function JamView(_: ToolViewProps) {
   const { genome, heard } = useGenome(channels);
   const root = useRef<HTMLDivElement>(null);
   const wasPass = useRef(false);
+  const many = useMix((m) => m.streams.length >= 2);
+  const wasMany = useRef(false);
+  useEffect(() => {
+    if (many === wasMany.current) return;
+    wasMany.current = many;
+    setMode((v) => (v === "map" ? v : many ? "mix" : "stage"));
+  }, [many]);
+  /** Where the sound is played from: the stage or the mixer, whichever she was on. */
+  const live = useRef<"stage" | "mix">("stage");
+  if (mode !== "map") live.current = mode;
 
   useEffect(() => {
     const release = holdBoard();
@@ -155,7 +168,7 @@ export default function JamView(_: ToolViewProps) {
   useEffect(() => {
     if (pass) {
       wasPass.current = true;
-      setMode("stage");
+      setMode(live.current);
     } else if (wasPass.current) {
       wasPass.current = false;
       setMode("map");
@@ -163,12 +176,20 @@ export default function JamView(_: ToolViewProps) {
   }, [pass]);
 
   const addFiles = (paths: string[]) => {
-    setMode("stage");
+    setMode(live.current);
     void jamBoard().addFiles(paths);
   };
   const addRef = useRef(addFiles);
   addRef.current = addFiles;
-  useEffect(() => registerDropTarget(DROP, (_rest, paths) => addRef.current(paths)), []);
+  useEffect(
+    () =>
+      registerDropTarget(DROP, (rest, paths) => {
+        // onto "Next": they wait there; anywhere else they go straight on stage
+        if (rest === "queue") mix.queueSongs(paths);
+        else addRef.current(paths);
+      }),
+    [],
+  );
   useToolHandoff("jam", (h) => {
     if (h.inputs.length) addRef.current(h.inputs);
   });
@@ -187,7 +208,8 @@ export default function JamView(_: ToolViewProps) {
   useCommands([
     { id: "jam.play", title: "Play, stop", section: "Jam", icon: "play", shortcut: "Space", run: () => jamBoard().toggleTransport() },
     { id: "jam.panic", title: "Panic: everything to rest on the beat", section: "Jam", icon: "square", shortcut: "Escape", run: panic },
-    { id: "jam.map", title: "Stage or performance map", section: "Jam", shortcut: "M", run: () => setMode((v) => (v === "map" ? "stage" : "map")) },
+    { id: "jam.map", title: "Performance map, and back", section: "Jam", shortcut: "M", run: () => setMode((v) => (v === "map" ? live.current : "map")) },
+    { id: "jam.mixer", title: "Stage or mixer", section: "Jam", shortcut: "X", run: () => setMode((v) => (v === "mix" ? "stage" : "mix")) },
     { id: "jam.plain", title: "Plain controls", section: "Jam", shortcut: "B", run: () => setPlain((v) => !v) },
     { id: "jam.keys", title: "Every key Jam answers to", section: "Jam", run: () => useKeyMap.setState({ open: true }) },
   ]);
@@ -200,8 +222,11 @@ export default function JamView(_: ToolViewProps) {
       useKeyMap.setState({ open: false });
     } else if (key === "m") {
       e.preventDefault();
-      setMode((v) => (v === "map" ? "stage" : "map"));
-    } else if (mode === "stage") {
+      setMode((v) => (v === "map" ? live.current : "map"));
+    } else if (key === "x") {
+      e.preventDefault();
+      setMode((v) => (v === "mix" ? "stage" : "mix"));
+    } else if (mode !== "map") {
       if (key === " " && !(e.target instanceof HTMLElement && e.target.closest("button, a, [role=menuitem]"))) {
         e.preventDefault();
         jamBoard().toggleTransport();
@@ -243,11 +268,12 @@ export default function JamView(_: ToolViewProps) {
     <div ref={root} className={s.root} data-design="jam" data-mode={mode} id={`${DROP}window`} data-file-drop-target="">
       <ToolHeader aria-label="Jam">
         <SegmentedControl
-          aria-label="Stage or performance map"
+          aria-label="Stage, mixer or performance map"
           value={mode}
-          onChange={(v) => setMode(v as "stage" | "map")}
+          onChange={(v) => setMode(v as "stage" | "mix" | "map")}
           options={[
             { value: "stage", label: "Stage" },
+            { value: "mix", label: "Mixer" },
             { value: "map", label: "Map" },
           ]}
         />
@@ -271,13 +297,17 @@ export default function JamView(_: ToolViewProps) {
             ) : (
               <div className={s.empty}>
                 <p>No takes yet. Touch anything on the stage and it is recorded.</p>
-                <Button size="sm" variant="secondary" onClick={() => setMode("stage")}>
+                <Button size="sm" variant="secondary" onClick={() => setMode(live.current)}>
                   To the stage
                 </Button>
               </div>
             )}
           </main>
         </>
+      ) : mode === "mix" ? (
+        <main className={s.stage}>
+          <Mixer dropId={`${DROP}queue`} record={<Recording />} />
+        </main>
       ) : (
         <main className={s.stage} data-full={full && tray ? true : undefined}>
           <div className={s.room}>
