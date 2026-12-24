@@ -53,7 +53,7 @@ func saved(t *testing.T, xml string) string {
 
 func TestTemplateRefusals(t *testing.T) {
 	for name, c := range map[string]struct{ xml, say string }{
-		"11":      {liveTemplate("Ableton Live 11.3.21", true), "Live 12"},
+		"10":      {liveTemplate("Ableton Live 10.1.7", true), "Live 11 or 12"},
 		"no clip": {liveTemplate("Ableton Live 12.0.5", false), "drag any sound"},
 		"not":     {"<html/>", "isn't an Ableton"},
 	} {
@@ -129,7 +129,7 @@ func TestWriteRoundTrip(t *testing.T) {
 		t.Fatalf("keys %+v", k.Clips)
 	}
 	c := k.Clips[0]
-	if c.Warped || c.LoopOn || c.LoopStart != 3.75 || c.LoopEnd != 7.5 || c.File != "A & B music.wav" || d.Color == k.Color {
+	if !c.Warped || c.LoopOn || c.LoopStart != 8 || c.LoopEnd != 16 || c.File != "A & B music.wav" || d.Color == k.Color {
 		t.Fatalf("clip %+v", c)
 	}
 
@@ -192,7 +192,7 @@ func TestNeedsStems(t *testing.T) {
 	if _, err := AddToExport(state, export.Result{Files: []export.File{{Path: "x.wav", Kind: export.KindMix}}}, arrange.Score{TempoBPM: 100}); err == nil {
 		t.Error("wrote a set with no stems")
 	}
-	if _, err := AddToExport(t.TempDir(), export.Result{}, arrange.Score{TempoBPM: 100}); err == nil || !strings.Contains(err.Error(), "template") {
+	if _, err := AddToExport(t.TempDir(), export.Result{}, arrange.Score{TempoBPM: 100}); err == nil || !strings.Contains(err.Error(), "Live set") {
 		t.Error(err)
 	}
 }

@@ -135,8 +135,12 @@ func (m *Module) write(ctx context.Context, job *core.JobContext, doc Document, 
 	for _, g := range doc.Groups {
 		names[g.ID] = g.Name
 	}
-	res, err := export.Run(ctx, job.Scoped(0.6, 0.98), in, m.cfg.Host, ffmpeg, export.Options{
-		Dir: job.OutputDir, Name: name, Mix: c.Mix, Stems: c.Stems || c.Ableton, SourceStems: c.SourceStems, DryStems: c.DryStems,
+	end := 0.98
+	if c.Ableton {
+		end = 0.9
+	}
+	res, err := export.Run(ctx, job.Scoped(0.6, end), in, m.cfg.Host, ffmpeg, export.Options{
+		Dir: job.OutputDir, Name: name, Mix: c.Mix, Stems: c.Stems, SourceStems: c.SourceStems, DryStems: c.DryStems,
 		StemFormat: c.StemFormat, MIDI: c.MIDI, Sheet: true, AskUsed: doc.AskUsed, GroupNames: names,
 		TargetLUFS: m.hostLoudness(doc),
 	})
@@ -144,13 +148,16 @@ func (m *Module) write(ctx context.Context, job *core.JobContext, doc Document, 
 		return none, nil, err
 	}
 	if c.Ableton {
-		// The set is a bonus: the stems are already written and stay written.
-		if set, err := als.AddToExport(m.cfg.StateDir, res, in.Score); err != nil {
-			res.Notes = append(res.Notes, "No Live Set: "+err.Error())
-		} else if _, err := job.OutputFrom(set.Path, job.Inputs...); err != nil {
-			return none, nil, err
+		// The project is a bonus: the export is already written and stays written.
+		set, err := m.ableton(ctx, job.Scoped(0.9, 1), doc, p, name, job.OutputDir)
+		if err != nil {
+			res.Notes = append(res.Notes, "No Ableton project: "+err.Error())
 		} else {
-			res.Files = append(res.Files, set)
+			if _, err := job.OutputFrom(set.Set, job.Inputs...); err != nil {
+				return none, nil, err
+			}
+			res.Files = append(res.Files, export.File{Path: set.Set, Kind: als.KindSet, Name: "Ableton project"})
+			res.Notes = append(res.Notes, "Ableton project: “"+filepath.Base(set.Dir)+"”, beside the export folder.")
 		}
 	}
 	for _, pic := range c.Pictures {

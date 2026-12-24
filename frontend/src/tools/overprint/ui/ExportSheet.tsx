@@ -29,7 +29,9 @@ export function ExportSheet({ session, onClose }: { session: Session; onClose():
   const print = openPrint(doc);
   const [name, setName] = useState(print?.name ?? "");
   const [mix, setMix] = useState<string[]>(["wav"]);
-  const [on, setOn] = useState({ stems: true, sourceStems: false, dryStems: false, midi: true, ableton: false, picture: true });
+  const [on, setOn] = useState({ stems: true, sourceStems: false, dryStems: false, midi: true, picture: true });
+  // null until she ticks or unticks it: on once there is a set to fill
+  const [ableton, setAbleton] = useState<boolean | null>(null);
   const pp = useMemo(() => (print ? pressPrintOf(doc, print, studies) : null), [doc, print, studies]);
   if (!print || !pp) return null;
 
@@ -46,12 +48,12 @@ export function ExportSheet({ session, onClose }: { session: Session; onClose():
       const sheet = pullSheet(pp, WIDTH);
       pictures.push({ kind: "print", data: png(sheet) }, { kind: "cover", data: png(cover(sheet)) });
     }
-    void session.exportPrint(name.trim() || print.name, { mix, stems: on.stems, sourceStems: on.sourceStems, dryStems: on.dryStems, midi: on.midi, ableton: on.ableton }, pictures);
+    void session.exportPrint(name.trim() || print.name, { mix, stems: on.stems, sourceStems: on.sourceStems, dryStems: on.dryStems, midi: on.midi, ableton: !!ableton }, pictures);
     onClose();
   };
 
   return (
-    <Modal title="Export this print" confirmLabel="Export" confirmDisabled={!mix.length && !on.stems} onConfirm={go} onClose={onClose}>
+    <Modal title="Export this print" confirmLabel="Export" confirmDisabled={!mix.length && !on.stems && !ableton} onConfirm={go} onClose={onClose}>
       <div className={s.checks}>
         <label>
           Name
@@ -67,7 +69,7 @@ export function ExportSheet({ session, onClose }: { session: Session; onClose():
         {tick("Each source part on its own track", on.sourceStems, (v) => setOn({ ...on, sourceStems: v }))}
         {tick("Dry stems (no effects)", on.dryStems, (v) => setOn({ ...on, dryStems: v }))}
         {tick("MIDI: tempo map and markers", on.midi, (v) => setOn({ ...on, midi: v }))}
-        <LiveSetChoice on={on.ableton} onChange={(v) => setOn({ ...on, ableton: v })} />
+        <LiveSetChoice on={ableton} onChange={setAbleton} />
         {tick("The print as a picture, and a square cover", on.picture, (v) => setOn({ ...on, picture: v }))}
       </div>
     </Modal>

@@ -20,17 +20,16 @@ const KindSet = "ableton"
 const silentDB = -72
 
 // AddToExport writes "<piece> <tempo>.als" into an export's folder: one audio
-// track per stem, a clip wherever the stem sounds (cut at the sections), warp
-// off, locators at the sections. It needs stems, and a remembered Live 12
-// template. The returned file is not yet one of the job's outputs.
+// track per stem, a clip wherever the stem sounds (cut at the sections),
+// locators at the sections. It needs stems, and a template. The returned file is not yet one of the job's outputs.
 func AddToExport(stateDir string, res export.Result, score arrange.Score) (export.File, error) {
 	var none export.File
-	t, err := LoadTemplate(stateDir)
+	t, err := FindTemplate(stateDir)
 	if err != nil {
 		return none, err
 	}
 	if t == nil {
-		return none, refuse("Choose your Live 12 template first")
+		return none, refuse("Choose a Live set of yours first")
 	}
 	p := Project{Tempo: score.TempoBPM}
 	barSec := 240 / score.TempoBPM
@@ -47,7 +46,7 @@ func AddToExport(stateDir string, res export.Result, score arrange.Score) (expor
 		if err != nil {
 			return none, core.Errorf(core.CodeInternal, "Couldn't write the Live Set").WithCause(err)
 		}
-		nt := NewTrack{Name: title(f.Name), Color: -1, File: f.Path, RelPath: filepath.ToSlash(rel), Seconds: res.Seconds, Rate: 44100}
+		nt := NewTrack{Name: title(f.Name), Color: -1, Sample: Sample{File: f.Path, RelPath: filepath.ToSlash(rel), Seconds: res.Seconds, Rate: 44100}}
 		spans := [][2]float64{{0, res.Seconds / barSec}}
 		if strings.EqualFold(filepath.Ext(f.Path), ".wav") {
 			s, rate, secs, err := sounding(f.Path, barSec)
@@ -62,7 +61,11 @@ func AddToExport(stateDir string, res export.Result, score arrange.Score) (expor
 			if end-sp[0] < 1e-6 {
 				continue
 			}
-			nt.Clips = append(nt.Clips, NewClip{Name: nt.Name, StartBeat: sp[0] * 4, EndBeat: end * 4, OffsetSec: sp[0] * barSec})
+			mode := WarpComplex
+			if strings.Contains(strings.ToLower(f.Name), "drum") {
+				mode = WarpBeats
+			}
+			nt.Clips = append(nt.Clips, NewClip{WarpMode: mode, Name: nt.Name, StartBeat: sp[0] * 4, EndBeat: end * 4, OffsetSec: sp[0] * barSec})
 		}
 		if len(nt.Clips) > 0 {
 			p.Tracks = append(p.Tracks, nt)
