@@ -113,7 +113,7 @@
 .tab:hover { color: var(--op-ink); }
 .tab[aria-selected="true"] { background: var(--op-tooth), var(--op-paper); color: var(--op-on-paper); }
 .tabsSide { margin-left: auto; display: flex; gap: 8px; align-items: center; padding-bottom: 5px; min-width: 0; }
-.working { display: flex; align-items: center; gap: 6px; color: var(--op-dim); white-space: nowrap; overflow: hidden; }
+.working { display: flex; align-items: center; gap: 14px; color: var(--op-dim); white-space: nowrap; overflow: hidden; }
 .dot { width: 9px; height: 9px; border-radius: 50%; background: #ff4394; animation: roll 0.9s ease-in-out infinite alternate; }
 @keyframes roll { to { transform: translateX(8px); background: #009ba2; } }
 @media (prefers-reduced-motion: reduce) { .dot { animation: none; } }
