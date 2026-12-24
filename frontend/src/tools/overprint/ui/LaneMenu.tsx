@@ -29,7 +29,7 @@ export function LaneMenu({ at, items, title, root, onClose }: { at: { x: number;
   const row = (it: Item) =>
     it.colour ? (
       <div key="colour" className={s.inks} role="group" aria-label="Colour">
-        {INKS.map((ink) => (
+        {INKS.slice(0, 8).map((ink) => (
           <button key={ink.hex} type="button" style={{ background: ink.hex }} aria-label={ink.name} aria-pressed={it.colour!.now === ink.hex} title={ink.name} onClick={() => it.colour!.pick(ink.hex)} />
         ))}
         <label title="Any colour">

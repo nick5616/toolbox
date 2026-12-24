@@ -15,12 +15,15 @@ export interface Heard {
 interface Index {
   loud: Map<string, { step: number; v: readonly number[] }>;
   blocks: Map<string, Block[]>;
+  /** What a track at full level measures on this print: blocks leave the mix some room. */
+  full: number;
 }
 const indexes = new WeakMap<Heard, Index>();
 function indexOf(h: Heard): Index {
   let x = indexes.get(h);
   if (!x) {
-    x = { loud: new Map((h.loud ?? []).map((l) => [l.source, l])), blocks: new Map() };
+    const heard = (h.loud ?? []).flatMap((l) => l.v.filter((v) => v > 0.02)).sort((a, b) => a - b);
+    x = { loud: new Map((h.loud ?? []).map((l) => [l.source, l])), blocks: new Map(), full: heard[Math.floor(heard.length * 0.7)] || 1 };
     for (const b of h.print.blocks) {
       const list = x.blocks.get(b.source);
       if (list) list.push(b);
@@ -33,12 +36,12 @@ function indexOf(h: Heard): Index {
 
 const amp = (db: number) => 10 ** (db / 20);
 
-/** The gain `source` has at print bar `bar`: 1 = as loud as the recording, 0 = silent. */
+/** The gain `source` has at print bar `bar`: 1 = full level on this print, 0 = silent. */
 export function loudAt(press: Heard, source: string, bar: number): number {
   if (press.solo.length && !press.solo.includes(source)) return 0;
   const x = indexOf(press);
   const l = x.loud.get(source);
-  if (l && l.step > 0) return l.v[Math.floor(bar / l.step)] ?? 0;
+  if (l && l.step > 0) return Math.min(1, (l.v[Math.floor(bar / l.step)] ?? 0) / x.full);
   // the stand-in: what the sheet itself says
   const b = x.blocks.get(source)?.find((q) => bar >= q.bar && bar < q.bar + q.bars);
   if (!b || b.muted) return 0;

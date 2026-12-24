@@ -308,6 +308,12 @@ export interface LaneMix {
      * Effects are this track's own chain, in order.
      */
     "effects": LaneEffect[] | null;
+
+    /**
+     * Rested are blocks presence or density has taken off the print, waiting to
+     * come back; their bars count from their section.
+     */
+    "rested"?: arrange$0.Block[] | null;
 }
 
 /**

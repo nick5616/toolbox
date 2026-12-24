@@ -20,6 +20,9 @@ import * as arrange$0 from "../../core/arrange/models.js";
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
 // @ts-ignore: Unused imports
 import * as bloom$0 from "../../core/arrange/bloom/models.js";
+// eslint-disable-next-line @typescript-eslint/ban-ts-comment
+// @ts-ignore: Unused imports
+import * as pcm$0 from "../../core/arrange/pcm/models.js";
 
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
 // @ts-ignore: Unused imports
@@ -71,6 +74,14 @@ export function Plan(score: arrange$0.Score, dry: boolean): $CancellablePromise<
  */
 export function Prepare(files: $models.PrepareFile[] | null, opts: $models.PrepareOptions): $CancellablePromise<core$0.Job[] | null> {
     return $Call.ByID(1285770780, files, opts);
+}
+
+/**
+ * SoundFile gets a sound ready for the window to read in pieces: raw 48 kHz
+ * 16-bit PCM in the cache. Quick when it was done before; cancellable.
+ */
+export function SoundFile(path: string): $CancellablePromise<pcm$0.File> {
+    return $Call.ByID(2321158786, path);
 }
 
 /**

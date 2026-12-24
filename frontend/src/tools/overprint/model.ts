@@ -24,8 +24,8 @@ export type Doc = Omit<Document, "groups" | "sounds" | "keepsakes" | "prints" | 
 };
 export type Study = Omit<TrackStudy, "energy" | "sung"> & { energy: number[]; sung: number[][] };
 
-export const INK_IDS = ["pink", "teal", "blue", "red", "sun", "green", "orange", "violet"] as const;
-export const inkIndex = (ink: string): number => Math.max(0, (INK_IDS as readonly string[]).indexOf(ink));
+export const INK_IDS = ["pink", "teal", "blue", "red", "sun", "green", "orange", "violet"].flatMap((x, _, all) => (x === "pink" ? [...all, ...all.map((y) => `${y}-deep`), ...all.map((y) => `${y}-pale`)] : []));
+export const inkIndex = (ink: string): number => Math.max(0, INK_IDS.indexOf(ink));
 const isHex = (ink: string): boolean => /^#[0-9a-f]{6}$/i.test(ink);
 /** An ink ID or a picked "#rrggbb", as hex. */
 export const inkHex = (ink: string): string => (isHex(ink) ? ink.toLowerCase() : INKS[inkIndex(ink)]!.hex);

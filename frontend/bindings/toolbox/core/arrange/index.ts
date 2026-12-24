@@ -30,6 +30,7 @@ export type {
     SoundLane,
     SoundPlan,
     SoundPoint,
+    SoundSide,
     Source,
     Track,
     Turn,

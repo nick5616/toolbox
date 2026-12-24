@@ -504,6 +504,11 @@ export interface SoundBuffer {
      * a path in Go; a /media URL in the window
      */
     "path": string;
+
+    /**
+     * File is the path, in the window's copy of a plan (where Path is a URL).
+     */
+    "file"?: string;
 }
 
 /**
@@ -619,7 +624,7 @@ export interface SoundInsert {
     "curves": { [_ in string]?: SoundPoint[] | null } | null;
 
     /**
-     * FromSec/ToSec limit it to a stretch (0,0 = always); it crossfades in and out over 10 ms and lets its tail ring.
+     * FromSec/ToSec limit it to a stretch (0,0 = always); it crossfades in and out over 5 ms and lets its tail ring.
      * Aux are lane IDs the device also hears (Skin Swap's skin, Trade's other side).
      */
     "aux": string[] | null;
@@ -636,7 +641,7 @@ export interface SoundLane {
     "name": string;
 
     /**
-     * Jam: "a" | "b" | ""
+     * a deck with its own transport and strip; "" = the master's. "a" and "b" share the crossfader
      */
     "side": string;
     "gainDb": number;
@@ -707,6 +712,11 @@ export interface SoundPlan {
      * [{"bar":0,"notes":[50,57,60,64]}] (MIDI). "" = none.
      */
     "chords": SoundChord[] | null;
+
+    /**
+     * Sides are chains on whole sides (every lane whose Side is the ID).
+     */
+    "sides"?: SoundSide[] | null;
 }
 
 /**
@@ -715,6 +725,15 @@ export interface SoundPlan {
 export interface SoundPoint {
     "sec": number;
     "v": number;
+}
+
+/**
+ * SoundSide is one deck: its lanes' bus runs through Inserts, after the side's
+ * fader and the crossfader. Stems are taken before it; the mix includes it.
+ */
+export interface SoundSide {
+    "id": string;
+    "inserts": SoundInsert[] | null;
 }
 
 /**
