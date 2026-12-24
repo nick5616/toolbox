@@ -16,6 +16,7 @@ import { Limiter } from "../dsp/lib/limiter";
 import { EnvelopeFollower } from "../dsp/lib/envelope";
 import { Svf } from "../dsp/lib/filters";
 import { Ramp, clamp, dbToGain, gainToDb } from "../dsp/lib/math";
+import { AUTO_SEC, AutoLane, deckId, FITTED } from "./auto";
 import { BLOCK, Insert, stereo } from "./insert";
 import { History, LEVEL_FIELDS, Meter, levelsFrom } from "./levels";
 import { addClip, makeClip, wantClip, type Clip, type Want } from "./sources";
@@ -118,6 +119,8 @@ interface Lane {
   gl: number;
   gr: number;
   started: boolean;
+  /** What is done to it from outside its own strip (auto.ts). */
+  auto: AutoLane;
 }
 
 /** One deck: its own playhead, fader and chain. */
@@ -353,6 +356,7 @@ export class BoardCore {
         gl: 1,
         gr: 1,
         started: false,
+        auto: new AutoLane(this.sr),
       };
       if (was && this.playing) {
         lane.oldClips = was.clips;
@@ -363,9 +367,12 @@ export class BoardCore {
       if (!was || l.pan !== was.planPan) lane.strip.pan.jump(clamp(l.pan, -1, 1));
       lane.planGain = planGain;
       lane.planPan = l.pan;
-      lane.side = l.side;
-      if (l.side) this.side(l.side).used = true;
-      lane.clips = clips;
+      // a lane that was moved by hand stays where it went, unless the plan moved it
+      if (!was || l.side !== lane.auto.planSide) lane.side = lane.auto.planSide = l.side;
+      if (lane.side) this.side(lane.side).used = true;
+      lane.auto.plain = clips.filter((c) => !c.id.endsWith(FITTED));
+      lane.auto.fitted = clips.filter((c) => c.id.endsWith(FITTED));
+      lane.clips = lane.auto.clips();
       const slice = l.swingSlice ?? 0;
       // whole frames, so a swung part is still read sample for sample
       lane.groove = { late: slice > 0 ? Math.round(clamp(l.swing ?? 0, 0, slice / 2) * this.sr) / this.sr : 0, slice };
@@ -467,7 +474,10 @@ export class BoardCore {
       for (const l of this.lanes) {
         if (l.side !== side) continue;
         const late = l.groove.late;
-        for (const c of l.clips) wantClip(c, a - late, b, soon, emit);
+        const at = l.auto.shift;
+        for (const c of l.clips) wantClip(c, a - late + at, b + at, soon, emit);
+        // about to change over to its fitted copy
+        if (!l.auto.fit && this.marks.some((e) => e.control === "fit" && e.target === l.id)) for (const c of l.auto.fitted) wantClip(c, a + at, b + at, soon, emit);
         if (l.swap > 0) for (const c of l.oldClips) wantClip(c, a - late, b, soon, emit);
       }
     };
@@ -619,6 +629,7 @@ export class BoardCore {
     const lane = this.byId.get(target);
     const side = lane || target === "master" || !target ? null : (this.sides.get(target) ?? (MOVES.has(control) ? this.side(target) : null));
     const strip = side ? side.strip : target === "master" ? this.masterStrip : lane?.strip;
+    if (lane && this.applyLane(lane, control, value, moving && this.frame > 0)) return;
     switch (control) {
       case "gain":
         strip?.gain.to(value <= -60 ? 0 : dbToGain(Math.min(24, value)), glide);
@@ -700,6 +711,60 @@ export class BoardCore {
     const ins = own?.find((i) => i.blockId === id) ?? this.find(id);
     ins?.control(name, value, glide);
   }
+  /** The blend's own gain and low cut, joining, moving to another deck and changing to a fitted copy. */
+  private applyLane(lane: Lane, control: string, value: number, gliding: boolean): boolean {
+    const a = lane.auto;
+    const xf = Math.round(XFADE_SEC * this.sr);
+    const smooth = gliding ? Math.round(AUTO_SEC * this.sr) : 0;
+    switch (control) {
+      case "auto.db":
+        a.gain.to(value <= -60 ? 0 : dbToGain(Math.min(6, value)), smooth);
+        return true;
+      case "auto.low":
+        a.low.to(clamp(value, 0, 1), smooth);
+        return true;
+      case "in":
+        a.gate.to(value >= 0.5 ? 1 : 0, gliding ? Math.round(DEFAULT_GLIDE * this.sr) : 0);
+        return true;
+      case "to":
+      case "shift": {
+        if (gliding && a.move === 0) {
+          a.fromSide = lane.side;
+          a.fromShift = a.shift;
+          a.move = xf;
+        }
+        if (control === "shift") a.shift = Math.max(0, value);
+        else {
+          const id = deckId(value);
+          if (!this.sides.has(id)) {
+            // a new deck carries on from the one the sound was on
+            const from = this.sides.get(lane.side)?.t ?? this.master;
+            const t = this.side(id).t;
+            t.pos = from.pos;
+            t.loopLen = from.loopLen;
+            t.loopStart = from.loopStart;
+          }
+          lane.side = id;
+          this.sides.get(id)!.used = true;
+        }
+        return true;
+      }
+      case "fit": {
+        const on = value >= 0.5;
+        if (on === a.fit || (on && !a.fitted.length)) return true;
+        a.fit = on;
+        if (gliding) {
+          lane.oldClips = lane.clips;
+          lane.oldGroove = lane.groove;
+          lane.swap = xf;
+        }
+        lane.clips = a.clips();
+        return true;
+      }
+    }
+    return false;
+  }
+
   private find(id: string): Insert | undefined {
     for (const i of this.inserts) if (i.blockId === id) return i;
     return undefined;
@@ -775,7 +840,10 @@ export class BoardCore {
         if (t.ghostLeft > 0) n = Math.min(n, t.ghostLeft);
       }
       // A clip change crossfades to exactly its end: overshooting it would tick.
-      for (const l of this.lanes) if (l.swap > 0) n = Math.min(n, l.swap);
+      for (const l of this.lanes) {
+        if (l.swap > 0) n = Math.min(n, l.swap);
+        if (l.auto.move > 0) n = Math.min(n, l.auto.move);
+      }
       if (this.marks.length) n = Math.min(n, Math.max(1, this.framesTo(this.master, this.marks[0]!.at)));
       for (const ins of this.inserts) {
         for (const edge of [ins.fromSec, ins.toSec]) {
@@ -826,6 +894,7 @@ export class BoardCore {
         ins.process(work, n, sec, endSec, glide);
       }
       for (const d of lane.duck) this.duck(d, work, n);
+      lane.auto.lowCut(work, n);
 
       // Fader, crossfader, side and master.
       const s = deck ? deck.strip : null;
@@ -833,7 +902,7 @@ export class BoardCore {
       if (!lane.started) lane.soloGate.jump(want);
       else lane.soloGate.to(want, this.soloGlide || glide);
       lane.strip.advance(n);
-      const open = lane.soloGate.skip(n);
+      const open = lane.soloGate.skip(n) * lane.auto.gain.skip(n) * lane.auto.gate.skip(n);
       const cross = lane.side === "a" ? (x <= 0 ? 1 : Math.cos((x * Math.PI) / 2)) : lane.side === "b" ? (x >= 0 ? 1 : Math.cos((x * Math.PI) / 2)) : 1;
       const k = open * (cross < 1e-9 ? 0 : cross);
       const gl = lane.strip.l * this.masterStrip.l * (s ? s.l : 1) * k;
@@ -958,16 +1027,25 @@ export class BoardCore {
     const xf = Math.round(XFADE_SEC * sr);
     const dt = t.speed(n) / sr;
     const swapping = lane.swap > 0;
-    if (t.ghostLeft > 0) {
+    const auto = lane.auto;
+    const at = t.pos + auto.shift;
+    if (auto.move > 0) {
+      // moved to another deck or place: from where it was to where it is
+      const w0 = 1 - auto.move / xf;
+      const was = (auto.fromSide ? this.sides.get(auto.fromSide)?.t : this.master) ?? t;
+      this.addAll(lane.clips, lane.groove, lane.work, n, at, dt, w0, 1 / xf);
+      this.addAll(lane.clips, lane.groove, lane.work, n, was.pos + auto.fromShift, was === t ? dt : was.speed(n) / sr, 1 - w0, -1 / xf);
+      auto.move = Math.max(0, auto.move - n);
+    } else if (t.ghostLeft > 0) {
       const w0 = 1 - t.ghostLeft / xf;
-      this.addAll(lane.clips, lane.groove, lane.work, n, t.pos, dt, w0, 1 / xf);
-      this.addAll(swapping ? lane.oldClips : lane.clips, swapping ? lane.oldGroove : lane.groove, lane.work, n, t.ghostPos, dt, 1 - w0, -1 / xf);
+      this.addAll(lane.clips, lane.groove, lane.work, n, at, dt, w0, 1 / xf);
+      this.addAll(swapping ? lane.oldClips : lane.clips, swapping ? lane.oldGroove : lane.groove, lane.work, n, t.ghostPos + auto.shift, dt, 1 - w0, -1 / xf);
     } else if (swapping) {
       const w0 = 1 - lane.swap / xf;
-      this.addAll(lane.clips, lane.groove, lane.work, n, t.pos, dt, w0, 1 / xf);
-      this.addAll(lane.oldClips, lane.oldGroove, lane.work, n, t.pos, dt, 1 - w0, -1 / xf);
+      this.addAll(lane.clips, lane.groove, lane.work, n, at, dt, w0, 1 / xf);
+      this.addAll(lane.oldClips, lane.oldGroove, lane.work, n, at, dt, 1 - w0, -1 / xf);
     } else {
-      this.addAll(lane.clips, lane.groove, lane.work, n, t.pos, dt, 1, 0);
+      this.addAll(lane.clips, lane.groove, lane.work, n, at, dt, 1, 0);
     }
     if (swapping) {
       lane.swap = Math.max(0, lane.swap - n);
