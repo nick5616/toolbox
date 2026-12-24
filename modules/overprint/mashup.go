@@ -80,7 +80,7 @@ func pullMash(doc Document, look Lookup, o PrintOptions, form string, lead int) 
 	var r mash.Record
 	var err error
 	r0 := doc.Recipe.or(Plain)
-	if (len(req.Songs) > 2 || r0 != Plain) && req.Thread == nil {
+	if (len(req.Songs) > 2 || r0 != Plain || len(doc.Likes) > 0) && req.Thread == nil {
 		r, err = makeSet(doc, look, req, lead)
 	} else {
 		r, err = mash.Make(req)

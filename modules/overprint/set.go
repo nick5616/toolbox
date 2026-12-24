@@ -47,6 +47,8 @@ type setter struct {
 	// loved are the favourite moments of each song: from and to in its own
 	// bars, and 1 when it is a voice's.
 	loved map[string][][3]float64
+	// likes are the parts she rated.
+	likes []Like
 }
 
 // songLanes reads every song once.
@@ -160,6 +162,18 @@ func (s *setter) take(lanes []*lane, n int, kind string, voice bool, rng *rand.R
 				break
 			}
 		}
+		if len(s.likes) > 0 {
+			// every stem of the part moves together, so all of them have a say
+			like, no := 0.0, false
+			for _, y := range lanes {
+				w, n := liked(s.likes, y, float64(x.from), float64(x.bars))
+				like, no = like+w/float64(len(lanes)), no || n
+			}
+			v += 3.5 * like
+			if no {
+				v -= 100
+			}
+		}
 		if voice && l.clean(x) {
 			v += 1.5
 		}
@@ -167,13 +181,20 @@ func (s *setter) take(lanes []*lane, n int, kind string, voice bool, rng *rand.R
 			best, top = x, v
 		}
 	}
-	return best, true
+	return best, top > -50
 }
 
 func newSetter(doc Document, look Lookup, p Print, songs []*setSong, id string, seed int64) *setter {
 	b := workOn(doc, p, look, seed)
 	b.p.Blocks = []arrange.Block{}
-	s := &setter{b: b, songs: songs, used: map[string]map[int]int{}, seed: seed, id: id, must: map[string][]string{}, at: map[string]int{}, now: map[string]stretch{}, heard: map[string]float64{}}
+	s := &setter{b: b, songs: songs, used: map[string]map[int]int{}, seed: seed, id: id, must: map[string][]string{}, at: map[string]int{}, now: map[string]stretch{}, heard: map[string]float64{}, likes: doc.Likes}
+	for _, x := range songs {
+		for part, list := range x.lanes { // nothing in it she could stand
+			if _, out := fond(s.likes, list); out {
+				delete(x.lanes, part)
+			}
+		}
+	}
 	// a track she set to never stays away
 	for _, x := range songs {
 		for part, list := range x.lanes {

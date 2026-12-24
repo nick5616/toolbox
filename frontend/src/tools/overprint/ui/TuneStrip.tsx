@@ -7,6 +7,7 @@ import { clockOf } from "../time";
 import { useBed, type Item } from "./bed";
 import { openSong } from "../nextSong";
 import { coverOf } from "./usePressPrint";
+import { RowName } from "./Journey";
 import s from "./Bed.module.css";
 
 const short = (name: string) => name.split(" – ").pop() ?? name;
@@ -30,7 +31,7 @@ export function SongRow() {
   ];
   return (
     <div className={`${s.row} ${s.seatRow}`} role="group" aria-label="The songs of this set">
-      <div className={s.seatName}>Song</div>
+      <RowName row="song" label="Song" />
       <div className={s.seats} style={{ width: print.bars * px }}>
         {songs.map((x, i) => {
           const cover = x.groups.map((g) => coverOf(g, by)).find(Boolean);
@@ -129,7 +130,7 @@ export function TuneRows() {
 
   const row = (label: string, cell: (sec: Section) => { text: string; own: boolean; tint: string; said: string }, items: (sec: Section) => Item[]) => (
     <div className={`${s.row} ${s.seatRow}`} role="group" aria-label={`${label}, section by section`}>
-      <div className={s.seatName}>{label}</div>
+      <RowName row={label === "Tempo" ? "tempo" : "key"} label={label} />
       <div className={s.seats} style={{ width: print.bars * px }}>
         {print.sections.map((sec) => {
           const c = cell(sec);

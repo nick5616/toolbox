@@ -247,3 +247,8 @@
 
 /* where a track is in its own song's chorus */
 .chorus { position: absolute; top: 3px; z-index: 2; box-sizing: border-box; height: 9px; overflow: hidden; border-radius: 2px 2px 0 0; background: #ffbe1a; color: #221e2a; box-shadow: 0 0 0 1px rgba(34, 30, 42, 0.5); padding: 0 3px; font: 800 8px/9px var(--op-type); text-transform: uppercase; white-space: nowrap; pointer-events: none; }
+
+/* a row's name, and the way to give the whole row a shape */
+.journey { display: inline-flex; align-items: center; gap: 4px; margin-left: auto; height: 14px; padding: 0 6px; border: 1px solid var(--op-on-paper-dim); border-radius: 8px; background: transparent; color: var(--op-on-paper-dim); font: 700 9.5px/1 var(--op-type); letter-spacing: 0; text-transform: none; cursor: pointer; }
+.journey i { width: 18px; height: 8px; background: currentColor; clip-path: polygon(0 80%, 18% 62%, 38% 70%, 62% 24%, 82% 34%, 100% 0, 100% 22%, 82% 58%, 62% 48%, 38% 94%, 18% 86%, 0 100%); }
+.journey:hover, .journey:focus-visible { border-color: var(--op-on-paper); background: var(--op-on-paper); color: var(--op-paper); }

@@ -5,7 +5,7 @@
  */
 import type { Break } from "@bindings/core/arrange/models";
 import type { State as TasteState } from "@bindings/core/arrange/taste/models";
-import type { Document, Drumming, Idea, Matches, Menu, Sung, TrackStudy } from "@bindings/modules/overprint/models";
+import type { Document, Drumming, Idea, Like, Matches, Menu, Sung, TrackStudy } from "@bindings/modules/overprint/models";
 import { create } from "zustand";
 import { createLiveEngine, type Engine } from "@/blocks/live-audio";
 import { SOUND_PLAN_VERSION, type SoundClip, type SoundPlan as LivePlan } from "@/blocks/live-audio/types";
@@ -28,6 +28,8 @@ import { Previews, type Take } from "./wall/preview";
 import { pickArt, songArt } from "@/lib/songArt";
 import { clever, oldAuto, stamp } from "./sheetName";
 import { withTune } from "./tunes";
+import { patternOf, SHAPES, travel, type Row } from "./journeys";
+import { heardIn } from "./songs";
 import { barMs, baseName, beatsBetween, inkHex, lay, moveBlock, normalize, PLAIN_MIX, removeBlock, resizeBlock, setMuted, toggleKeepsake, trackIndex, type Doc, type Fragment, type Grid, type Print, type PrintSong, type Sauce, type Sound, type Study, type Tune } from "./model";
 
 const WORDS_KEY = "overprint.words";
@@ -1100,6 +1102,32 @@ export class Session {
     toast({ title: got.said, tone: "success", action: { label: "Undo", onClick: () => this.undo() } });
     await this.hearFrom(Math.max(0, Math.floor(got.from) - 1));
   }
+  /** One shape over the whole print for a row (journeys.ts). */
+  async journey(row: Row, id: string, far: number, eachSong: boolean): Promise<void> {
+    const print = openPrint(this.doc);
+    if (!print || this.s.thinking) return;
+    const home = print.key || this.doc.groups.find((g) => g.id === this.doc.hostId)?.key || heardIn(this.doc, print, 0, print.bars).find((g) => g.key)?.key || "";
+    const group = `journey:${row}:${Date.now()}`;
+    this.editPrint((p) => (p.id === print.id ? travel(this.doc, p, row, id, far, eachSong, home) : p), group);
+    if (row === "pattern" || (row === "song" && this.doc.sounds.some((x) => x.kind === "one-shot" && x.hit && x.use !== "hand"))) {
+      const now = openPrint(this.doc)!;
+      const d = now.drums ?? { style: "auto", swing: 0, humanise: 0.3, fills: true, seed: roll(), room: 0.5, sections: [] };
+      try {
+        this.replace(await OverprintService.LayDrums(wire(this.doc), print.id, { ...d, sections: patternOf(this.doc, now, id, eachSong) }), group);
+      } catch (e) {
+        if (row === "pattern") {
+          say(e, "Couldn't lay the pattern");
+          return;
+        }
+      }
+    }
+    const name = SHAPES[row].find((x) => x.id === id)?.name ?? "";
+    toast({ title: `${row === "song" ? "The whole print" : `${row.charAt(0).toUpperCase()}${row.slice(1)}`}: ${name.toLowerCase()}`, tone: "success", action: { label: "Undo", onClick: () => this.undo() } });
+  }
+  /** Every section back at the print's own tempo, or its own key. */
+  flatten(row: "tempo" | "key"): void {
+    this.editPrint((p) => ({ ...p, tunes: p.sections.reduce((tunes, sec) => withTune({ ...p, tunes }, sec.id, row === "tempo" ? { bpm: 0, glide: false, ease: 0 } : { key: "", host: "", match: "" }), p.tunes) }));
+  }
   setSauce(sauce: Sauce | null, key = ""): void {
     this.editPrint((x) => ({ ...x, sauce }), key);
   }
@@ -1284,6 +1312,14 @@ export class Session {
   /** What new prints are made to. The one that is open changes when it is made again. */
   setRecipe(recipe: NonNullable<Doc["recipe"]>): void {
     this.commit({ ...this.doc, recipe }, "recipe");
+  }
+  /** How she feels about parts of songs, for the next prints; 0 forgets one. */
+  like(likes: readonly Like[], key = ""): void {
+    const over = (a: Like, b: Like) => a.track === b.track && Math.min(a.bar + a.bars, b.bar + b.bars) - Math.max(a.bar, b.bar) > 0.5 * Math.min(a.bars, b.bars);
+    this.commit({ ...this.doc, likes: [...(this.doc.likes ?? []).filter((x) => !likes.some((y) => over(x, y))), ...likes.filter((x) => x.v !== 0)] }, key);
+  }
+  setLikes(likes: Like[]): void {
+    this.commit({ ...this.doc, likes });
   }
   setMutation(mutation: number): void {
     this.commit({ ...this.doc, mutation }, "mutation");

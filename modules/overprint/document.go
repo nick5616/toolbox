@@ -31,6 +31,8 @@ type Document struct {
 	// the host's key; "exact" all the way into it; "off" leaves every song as it
 	// was recorded.
 	KeyMatch string `json:"keyMatch"`
+	// Likes are the parts of songs she rated, for new prints.
+	Likes []Like `json:"likes,omitempty"`
 	// AutoName is the name the sheet gave itself ("" = she named it).
 	AutoName string `json:"autoName,omitempty"`
 }

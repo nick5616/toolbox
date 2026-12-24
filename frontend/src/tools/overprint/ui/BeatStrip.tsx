@@ -9,6 +9,7 @@ import type { Section } from "../model";
 import { useOverprint } from "../session";
 import { useBed, type Item } from "./bed";
 import { kindOfSection } from "./loud";
+import { RowName } from "./Journey";
 import s from "./Bed.module.css";
 
 export function BeatStrip() {
@@ -72,7 +73,7 @@ export function BeatStrip() {
   const span = (a: number, b: number) => sections.slice(Math.min(a, b), Math.max(a, b) + 1).map((x) => x.id);
   return (
     <div className={`${s.row} ${s.seatRow}`} role="group" aria-label="Drum pattern, section by section">
-      <div className={s.seatName}>Pattern</div>
+      <RowName row="pattern" label="Pattern" />
       <div className={s.seats} style={{ width: print.bars * px }}>
         {sections.map((sec, i) => {
           const mine = own(sec.id);

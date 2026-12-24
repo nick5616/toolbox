@@ -171,6 +171,11 @@ export interface Document {
     "keyMatch": string;
 
     /**
+     * Likes are the parts of songs she rated, for new prints.
+     */
+    "likes"?: Like[] | null;
+
+    /**
      * AutoName is the name the sheet gave itself ("" = she named it).
      */
     "autoName"?: string;
@@ -488,6 +493,24 @@ export interface Leg {
 }
 
 /**
+ * Like is how she feels about a stretch of one track.
+ */
+export interface Like {
+    "track": string;
+
+    /**
+     * in the song's own bars
+     */
+    "bar": number;
+    "bars": number;
+
+    /**
+     * -1 never … 0 whatever … 1 love it
+     */
+    "v": number;
+}
+
+/**
  * Mark is a stretch of a lane where something laid over the blocks is heard.
  */
 export interface Mark {
@@ -769,6 +792,38 @@ export interface Options {
      * Lanes are the sources the "lanes" action writes to one file.
      */
     "lanes"?: string[] | null;
+}
+
+/**
+ * Part is a stretch a print could use.
+ */
+export interface Part {
+    /**
+     * Verse 1, Chorus 2…
+     */
+    "name": string;
+
+    /**
+     * verse | chorus | break | intro | outro
+     */
+    "kind": string;
+
+    /**
+     * the song's own bars
+     */
+    "bar": number;
+    "bars": number;
+
+    /**
+     * seconds into the file
+     */
+    "from": number;
+    "sec": number;
+
+    /**
+     * Wave is how loud it is, 24 steps, 0..1.
+     */
+    "wave": number[] | null;
 }
 
 /**
@@ -1074,6 +1129,14 @@ export interface SongGroup {
 }
 
 /**
+ * SongParts is one song's parts.
+ */
+export interface SongParts {
+    "group": string;
+    "tracks": TrackParts[] | null;
+}
+
+/**
  * SongSpan is a song of a print and where it runs.
  */
 export interface SongSpan {
@@ -1177,6 +1240,19 @@ export interface Track {
      * Ink colours this track alone: an ink ID or "#rrggbb" ("" = its song's).
      */
     "ink": string;
+}
+
+/**
+ * TrackParts is one track's.
+ */
+export interface TrackParts {
+    "track": string;
+
+    /**
+     * voice | drums | bass | music
+     */
+    "part": string;
+    "parts": Part[] | null;
 }
 
 /**

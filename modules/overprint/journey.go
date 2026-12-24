@@ -144,7 +144,7 @@ func (s *setter) journey(order []*setSong, first int, at float64, total int, ope
 	if r.alone() { // everybody gets a turn, as long as there is room for turns
 		chapters = max(1, min(max(chapters, len(order)), body))
 	}
-	hosts, singers := cast(order, first, chapters, rng)
+	hosts, singers := cast(order, first, chapters, rng, s.fondOf)
 	if r.alone() {
 		for c := range hosts {
 			hosts[c] = order[(first+c)%len(order)]
@@ -199,7 +199,7 @@ func (s *setter) journey(order []*setSong, first int, at float64, total int, ope
 
 // cast says whose band and whose voice each chapter has. Neighbours in the
 // order sit well together, so a voice comes from next door.
-func cast(order []*setSong, first, chapters int, rng *rand.Rand) (hosts, singers []*setSong) {
+func cast(order []*setSong, first, chapters int, rng *rand.Rand, fond func(*setSong, string) float64) (hosts, singers []*setSong) {
 	n := len(order)
 	band := func(x *setSong) bool { return len(x.lanes["drums"])+len(x.lanes["music"])+len(x.lanes["whole"]) > 0 }
 	sings := func(x *setSong) bool { return len(x.lanes["voice"]) > 0 }
@@ -211,9 +211,47 @@ func cast(order []*setSong, first, chapters int, rng *rand.Rand) (hosts, singers
 		}
 		return order[from%n]
 	}
+	// a song she loves comes round more often, one she doesn't gets passed over
+	turns := map[*setSong]float64{}
+	keen := false
+	for _, x := range order {
+		keen = keen || fond(x, "music") != 0 || fond(x, "drums") != 0 || fond(x, "voice") != 0
+	}
+	favourite := func(ok func(*setSong) bool, parts []string, not *setSong) *setSong {
+		var best *setSong
+		top := math.Inf(-1)
+		for _, x := range order {
+			if !ok(x) || x == not && n > 1 {
+				continue
+			}
+			v := 0.2*rng.Float64() - turns[x]
+			for _, p := range parts {
+				v += fond(x, p) / float64(len(parts))
+			}
+			if v > top {
+				best, top = x, v
+			}
+		}
+		if best != nil {
+			turns[best]++
+		}
+		return best
+	}
 	at := first
 	var prev *setSong
 	for c := range chapters {
+		if keen {
+			h := favourite(band, []string{"music", "drums"}, prev)
+			v := favourite(sings, []string{"voice"}, h)
+			if h == nil {
+				h = order[c%n]
+			}
+			if v == nil {
+				v = h
+			}
+			hosts, singers, prev = append(hosts, h), append(singers, v), h
+			continue
+		}
 		h := find(at, func(x *setSong) bool { return band(x) && (n < 3 || x != prev) })
 		i := slices.Index(order, h)
 		v := find(i+1, func(x *setSong) bool { return sings(x) && x != h })
@@ -361,7 +399,7 @@ func (s *setter) takeTurns(x sceneAt, parts []string, turns int, at, bars float6
 			if len(y.lanes[part]) == 0 || y == last[part] && len(s.songs) > 1 || y == not && len(s.songs) > 2 {
 				continue
 			}
-			cost := s.heard[y.g.ID]/8 + s.apart(x.host, y, part) + 0.3*rng.Float64()
+			cost := s.heard[y.g.ID]/8 + s.apart(x.host, y, part) + 0.3*rng.Float64() - s.fondOf(y, part)
 			if x.here[y] {
 				cost += 100 // everybody first
 			} else if len(x.here) >= x.most {
@@ -502,7 +540,7 @@ func (s *setter) layers(x sceneAt, parts []string, kind string, at, bars float64
 				if x.most > 0 && !x.here[y] && len(x.here) >= x.most {
 					continue
 				}
-				cost := s.heard[y.g.ID]/8 + s.apart(x.host, y, part) + 0.3*rng.Float64()
+				cost := s.heard[y.g.ID]/8 + s.apart(x.host, y, part) + 0.3*rng.Float64() - s.fondOf(y, part)
 				if cost < low {
 					best, low = y, cost
 				}
@@ -536,6 +574,12 @@ func (s *setter) apart(host, y *setSong, part string) float64 {
 	d := ((b+int(shiftFor(s.b.p, y.g.ID))-a-int(shiftFor(s.b.p, host.g.ID)))%12 + 12) % 12
 	f := (d * 7) % 12
 	return c + 0.5*float64(min(f, 12-f))
+}
+
+// fondOf is how she feels about a part of a song, about -1 to 1.
+func (s *setter) fondOf(y *setSong, part string) float64 {
+	v, _ := fond(s.likes, y.lanes[part])
+	return v / 2
 }
 
 // lay plays one part of one song for a while, from where that part had got to.
@@ -622,7 +666,8 @@ func (s *setter) next(lanes []*lane, key string, n int, kind string, voice bool,
 				fresh++
 			}
 		}
-		if l.share(float64(at), n) >= 0.6 && fresh >= n/2 {
+		like, no := liked(s.likes, l, float64(at), float64(n))
+		if l.share(float64(at), n) >= 0.6 && fresh >= n/2 && !no && like > -0.4 {
 			return stretch{at, n, kind}, true
 		}
 	}

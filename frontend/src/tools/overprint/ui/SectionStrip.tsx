@@ -4,6 +4,7 @@ import { SEATS, sitting, takers, type Seat } from "../sections";
 import { useBed } from "./bed";
 import { hear } from "./hear";
 import { sectionItems } from "./sectionMenu";
+import { RowName } from "./Journey";
 import s from "./Bed.module.css";
 
 export function SectionStrip() {
@@ -29,7 +30,7 @@ export function SectionStrip() {
     <>
       {SEATS.filter((seat) => takers(doc, seat.id).length).map((seat) => (
         <div key={seat.id} className={`${s.row} ${s.seatRow}`} role="group" aria-label={`${seat.label}, section by section`}>
-          <div className={s.seatName}>{seat.label}</div>
+          <RowName row={seat.id} label={seat.label} />
           <div className={s.seats} style={{ width: print.bars * px }}>
             {print.sections.map((sec) => {
               const who = sitting(doc, print, sec, seat.id);

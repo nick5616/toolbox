@@ -384,6 +384,13 @@ export function OfferSong(doc: $models.Document, id: string, after: string): $Ca
 }
 
 /**
+ * Parts lists what every heard song has to offer.
+ */
+export function Parts(doc: $models.Document): $CancellablePromise<$models.SongParts[] | null> {
+    return $Call.ByID(275390181, doc);
+}
+
+/**
  * Plan lays a print out for live playing: exactly the clips an export renders.
  */
 export function Plan(doc: $models.Document, id: string): $CancellablePromise<$models.Press> {
@@ -490,6 +497,13 @@ export function SetKey(doc: $models.Document, id: string, key: string): $Cancell
  */
 export function SetKeyMatch(doc: $models.Document, id: string, host: string, how: string): $CancellablePromise<$models.Document> {
     return $Call.ByID(2553521003, doc, id, host, how);
+}
+
+/**
+ * SetLikes changes how she feels about some stretches; 0 forgets one.
+ */
+export function SetLikes(doc: $models.Document, likes: $models.Like[] | null): $CancellablePromise<$models.Document> {
+    return $Call.ByID(2177988313, doc, likes);
 }
 
 /**

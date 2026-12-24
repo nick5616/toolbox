@@ -14,6 +14,7 @@ import { type Print } from "../model";
 import { useOverprint, type Session } from "../session";
 import { Brood } from "./Brood";
 import { Drawer } from "./Drawer";
+import { PartsPanel } from "./Parts";
 import { PREVIEW_SECONDS } from "./preview";
 import { reducedMotion, Sheet } from "./Sheet";
 import { TastePanel } from "./TastePanel";
@@ -90,7 +91,7 @@ export function Wall({ session }: { session: Session }) {
   const [point, setPoint] = useState("");
   const [over, setOver] = useState<{ target: string; from: string }>({ target: "", from: "" });
   const [marked, setMarked] = useState("");
-  const [panel, setPanel] = useState<"" | "drawer" | "tree" | "taste">("");
+  const [panel, setPanel] = useState<"" | "drawer" | "tree" | "taste" | "parts">("");
   const board = useSize();
   const preview = session.preview;
   const shown = useMemo(() => hanging(doc.prints), [doc.prints]);
@@ -189,6 +190,12 @@ export function Wall({ session }: { session: Session }) {
                             <span>{usable ? "from these songs" : unheard ? "still listening" : "add songs first"}</span>
                           </button>
                         )}
+                        {!printing && !shown.length && i === 1 && usable && (
+                          <button type="button" className={s.pull} onClick={() => setPanel("parts")}>
+                            <b>Say what you like first</b>
+                            <span>hear every verse and chorus</span>
+                          </button>
+                        )}
                       </div>
                     )}
                   </div>
@@ -237,6 +244,9 @@ export function Wall({ session }: { session: Session }) {
             <span>Wild {doc.mutation}</span>
             <input type="range" min={0} max={100} step={5} value={doc.mutation} aria-label="Mutation" onChange={(e) => session.setMutation(Number(e.target.value))} />
           </label>
+          <button type="button" className={s.tool} data-tip="Hear every verse and chorus of every stem, and say what you like" disabled={!doc.groups.length} onClick={() => setPanel("parts")}>
+            <Icon name="heart" size={14} /> Parts {doc.likes?.length || ""}
+          </button>
           <button type="button" className={s.tool} aria-pressed={panel === "drawer"} data-tip="Torn and put away" onClick={() => setPanel(panel === "drawer" ? "" : "drawer")}>
             <Icon name="archive" size={14} /> Drawer {drawer.length || ""}
           </button>
@@ -252,6 +262,17 @@ export function Wall({ session }: { session: Session }) {
         </div>
       </div>
 
+      {panel === "parts" && (
+        <PartsPanel
+          session={session}
+          printing={printing}
+          onClose={() => setPanel("")}
+          onPrint={() => {
+            setPanel("");
+            void session.nineMore();
+          }}
+        />
+      )}
       {panel === "drawer" && <Drawer prints={drawer} session={session} onClose={() => setPanel("")} />}
       {panel === "taste" && <TastePanel taste={taste} session={session} onClose={() => setPanel("")} />}
       {panel === "tree" && <Tree session={session} onClose={() => setPanel("")} onBreed={breed} />}
