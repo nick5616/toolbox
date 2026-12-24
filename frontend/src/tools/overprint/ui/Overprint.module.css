@@ -193,6 +193,7 @@
 /* ---------- the press bed ---------- */
 
 .press { display: grid; grid-template-columns: clamp(210px, 30cqw, 420px) minmax(0, 1fr); flex: 1; min-height: 0; }
+.press[data-next="true"] { grid-template-columns: clamp(200px, 22cqw, 400px) minmax(0, 1fr) clamp(300px, 25cqw, 420px); }
 .sheetSide { position: relative; overflow: auto; display: flex; flex-direction: column; gap: 8px; padding: 12px; min-height: 0; border-right: 2px solid var(--op-line); }
 .sheetBox { flex: 1; min-height: 110px; position: relative; container-type: size; }
 .sheetBox canvas { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(100cqw, 83.3cqh); height: auto; aspect-ratio: 1 / 1.2; box-shadow: 0 1px 2px rgba(0, 0, 0, 0.3), 0 16px 30px -18px rgba(0, 0, 0, 0.7); }

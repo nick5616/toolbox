@@ -108,6 +108,8 @@ export interface OverprintState {
   thinking: string;
   /** The last thing it changed, for pointing at. */
   idea: { said: string; touched: string[]; from: number; bars: number; at: number } | null;
+  /** The stretch being previewed, seconds: it plays from a print that isn't on the sheet. */
+  previewing: { from: number; to: number } | null;
 }
 
 const first = (): OverprintState => ({
@@ -153,6 +155,7 @@ const first = (): OverprintState => ({
   hearing: [],
   thinking: "",
   idea: null,
+  previewing: null,
 });
 
 export function emptyDoc(): Doc {
@@ -272,6 +275,7 @@ export class Session {
   }
 
   private changed(): void {
+    this.endPreview();
     this.dirty = true;
     this.edited = true;
     window.clearTimeout(this.saveTimer);
@@ -635,6 +639,7 @@ export class Session {
   private async plan(): Promise<void> {
     if (this.audit) return;
     if (this.clicking) return this.clickPlan(this.clicking);
+    if (this.aside) return this.givePreview();
     const doc = this.doc;
     const print = openPrint(doc);
     if (!print) {
@@ -712,6 +717,7 @@ export class Session {
   async play(fromSec?: number): Promise<void> {
     const e = await this.ensureEngine();
     if (!e) return;
+    this.endPreview();
     const seq = ++this.playSeq;
     hush();
     if (e.context && e.context.state === "suspended") void e.context.resume();
@@ -739,6 +745,7 @@ export class Session {
   }
 
   stop(): void {
+    this.endPreview();
     this.playSeq++;
     this.engine?.stop();
     this.put({ playing: false, cueing: false });
@@ -757,6 +764,12 @@ export class Session {
   now(): number {
     const s = this.engine?.state();
     if (!s) return 0;
+    const p = this.s.previewing;
+    // a preview goes round until she lays it down or leaves it
+    if (p) {
+      if (s.playing && s.sec >= p.to) this.engine!.seek(p.from);
+      return s.sec;
+    }
     if (s.playing && !this.clicking && this.s.press && s.sec >= this.s.press.seconds + 0.3) this.stop();
     const { change, feeding } = this.s;
     if (s.playing && !change.heard && !feeding && !this.s.making && change.spans.some(([a, b]) => s.sec >= a && s.sec < b)) this.put({ change: { ...change, heard: true } });
@@ -872,6 +885,68 @@ export class Session {
     if (!g) return;
     this.editGroup(groupId, { grid: { ...g.grid, confirmed, problem: confirmed ? "" : g.grid.problem }, gridFrom: "hand", hitsOnly: confirmed ? false : g.hitsOnly });
     if (confirmed) toast({ title: `${g.name} is lined up`, tone: "success" });
+  }
+
+  // ---------- hearing what isn't on the sheet yet (What's next) ----------
+
+  /** The sheet being previewed; the open print of it is what the engine plays. */
+  private aside: Doc | null = null;
+
+  /**
+   * Plays `from`..`to` seconds of the open print as `doc` has it, round and
+   * round, without changing anything. `jump` goes back to the start of it.
+   */
+  async tryOut(doc: Doc, from: number, to: number, jump: boolean): Promise<void> {
+    const e = await this.ensureEngine();
+    if (!e) return;
+    const fresh = !this.aside;
+    this.aside = doc;
+    const seq = ++this.playSeq;
+    hush();
+    this.previews?.stop();
+    if (e.context && e.context.state === "suspended") void e.context.resume();
+    this.from = from;
+    this.put({ previewing: { from, to }, cueing: true, playing: fresh ? false : this.s.playing });
+    if (fresh) e.stop();
+    try {
+      window.clearTimeout(this.planTimer);
+      await this.givePreview();
+      await this.feed.settled();
+      if (seq !== this.playSeq || this.gone || !this.aside) return;
+      if (jump || !this.s.playing) await e.play(from);
+      this.put({ playing: true, needsTouch: e.context?.state !== "running" });
+    } finally {
+      if (seq === this.playSeq) this.put({ cueing: false });
+    }
+  }
+
+  private async givePreview(): Promise<void> {
+    const doc = this.aside;
+    if (!doc) return;
+    const seq = ++this.planSeq;
+    try {
+      const got = await OverprintService.Plan(wire(doc), doc.openId);
+      if (seq !== this.planSeq || this.aside !== doc || this.gone) return;
+      if (got.waiting > 0 && !this.s.warping.length) {
+        const jobs = (await OverprintService.Warp(wire(doc), doc.openId)) ?? [];
+        for (const j of jobs) muteWhenDone(j.id);
+        if (jobs.length) this.put({ warping: jobs.map((j) => j.id) });
+      }
+      await this.give(got.plan as unknown as LivePlan);
+    } catch (e) {
+      say(e, "Couldn't play that");
+    }
+  }
+
+  /** Back to the print. */
+  endPreview(): void {
+    if (!this.aside) return;
+    this.aside = null;
+    this.playSeq++;
+    this.engine?.stop();
+    this.from = 0;
+    this.put({ previewing: null, playing: false, cueing: false });
+    this.replan();
   }
 
   // ---------- the bed ----------

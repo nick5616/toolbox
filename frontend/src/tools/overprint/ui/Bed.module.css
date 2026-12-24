@@ -136,3 +136,16 @@
 .fine { position: absolute; inset: 0; mix-blend-mode: multiply; pointer-events: none; }
 .fine canvas { position: absolute; top: 0; height: 100%; }
 .block[data-muted="true"] .fine { opacity: 0.22; }
+
+/* ---------- sections and what's next ---------- */
+.sectionKey { display: block; max-width: 100%; height: 100%; overflow: hidden; white-space: nowrap; padding: 0 2px 0 0; border: 0; background: transparent; color: inherit; font: inherit; text-transform: inherit; text-align: left; cursor: pointer; }
+.sectionKey i { font-style: normal; margin-left: 3px; opacity: 0; }
+.section:hover .sectionKey i, .sectionKey:focus-visible i { opacity: 1; }
+.sectionKey:hover { background: rgba(34, 30, 42, 0.1); }
+.sectionName { width: 100%; min-width: 60px; height: 13px; padding: 0; border: 0; border-bottom: 1.5px solid currentColor; background: #fff; color: #221e2a; font: inherit; text-transform: inherit; }
+.plus { position: absolute; z-index: 3; top: 0; width: 15px; height: 15px; margin-left: -8px; padding: 0; border: 1.5px solid var(--op-on-paper); border-radius: 50%; background: var(--op-paper); color: var(--op-on-paper); font: 900 12px/11px var(--op-type); cursor: pointer; opacity: 0; }
+.ruler:hover .plus, .plus:focus-visible { opacity: 1; }
+.plus[data-end] { opacity: 1; top: 4px; width: 19px; height: 19px; line-height: 15px; font-size: 15px; background: #ff4394; color: #15121b; border-color: #221e2a; }
+.join { position: absolute; z-index: 3; top: 0; bottom: 0; width: 0; border-left: 2.5px dashed #ff4394; pointer-events: none; }
+.nextKey { min-height: 23px; padding: 2px 10px; border: 0; border-radius: 3px; background: #ff4394; color: #15121b; font: 900 11.5px/1 var(--op-type); text-transform: uppercase; cursor: pointer; white-space: nowrap; box-shadow: 0 2px 0 #221e2a; }
+.nextKey[aria-pressed="true"] { background: #221e2a; color: #f6f2e7; }

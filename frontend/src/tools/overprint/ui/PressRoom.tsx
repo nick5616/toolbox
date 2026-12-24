@@ -11,6 +11,8 @@ import { Bed } from "./Bed";
 import { Blueprint } from "./Blueprint";
 import { SheetSide } from "./SheetSide";
 import { Stone } from "./Stone";
+import { useNext } from "../next";
+import { WhatsNext } from "./WhatsNext";
 import { printOn } from "./press";
 import s from "./Overprint.module.css";
 
@@ -40,6 +42,7 @@ function Press({ print, session }: { print: Print; session: Session }) {
   const blueprint = useOverprint((x) => x.blueprint);
   const warping = useOverprint((x) => x.warping);
   const jobs = useJobs((j) => j.byId);
+  const next = useNext((x) => !!x.ask);
   const [at, setAt] = useState(0); // where the next stretch goes, in print bars
 
   const rows = useMemo(() => rowsOf(doc, print), [doc, print]);
@@ -65,7 +68,8 @@ function Press({ print, session }: { print: Print; session: Session }) {
     let drawn = "";
     const tick = () => {
       const c = sheet.current;
-      const on = useOverprint.getState().playing;
+      // a preview isn't this print: the sheet doesn't follow it
+      const on = useOverprint.getState().playing && !useOverprint.getState().previewing;
       const sec = on ? session.now() : at * barSec;
       if (c && pp.groups.length) {
         const width = Math.max(240, Math.min(960, Math.round((c.clientWidth || 360) * (window.devicePixelRatio || 1))));
@@ -91,7 +95,7 @@ function Press({ print, session }: { print: Print; session: Session }) {
   const playheadBar = () => (useOverprint.getState().playing ? Math.round(session.now() / barSec) : at);
 
   return (
-    <div className={s.press}>
+    <div className={s.press} data-next={next}>
       <div className={s.sheetSide}>
         <input className={s.printName} aria-label="Print name" title={print.name} value={print.name} onChange={(e) => session.replacePrint({ ...print, name: e.target.value })} />
         <div className={s.sheetBox}>
@@ -115,6 +119,7 @@ function Press({ print, session }: { print: Print; session: Session }) {
         )}
         {!blueprint && held && <Stone row={held} session={session} study={studies.get(held.trackId)} onLay={() => session.layStretch(playheadBar())} at={at} />}
       </div>
+      <WhatsNext print={print} session={session} />
     </div>
   );
 }

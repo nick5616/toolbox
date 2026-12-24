@@ -5,14 +5,14 @@ import { barMs, ownBarAt, trackIndex, type Block } from "../model";
 import { useOverprint } from "../session";
 import s from "./Bed.module.css";
 
-interface Peaks {
+export interface Peaks {
   rate: number;
   data: Uint8Array;
 }
 
 const kept = new Map<string, Promise<Peaks>>();
 
-function peaks(path: string): Promise<Peaks> {
+export function peaks(path: string): Promise<Peaks> {
   let p = kept.get(path);
   if (!p) {
     p = OverprintService.Wave(path).then((w) => ({ rate: w.rate, data: Uint8Array.from(atob(w.peaks), (c) => c.charCodeAt(0)) }));

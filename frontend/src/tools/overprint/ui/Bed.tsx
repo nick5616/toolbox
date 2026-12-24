@@ -15,10 +15,14 @@ import { LaneMenu } from "./LaneMenu";
 import { PatternLanes } from "./PatternLanes";
 import { SectionStrip } from "./SectionStrip";
 import { SongHead } from "./SongHead";
+import { Ruler } from "./SectionMarks";
+import { closeNext, openNext, useNext } from "../next";
 import s from "./Bed.module.css";
 import o from "./Overprint.module.css";
 
 let clipboard: Data[] = [];
+/** Room after the last bar for the "+". */
+const PLUS = 30;
 
 export function Bed({ print: base, session, at, goTo }: { print: Print; session: Session; at: number; goTo(bar: number): void }) {
   const doc = useOverprint((x) => x.history.present);
@@ -42,7 +46,9 @@ export function Bed({ print: base, session, at, goTo }: { print: Print; session:
   const live = useRef<Gesture | null>(null);
 
   const barSec = 240 / (base.bpm || 120);
-  const fit = Math.max(2, (width - HEAD - 4) / Math.max(1, base.bars));
+  const next = useNext((x) => x.ask);
+  const join = useNext((x) => (x.ask ? x.data?.at : undefined));
+  const fit = Math.max(2, (width - HEAD - 4 - PLUS) / Math.max(1, base.bars));
   const px = zoom ? Math.max(fit, zoom) : fit;
   const selected = useMemo(() => new Set(sel.filter((id) => base.blocks.some((b) => b.id === id))), [sel, base]);
 
@@ -134,7 +140,7 @@ export function Bed({ print: base, session, at, goTo }: { print: Print; session:
   useEffect(() => {
     let frame = 0;
     const tick = () => {
-      const on = useOverprint.getState().playing;
+      const on = useOverprint.getState().playing && !useOverprint.getState().previewing;
       const bar = on ? session.now() / barSec : at;
       const el = scroll.current;
       if (head.current) {
@@ -426,6 +432,9 @@ export function Bed({ print: base, session, at, goTo }: { print: Print; session:
           <button type="button" className={s.tool} title="Blocks by number (B)" onClick={() => useOverprint.setState({ blueprint: true })}>
             Blueprint
           </button>
+          <button type="button" className={s.nextKey} aria-pressed={!!next} title="Ready-made ways to carry on, to hear before you choose" onClick={() => (next ? closeNext(session) : openNext(session))}>
+            + What’s next
+          </button>
           <label className={s.snap} title="What blocks line up to. Hold Shift while dragging to place freely">
             Snap
             <select value={snap} onChange={(e) => setSnap(e.target.value as E.Snap)}>
@@ -487,41 +496,9 @@ export function Bed({ print: base, session, at, goTo }: { print: Print; session:
           </div>
         </div>
         <div ref={scroll} className={s.scroll}>
-          <div className={s.content} data-grid={gridKind} style={{ width: HEAD + print.bars * px, ["--bar" as string]: `${px}px`, ["--head" as string]: `${HEAD}px` }}>
+          <div className={s.content} data-grid={gridKind} style={{ width: HEAD + print.bars * px + PLUS, ["--bar" as string]: `${px}px`, ["--head" as string]: `${HEAD}px` }}>
             <div className={s.top}>
-              <div className={`${s.row} ${s.ruler}`}>
-                <div className={s.seatName}>Bar</div>
-                <div
-                  className={s.marks}
-                  role="slider"
-                  tabIndex={0}
-                  aria-label="Position"
-                  aria-valuemin={1}
-                  aria-valuemax={print.bars}
-                  aria-valuenow={at + 1}
-                  style={{ width: print.bars * px }}
-                  onPointerDown={(e) => goTo(Math.floor(barUnder(e.clientX)))}
-                  onDoubleClick={(e) => playFrom(Math.floor(barUnder(e.clientX)))}
-                  onKeyDown={(e) => {
-                    const d = e.key === "ArrowRight" ? 1 : e.key === "ArrowLeft" ? -1 : 0;
-                    if (!d) return;
-                    e.preventDefault();
-                    e.stopPropagation();
-                    goTo(at + d * (e.shiftKey ? 8 : 1));
-                  }}
-                >
-                  {print.sections.map((sec) => (
-                    <span key={sec.id} className={s.section} style={{ left: sec.bar * px, width: sec.bars * px }}>
-                      {sec.name}
-                    </span>
-                  ))}
-                  {Array.from({ length: Math.ceil(print.bars / every) }, (_, i) => (
-                    <i key={i} style={{ left: i * every * px }}>
-                      {i * every + 1}
-                    </i>
-                  ))}
-                </div>
-              </div>
+              <Ruler print={print} session={session} px={px} at={at} every={every} goTo={goTo} playFrom={playFrom} barUnder={barUnder} menu={(where, items, title) => setMenu({ at: where, items, title })} />
               <SectionStrip />
             </div>
             {groups.map(({ g, rows: mine }) => (
@@ -532,6 +509,7 @@ export function Bed({ print: base, session, at, goTo }: { print: Print; session:
             ))}
             <PatternLanes />
             <div ref={head} className={s.playhead} />
+            {join !== undefined && <div className={s.join} style={{ left: HEAD + join * px }} aria-hidden />}
             {gesture?.kind === "sweep" && gesture.moved && <Marquee g={gesture} el={scroll.current!} />}
           </div>
         </div>

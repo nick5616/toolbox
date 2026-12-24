@@ -2,6 +2,7 @@
 import { factor, inkHex, roleLabel, trackIndex, type Row } from "../model";
 import { useOverprint } from "../session";
 import { duplicateLane, uidFor } from "../edit";
+import { labelOf, useLabel } from "@/lib/trackLabels";
 import { barsText, useBed, type Item } from "./bed";
 import { Block } from "./Block";
 import { LaneHead } from "./LaneHead";
@@ -37,7 +38,8 @@ export function Lane({ row, held, offer, ask, takeOut, askSpan, setInk }: LanePr
   const thinking = useOverprint((x) => x.thinking === `lane:${row.trackId}`);
   const press = useOverprint((x) => x.press);
   const mix = print.mix.find((m) => m.source === row.trackId);
-  const name = roleLabel(row.role);
+  const path = placed?.track.path ?? "";
+  const name = useLabel(path, roleLabel(row.role));
   const colour = inkHex(row.ink);
   const locked = print.locked.includes(row.trackId);
   const voice = row.role === "lead-vocal" || row.role === "backing-vocal";
@@ -53,7 +55,7 @@ export function Lane({ row, held, offer, ask, takeOut, askSpan, setInk }: LanePr
   };
 
   const items = (): Item[] => {
-    const others = doc.groups.flatMap((g) => g.tracks.filter((t) => t.id !== row.trackId && t.role !== "full-mix").map((t) => ({ label: `${roleLabel(t.role)} · ${g.name}`, run: () => session.editPrint((p) => duplicateLane(p, row.trackId, t.id, uidFor(p))) })));
+    const others = doc.groups.flatMap((g) => g.tracks.filter((t) => t.id !== row.trackId && t.role !== "full-mix").map((t) => ({ label: `${labelOf(t.path, roleLabel(t.role))} · ${g.name}`, run: () => session.editPrint((p) => duplicateLane(p, row.trackId, t.id, uidFor(p))) })));
     return [
       { label: "Shuffle this track", disabled: !row.blocks.length, run: () => ask(row.trackId, "shuffle") },
       { label: row.blocks.length ? "Something else here…" : "Bring it in", run: () => (row.blocks.length ? askSpan(row.trackId) : ask(row.trackId, "fill")) },
@@ -73,6 +75,8 @@ export function Lane({ row, held, offer, ask, takeOut, askSpan, setInk }: LanePr
     <div className={s.row} data-held={held} style={{ ["--ink" as string]: colour }}>
       <LaneHead
         name={name}
+        path={path}
+        own={roleLabel(row.role)}
         detail={row.group}
         colour={colour}
         db={mix?.gainDb ?? 0}
