@@ -325,7 +325,9 @@ export class JamBoard implements MixBoard {
       this.index(board);
       void this.recorder?.replan(plan as never, this.takeControls(board, starts));
       try {
-        await engine.update(plan);
+        // The first sound of all: nothing to carry on from.
+        if (this.loaded) await engine.update(plan);
+        else await engine.load(plan, urlFor);
         this.loaded = true;
       } catch (e) {
         this.put({ problem: toAppError(e).message });
@@ -480,6 +482,13 @@ export class JamBoard implements MixBoard {
       void this.recorder.replan(this.planned().plan as never, this.takeControls(this.board(), { [`${id}/gain`]: -60 }));
       this.engine?.set(id, "gain", faderDb(fader));
     }
+  }
+
+  /** Sets a control as part of arranging the stage: recorded if a take is running, but it doesn't start one. */
+  private place(target: string, id: string, value: number): void {
+    if (this.recorder) return this.set(target, id, value, { at: null });
+    this.put({ values: { ...this.s.values, [`${target}/${id}`]: value } });
+    this.faders();
   }
 
   addStream(name?: string): string {
@@ -894,6 +903,12 @@ export class JamBoard implements MixBoard {
     const songs = new Map<string, string[]>();
     for (const p of paths) if (!was.some((c) => c.path === p)) songs.set(songOf(p), [...(songs.get(songOf(p)) ?? []), p]);
     if (!songs.size) return [];
+    // An empty stage: the first song sounds as soon as it can, and the rest join it, however many they are.
+    if (!was.length && songs.size > 1 && !this.s.playing) {
+      const [first, ...rest] = [...songs.values()];
+      const into = await this.join(first!, fader);
+      return [...into, ...(await this.join(rest.flat(), fader))];
+    }
     // Read them while what's playing plays on.
     if (this.s.playing) {
       this.put({ busy: "Opening them" });
@@ -913,12 +928,12 @@ export class JamBoard implements MixBoard {
         // Two songs: the second waits behind the crossfader, as ever. More: the newcomer waits at its fader.
         if (count === 1 && id === "b" && fader === undefined) {
           this.makeStream(id, song || songName(files[0]!).title, 1);
-          this.set("master", "xfade", -1, { at: null });
+          this.place("master", "xfade", -1);
         } else {
           if (count === 2 && (this.s.values["master/xfade"] ?? 0) !== 0) {
             const x = this.s.values["master/xfade"]!;
-            this.set(x < 0 ? "b" : "a", "gain", -60, { at: null });
-            this.set("master", "xfade", 0, { at: null });
+            this.place(x < 0 ? "b" : "a", "gain", -60);
+            this.place("master", "xfade", 0);
           }
           this.makeStream(id, song || songName(files[0]!).title, fader ?? (count ? 0 : 1));
         }
@@ -939,7 +954,7 @@ export class JamBoard implements MixBoard {
     void this.listen(added, takeTempo).then(() => this.fit(added));
     void grabLoose(added.map((path) => ({ path })));
     // Playing at once; a song that was already going carries on where it was.
-    if (!this.s.playing) await this.play({ auto: true });
+    if (!this.s.playing && takeTempo) await this.play({ auto: true });
     return into;
   }
 
