@@ -105,6 +105,7 @@ func (m *Module) export(ctx context.Context, job *core.JobContext, d Document, n
 		return none, err
 	}
 	score := ScoreOf(&d)
+	levelled(score.Blocks, level8(&d, NewService(m).heard(&d)))
 	in := m.cfg.Work.RenderInput(score)
 	if err := m.grow(ctx, job.Scoped(0, 0.2), in, ffmpeg); err != nil {
 		return none, err

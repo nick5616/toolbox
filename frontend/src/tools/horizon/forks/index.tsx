@@ -17,7 +17,7 @@ import { branchSong, closeForks, hearBranch, openForks, walk } from "./open";
 import type { Branch } from "./source";
 import s from "./forks.module.css";
 
-const TITLES: Record<string, string> = { stay: "Stay", turn: "Turn", leap: "Leap" };
+const TITLES: Record<string, string> = { stay: "Carry on", turn: "Switch it up", leap: "Jump ahead" };
 
 /** Room for the words, beside the painting and never over it. */
 const tagWidth = (pane: number) => Math.round(Math.min(230, Math.max(150, pane * 0.3)));
@@ -137,7 +137,7 @@ function Split({ session }: { session: Session }) {
       </svg>
 
       <div className={s.head}>
-        <h2>{kind === "forks" ? `The path splits at bar ${atBar + 1}.` : `Three ways to end from bar ${atBar + 1}.`}</h2>
+        <h2>{kind === "forks" ? `Where to next, from bar ${atBar + 1}?` : `Three ways to end from bar ${atBar + 1}.`}</h2>
         <Button size="sm" variant="ghost" icon="sparkles" onClick={again} data-tip="Three others (A)">
           Again
         </Button>
@@ -155,7 +155,7 @@ function Split({ session }: { session: Session }) {
         const from = b ? b.from : 0;
         const hearing = playing && focus === i && session.hearing;
         return (
-          <div key={b?.path.id ?? i} className={cx(s.pane, focus === i && s.paneOn, focus !== null && focus !== i && s.paneOff)} style={{ left: splitX + 6 * i, top: 40 + rowH * i, width: paneW, height: rowH, animationDelay: `${i * 140}ms` }}>
+          <div key={b?.path.id ?? i} className={cx(s.pane, focus === i && s.paneOn, hearing && s.paneLive, focus !== null && focus !== i && s.paneOff)} style={{ left: splitX + 6 * i, top: 40 + rowH * i, width: paneW, height: rowH, animationDelay: `${i * 140}ms` }}>
             {b && scenes ? (
               <button
                 ref={(el) => {
@@ -175,7 +175,7 @@ function Split({ session }: { session: Session }) {
                 </span>
                 {hearing && bar < b.path.atBar && <span className={s.lead}>…four bars back</span>}
                 <span className={s.tag} style={{ width: tagWidth(paneW) - 12 }}>
-                  <strong>{title}</strong>
+                  <strong>{hearing ? `Playing: ${title}` : title}</strong>
                   <em>{b.path.reason}</em>
                   <small>{Math.round(b.path.bars - b.path.atBar)} bars</small>
                 </span>
@@ -188,7 +188,7 @@ function Split({ session }: { session: Session }) {
           </div>
         );
       })}
-      <p className={s.foot}>Rest on a path to hear it. Click or → to walk in. The others stay as trails.</p>
+      <p className={s.foot}>Point at one to hear it. Click it to take it.</p>
     </div>
   );
 }

@@ -14,6 +14,20 @@ type Raw = Awaited<ReturnType<typeof HorizonService.Forks>>;
 
 const norm = (list: Raw): Branch[] => (list ?? []).map((b) => ({ path: normPath(b.path), context: (b.context ?? []).map(normBlock), from: b.from }));
 
-export const forks = async (d: Doc, atBar: number, seed: number): Promise<Branch[]> => norm(await HorizonService.Forks(d, atBar, seed));
+const made = new WeakMap<Doc, Map<string, Promise<Branch[]>>>();
+
+/** The same question of the same piece is made once: asked ahead, answered at once. */
+export function forks(d: Doc, atBar: number, seed: number): Promise<Branch[]> {
+  const by = made.get(d) ?? new Map<string, Promise<Branch[]>>();
+  made.set(d, by);
+  const key = `${atBar}/${seed}`;
+  let got = by.get(key);
+  if (!got) {
+    got = Promise.resolve(HorizonService.Forks(d, atBar, seed)).then(norm);
+    by.set(key, got);
+    got.catch(() => by.delete(key));
+  }
+  return got;
+}
 
 export const endings = async (d: Doc, atBar: number, seed: number): Promise<Branch[]> => norm(await HorizonService.ThreeFromHere(d, atBar, seed));

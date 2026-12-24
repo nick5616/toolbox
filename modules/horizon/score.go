@@ -59,16 +59,20 @@ func ScoreOf(d *Document) arrange.Score {
 		TempoBPM: d.TempoBPM, Key: d.Key, Sources: []arrange.Source{}, Blocks: []arrange.Block{},
 		Sections: []arrange.Section{}, OnPurpose: d.OnPurpose, Finish: d.Finish, Seed: d.Seed,
 	}
-	gain := map[string]float64{}
+	gain, whole := map[string]float64{}, map[string]bool{}
 	for _, p := range d.Parts {
 		s.Sources = append(s.Sources, sourceOf(p))
 		gain[p.ID] = p.GainDB
+		whole[p.ID] = p.Bars >= longPart
 	}
 	for _, b := range BlocksOf(d, d.ActiveID) {
 		if _, ok := gain[b.Source]; !ok {
 			continue // its sound was taken away
 		}
 		b.GainDB += gain[b.Source]
+		if whole[b.Source] {
+			b = asMade(b)
+		}
 		s.Blocks = append(s.Blocks, b)
 		s.Bars = math.Max(s.Bars, b.Bar+b.Bars)
 	}
@@ -96,4 +100,21 @@ func foldTempo(d *Document) {
 			p.Grid.BPM, p.Bars = p.Grid.BPM/2, p.Bars/2
 		}
 	}
+}
+
+// asMade keeps a whole song or stem as it is: never thinned by Bloom, never
+// turned far down by a low stroke (pieces grown before this did both). A grown
+// block has a seed above 1; a jam or a chosen stretch keeps its levels.
+func asMade(b arrange.Block) arrange.Block {
+	if b.Stage == "" {
+		b.Bloom = nil
+	}
+	if len(b.Gain) > 0 && b.Seed > 1 {
+		g := slices.Clone(b.Gain)
+		for i := range g {
+			g[i].V = math.Max(g[i].V, -4)
+		}
+		b.Gain = g
+	}
+	return b
 }

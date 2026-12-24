@@ -52,6 +52,9 @@ func (s *Service) Forks(d Document, atBar float64, seed int64) ([]Branch, error)
 	if err := needSounds(d); err != nil {
 		return nil, err
 	}
+	if len(wholes(&d)) > 0 {
+		return ways(d, atBar, seed, s.heard(&d), s.planning(&d)), nil
+	}
 	return Forks(d, atBar, seed, s.planning(&d)), nil
 }
 

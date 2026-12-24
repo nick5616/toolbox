@@ -85,7 +85,7 @@ func (g *grower) layers(loud map[string]float64) {
 // bandGain is the level the height asks for: about twelve decibels from the
 // lowest ground to the top.
 func bandGain(h float64) float64 {
-	db := clamp((h-0.8)*18, -11, 0)
+	db := clamp((h-0.8)*7, -4, 0)
 	return float64(int(db*10-0.5)) / 10
 }
 
