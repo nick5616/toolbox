@@ -33,6 +33,8 @@ type SoundPlan struct {
 	// Chords is a chord per bar for effects that follow the harmony:
 	// [{"bar":0,"notes":[50,57,60,64]}] (MIDI). "" = none.
 	Chords []SoundChord `json:"chords"`
+	// Tempos are the tempo from each moment on, when it changes along the piece.
+	Tempos []SoundTempo `json:"tempos,omitempty"`
 	// Sides are chains on whole sides (every lane whose Side is the ID).
 	Sides []SoundSide `json:"sides,omitempty"`
 }
@@ -73,9 +75,17 @@ type SoundLane struct {
 	// Duck dips this lane while another lane sounds.
 	Duck []SoundDuck `json:"duck"`
 	// Swing > 0: every off slice of the bar comes this many seconds late, the
-	// beats stay. SwingSlice is a slice's length in seconds, counted from 0.
+	// beats stay. SwingSlice is a slice's length in seconds.
 	Swing      float64 `json:"swing"`
 	SwingSlice float64 `json:"swingSlice"`
+	// SwingFrom is where the slices are counted from (0 = the start).
+	SwingFrom float64 `json:"swingFrom,omitempty"`
+}
+
+// SoundTempo is the tempo from Sec on.
+type SoundTempo struct {
+	Sec float64 `json:"sec"`
+	BPM float64 `json:"bpm"`
 }
 
 // SoundDuck: when lane Key is loud, dip DB between LoHz and HiHz (0,0 = everything).

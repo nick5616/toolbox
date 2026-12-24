@@ -9,6 +9,8 @@ import { create } from "zustand";
 import { toast } from "@/components";
 import { OverprintService } from "@/lib/api";
 import { toAppError } from "@/lib/errors";
+import { useNextSong } from "./nextSong";
+import { clockOf } from "./time";
 import { normalize, type Doc, type Print } from "./model";
 import { openPrint, type Session } from "./session";
 
@@ -36,6 +38,7 @@ const say = (e: unknown, what: string) => toast({ title: `${what}: ${toAppError(
 /** Opens the panel after a section ("" = after the last one), or to make that section longer. */
 export function openNext(session: Session, section = "", grow = false): void {
   session.endPreview();
+  useNextSong.setState({ after: null });
   useNext.setState({ ask: { section, continue: grow }, data: null, option: null, laid: "", problem: "" });
 }
 
@@ -74,8 +77,9 @@ export async function hearOption(session: Session, option: NextOption, jump: boo
   try {
     const got = await OverprintService.LayNext(wire(session.doc), print.id, option);
     if (mine !== turn || useNext.getState().option !== option) return;
-    const bar = 240 / (print.bpm || 120);
-    await session.tryOut(normalize(got.doc), Math.max(0, option.at - 2) * bar, (option.at + option.bars) * bar, jump);
+    const made = normalize(got.doc);
+    const when = clockOf(made.prints.find((x) => x.id === print.id) ?? print);
+    await session.tryOut(made, when.at(Math.max(0, option.at - 2)), when.at(option.at + option.bars), jump);
   } catch (e) {
     say(e, "Couldn't try that");
   }

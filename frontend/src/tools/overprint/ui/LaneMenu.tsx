@@ -39,6 +39,29 @@ export function LaneMenu({ at, items, title, root, onClose }: { at: { x: number;
           The song’s colour
         </button>
       </div>
+    ) : it.text ? (
+      <input
+        key={it.label}
+        className={s.textItem}
+        aria-label={it.label}
+        defaultValue={it.text.now}
+        maxLength={60}
+        onFocus={(e) => e.currentTarget.select()}
+        onKeyDown={(e) => {
+          e.stopPropagation();
+          if (e.key === "Enter") {
+            it.text!.set(e.currentTarget.value.trim());
+            onClose();
+          } else if (e.key === "Escape") onClose();
+        }}
+        onBlur={(e) => e.currentTarget.value.trim() !== it.text!.now && it.text!.set(e.currentTarget.value.trim())}
+      />
+    ) : it.slide ? (
+      <label key={it.label} className={s.slide}>
+        <span>{it.label}</span>
+        <input type="range" min={it.slide.min} max={it.slide.max} step={it.slide.step} value={it.slide.now} aria-valuetext={it.slide.said(it.slide.now)} onChange={(e) => it.slide!.set(Number(e.target.value))} />
+        <b>{it.slide.said(it.slide.now)}</b>
+      </label>
     ) : (
       <div key={it.label}>
         <div className={s.item}>

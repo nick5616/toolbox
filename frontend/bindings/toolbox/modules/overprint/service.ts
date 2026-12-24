@@ -70,6 +70,13 @@ export function AskState(): $CancellablePromise<ask$0.State> {
 }
 
 /**
+ * Blend makes a smooth way from a section into the next.
+ */
+export function Blend(doc: $models.Document, id: string, ask: $models.BlendAsk): $CancellablePromise<$models.Idea> {
+    return $Call.ByID(3286809496, doc, id, ask);
+}
+
+/**
  * Breed gives two prints four children. They wait off the wall until they are
  * hung, and both parents are learned from.
  */
@@ -146,6 +153,14 @@ export function Export(doc: $models.Document, id: string, name: string, c: $mode
  */
 export function ExportLanes(doc: $models.Document, id: string, sources: string[] | null, name: string): $CancellablePromise<core$0.Job[] | null> {
     return $Call.ByID(4266446454, doc, id, sources, name);
+}
+
+/**
+ * ExportSongs queues each song of a print as a file of its own, numbered in the
+ * order they play; song picks one ("" = all of them).
+ */
+export function ExportSongs(doc: $models.Document, id: string, name: string, song: string, c: $models.ExportChoices): $CancellablePromise<core$0.Job[] | null> {
+    return $Call.ByID(2548063899, doc, id, name, song, c);
 }
 
 /**
@@ -311,11 +326,25 @@ export function NextOptions(doc: $models.Document, id: string, ask: $models.Next
 }
 
 /**
+ * NextSong lays the next song of a set, joined to the one before.
+ */
+export function NextSong(doc: $models.Document, id: string, ask: $models.NextSongAsk): $CancellablePromise<$models.Idea> {
+    return $Call.ByID(1900708113, doc, id, ask);
+}
+
+/**
  * NineMore takes down what isn't kept and hangs new prints in its place. With
  * fill it takes nothing down and only fills the empty places.
  */
 export function NineMore(doc: $models.Document, seed: number, fill: boolean): $CancellablePromise<$models.Hanging> {
     return $Call.ByID(3960644656, doc, seed, fill);
+}
+
+/**
+ * OfferSong says who is still playing where a song ends, and who would fit next.
+ */
+export function OfferSong(doc: $models.Document, id: string, after: string): $CancellablePromise<$models.NextSongOffer> {
+    return $Call.ByID(1822191340, doc, id, after);
 }
 
 /**
@@ -441,6 +470,21 @@ export function SetPresence(doc: $models.Document, id: string, source: string, a
  */
 export function SetSongKey(doc: $models.Document, id: string, group: string, key: string): $CancellablePromise<$models.Document> {
     return $Call.ByID(3881180529, doc, id, group, key);
+}
+
+/**
+ * SetTune changes one section's key or tempo; a Tune that says nothing gives
+ * the section back to the print.
+ */
+export function SetTune(doc: $models.Document, id: string, t: $models.Tune): $CancellablePromise<$models.Document> {
+    return $Call.ByID(108454813, doc, id, t);
+}
+
+/**
+ * Songs are a print's songs and where they run.
+ */
+export function Songs(doc: $models.Document, id: string): $CancellablePromise<$models.SongSpan[] | null> {
+    return $Call.ByID(1226119653, doc, id);
 }
 
 /**

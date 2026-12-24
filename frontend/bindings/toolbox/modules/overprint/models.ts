@@ -46,6 +46,23 @@ export interface AskOffer {
 }
 
 /**
+ * BlendAsk says where and how.
+ */
+export interface BlendAsk {
+    /**
+     * Section is the one that is ending.
+     */
+    "section": string;
+
+    /**
+     * Inside does it in the section's own last bars; otherwise the transition is
+     * a new section after it.
+     */
+    "inside": boolean;
+    "bars": number;
+}
+
+/**
  * Candidate is a Library song weighed against the chosen one.
  */
 export interface Candidate {
@@ -361,6 +378,20 @@ export interface Layout {
 }
 
 /**
+ * Leg is a stretch of a print at one tempo.
+ */
+export interface Leg {
+    "bar": number;
+    "bars": number;
+    "bpm": number;
+
+    /**
+     * when it starts
+     */
+    "sec": number;
+}
+
+/**
  * Mark is a stretch of a lane where something laid over the blocks is heard.
  */
 export interface Mark {
@@ -545,6 +576,47 @@ export interface NextSect {
 }
 
 /**
+ * NextSongAsk is the song that comes after one.
+ */
+export interface NextSongAsk {
+    /**
+     * After is a section of the song it follows ("" = the last one).
+     */
+    "after": string;
+
+    /**
+     * Keep are the sheet's songs that carry on, Bring the ones that join; none
+     * to bring = the least used that fits.
+     */
+    "keep": string[] | null;
+    "bring": string[] | null;
+    "minutes": number;
+
+    /**
+     * BPM is its tempo (0 = as before), Host whose key it is in ("" = as before).
+     */
+    "bpm": number;
+    "host": string;
+    "seed": number;
+}
+
+/**
+ * NextSongOffer is what the next song would be if nothing is changed.
+ */
+export interface NextSongOffer {
+    /**
+     * still playing at the end, most first
+     */
+    "playing": string[] | null;
+
+    /**
+     * the rest of the sheet, best fit first
+     */
+    "bring": string[] | null;
+    "minutes": number;
+}
+
+/**
  * Options are the module's job options, also the "Pull a print" step's.
  */
 export interface Options {
@@ -617,6 +689,11 @@ export interface Press {
      * Marks are where the twists and the swing did something, for the bed.
      */
     "marks": Mark[] | null;
+
+    /**
+     * Legs is the tempo map: one leg unless a section has a tempo of its own.
+     */
+    "legs": Leg[] | null;
 
     /**
      * TwistAt is where every dial of every twist stands, by twist and dial.
@@ -692,6 +769,17 @@ export interface Print {
     "twists": Twist[] | null;
 
     /**
+     * Songs are the songs of a set, in order: each starts at a section and runs to
+     * the next one's. None = the print is one song.
+     */
+    "songs"?: PrintSong[] | null;
+
+    /**
+     * Tunes are the sections with a key or a tempo of their own.
+     */
+    "tunes"?: Tune[] | null;
+
+    /**
      * the pattern as it was last laid
      */
     "drums": Drumming | null;
@@ -705,6 +793,19 @@ export interface Print {
      * Recipe is what it was made to (nil = Plain).
      */
     "recipe": Recipe | null;
+}
+
+/**
+ * PrintSong is one song of a set.
+ */
+export interface PrintSong {
+    "id": string;
+    "name": string;
+
+    /**
+     * the one it starts with
+     */
+    "section": string;
 }
 
 /**
@@ -829,6 +930,26 @@ export interface SongGroup {
 }
 
 /**
+ * SongSpan is a song of a print and where it runs.
+ */
+export interface SongSpan {
+    "id": string;
+    "name": string;
+
+    /**
+     * the one it starts with
+     */
+    "section": string;
+    "bar": number;
+    "bars": number;
+
+    /**
+     * Groups are the sheet's songs heard in it, most first.
+     */
+    "groups": string[] | null;
+}
+
+/**
  * Sound is a loose sound.
  */
 export interface Sound {
@@ -934,6 +1055,29 @@ export interface TrackStudy {
     "sung": number[][] | null;
     "heard": boolean;
     "missing": boolean;
+}
+
+/**
+ * Tune is what one section does differently from its print.
+ */
+export interface Tune {
+    "section": string;
+
+    /**
+     * BPM is its tempo (0 = the print's). Glide moves through it from the tempo
+     * before to the tempo after, a bar at a time.
+     */
+    "bpm": number;
+    "glide": boolean;
+
+    /**
+     * Host is the song the others are tuned to here ("" = the print's), Key a key
+     * for every song instead, and Match how: "" | close | exact | off, as
+     * Document.KeyMatch.
+     */
+    "host": string;
+    "key": string;
+    "match": string;
 }
 
 /**

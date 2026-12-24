@@ -1,0 +1,17 @@
+.part { display: flex; flex: none; flex-direction: column; gap: 5px; }
+.part h4 { margin: 4px 0 0; font: 900 12px var(--op-type); text-transform: uppercase; }
+.part ul { display: flex; flex-direction: column; gap: 3px; margin: 0; padding: 0; list-style: none; }
+.part .long { max-height: 38vh; overflow: auto; }
+.pick { display: flex; align-items: center; gap: 9px; width: 100%; padding: 4px 8px 4px 4px; border: 1.5px solid var(--rule); border-radius: 3px; background: transparent; text-align: left; }
+.pick:hover { border-color: #221e2a; }
+.pick[aria-pressed="true"] { border-color: #221e2a; background: color-mix(in srgb, var(--ink) 26%, transparent); }
+.pick img, .pick i { flex: none; width: 34px; height: 34px; border-radius: 2px; }
+.pick i { background: var(--ink); }
+.pick span { flex: 1; min-width: 0; }
+.pick b { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 800 13px/1.2 var(--op-type); }
+.pick small { color: var(--quiet); font-size: 11px; }
+.pick em { font: 900 14px var(--op-type); font-style: normal; }
+.find { height: 26px; padding: 0 8px; border: 1.5px solid var(--rule); border-radius: 3px; background: #fff; color: #221e2a; }
+.dial { display: grid; grid-template-columns: 56px minmax(0, 1fr) auto; align-items: center; gap: 8px; font-size: 12px; }
+.dial input { width: 100%; margin: 0; accent-color: #ff4394; }
+.dial select { grid-column: 2 / -1; min-width: 0; height: 26px; border: 1.5px solid var(--rule); border-radius: 3px; background: #fff; color: #221e2a; font: 600 12px var(--op-type); }

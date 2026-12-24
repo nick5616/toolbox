@@ -175,10 +175,11 @@ class Side {
   }
 }
 
-/** Off slices `late` seconds late; slices are `slice` seconds from the timeline's start. */
+/** Off slices `late` seconds late; slices are `slice` seconds, counted from `from`. */
 interface Groove {
   late: number;
   slice: number;
+  from: number;
 }
 
 /** A swing join ends this long before the attack it must not touch, and lasts this long. */
@@ -196,9 +197,16 @@ interface Queued {
 
 const glideOf = (g: number | undefined): number => (g !== undefined && g > 0 ? g : DEFAULT_GLIDE);
 
+interface Tempo {
+  sec: number;
+  bpm: number;
+  beat: number;
+}
+
 /** How much of a swung part is heard late at timeline second `t`, 0..1. */
 function held(g: Groove, t: number): number {
   const pair = 2 * g.slice;
+  t -= g.from;
   const x = t - Math.floor(t / pair + 1e-9) * pair;
   const down = (end: number) => clamp((x - (end - JOIN_CLEAR - JOIN_SEC)) / JOIN_SEC, 0, 1);
   return down(g.slice) - down(pair);
@@ -232,7 +240,8 @@ export class BoardCore {
   private plan: SoundPlan | null = null;
   private chords: SoundChord[] = [];
   private chord: readonly number[] = [];
-  private bpm0 = 120;
+  /** The tempo from each moment on, and the beat it starts at. */
+  private tempos: Tempo[] = [{ sec: 0, bpm: 120, beat: 0 }];
   private dry = false;
   private applyMaster = true;
 
@@ -306,10 +315,20 @@ export class BoardCore {
     return this.master.rate.value;
   }
   get bpm(): number {
-    return this.bpm0 * this.master.rate.value;
+    return this.tempoAt(this.master.pos).bpm * this.master.rate.value;
   }
   get beat(): number {
-    return (this.master.pos * this.bpm0) / 60;
+    return this.beatAt(this.master.pos);
+  }
+  private tempoAt(sec: number): Tempo {
+    let t = this.tempos[0]!;
+    for (const x of this.tempos) if (x.sec <= sec + 1e-9) t = x;
+      else break;
+    return t;
+  }
+  private beatAt(sec: number): number {
+    const t = this.tempoAt(sec);
+    return t.beat + ((sec - t.sec) * t.bpm) / 60;
   }
   get tick(): number {
     return this.ticks;
@@ -323,7 +342,12 @@ export class BoardCore {
     const old = this.byId;
     this.plan = plan;
     this.dry = plan.dry;
-    this.bpm0 = plan.tempoBpm > 0 ? plan.tempoBpm : 120;
+    const bpm0 = plan.tempoBpm > 0 ? plan.tempoBpm : 120;
+    this.tempos = [];
+    for (const x of plan.tempos?.length ? plan.tempos : [{ sec: 0, bpm: bpm0 }]) {
+      const was = this.tempos[this.tempos.length - 1];
+      this.tempos.push({ sec: x.sec, bpm: x.bpm, beat: was ? was.beat + ((x.sec - was.sec) * was.bpm) / 60 : 0 });
+    }
     this.chords = [...(plan.chords ?? [])].sort((a, b) => a.sec - b.sec);
     this.applyMaster = !plan.stems && !plan.dry;
 
@@ -382,8 +406,8 @@ export class BoardCore {
         soloGate: new Ramp(1),
         clips: [],
         oldClips: [],
-        groove: { late: 0, slice: 0 },
-        oldGroove: { late: 0, slice: 0 },
+        groove: { late: 0, slice: 0, from: 0 },
+        oldGroove: { late: 0, slice: 0, from: 0 },
         late: stereo(),
         at: 0,
         quiet: false,
@@ -420,7 +444,7 @@ export class BoardCore {
       lane.clips = lane.auto.clips();
       const slice = l.swingSlice ?? 0;
       // whole frames, so a swung part is still read sample for sample
-      lane.groove = { late: slice > 0 ? Math.round(clamp(l.swing ?? 0, 0, slice / 2) * this.sr) / this.sr : 0, slice };
+      lane.groove = { late: slice > 0 ? Math.round(clamp(l.swing ?? 0, 0, slice / 2) * this.sr) / this.sr : 0, slice, from: l.swingFrom ?? 0 };
       ({ list: lane.inserts, pending: lane.pending } = chain(l.inserts, was?.inserts ?? []));
       lane.duck = this.dry
         ? []
@@ -917,8 +941,8 @@ export class BoardCore {
     const sec = this.master.pos;
     const masterSpeed = this.master.speed(n);
     const endSec = playing ? sec + (masterSpeed * n) / sr : sec;
-    const beat = (sec * this.bpm0) / 60;
-    const bpm = this.bpm0 * masterSpeed;
+    const beat = this.beatAt(sec);
+    const bpm = this.tempoAt(sec).bpm * masterSpeed;
     this.updateChord(sec);
     const glide = Math.round(DEFAULT_GLIDE * sr);
 

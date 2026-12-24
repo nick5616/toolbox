@@ -6,6 +6,7 @@
 import { frames, useSeen } from "@/desktop/window/frames";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
 import { useWindowKey } from "@/lib/shortcuts";
+import { clockOf } from "../time";
 import { factor, inkHex, roleLabel, rowsOf, trackIndex, type Block as Data, type Print, type Row } from "../model";
 import * as E from "../edit";
 import type { SungLine } from "../words";
@@ -24,6 +25,7 @@ import { labelOf } from "@/lib/trackLabels";
 import { LaneMenu } from "./LaneMenu";
 import { PatternLanes } from "./PatternLanes";
 import { BeatStrip } from "./BeatStrip";
+import { SongRow, TuneRows } from "./TuneStrip";
 import { SectionStrip } from "./SectionStrip";
 import { SongHead } from "./SongHead";
 import { Ruler } from "./SectionMarks";
@@ -68,7 +70,7 @@ export function Bed({ print: base, session, at, goTo }: { print: Print; session:
   const anchor = useRef<{ bar: number; x: number } | null>(null);
   const live = useRef<Gesture | null>(null);
 
-  const barSec = 240 / (base.bpm || 120);
+  const when = clockOf(base);
   const next = useNext((x) => x.ask);
   const join = useNext((x) => (x.ask ? x.data?.at : undefined));
   const fit = Math.max(2, (width - HEAD - 4 - PLUS) / Math.max(1, base.bars));
@@ -202,7 +204,7 @@ export function Bed({ print: base, session, at, goTo }: { print: Print; session:
   useEffect(() => {
     const tick = () => {
       const on = useOverprint.getState().playing && !useOverprint.getState().previewing;
-      const bar = on ? session.now() / barSec : at;
+      const bar = on ? when.bar(session.now()) : at;
       const el = scroll.current;
       if (head.current) {
         const x = Math.min(base.bars, bar) * px;
@@ -219,7 +221,7 @@ export function Bed({ print: base, session, at, goTo }: { print: Print; session:
     };
     tick();
     return frames(tick, seen);
-  }, [session, at, barSec, px, zoom, base.bars]);
+  }, [session, at, when, px, zoom, base.bars]);
 
   // ---------- dragging ----------
 
@@ -371,7 +373,7 @@ export function Bed({ print: base, session, at, goTo }: { print: Print; session:
   const playFrom = (bar: number) => {
     const to = Math.max(0, Math.floor(bar * 4) / 4);
     goTo(Math.floor(to));
-    void session.play(to * barSec);
+    void session.play(when.at(to));
   };
 
   const kinds = useOverprint((x) => x.menu?.twists);
@@ -525,7 +527,7 @@ export function Bed({ print: base, session, at, goTo }: { print: Print; session:
     const p = places.get(pill!.source);
     return p ? labelOf(p.track.path, roleLabel(p.track.role)) : "";
   };
-  const minutes = Math.round((base.bars * barSec) / 6) / 10;
+  const minutes = Math.round(when.seconds / 6) / 10;
   const longer = (e: { clientX: number; clientY: number }) =>
     setMenu({
       at: { x: e.clientX, y: e.clientY },
@@ -621,7 +623,9 @@ export function Bed({ print: base, session, at, goTo }: { print: Print; session:
           <div className={s.content} data-grid={gridKind} style={{ width: HEAD + print.bars * px + PLUS, ["--bar" as string]: `${px}px`, ["--head" as string]: `${HEAD}px`, ["--wash" as string]: washOf(print.sections, px) }}>
             <div className={s.top}>
               <Ruler print={print} session={session} px={px} at={at} every={every} goTo={goTo} playFrom={playFrom} barUnder={barUnder} menu={(where, items, title) => setMenu({ at: where, items, title })} />
+              <SongRow />
               <SectionStrip />
+              <TuneRows />
               <BeatStrip />
             </div>
             {groups.map(({ g, rows: mine }) =>

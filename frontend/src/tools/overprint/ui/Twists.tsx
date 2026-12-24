@@ -1,6 +1,7 @@
 /** Things done to the whole print. They stack, each has its own dials, and any can be taken off. */
 import { useState } from "react";
 import { Icon } from "@/components";
+import { clockOf } from "../time";
 import type { Print } from "../model";
 import { useOverprint, type Session } from "../session";
 import s from "./Sheet.module.css";
@@ -22,8 +23,8 @@ export function Twists({ print, session }: { print: Print; session: Session }) {
   const jump = async (id: string) => {
     const at = session.now();
     const found = () => (useOverprint.getState().press?.marks ?? []).filter((m) => m.twist === id).sort((a, b) => a.bar - b.bar);
-    const barSec = 240 / (print.bpm || 120);
-    const next = found().find((m) => m.bar * barSec >= at - 0.5) ?? found()[0];
+    const when = clockOf(print);
+    const next = found().find((m) => when.at(m.bar) >= at - 0.5) ?? found()[0];
     // a bar before, so it arrives
     if (next) await session.hearFrom(Math.max(0, Math.floor(next.bar) - 1));
   };

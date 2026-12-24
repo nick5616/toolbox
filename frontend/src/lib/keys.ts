@@ -45,3 +45,6 @@ export const shiftKey = (key: string, by: number): string => {
 };
 
 export const signed = (v: number): string => (v > 0 ? `+${v}` : v < 0 ? `−${-v}` : "0");
+
+/** Every key, major then minor, as the engine spells them. */
+export const KEYS: readonly string[] = ["major", "minor"].flatMap((mode) => Array.from({ length: 12 }, (_, i) => shiftKey(`C ${mode}`, i)));

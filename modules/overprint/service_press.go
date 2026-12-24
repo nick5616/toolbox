@@ -219,6 +219,8 @@ type Press struct {
 	Waiting int             `json:"waiting"`
 	// Marks are where the twists and the swing did something, for the bed.
 	Marks []Mark `json:"marks"`
+	// Legs is the tempo map: one leg unless a section has a tempo of its own.
+	Legs []Leg `json:"legs"`
 	// TwistAt is where every dial of every twist stands, by twist and dial.
 	TwistAt map[string]map[string]float64 `json:"twistAt"`
 	// Quiet is where blocks are drawn but nothing plays, and which twist does it.
@@ -239,14 +241,13 @@ func (s *Service) Plan(doc Document, id string) (Press, error) {
 // press lays one print out; it needn't be on the sheet.
 func (s *Service) press(doc Document, p Print) (Press, error) {
 	built := BuildScore(doc, p, s.m.look)
-	in := s.m.cfg.Work.RenderInput(built.Score)
-	in.Tracks = built.Tracks
+	in := s.m.input(p, built)
 	in.Mix = true
-	res, err := render.Build(withChains(in, p))
+	res, err := render.Build(in)
 	if err != nil {
 		return Press{}, err
 	}
-	out := Press{Plan: res.Plan, Lanes: res.Lanes, Missing: built.Missing, Waiting: len(s.m.cfg.Work.WarpMissing(built.Score)), Marks: built.Marks, TwistAt: built.TwistAt}
+	out := Press{Plan: res.Plan, Lanes: res.Lanes, Missing: built.Missing, Legs: legsOf(p), Waiting: len(s.m.warps(p, built.Score)), Marks: built.Marks, TwistAt: built.TwistAt}
 	out.Loud = loud(p, res.Plan, res.Lanes)
 	out.Quiet = quietFrom(p, built, out.Loud)
 	out.Plan.Master = masterFor(built.Score.Finish, p.Seed)
@@ -274,7 +275,7 @@ func (s *Service) Warp(doc Document, id string) ([]core.Job, error) {
 		return nil, err
 	}
 	built := BuildScore(doc, doc.Prints[i], s.m.look)
-	return arrangework.NewService(s.m.cfg.Work).Warps(built.Score)
+	return s.m.cfg.Work.SubmitWarps(s.m.warps(doc.Prints[i], built.Score))
 }
 
 // SwapStems puts a song's freshly split stems where its whole mix was, on the

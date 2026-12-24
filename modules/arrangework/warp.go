@@ -7,6 +7,7 @@ import (
 	"math"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"sync"
 
 	"toolbox/core"
@@ -297,11 +298,11 @@ func init() {
 			if err != nil {
 				return err
 			}
-			if len(d.Items) == 0 || len(d.Items) != len(inputs) {
+			if len(d.Items) == 0 {
 				return core.ValidationError("Nothing to stretch", nil)
 			}
-			for i, s := range d.Items {
-				if s.Path != inputs[i] || s.Tempo < 20 || s.Tempo > 400 || math.Abs(s.Shift) > 24 || math.Abs(s.Tone) > 12 || s.Grid.BPM <= 0 {
+			for _, s := range d.Items {
+				if !slices.Contains(inputs, s.Path) || s.Tempo < 20 || s.Tempo > 400 || math.Abs(s.Shift) > 24 || math.Abs(s.Tone) > 12 || s.Grid.BPM <= 0 {
 					return core.ValidationError("Invalid options", nil)
 				}
 			}

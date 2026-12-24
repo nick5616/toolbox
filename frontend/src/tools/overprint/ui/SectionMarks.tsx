@@ -1,5 +1,6 @@
 /** The ruler: bar numbers, and each section with its menu and a "+" where something can be added. */
 import { openNext, renameSection, useNext } from "../next";
+import { openSong } from "../nextSong";
 import { kindOfSection, tintOf } from "./loud";
 import { sectionItems } from "./sectionMenu";
 import type { Print, Section } from "../model";
@@ -25,6 +26,24 @@ export function Ruler({ print, session, px, at, every, goTo, playFrom, barUnder,
   const sections = [...print.sections].sort((a, b) => a.bar - b.bar);
   const end = sections.reduce((v, x) => Math.max(v, x.bar + x.bars), 0) || print.bars;
 
+  /** What a line between two sections can do. */
+  const between = (where: { x: number; y: number }, sec: Section) => {
+    const next = sections[sections.indexOf(sec) + 1];
+    menu(
+      where,
+      () => [
+        ...(next
+          ? [
+              { label: "Smooth it: add a transition", sub: [4, 8, 16].map((n) => ({ label: `${n} bars between them`, run: () => void session.blend(sec.id, false, n) })) },
+              { label: `Smooth it: inside ${sec.name}`, disabled: sec.bars < 2, sub: [2, 4, 8, 16].filter((n) => n < sec.bars).map((n) => ({ label: `Its last ${n} bars`, run: () => void session.blend(sec.id, true, n) })) },
+            ]
+          : []),
+        { label: next ? "Something new here…" : "What’s next…", run: () => (next ? openNext(session, sec.id) : openNext(session)) },
+        { label: next ? "Start a new song here…" : "Start the next song…", run: () => openSong(next ? sec.id : "") },
+      ],
+      next ? `${sec.name} into ${next.name}` : "After the end",
+    );
+  };
   const open = (where: { x: number; y: number }, sec: Section) => menu(where, () => sectionItems(session, print, sec, playFrom), `${sec.name}, ${sec.bars} bars`);
 
   return (
@@ -104,14 +123,26 @@ export function Ruler({ print, session, px, at, every, goTo, playFrom, barUnder,
             {i * every + 1}
           </i>
         ))}
-        {sections.slice(0, -1).map((sec) => (
-          <button key={sec.id} type="button" className={s.plus} style={{ left: (sec.bar + sec.bars) * px }} aria-label={`Add a section after ${sec.name}`} title={`Add a section after ${sec.name}`} onPointerDown={(e) => e.stopPropagation()} onClick={() => openNext(session, sec.id)}>
-            +
-          </button>
-        ))}
-        <button type="button" className={s.plus} data-end style={{ left: end * px + 13 }} aria-label="What's next: add to the end" title="What’s next: add to the end" onPointerDown={(e) => e.stopPropagation()} onClick={() => openNext(session)}>
-          +
-        </button>
+        {sections.map((sec, i) => {
+          const last = i === sections.length - 1;
+          const what = last ? "After the end: what’s next, or the next song" : `Between ${sec.name} and ${sections[i + 1]!.name}: smooth it, or add something`;
+          return (
+            <button
+              key={sec.id}
+              type="button"
+              className={s.plus}
+              data-end={last || undefined}
+              style={{ left: last ? end * px + 13 : (sec.bar + sec.bars) * px }}
+              aria-haspopup="menu"
+              aria-label={what}
+              title={what}
+              onPointerDown={(e) => e.stopPropagation()}
+              onClick={(e) => between({ x: e.clientX, y: e.clientY }, sec)}
+            >
+              +
+            </button>
+          );
+        })}
       </div>
     </div>
   );

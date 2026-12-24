@@ -8,6 +8,7 @@ import { OverprintService } from "@/lib/api";
 import { toAppError } from "@/lib/errors";
 import type { Layout } from "@bindings/modules/overprint/models";
 import { toast } from "@/components";
+import { clockOf } from "../time";
 import type { Print, Doc } from "../model";
 import { useOverprint, type Session } from "../session";
 import s from "./Overprint.module.css";
@@ -33,10 +34,10 @@ export function Blueprint({ doc, print, session }: { doc: Doc; print: Print; ses
 
   useEffect(() => {
     const t = window.setInterval(() => {
-      if (useOverprint.getState().playing) setHead((session.now() * print.bpm) / 240);
+      if (useOverprint.getState().playing) setHead(clockOf(print).bar(session.now()));
     }, 100);
     return () => window.clearInterval(t);
-  }, [session, print.bpm]);
+  }, [session, print]);
 
   if (!layout) return <div className={`${s.paper} ${s.bed}`} role="status" style={{ padding: 12 }}>Drawing the blueprint…</div>;
   const have = new Set((layout.score.sources ?? []).map((x) => x.id));
@@ -57,7 +58,7 @@ export function Blueprint({ doc, print, session }: { doc: Doc; print: Print; ses
         playheadBar={head}
         onSeek={(bar) => {
           setHead(bar);
-          session.seek((bar * 240) / print.bpm);
+          session.seek(clockOf(print).at(bar));
         }}
         locked={print.locked}
         view={view}

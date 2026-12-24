@@ -91,8 +91,8 @@ func (m *Module) ableton(ctx context.Context, job *core.JobContext, doc Document
 	}
 	// A track that is printed with its effects or swing needs no copy of its
 	// whole recording at this tempo; only the ones Live plays itself do.
-	first := m.cfg.Work.RenderInput(heard)
-	first.Tracks = built.Tracks
+	legs := legsOf(p)
+	first := m.input(p, Built{Score: heard, Tracks: built.Tracks})
 	hp, err := render.Build(first)
 	if err != nil {
 		return res, err
@@ -102,7 +102,7 @@ func (m *Module) ableton(ctx context.Context, job *core.JobContext, doc Document
 	for _, s := range all.Sources {
 		printed := false
 		for i, pl := range hp.Plan.Lanes {
-			printed = printed || hp.Lanes[i].Source == s.ID && needsRender(pl)
+			printed = printed || hp.Lanes[i].Source == s.ID && (len(legs) > 1 || needsRender(pl))
 		}
 		if printed && !slices.ContainsFunc(silent.Blocks, func(b arrange.Block) bool { return b.Source == s.ID }) {
 			continue
@@ -120,8 +120,10 @@ func (m *Module) ableton(ctx context.Context, job *core.JobContext, doc Document
 	}
 	in.Tracks = built.Tracks
 	in.Score = heard
-	if hp, err = render.Build(in); err != nil {
-		return res, err
+	if len(legs) < 2 {
+		if hp, err = render.Build(in); err != nil {
+			return res, err
+		}
 	}
 	var mp render.Result
 	if len(silent.Blocks) > 0 {
@@ -165,17 +167,16 @@ func (m *Module) ableton(ctx context.Context, job *core.JobContext, doc Document
 					l.perLane = map[string][]arrange.SoundClip{}
 				}
 				l.perLane[pl.ID] = pl.Clips
-				if needsRender(pl) {
+				if len(legs) > 1 || needsRender(pl) {
 					l.rendered = true
 				}
 			}
 		}
 	}
 	gather(hp, "h", false)
-	barSec := 240 / p.BPM
 	for _, b := range heard.Blocks {
 		if l := lanes[b.Source]; l != nil && !b.Muted {
-			l.blocks = append(l.blocks, [2]float64{b.Bar * barSec, (b.Bar + b.Bars) * barSec})
+			l.blocks = append(l.blocks, [2]float64{secAt(legs, b.Bar), secAt(legs, b.Bar+b.Bars)})
 		}
 	}
 	if len(silent.Blocks) > 0 {
@@ -216,6 +217,9 @@ func (m *Module) ableton(ctx context.Context, job *core.JobContext, doc Document
 	res.Set = filepath.Join(dir, export.SafeName(name)+".als")
 	if err := tmpl.Write(res.Set, project); err != nil {
 		return res, err
+	}
+	if len(legs) > 1 {
+		notes = append(notes, fmt.Sprintf("The tempo changes along this print. A Live set has one, %.4g BPM here, so its bars only line up in the sections at that tempo; everything still plays when it should.", p.BPM))
 	}
 	res.Notes = notes
 	if err := os.WriteFile(filepath.Join(dir, "Read me.txt"), []byte(readMe(p, built, hp, notes)), 0o644); err != nil {

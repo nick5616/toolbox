@@ -55,6 +55,9 @@ type Input struct {
 	Stages func(audioPath string) *bloom.Set
 	// Saved resolves arrange.MoveSaved.
 	Saved func(ref string) (Saved, bool)
+	// Parts are the stretches of a piece whose tempo changes, in order; Score
+	// is then only what they have in common.
+	Parts []Stretch
 	// Dry leaves out inserts, colouring moves, ducking and tone.
 	Dry bool
 	// Chains are devices a source's lanes carry the whole way through, after
@@ -122,6 +125,9 @@ type busy struct {
 
 // Build makes the plan.
 func Build(in Input) (Result, error) {
+	if len(in.Parts) > 0 {
+		return buildParts(in)
+	}
 	s := &in.Score
 	if !(s.TempoBPM >= 20 && s.TempoBPM <= 400) {
 		return Result{}, core.ValidationError("This piece has no tempo", nil)

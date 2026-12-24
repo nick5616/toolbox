@@ -6,6 +6,9 @@
 import { frames, useSeen } from "@/desktop/window/frames";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useJobs } from "@/state/jobs";
+import { NextSong } from "./NextSong";
+import { useNextSong } from "../nextSong";
+import { clockOf } from "../time";
 import { usePressPrint } from "./usePressPrint";
 import { clock, factor, rowsOf, type Print } from "../model";
 import { openPrint, useOverprint, type Session } from "../session";
@@ -45,12 +48,13 @@ function Press({ print, session }: { print: Print; session: Session }) {
   const warping = useOverprint((x) => x.warping);
   const jobs = useJobs((j) => j.byId);
   const next = useNext((x) => !!x.ask);
+  const song = useNextSong((x) => x.after !== null);
   const [at, setAt] = useState(0); // where the next stretch goes, in print bars
 
   const rows = useMemo(() => rowsOf(doc, print), [doc, print]);
   const pp = usePressPrint(doc, print, studies);
-  const barSec = 240 / (print.bpm || 120);
-  const seconds = print.bars * barSec;
+  const when = clockOf(print);
+  const seconds = when.seconds;
   const inking = warping.length ? Math.max(0.04, warping.reduce((a, id) => a + (jobs[id]?.progress ?? 0), 0) / warping.length) : undefined;
 
   const held = rows.find((r) => r.trackId === selection?.trackId) ?? rows.find((r) => r.blocks.length) ?? rows[0];
@@ -76,10 +80,10 @@ function Press({ print, session }: { print: Print; session: Session }) {
       const c = sheet.current;
       // a preview isn't this print: the sheet doesn't follow it
       const on = useOverprint.getState().playing && !useOverprint.getState().previewing;
-      const sec = on ? session.now() : at * barSec;
+      const sec = on ? session.now() : when.at(at);
       if (c && pp.groups.length) {
         const width = Math.max(240, Math.min(960, Math.round(wide * (window.devicePixelRatio || 1))));
-        const playhead = on ? Math.round((sec / seconds) * 720) / 720 : undefined;
+        const playhead = on ? Math.round((when.bar(sec) / Math.max(1, print.bars)) * 720) / 720 : undefined;
         const key = `${width}/${playhead}/${inking?.toFixed(2)}`;
         if (key !== drawn) {
           drawn = key;
@@ -95,23 +99,23 @@ function Press({ print, session }: { print: Print; session: Session }) {
       stop();
       watch.disconnect();
     };
-  }, [session, pp, at, barSec, seconds, inking]);
+  }, [session, pp, at, when, seconds, inking]);
 
   const goTo = (bar: number) => {
     const b = Math.max(0, Math.min(print.bars - 1, bar));
     setAt(b);
-    session.seek(b * barSec);
+    session.seek(when.at(b));
   };
-  const playheadBar = () => (useOverprint.getState().playing ? Math.round(session.now() / barSec) : at);
+  const playheadBar = () => (useOverprint.getState().playing ? Math.round(when.bar(session.now())) : at);
 
   return (
-    <div className={s.press} data-next={next}>
+    <div className={s.press} data-next={next || song}>
       <div className={s.sheetSide}>
         <input className={s.printName} aria-label="Print name" title={print.name} value={print.name} onChange={(e) => session.replacePrint({ ...print, name: e.target.value })} />
         <div className={s.sheetBox}>
           <canvas ref={sheet} role="img" aria-label={`The print: ${print.reason}`} />
         </div>
-        <SheetSide print={print} session={session} from={at * barSec} time={time} />
+        <SheetSide print={print} session={session} from={when.at(at)} time={time} />
       </div>
 
       <div className={s.bedSide}>
@@ -129,7 +133,7 @@ function Press({ print, session }: { print: Print; session: Session }) {
         )}
         {!blueprint && held && <Stone row={held} session={session} study={studies.get(held.trackId)} onLay={() => session.layStretch(playheadBar())} at={at} />}
       </div>
-      <WhatsNext print={print} session={session} />
+      {song ? <NextSong print={print} session={session} /> : <WhatsNext print={print} session={session} />}
     </div>
   );
 }

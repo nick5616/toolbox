@@ -68,6 +68,8 @@ export interface SoundLane {
   /** Seconds every off slice comes late (0 or absent = straight), and a slice's length. */
   swing?: number;
   swingSlice?: number;
+  /** Where the slices are counted from. */
+  swingFrom?: number;
 }
 
 export interface SoundEvent {
@@ -84,6 +86,8 @@ export interface SoundPlan {
   sampleRate: number;
   seconds: number;
   tempoBpm: number;
+  /** The tempo from each moment on, when it changes along the piece. */
+  tempos?: { sec: number; bpm: number }[];
   buffers: SoundBuffer[];
   lanes: SoundLane[];
   master: SoundInsert[];

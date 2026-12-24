@@ -117,13 +117,12 @@ func (m *Module) write(ctx context.Context, job *core.JobContext, doc Document, 
 		return none, nil, core.Errorf(core.CodeNotFound, "A sound has moved or been deleted: %s", filepath.Base(built.Missing[0])).
 			WithHint("Relink it, then export again")
 	}
-	if warps := m.cfg.Work.WarpMissing(built.Score); len(warps) > 0 {
+	if warps := m.warps(p, built.Score); len(warps) > 0 {
 		if err := m.cfg.Work.Warp(ctx, job.Scoped(0.4, 0.6), warps); err != nil {
 			return none, nil, err
 		}
 	}
-	in := withChains(m.cfg.Work.RenderInput(built.Score), p)
-	in.Tracks = built.Tracks
+	in := m.input(p, built)
 	ffmpeg := ""
 	if m.cfg.Resolve != nil {
 		var err error
@@ -216,13 +215,12 @@ func (m *Module) runLanes(ctx context.Context, job *core.JobContext, o Options) 
 	if len(only.Blocks) == 0 {
 		return core.ValidationError("Those tracks play nothing on this print", nil)
 	}
-	if warps := m.cfg.Work.WarpMissing(only); len(warps) > 0 {
+	if warps := m.warps(p, only); len(warps) > 0 {
 		if err := m.cfg.Work.Warp(ctx, job.Scoped(0, 0.5), warps); err != nil {
 			return err
 		}
 	}
-	in := withChains(m.cfg.Work.RenderInput(only), p)
-	in.Tracks = built.Tracks
+	in := withTempos(m.cfg.Work, p, only, built)
 	in.Mix = true
 	res, err := render.Build(in)
 	if err != nil {

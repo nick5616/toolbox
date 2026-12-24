@@ -666,10 +666,15 @@ export interface SoundLane {
 
     /**
      * Swing > 0: every off slice of the bar comes this many seconds late, the
-     * beats stay. SwingSlice is a slice's length in seconds, counted from 0.
+     * beats stay. SwingSlice is a slice's length in seconds.
      */
     "swing": number;
     "swingSlice": number;
+
+    /**
+     * SwingFrom is where the slices are counted from (0 = the start).
+     */
+    "swingFrom"?: number;
 }
 
 /**
@@ -720,6 +725,11 @@ export interface SoundPlan {
     "chords": SoundChord[] | null;
 
     /**
+     * Tempos are the tempo from each moment on, when it changes along the piece.
+     */
+    "tempos"?: SoundTempo[] | null;
+
+    /**
      * Sides are chains on whole sides (every lane whose Side is the ID).
      */
     "sides"?: SoundSide[] | null;
@@ -740,6 +750,14 @@ export interface SoundPoint {
 export interface SoundSide {
     "id": string;
     "inserts": SoundInsert[] | null;
+}
+
+/**
+ * SoundTempo is the tempo from Sec on.
+ */
+export interface SoundTempo {
+    "sec": number;
+    "bpm": number;
 }
 
 /**

@@ -1,6 +1,7 @@
 /** Beside the sheet: play, what you are hearing, the big changes and the controls. */
 import type { RefObject } from "react";
 import { useJobs } from "@/state/jobs";
+import { clockOf } from "../time";
 import { clock, type Print } from "../model";
 import { useOverprint, type Session } from "../session";
 import { HowFull } from "./HowFull";
@@ -30,8 +31,7 @@ export function SheetSide({ print, session, from, time }: { print: Print; sessio
   const first = useOverprint((x) => x.change.spans[0]?.[0] ?? 0);
   // the last step (writing and reading the copies) has no progress of its own
   const made = (n: number) => (n >= 99 ? "Almost there…" : `${n}%`);
-  const barSec = 240 / (print.bpm || 120);
-  const bar = (sec: number) => Math.floor(sec / barSec + 1e-6);
+  const bar = (sec: number) => Math.floor(clockOf(print).bar(sec) + 1e-6);
 
   const previewing = useOverprint((x) => !!x.previewing);
   const stopped = !playing && !cueing;

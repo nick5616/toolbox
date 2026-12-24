@@ -2,6 +2,7 @@
 import { frames, useSeen } from "@/desktop/window/frames";
 import { useEffect, useMemo, useRef, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent } from "react";
 import { Icon } from "@/components";
+import { clockOf } from "../time";
 import { hear, heardAt, hush, useHearing } from "../hear";
 import { firstPhrase, phrases, readingAt, silences, snapStretch, usedSpans } from "../known";
 import { barAt, barMs, factor, inkHex, roleLabel, trackIndex, type Row, type Study } from "../model";
@@ -65,7 +66,7 @@ export function Stone({ row, session, study, onLay, at }: { row: Row; session: S
     };
     const tick = () => {
       const on = useOverprint.getState().playing && !useOverprint.getState().previewing;
-      const t = on && print ? session.now() / (240 / (print.bpm || 120)) : -1;
+      const t = on && print ? clockOf(print).bar(session.now()) : -1;
       const bar = t >= 0 ? readingAt(row.blocks, t, f, total) : null;
       place(reading.current, bar);
       const says = !on ? "" : bar === null ? "Not in the print right now" : `The print is reading bar ${Math.floor(bar) + 1}`;

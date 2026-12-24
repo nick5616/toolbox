@@ -2,6 +2,7 @@
 import { useState } from "react";
 import { LiveSetChoice } from "@/blocks/live-set/LiveSetChoice";
 import { Modal } from "@/components";
+import { songsOf } from "../songs";
 import { usePressPrint } from "./usePressPrint";
 import { PAPER, SHEET } from "./paper";
 import { openPrint, useOverprint, type Session } from "../session";
@@ -32,6 +33,7 @@ export function ExportSheet({ session, onClose }: { session: Session; onClose():
   const [on, setOn] = useState({ stems: true, sourceStems: false, dryStems: false, midi: true, picture: true });
   // null until she ticks or unticks it: on once there is a set to fill
   const [ableton, setAbleton] = useState<boolean | null>(null);
+  const [apart, setApart] = useState(false);
   const pp = usePressPrint(doc, print, studies);
   if (!print || !pp) return null;
 
@@ -42,7 +44,12 @@ export function ExportSheet({ session, onClose }: { session: Session; onClose():
     </label>
   );
 
+  const songs = songsOf(doc, print);
   const go = () => {
+    if (apart && songs.length > 1) {
+      void session.exportSongs("", name.trim() || print.name, { mix, stems: on.stems, sourceStems: on.sourceStems, dryStems: on.dryStems, midi: on.midi, ableton: !!ableton });
+      return onClose();
+    }
     const pictures: { kind: "print" | "cover"; data: string }[] = [];
     if (on.picture && pp.groups.length) {
       const sheet = pullSheet(pp, WIDTH);
@@ -59,6 +66,7 @@ export function ExportSheet({ session, onClose }: { session: Session; onClose():
           Name
           <input className={s.field} style={{ flex: 1 }} value={name} onChange={(e) => setName(e.target.value)} />
         </label>
+        {songs.length > 1 && tick(`The ${songs.length} songs as files of their own, numbered`, apart, setApart)}
         {["wav", "flac", "mp3"].map((f) => (
           <label key={f}>
             <input type="checkbox" checked={mix.includes(f)} onChange={(e) => setMix(e.target.checked ? [...mix, f] : mix.filter((x) => x !== f))} />

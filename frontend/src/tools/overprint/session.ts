@@ -12,6 +12,8 @@ import { SOUND_PLAN_VERSION, type SoundClip, type SoundPlan as LivePlan } from "
 import { toast } from "@/components";
 import { JobsService, JobStatus, MediaService, OverprintService, StemsService, type ProjectInfo } from "@/lib/api";
 import * as TasteService from "@bindings/core/arrange/taste/service";
+import { clockOf, type Clock } from "./time";
+import type { NextSongAsk } from "@bindings/modules/overprint/models";
 import type { Word } from "./words";
 import { loadSongFolders } from "@/lib/gather";
 import { toAppError } from "@/lib/errors";
@@ -24,7 +26,7 @@ import { diffPlans, isRough, type Span } from "./known";
 import { nudgeVoice, swapSeat, toggleSeat, type Seat } from "./sections";
 import { Previews, type Take } from "./wall/preview";
 import { pickArt, songArt } from "@/lib/songArt";
-import { barMs, baseName, beatsBetween, inkHex, lay, moveBlock, normalize, PLAIN_MIX, removeBlock, resizeBlock, setMuted, toggleKeepsake, trackIndex, type Doc, type Fragment, type Grid, type Print, type Sound, type Study } from "./model";
+import { barMs, baseName, beatsBetween, inkHex, lay, moveBlock, normalize, PLAIN_MIX, removeBlock, resizeBlock, setMuted, toggleKeepsake, trackIndex, type Doc, type Fragment, type Grid, type Print, type PrintSong, type Sound, type Study, type Tune } from "./model";
 
 const WORDS_KEY = "overprint.words";
 
@@ -46,6 +48,15 @@ export interface PressInfo {
   quiet: { source: string; bar: number; bars: number; twist: string }[];
   /** How loud each track comes out along the print (null until the engine says). */
   loud?: { source: string; step: number; v: number[] }[] | null;
+}
+
+export interface ExportWants {
+  mix: string[];
+  stems: boolean;
+  sourceStems: boolean;
+  dryStems: boolean;
+  midi: boolean;
+  ableton: boolean;
 }
 
 export interface Exported {
@@ -712,7 +723,7 @@ export class Session {
       const lanes = (got.lanes ?? []).map((l) => ({ id: l.id, source: l.source }));
       this.put({ press: { notes: got.notes ?? [], breaks: got.breaks ?? [], missing: got.missing ?? [], waiting: got.waiting, seconds: got.plan.seconds, lanes, marks: got.marks ?? [], twistAt: (got.twistAt ?? {}) as PressInfo["twistAt"], quiet: got.quiet ?? [], loud: (got.loud ?? []).map((l) => ({ source: l.source, step: l.step, v: l.v ?? [] })) } });
       // stretching starts at once; until it's done the engine plays at tape speed
-      const pitch = JSON.stringify([print.id, print.bpm, print.shifts]);
+      const pitch = JSON.stringify([print.id, print.bpm, print.shifts, print.tunes]);
       if (this.s.warping.length && (!got.waiting || pitch !== this.warpingFor)) {
         // copies nobody is waiting for any more
         for (const id of this.s.warping) void JobsService.Cancel(id).catch(() => undefined);
@@ -733,7 +744,10 @@ export class Session {
       if (print.id !== this.fedPrint) return;
       // a new tempo moves every bar: stay at the same place in the music
       const e = this.engine;
-      if (e && this.s.playing && was && was.tempoBpm !== next.tempoBpm) e.seek((e.state().sec * was.tempoBpm) / next.tempoBpm);
+      const now = clockOf(print);
+      const then = this.fedClock;
+      this.fedClock = now;
+      if (e && this.s.playing && was && then && JSON.stringify(then.legs) !== JSON.stringify(now.legs)) e.seek(now.at(then.bar(e.state().sec)));
       this.fed = next;
       const edited = this.edited;
       this.edited = false;
@@ -834,7 +848,7 @@ export class Session {
   async hearFrom(bar: number): Promise<void> {
     const print = openPrint(this.doc);
     if (!print) return;
-    const sec = (Math.max(0, bar) * 240) / (print.bpm || 120);
+    const sec = clockOf(print).at(Math.max(0, bar));
     // playing: go now (what's still being made arrives when it's ready)
     if (this.s.playing) this.seek(sec);
     else await this.play(sec);
@@ -1053,6 +1067,42 @@ export class Session {
   setSwing(swing: number, swingGrid: number): void {
     this.editPrint((x) => ({ ...x, swing, swingGrid }), "swing");
   }
+  /** One section's own key and tempo; nothing set gives it back to the print. */
+  setTune(section: string, change: Partial<Tune>, key = ""): void {
+    this.editPrint((x) => {
+      const was = x.tunes.find((t) => t.section === section) ?? { section, bpm: 0, glide: false, host: "", key: "", match: "" };
+      const now = { ...was, ...change };
+      const rest = x.tunes.filter((t) => t.section !== section);
+      return { ...x, tunes: now.bpm || now.glide || now.host || now.key || now.match ? [...rest, now] : rest };
+    }, key);
+  }
+  /** A smooth way into the next section: in bars of its own, or inside the end of this one. */
+  async blend(section: string, inside: boolean, bars: number): Promise<void> {
+    const got = await this.idea("blend", (doc, id) => OverprintService.Blend(doc, id, { section, inside, bars }));
+    if (got) await this.hearFrom(Math.max(0, Math.floor(got.from) - 2));
+  }
+  /** The next song of the set, joined on. */
+  async nextSong(ask: NextSongAsk): Promise<boolean> {
+    const got = await this.idea("song", (doc, id) => OverprintService.NextSong(doc, id, ask));
+    if (!got) return false;
+    toast({ title: got.said, tone: "success", action: { label: "Undo", onClick: () => this.undo() } });
+    await this.hearFrom(Math.max(0, Math.floor(got.from) - 8));
+    return true;
+  }
+  setSongs(songs: PrintSong[], key = ""): void {
+    this.editPrint((x) => ({ ...x, songs }), key);
+  }
+  /** Each song of the set as an export of its own ("" = all of them). */
+  async exportSongs(song: string, name: string, choices: ExportWants): Promise<void> {
+    const print = openPrint(this.doc);
+    if (!print) return;
+    try {
+      const jobs = (await OverprintService.ExportSongs(wire(this.doc), print.id, name, song, { ...choices, stemFormat: "wav", pictures: [] })) ?? [];
+      this.put({ exporting: [...this.s.exporting, ...jobs.map((j) => j.id)] });
+    } catch (e) {
+      say(e, "Couldn't export");
+    }
+  }
   setTwists(twists: Print["twists"], key = ""): void {
     this.editPrint((x) => ({ ...x, twists }), key);
   }
@@ -1066,7 +1116,7 @@ export class Session {
       const got = await ask(wire(this.doc), print.id);
       const made = normalize(got.doc).prints.find((p) => p.id === print.id);
       if (!made || this.gone) return null;
-      this.editPrint((p) => (p.id === print.id ? { ...p, blocks: made.blocks, sections: made.sections, bars: made.bars, shifts: made.shifts, twists: made.twists, mix: made.mix, drums: made.drums, density: made.density, name: made.name } : p));
+      this.editPrint((p) => (p.id === print.id ? { ...p, blocks: made.blocks, sections: made.sections, bars: made.bars, shifts: made.shifts, twists: made.twists, tunes: made.tunes, songs: made.songs, mix: made.mix, drums: made.drums, density: made.density, name: made.name } : p));
       this.put({ idea: { said: got.said, touched: got.touched ?? [], from: got.from, bars: got.bars, at: Date.now() } });
       return got;
     } catch (e) {
@@ -1128,7 +1178,7 @@ export class Session {
     const print = openPrint(this.doc);
     const placed = trackIndex(this.doc).get(f.track);
     if (!print || !placed) return;
-    const at = Math.round((this.engine?.state().sec ?? 0) / (240 / (print.bpm || 120)));
+    const at = Math.round(clockOf(print).bar(this.engine?.state().sec ?? 0));
     this.editPrint((p) => lay(p, placed, at, f.bar, f.bars, `${p.id}-f${Date.now().toString(36)}`));
     toast({ title: `On the track at bar ${at + 1}`, tone: "success", action: { label: "Undo", onClick: () => this.undo() } });
   }
@@ -1279,7 +1329,7 @@ export class Session {
     const got = await OverprintService.Plan(wire(doc), id);
     if (got.waiting > 0) this.wantWarp(id);
     const plan = got.plan as unknown as LivePlan;
-    const from = Math.min(Math.max(0, plan.seconds - 1), (print.bestBar * 240) / (print.bpm || 120));
+    const from = Math.min(Math.max(0, plan.seconds - 1), clockOf(print).at(print.bestBar));
     return { plan, from, rest: plan.seconds - from };
   }
 
@@ -1387,7 +1437,7 @@ export class Session {
     }
   }
 
-  async exportPrint(name: string, choices: { mix: string[]; stems: boolean; sourceStems: boolean; dryStems: boolean; midi: boolean; ableton: boolean }, pictures: { kind: "print" | "cover"; data: string }[]): Promise<void> {
+  async exportPrint(name: string, choices: ExportWants, pictures: { kind: "print" | "cover"; data: string }[]): Promise<void> {
     const print = openPrint(this.doc);
     if (!print) return;
     try {
@@ -1506,6 +1556,7 @@ export class Session {
     }
   }
 
+  private fedClock: Clock | null = null;
   private asked = new Set<string>();
   private wordsFailed = false;
 

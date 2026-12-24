@@ -1,5 +1,6 @@
 /** A twist's own settings: the bars it works between, over the print's sections, and its dials. */
 import { useRef, type CSSProperties, type KeyboardEvent, type PointerEvent } from "react";
+import { clockOf } from "../time";
 import type { Print, Twist } from "../model";
 import { useOverprint } from "../session";
 import s from "./TwistDials.module.css";
@@ -117,7 +118,7 @@ function Between({ print, from, to, onSet }: { print: Print; from: number; to: n
     else onSet(from, Math.max(from + 1, Math.min(total, to + by)));
   };
   const sec = (bar: number) => {
-    const n = Math.round((bar * 240) / (print.bpm || 120));
+    const n = Math.round(clockOf(print).at(bar));
     return `${Math.floor(n / 60)}:${String(n % 60).padStart(2, "0")}`;
   };
   const thumb = (what: "from" | "to", bar: number) => (

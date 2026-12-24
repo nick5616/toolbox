@@ -37,6 +37,7 @@ export function sectionItems(session: Session, print: Print, sec: Section, playF
     { label: "Something else (same players, other bits)", run: () => void otherBits(session, print, sec) },
     { label: "Continue this section", run: () => openNext(session, sec.id, true) },
     { label: "New section after this", run: () => openNext(session, sec.id) },
+    { label: "Smooth it into the next", disabled: i === sections.length - 1, sub: [{ label: "Add 8 bars between them", run: () => void session.blend(sec.id, false, 8) }, { label: "Inside its last bars", disabled: sec.bars < 2, run: () => void session.blend(sec.id, true, Math.min(8, Math.floor(sec.bars / 2))) }] },
     { label: "Duplicate", run: () => void arrangeSection(session, sec.id, "duplicate") },
     { label: "Move earlier", disabled: i <= 0, run: () => void arrangeSection(session, sec.id, "earlier") },
     { label: "Move later", disabled: i === sections.length - 1, run: () => void arrangeSection(session, sec.id, "later") },

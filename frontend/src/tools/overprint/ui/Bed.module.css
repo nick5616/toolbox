@@ -27,6 +27,14 @@
 .beat { background: var(--op-on-paper); touch-action: none; user-select: none; }
 .beat[data-own="true"] { box-shadow: inset 0 -3px 0 #ffbe1a; }
 .beat[aria-pressed="true"] { outline: 2px solid #ffbe1a; outline-offset: -1px; z-index: 1; }
+.songSeat { background: var(--ink); font-size: 10.5px; }
+.songSeat[data-cover="true"] { background: linear-gradient(90deg, rgba(20, 17, 27, 0.72), rgba(20, 17, 27, 0.35)), var(--cover) left center / 184px auto; }
+.tuneSeat { background: transparent; color: var(--op-on-paper-dim); text-shadow: none; box-shadow: inset 0 0 0 1px var(--op-pencil); }
+.tuneSeat[data-own="true"] { background: var(--ink); color: #fff; text-shadow: 0 0 2px rgba(0, 0, 0, 0.55); box-shadow: none; }
+.slide { display: grid; grid-template-columns: auto minmax(90px, 1fr) 66px; align-items: center; gap: 8px; padding: 5px 8px; }
+.slide input { width: 100%; margin: 0; accent-color: #ff7426; }
+.slide b { font-variant-numeric: tabular-nums; }
+.textItem { width: 100%; box-sizing: border-box; height: 26px; margin: 2px 0 4px; padding: 0 8px; border: 1.5px solid var(--op-on-paper); border-radius: 2px; background: #fff; color: #221e2a; font: 700 12px var(--op-type); }
 .seat:hover { filter: brightness(1.12); }
 
 .songHead { position: sticky; left: 0; display: flex; align-items: center; gap: 10px; width: max-content; max-width: min(100%, 90cqw); height: 24px; padding: 4px 8px 0; box-sizing: border-box; font-size: 11px; white-space: nowrap; }
@@ -155,7 +163,7 @@
 .section:hover .sectionKey i, .sectionKey:focus-visible i { opacity: 1; }
 .sectionKey:hover { background: rgba(34, 30, 42, 0.1); }
 .sectionName { width: 100%; min-width: 60px; height: 13px; padding: 0; border: 0; border-bottom: 1.5px solid currentColor; background: #fff; color: #221e2a; font: inherit; text-transform: inherit; }
-.plus { position: absolute; z-index: 3; top: 0; width: 15px; height: 15px; margin-left: -8px; padding: 0; border: 1.5px solid var(--op-on-paper); border-radius: 50%; background: var(--op-paper); color: var(--op-on-paper); font: 900 12px/11px var(--op-type); cursor: pointer; opacity: 0; }
+.plus { position: absolute; z-index: 3; top: 0; width: 15px; height: 15px; margin-left: -8px; padding: 0; border: 1.5px solid var(--op-on-paper); border-radius: 50%; background: var(--op-paper); color: var(--op-on-paper); font: 900 12px/11px var(--op-type); cursor: pointer; opacity: 0.45; }
 .ruler:hover .plus, .plus:focus-visible { opacity: 1; }
 .plus[data-end] { opacity: 1; top: 4px; width: 19px; height: 19px; line-height: 15px; font-size: 15px; background: #ff4394; color: #15121b; border-color: #221e2a; }
 .join { position: absolute; z-index: 3; top: 0; bottom: 0; width: 0; border-left: 2.5px dashed #ff4394; pointer-events: none; }

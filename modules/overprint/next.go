@@ -774,6 +774,10 @@ func arrangeSection(doc Document, id, section, op string, look Lookup) (Idea, er
 		twin := sec
 		twin.ID, twin.Bar = n, end
 		p.Sections = slices.Insert(p.Sections, k+1, twin)
+		if t, ok := tuneOf(p, sec.ID); ok {
+			t.Section = n
+			p = withTune(p, t)
+		}
 		said = fmt.Sprintf("Duplicated %s", sec.Name)
 	case "earlier", "later":
 		if op == "earlier" {

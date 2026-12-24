@@ -20,6 +20,10 @@ export interface Item {
   sub?: Item[];
   /** Ink swatches and a colour well. */
   colour?: { now: string; pick(ink: string, key?: string): void };
+  /** A value to slide. */
+  slide?: { now: number; min: number; max: number; step: number; said(v: number): string; set(v: number): void };
+  /** Words to change; Enter keeps them. */
+  text?: { now: string; set(v: string): void };
   /** Stays open after running (ticks). */
   stay?: boolean;
 }

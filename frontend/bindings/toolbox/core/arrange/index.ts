@@ -31,6 +31,7 @@ export type {
     SoundPlan,
     SoundPoint,
     SoundSide,
+    SoundTempo,
     Source,
     Track,
     Turn,

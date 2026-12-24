@@ -2,6 +2,7 @@ package overprint
 
 import (
 	"math"
+	"sort"
 
 	"toolbox/core/arrange"
 	"toolbox/core/arrange/render"
@@ -17,8 +18,12 @@ func loud(p Print, plan arrange.SoundPlan, lanes []render.Lane) []LaneLoud {
 	if p.BPM <= 0 || p.Bars <= 0 {
 		return out
 	}
-	barSec := 240 / p.BPM
+	legs := legsOf(p)
 	n := int(math.Ceil(p.Bars / quietStep))
+	mid := make([]float64, n)
+	for i := range mid {
+		mid[i] = secAt(legs, (float64(i)+0.5)*quietStep)
+	}
 	source := map[string]string{}
 	for _, l := range lanes {
 		source[l.ID] = l.Source
@@ -35,21 +40,15 @@ func loud(p Print, plan arrange.SoundPlan, lanes []render.Lane) []LaneLoud {
 		own := make([]float64, n)
 		gain := math.Pow(10, l.GainDB/20)
 		for _, c := range l.Clips {
-			for i := max(0, int(c.AtSec/barSec/quietStep)); i < n; i++ {
-				sec := (float64(i) + 0.5) * quietStep * barSec
-				if sec >= c.AtSec+c.Sec {
-					break
-				}
-				if sec >= c.AtSec {
-					own[i] += envAt(c.Env, sec-c.AtSec) * gain
-				}
+			for i := sort.SearchFloat64s(mid, c.AtSec); i < n && mid[i] < c.AtSec+c.Sec; i++ {
+				own[i] += envAt(c.Env, mid[i]-c.AtSec) * gain
 			}
 		}
 		for i, v := range own {
 			if v <= 0 {
 				continue
 			}
-			sec := (float64(i) + 0.5) * quietStep * barSec
+			sec := mid[i]
 			for _, in := range l.Inserts {
 				v *= through(in, sec)
 			}

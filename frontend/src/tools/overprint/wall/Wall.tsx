@@ -4,6 +4,7 @@
  * to breed them, keep or tear. Behind it: the breeding table, the family tree,
  * the drawer and what it thinks you like.
  */
+import { clockOf } from "../time";
 import { usePressPrint } from "../ui/usePressPrint";
 import { RecipeDials } from "../ui/RecipeDials";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from "react";
@@ -40,13 +41,13 @@ export function useSheet(session: Session, print: Print) {
   const inking = useOverprint((x) => x.inking);
   const pp = usePressPrint(doc, print, studies);
   const turn = inking.indexOf(print.id);
-  const barSec = 240 / (print.bpm || 120);
+  const when = clockOf(print);
   return {
     pp,
     preview: session.preview,
     previewKey: session.previewKey(print),
     from: print.bestBar / Math.max(1, print.bars),
-    span: PREVIEW_SECONDS / barSec / Math.max(1, print.bars),
+    span: (when.bar(when.at(print.bestBar) + PREVIEW_SECONDS) - print.bestBar) / Math.max(1, print.bars),
     inking: turn < 0 ? undefined : turn,
     onPrinted: () => session.printed(print.id),
   };

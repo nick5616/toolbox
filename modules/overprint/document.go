@@ -115,7 +115,12 @@ type Print struct {
 	Swing     float64   `json:"swing"`     // 0..1; 1 = triplet feel
 	SwingGrid int       `json:"swingGrid"` // 8 or 16; 0 = 16
 	Twists    []Twist   `json:"twists"`
-	Drums     *Drumming `json:"drums"` // the pattern as it was last laid
+	// Songs are the songs of a set, in order: each starts at a section and runs to
+	// the next one's. None = the print is one song.
+	Songs []PrintSong `json:"songs,omitempty"`
+	// Tunes are the sections with a key or a tempo of their own.
+	Tunes []Tune    `json:"tunes,omitempty"`
+	Drums *Drumming `json:"drums"` // the pattern as it was last laid
 	// Density is how full the print is, 0..1 (0 = as it was made).
 	Density float64 `json:"density"`
 	// Recipe is what it was made to (nil = Plain).
@@ -163,6 +168,28 @@ type Twist struct {
 	// Set are the dials moved by hand, by TwistDial ID ("from" and "to" are the
 	// print bars it works between). A dial that isn't here follows Amount.
 	Set map[string]float64 `json:"set,omitempty"`
+}
+
+// PrintSong is one song of a set.
+type PrintSong struct {
+	ID      string `json:"id"`
+	Name    string `json:"name"`
+	Section string `json:"section"` // the one it starts with
+}
+
+// Tune is what one section does differently from its print.
+type Tune struct {
+	Section string `json:"section"`
+	// BPM is its tempo (0 = the print's). Glide moves through it from the tempo
+	// before to the tempo after, a bar at a time.
+	BPM   float64 `json:"bpm"`
+	Glide bool    `json:"glide"`
+	// Host is the song the others are tuned to here ("" = the print's), Key a key
+	// for every song instead, and Match how: "" | close | exact | off, as
+	// Document.KeyMatch.
+	Host  string `json:"host"`
+	Key   string `json:"key"`
+	Match string `json:"match"`
 }
 
 // Shift is semitones for one group.

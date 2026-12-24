@@ -336,9 +336,9 @@ func extend(doc Document, id string, minutes float64, seed int64, look Lookup) (
 	p := b.p
 	minutes = math.Min(MaxMinutes, minutes)
 	end := math.Ceil(math.Max(p.Bars, endOfPrint(p)))
-	total := int(math.Round((minutes*p.BPM/4-end)/8)) * 8
+	total := int(math.Round((minutes*60-seconds(p))*p.BPM/240/8)) * 8
 	if total < 8 {
-		return none, core.ValidationError(fmt.Sprintf("It already runs %.0f minutes", end*4/p.BPM), nil).WithHint("Ask for longer")
+		return none, core.ValidationError(fmt.Sprintf("It already runs %.0f minutes", seconds(p)/60), nil).WithHint("Ask for longer")
 	}
 	songs := songLanes(doc, look, p.BPM)
 	if len(songs) == 0 {
@@ -358,7 +358,7 @@ func extend(doc Document, id string, minutes float64, seed int64, look Lookup) (
 	p.Sections = append(p.Sections, rec.Sections...)
 	p.Bars = end + float64(total)
 	ids, _, _ := changed(nil, rec.Blocks)
-	said := fmt.Sprintf("Now %.0f minutes: %d more sections, using other parts of the songs", p.Bars*4/p.BPM, len(rec.Sections))
+	said := fmt.Sprintf("Now %.0f minutes: %d more sections, using other parts of the songs", seconds(p)/60, len(rec.Sections))
 	return idea(doc, i, p, made{said: said, touched: ids, from: end, bars: float64(total)}), nil
 }
 
@@ -380,7 +380,7 @@ func moreOf(doc Document, id, group string, seed int64, look Lookup) (Idea, erro
 		at = p.Sections[n-1].Bar
 	}
 	const bars = 32
-	if (p.Bars+bars)*4/p.BPM > MaxMinutes+0.5 {
+	if seconds(p)/60+bars*4/p.BPM > MaxMinutes+0.5 {
 		return none, core.ValidationError("A print runs an hour at most", nil)
 	}
 	// this song hosts and sings; whoever is nearest keeps it company
