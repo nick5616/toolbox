@@ -21,6 +21,7 @@ import { Pill, type PillAsk } from "./Pill";
 import { labelOf } from "@/lib/trackLabels";
 import { LaneMenu } from "./LaneMenu";
 import { PatternLanes } from "./PatternLanes";
+import { BeatStrip } from "./BeatStrip";
 import { SectionStrip } from "./SectionStrip";
 import { SongHead } from "./SongHead";
 import { Ruler } from "./SectionMarks";
@@ -611,6 +612,7 @@ export function Bed({ print: base, session, at, goTo }: { print: Print; session:
             <div className={s.top}>
               <Ruler print={print} session={session} px={px} at={at} every={every} goTo={goTo} playFrom={playFrom} barUnder={barUnder} menu={(where, items, title) => setMenu({ at: where, items, title })} />
               <SectionStrip />
+              <BeatStrip />
             </div>
             {groups.map(({ g, rows: mine }) =>
               mine.length ? (

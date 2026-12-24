@@ -24,6 +24,9 @@
 .seat { position: absolute; top: 0; bottom: 0; min-width: 0; padding: 0 3px; border: 0; border-radius: 2px; color: #fff; font: 700 10px/1 var(--op-type); white-space: nowrap; overflow: clip; text-align: left; cursor: pointer; text-shadow: 0 0 2px rgba(0, 0, 0, 0.55); }
 .seat span { position: sticky; left: calc(var(--head) + 4px); }
 .seat[data-empty="true"] { border: 1px dashed var(--op-on-paper-dim); color: var(--op-on-paper-dim); background: transparent; text-shadow: none; }
+.beat { background: var(--op-on-paper); touch-action: none; user-select: none; }
+.beat[data-own="true"] { box-shadow: inset 0 -3px 0 #ffbe1a; }
+.beat[aria-pressed="true"] { outline: 2px solid #ffbe1a; outline-offset: -1px; z-index: 1; }
 .seat:hover { filter: brightness(1.12); }
 
 .songHead { position: sticky; left: 0; display: flex; align-items: center; gap: 10px; width: max-content; max-width: min(100%, 90cqw); height: 24px; padding: 4px 8px 0; box-sizing: border-box; font-size: 11px; white-space: nowrap; }

@@ -223,6 +223,14 @@ export function LayNext(doc: $models.Document, id: string, o: $models.NextOption
 }
 
 /**
+ * LaySections gives sections a style of their own and lays the pattern again in
+ * those, leaving every other hit where it is. "" goes back to the print's.
+ */
+export function LaySections(doc: $models.Document, id: string, sections: string[] | null, style: string): $CancellablePromise<$models.Document> {
+    return $Call.ByID(2477961325, doc, id, sections, style);
+}
+
+/**
  * Layout returns a print's score, with the blocks as the document has them, and
  * each source's picture.
  */

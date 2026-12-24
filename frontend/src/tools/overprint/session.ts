@@ -1429,6 +1429,17 @@ export class Session {
     }
   }
 
+  /** Gives sections a drum pattern of their own; "" = the print's again, "none" = no pattern there. */
+  async laySections(sections: string[], style: string): Promise<void> {
+    const print = openPrint(this.doc);
+    if (!print) return;
+    try {
+      this.replace(await OverprintService.LaySections(wire(this.doc), print.id, sections, style));
+    } catch (e) {
+      say(e, "Couldn't lay the pattern");
+    }
+  }
+
   async cutHits(groupId: string): Promise<void> {
     try {
       const got = await OverprintService.CutHits(wire(this.doc), groupId);

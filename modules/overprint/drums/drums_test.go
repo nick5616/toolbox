@@ -10,6 +10,9 @@ func all() map[string]bool { return map[string]bool{Kick: true, Snare: true, Hat
 
 func TestSameSeedSamePattern(t *testing.T) {
 	for _, s := range Styles {
+		if s.ID == Auto {
+			continue
+		}
 		o := Options{Style: s.ID, Bars: 16, BPM: 120, Humanise: 0.6, Fills: true, Have: all(), Seed: 9}
 		a, b := Pattern(o), Pattern(o)
 		if len(a) == 0 || !reflect.DeepEqual(a, b) {
@@ -80,6 +83,48 @@ func TestFollowsTheSongsOwnFeet(t *testing.T) {
 	for step, kind := range map[int]string{0: Kick, 3: Kick, 4: Snare, 10: Kick, 12: Snare} {
 		if got[step] != kind {
 			t.Errorf("step %d is %q, want %q (%v)", step, got[step], kind, got)
+		}
+	}
+}
+
+// Less is more: with room a pattern stops now and then, never at the start and
+// never for long, and plays clearly less than without.
+func TestRoomLeavesBreaks(t *testing.T) {
+	for seed := int64(1); seed <= 20; seed++ {
+		play := func(room float64) (n int, empty []bool) {
+			empty = make([]bool, 32)
+			for i := range empty {
+				empty[i] = true
+			}
+			for _, h := range Pattern(Options{Style: "back", Bars: 32, BPM: 120, Fills: true, Have: all(), Seed: seed, Room: room}) {
+				n++
+				empty[int(h.Bar)] = false
+			}
+			return
+		}
+		full, holes := play(0)
+		for bar, e := range holes {
+			if e {
+				t.Fatalf("seed %d: bar %d rests without room", seed, bar)
+			}
+		}
+		some, holes := play(0.5)
+		rests, run := 0, 0
+		for bar, e := range holes {
+			if !e {
+				run = 0
+				continue
+			}
+			rests++
+			if run++; run > 2 || bar < 2 {
+				t.Errorf("seed %d: silent for %d bars at bar %d", seed, run, bar)
+			}
+		}
+		if rests < 4 || float64(some) > 0.8*float64(full) {
+			t.Errorf("seed %d: %d bars rest, %d of %d hits left", seed, rests, some, full)
+		}
+		if least, _ := play(1); least >= some {
+			t.Errorf("seed %d: more room, more hits (%d, %d)", seed, least, some)
 		}
 	}
 }

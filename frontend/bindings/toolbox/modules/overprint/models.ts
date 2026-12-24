@@ -133,6 +133,16 @@ export interface Drumming {
     "humanise": number;
     "fills": boolean;
     "seed": number;
+
+    /**
+     * Room is how much it breathes, 0..1 (drums.Options).
+     */
+    "room": number;
+
+    /**
+     * Sections are the ones with a style of their own.
+     */
+    "sections": SectionBeat[] | null;
 }
 
 /**
@@ -743,6 +753,14 @@ export interface RegisterData {
 export interface RestOfSong {
     "group": string;
     "paths": string[] | null;
+}
+
+/**
+ * SectionBeat is one section's own style; "none" keeps the pattern out of it.
+ */
+export interface SectionBeat {
+    "section": string;
+    "style": string;
 }
 
 /**

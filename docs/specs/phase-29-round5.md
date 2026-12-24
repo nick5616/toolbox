@@ -53,3 +53,4 @@ Outranks SPEC.md and rounds 2 to 4 where they differ. The rules of round 3 hold.
 - "use the album art metadata as the color encoding if available": Overprint, Jam and Horizon. Built.
 - "in jam, when you queue up and a song is added and it scales up, scale down the one that has been there the longest and get rid of it too". Built.
 - "take a pass at improving performance across everything". Done; numbers in docs/DECISIONS.md and the handover.
+- "the drum patterns can be a bit much like repetitive. less is more so add breaks, and also make it easy to choose a pattern per section or group of sections". Built.

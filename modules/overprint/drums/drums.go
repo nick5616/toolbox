@@ -25,14 +25,20 @@ type Style struct {
 	Line string `json:"line"`
 }
 
+// Auto is no pattern of its own: whoever lays it picks one for each section.
+const Auto = "auto"
+
 // Styles in the order they are offered.
 var Styles = []Style{
+	{Auto, "Fits each section", "Rests in the quiet parts, light in verses, whole in choruses."},
 	{"follow", "Their own feet", "Plays where the songs' own drummers put things."},
 	{"floor", "Four on the floor", "A kick on every beat and a hat between."},
 	{"back", "Backbeat", "Kick on one and three, snare on two and four."},
 	{"half", "Half time", "One snare a bar. Everything feels twice as big."},
 	{"break", "Broken", "A skipping kick and a snare that answers late."},
 	{"skitter", "Skitter", "Hats in bursts, kick far apart."},
+	{"light", "Light touch", "Soft hats between the beats and a kick now and then."},
+	{"claps", "Just claps", "Two and four, nothing else."},
 }
 
 // Feel is how a song's own drums sit on the bar.
@@ -111,6 +117,9 @@ type Options struct {
 	// Humanise moves hits a few milliseconds and levels them unevenly, 0..1.
 	Humanise float64
 	Fills    bool
+	// Room is how much it breathes, 0..1: 0 never stops; half way it leaves two
+	// bars in eight out and thins two more; 1 plays about half the time.
+	Room float64
 	// From and Bars is the stretch to fill, in bars.
 	From, Bars float64
 	BPM        float64
@@ -172,6 +181,17 @@ func bar(o Options, i int, rng *rand.Rand) []step {
 		s = append(s, step{burst + 1, Hat, 0.4}, step{burst + 3, Hat, 0.45})
 		s = append(s, step{[]int{6, 7, 10, 11}[rng.IntN(4)], Kick, 0.7})
 		return s
+	case "light":
+		s := every(Hat, 0.5, 2, 6, 10, 14)
+		if i%2 == 0 {
+			s = append(s, step{0, Kick, 0.8})
+		}
+		if i%4 == 3 {
+			s = append(s, step{15, Hat, 0.35})
+		}
+		return s
+	case "claps":
+		return every(Clap, 0.85, 4, 12)
 	default: // follow
 		var s []step
 		f := o.Feel
@@ -210,6 +230,43 @@ var stand = map[string][]string{
 	Perc:  {Hat, Clap},
 }
 
+// What a pair of bars plays.
+const (
+	whole = iota
+	thin  // no hats, or only the hats
+	rest
+)
+
+// phrase says how each pair of bars plays, so a pattern has a shape: it leaves
+// holes, never two in a row and never at the very start, and thins out between.
+func phrase(pairs int, room float64, rng *rand.Rand) []int {
+	out := make([]int, pairs)
+	if room <= 0 || pairs < 2 {
+		return out
+	}
+	place := func(what int, n float64, free func(int) bool) {
+		// a share of a pair is a chance of one
+		k := int(n)
+		if rng.Float64() < n-float64(k) {
+			k++
+		}
+		for _, i := range rng.Perm(pairs) {
+			if k == 0 {
+				return
+			}
+			if out[i] == whole && free(i) {
+				out[i] = what
+				k--
+			}
+		}
+	}
+	place(rest, float64(pairs)*0.5*room, func(i int) bool {
+		return i > 0 && out[i-1] != rest && (i+1 == pairs || out[i+1] != rest)
+	})
+	place(thin, float64(pairs)*0.5*room, func(int) bool { return true })
+	return out
+}
+
 // Pattern lays hits over [From, From+Bars), sorted by time.
 func Pattern(o Options) []Hit {
 	if o.BPM <= 0 || o.Bars <= 0 {
@@ -232,12 +289,35 @@ func Pattern(o Options) []Hit {
 	bars := int(math.Ceil(o.Bars - 1e-9))
 	var out []Hit
 	seen := map[[2]int]bool{}
+	room := math.Max(0, math.Min(1, o.Room))
+	plan := phrase((bars+1)/2, room, rand.New(rand.NewPCG(uint64(o.Seed), 0xb2ea7)))
+	// with room, hits nobody would miss go too
+	quiet := rand.New(rand.NewPCG(uint64(o.Seed), 0x9057))
 	for i := range bars {
 		steps := bar(o, i, rng)
-		if o.Fills && bars > 1 && (i%8 == 7 || i == bars-1) {
+		p := plan[i/2]
+		fill := o.Fills && bars > 1 && (i%8 == 7 || i == bars-1)
+		if room > 0 && fill && i != bars-1 && i%16 != 15 {
+			fill = quiet.Float64() > room // not every eighth bar needs announcing
+		}
+		steps = slices.DeleteFunc(steps, func(s step) bool {
+			switch {
+			case p == rest:
+				return true
+			case p == thin && (i/2)%2 == 0:
+				return s.kind == Hat || s.kind == Perc
+			case p == thin:
+				return s.kind == Kick && s.at != 0 || s.kind == Snare && s.vel < 0.5
+			}
+			return s.vel < 0.5 && quiet.Float64() < room
+		})
+		if fill && p == rest && i%2 == 0 {
+			fill = false
+		}
+		if fill {
 			// the last beat or two run up into what's next
 			from := 12
-			if i%16 == 15 || i == bars-1 {
+			if (i%16 == 15 || i == bars-1) && p != rest && room < 0.75 {
 				from = 8
 			}
 			steps = slices.DeleteFunc(steps, func(s step) bool { return s.at >= from && s.kind != Kick })

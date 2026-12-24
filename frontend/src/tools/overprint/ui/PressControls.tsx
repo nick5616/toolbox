@@ -16,7 +16,7 @@ export function PressControls({ print, session }: { print: Print; session: Sessi
   const styles = useOverprint((x) => x.menu?.styles) ?? [];
   const kit = doc.sounds.some((x) => x.kind === "one-shot" && x.hit && x.use !== "hand");
   // the pattern's settings are the print's, so they are right after undo and reopening
-  const drums = print.drums ?? { style: "follow", swing: 0, humanise: 0.3, fills: true, seed: Number(print.seed) || 1 };
+  const drums = print.drums ?? { style: "follow", swing: 0, humanise: 0.3, fills: true, seed: Number(print.seed) || 1, room: 0.5, sections: [] };
   const lay = (p: Partial<typeof drums>) => void session.layDrums({ ...drums, ...p, swing: 0 });
   const cut = doc.groups.find((g) => g.tracks.some((t) => t.role === "drums")) ?? doc.groups[0];
   const swing = print.swing ?? 0;
@@ -74,6 +74,10 @@ export function PressControls({ print, session }: { print: Print; session: Sessi
               ))}
               <option value="none">No pattern</option>
             </select>
+            <label className={s.group} data-tip="How often the pattern stops and thins out. All the way left it never does">
+              <span className={s.dim}>Breaks</span>
+              <input type="range" min={0} max={1} step={0.1} value={drums.room ?? 0} aria-valuetext={drums.room ? `${Math.round(drums.room * 100)}%` : "none"} onChange={(e) => lay({ room: Number(e.target.value) })} />
+            </label>
             <label className={s.group}>
               <span className={s.dim}>Loose</span>
               <input type="range" min={0} max={1} step={0.1} value={drums.humanise} onChange={(e) => lay({ humanise: Number(e.target.value) })} />
@@ -85,7 +89,9 @@ export function PressControls({ print, session }: { print: Print; session: Sessi
             <button type="button" className={`${s.key} ${s.small}`} onClick={() => lay({ seed: Number(drums.seed) + 1 })}>
               Another take
             </button>
-            <p className={s.hint}>{styles.find((x) => x.id === drums.style)?.line}</p>
+            <p className={s.hint}>
+              {styles.find((x) => x.id === drums.style)?.line} One section, or several: press or drag along <b>Pattern</b> above the tracks.
+            </p>
           </div>
         )}
       </details>

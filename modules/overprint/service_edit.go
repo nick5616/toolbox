@@ -70,8 +70,40 @@ func (s *Service) LayDrums(doc Document, id string, d Drumming) (Document, error
 		return doc, core.ValidationError("A pattern needs drum one-shots", nil).WithHint("Add kick, snare or hat samples, or cut some from a song")
 	}
 	d.Swing, d.Humanise = math.Min(1, math.Max(0, d.Swing)), math.Min(1, math.Max(0, d.Humanise))
+	d.Room = math.Min(1, math.Max(0, d.Room))
+	d.Sections = slices.DeleteFunc(slices.Clone(d.Sections), func(b SectionBeat) bool {
+		return !slices.ContainsFunc(doc.Prints[i].Sections, func(x arrange.Section) bool { return x.ID == b.Section })
+	})
 	m := &maker{seed: d.Seed, p: doc.Prints[i], byHand: true}
 	m.lay(doc, s.m.look, d)
+	m.p.Drums = &d
+	doc.Prints = slices.Clone(doc.Prints)
+	doc.Prints[i] = m.p
+	return doc, nil
+}
+
+// LaySections gives sections a style of their own and lays the pattern again in
+// those, leaving every other hit where it is. "" goes back to the print's.
+func (s *Service) LaySections(doc Document, id string, sections []string, style string) (Document, error) {
+	i, err := printIndex(doc, id)
+	if err != nil || len(sections) == 0 {
+		return doc, err
+	}
+	if len(kit(doc)) == 0 {
+		return doc, core.ValidationError("A pattern needs drum one-shots", nil).WithHint("Add kick, snare or hat samples, or cut some from a song")
+	}
+	d := Drumming{Style: drums.Auto, Humanise: 0.3, Fills: true, Seed: doc.Prints[i].Seed, Room: Resting}
+	if was := doc.Prints[i].Drums; was != nil {
+		d = *was
+	}
+	d.Sections = slices.DeleteFunc(slices.Clone(d.Sections), func(b SectionBeat) bool { return slices.Contains(sections, b.Section) })
+	if style != "" {
+		for _, x := range sections {
+			d.Sections = append(d.Sections, SectionBeat{Section: x, Style: style})
+		}
+	}
+	m := &maker{seed: d.Seed, p: doc.Prints[i], byHand: true}
+	m.lay(doc, s.m.look, d, sections...)
 	m.p.Drums = &d
 	doc.Prints = slices.Clone(doc.Prints)
 	doc.Prints[i] = m.p

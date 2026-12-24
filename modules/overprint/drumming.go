@@ -3,6 +3,7 @@ package overprint
 import (
 	"fmt"
 	"math"
+	"math/rand/v2"
 	"slices"
 	"strings"
 
@@ -28,6 +29,61 @@ type Drumming struct {
 	Humanise float64 `json:"humanise"`
 	Fills    bool    `json:"fills"`
 	Seed     int64   `json:"seed"`
+	// Room is how much it breathes, 0..1 (drums.Options).
+	Room float64 `json:"room"`
+	// Sections are the ones with a style of their own.
+	Sections []SectionBeat `json:"sections"`
+}
+
+// SectionBeat is one section's own style; "none" keeps the pattern out of it.
+type SectionBeat struct {
+	Section string `json:"section"`
+	Style   string `json:"style"`
+}
+
+// Resting is the room a new pattern gets: less is more (Nicole, 2026-12-24).
+const Resting = 0.5
+
+func (d Drumming) own(section string) string {
+	for _, b := range d.Sections {
+		if b.Section == section {
+			return b.Style
+		}
+	}
+	return ""
+}
+
+// fitting picks a section's style: quiet ones rest, a verse is light, a chorus
+// is whole. Under a song's own drummer it says less still. was is the last
+// section's, so two in a row aren't the same.
+func fitting(sec arrange.Section, theirs, hats bool, was string, rng *rand.Rand) string {
+	pick := func(of ...string) string {
+		of = slices.DeleteFunc(of, func(s string) bool { return s == was && len(of) > 1 })
+		return of[rng.IntN(len(of))]
+	}
+	name := strings.ToLower(sec.Name)
+	is := func(words ...string) bool {
+		return slices.ContainsFunc(words, func(w string) bool { return strings.Contains(name, w) })
+	}
+	switch {
+	case is("intro", "outro", "breakdown"):
+		return "none"
+	case is("chorus", "hook", "drop") || sec.Color == "pink":
+		if theirs && hats {
+			return pick("claps", "light")
+		} else if theirs {
+			return "claps"
+		}
+		return pick("follow", "back", "floor")
+	case is("break", "bridge"):
+		if theirs {
+			return "none"
+		}
+		return pick("half", "break")
+	case theirs:
+		return pick("none", "light", "none")
+	}
+	return pick("light", "half", "follow")
 }
 
 // DrumStyles are the styles on offer.
@@ -88,12 +144,20 @@ func (g SongGroup) has(track string) bool {
 	return slices.ContainsFunc(g.Tracks, func(t Track) bool { return t.ID == track })
 }
 
-// lay replaces a print's pattern. It returns how many hits it placed.
-func (m *maker) lay(doc Document, look Lookup, d Drumming) int {
-	m.p.Blocks = slices.DeleteFunc(slices.Clone(m.p.Blocks), func(b arrange.Block) bool { return isDrumBlock(b.ID) && !slices.Contains(m.p.Locked, b.ID) })
+// lay replaces a print's pattern, in the sections named (none = all of them).
+// It returns how many hits it placed.
+func (m *maker) lay(doc Document, look Lookup, d Drumming, only ...string) int {
+	here := func(section string) bool { return len(only) == 0 || slices.Contains(only, section) }
+	m.p.Blocks = slices.DeleteFunc(slices.Clone(m.p.Blocks), func(b arrange.Block) bool {
+		return isDrumBlock(b.ID) && here(b.Section) && !slices.Contains(m.p.Locked, b.ID)
+	})
 	k := kit(doc)
-	if len(k) == 0 || d.Style == "none" {
+	if len(k) == 0 {
 		return 0
+	}
+	taken := map[string]bool{}
+	for _, b := range m.p.Blocks {
+		taken[b.ID] = true
 	}
 	role := map[string]arrange.Role{}
 	for _, g := range doc.Groups {
@@ -109,18 +173,28 @@ func (m *maker) lay(doc Document, look Lookup, d Drumming) int {
 		}
 	}
 	feel := feelOf(doc, m.p, look)
-	n := 0
+	n, id, was := 0, 0, ""
+	rng := seeded(d.Seed, "beats")
 	for i, sec := range m.p.Sections {
-		if !busy[sec.ID] {
+		drummer := slices.ContainsFunc(m.p.Blocks, func(b arrange.Block) bool {
+			return !b.Muted && role[b.Source] == arrange.RoleDrums && b.Bar < sec.Bar+sec.Bars-0.5 && b.Bar+b.Bars > sec.Bar+0.5
+		})
+		style, chosen := d.own(sec.ID), true
+		if style == "" {
+			style, chosen = d.Style, m.byHand && d.Style != drums.Auto
+		}
+		if style == drums.Auto {
+			style, chosen = fitting(sec, drummer, len(k[drums.Hat])+len(k[drums.Perc]) > 0, was, rng), false
+		}
+		was = style
+		if !here(sec.ID) || style == "none" || !busy[sec.ID] && d.own(sec.ID) == "" {
 			continue
 		}
 		have := map[string]bool{}
 		// A pattern asked for by hand is laid whole, over whoever is drumming.
-		theirs := !m.byHand && slices.ContainsFunc(m.p.Blocks, func(b arrange.Block) bool {
-			return !b.Muted && role[b.Source] == arrange.RoleDrums && b.Bar < sec.Bar+sec.Bars-0.5 && b.Bar+b.Bars > sec.Bar+0.5
-		})
+		theirs := !chosen && drummer
 		for kind := range k {
-			if !theirs || kind == drums.Hat || kind == drums.Perc || kind == drums.Clap {
+			if !theirs || kind == drums.Hat || kind == drums.Perc || kind == drums.Clap || style == "claps" && kind == drums.Snare {
 				have[kind] = true
 			}
 		}
@@ -128,16 +202,18 @@ func (m *maker) lay(doc Document, look Lookup, d Drumming) int {
 			continue
 		}
 		for _, h := range drums.Pattern(drums.Options{
-			Style: d.Style, Feel: feel, Swing: d.Swing, Humanise: d.Humanise, Fills: d.Fills && !theirs,
+			Style: style, Feel: feel, Swing: d.Swing, Humanise: d.Humanise, Fills: d.Fills && !theirs, Room: d.Room,
 			From: sec.Bar, Bars: sec.Bars, BPM: m.p.BPM, Have: have, Seed: d.Seed + int64(i),
 		}) {
 			// A stand-in is one of what there is.
 			set := k[h.Kind]
 			s := set[int(uint64(d.Seed)%uint64(len(set)))]
 			n++
+			for id++; taken[fmt.Sprintf("%s%s%d", m.p.ID, drumMark, id)]; id++ {
+			}
 			m.p.Blocks = append(m.p.Blocks, arrange.Block{
-				ID: fmt.Sprintf("%s%s%d", m.p.ID, drumMark, n), Source: s.ID, Bar: h.Bar, Bars: hitBars(s, look, m.p.BPM),
-				GainDB: math.Round((20*math.Log10(h.Vel)-3)*10) / 10, Section: sec.ID, Seed: d.Seed + int64(n),
+				ID: fmt.Sprintf("%s%s%d", m.p.ID, drumMark, id), Source: s.ID, Bar: h.Bar, Bars: hitBars(s, look, m.p.BPM),
+				GainDB: math.Round((20*math.Log10(h.Vel)-3)*10) / 10, Section: sec.ID, Seed: d.Seed + int64(id),
 				Gain: []arrange.CurvePoint{}, Bloom: []arrange.CurvePoint{}, Moves: []arrange.Move{}, Effects: []arrange.EffectUse{}, OnPurpose: []arrange.Promise{},
 			})
 		}
@@ -157,6 +233,8 @@ func hitBars(s Sound, look Lookup, bpm float64) float64 {
 // drum lays the sheet's one-shots on a new print.
 func (m *maker) drum(doc Document, look Lookup) {
 	if len(kit(doc)) > 0 {
-		m.lay(doc, look, Drumming{Style: "follow", Humanise: 0.3, Fills: true, Seed: m.seed})
+		d := Drumming{Style: drums.Auto, Humanise: 0.3, Fills: true, Seed: m.seed, Room: Resting, Sections: []SectionBeat{}}
+		m.lay(doc, look, d)
+		m.p.Drums = &d
 	}
 }

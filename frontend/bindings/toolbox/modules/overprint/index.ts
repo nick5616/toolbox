@@ -42,6 +42,7 @@ export type {
     Recipe,
     RegisterData,
     RestOfSong,
+    SectionBeat,
     Sheet,
     Shift,
     SongGroup,
