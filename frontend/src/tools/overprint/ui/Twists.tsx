@@ -1,9 +1,10 @@
-/** Things done to the whole print. They stack, each has an amount, and any can be taken off. */
+/** Things done to the whole print. They stack, each has its own dials, and any can be taken off. */
 import { useState } from "react";
 import { Icon } from "@/components";
 import type { Print } from "../model";
 import { useOverprint, type Session } from "../session";
 import s from "./Sheet.module.css";
+import { TwistDials } from "./TwistDials";
 
 export function Twists({ print, session }: { print: Print; session: Session }) {
   const kinds = useOverprint((x) => x.menu?.twists) ?? [];
@@ -12,6 +13,7 @@ export function Twists({ print, session }: { print: Print; session: Session }) {
   const on = print.twists.filter((t) => !t.off);
   if (!kinds.length) return null;
 
+  const turn = (id: string, dials: Record<string, number>, key: string) => session.setTwists(print.twists.map((t) => (t.id === id ? { ...t, set: dials } : t)), key);
   const set = (id: string, amount: number | null, key = "") => {
     const rest = print.twists.filter((t) => t.id !== id);
     const was = print.twists.find((t) => t.id === id);
@@ -66,18 +68,15 @@ export function Twists({ print, session }: { print: Print; session: Session }) {
                     </span>
                   </button>
                   {t && (
-                    <div className={s.amount}>
-                      {k.low && (
-                        <>
-                          <small>{k.low}</small>
-                          <input type="range" min={0.05} max={1} step={0.05} value={t.amount} aria-label={`How much ${k.name}`} onChange={(e) => set(k.id, Number(e.target.value), `twist:${k.id}`)} />
-                          <small>{k.high}</small>
-                        </>
-                      )}
-                      <button type="button" className={s.mini} disabled={!heard} onClick={() => void jump(k.id)}>
-                        <Icon name="play" size={10} /> Hear it
-                      </button>
-                    </div>
+                    <>
+                      <TwistDials print={print} twist={t} dials={k.dials ?? []} onSet={(dials, key) => turn(k.id, dials, key)} />
+                      <div className={s.amount}>
+                        <button type="button" className={s.mini} disabled={!heard} onClick={() => void jump(k.id)}>
+                          <Icon name="play" size={10} /> Hear it
+                        </button>
+                        {!heard && <small>Nothing for it to do in those bars</small>}
+                      </div>
+                    </>
                   )}
                 </li>
               );

@@ -19,6 +19,7 @@ import { usePrefs } from "../prefs";
 import { useDesktop, useWindow } from "../store";
 import type { WindowId } from "../types";
 import { AppMenu, type AppMenuItem } from "./AppMenu";
+import { CardLight } from "./CardLight";
 import styles from "./TitleBar.module.css";
 
 const isShellApp = (app: string) => app === LIBRARY_APP || app === SETTINGS_APP;
@@ -138,6 +139,7 @@ export function TitleBar({ id, titleId, setSlot, trafficLights, hideDoc = false 
         ) : null}
       </h2>
       <div ref={setSlot} className={cx(styles.slot, styles.noDrag)} data-testid="header-slot" />
+      <CardLight />
       <div className={cx(styles.chips, styles.noDrag)}>
         <CompositionBar view={w.app} condensed iconOnly />
       </div>

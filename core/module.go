@@ -68,6 +68,11 @@ type Descriptor struct {
 	// Immediate jobs start at once, outside the global parallel-job limit
 	// (Local File Transfer's receive jobs: a sender is waiting on the other end).
 	Immediate bool `json:"-"`
+	// Beside jobs run beside everything else: they start at once like Immediate
+	// ones and take no slot from other tools either. For hidden work that shares
+	// out the machine itself (the music tools' stretching and listening).
+	// MaxConcurrent still applies.
+	Beside bool `json:"-"`
 	// Interactive jobs are short and a user is waiting on them (preview
 	// copies, clip prepare, cheap pipeline steps). They start ahead of queued
 	// non-interactive jobs and may use one slot beyond the global limit;

@@ -40,14 +40,46 @@ function title(raw: string): string {
   return s;
 }
 
+/** Folders known to hold one song's stems, whatever the files are called (core/arrange/gather decides which). */
+const known = new Set<string>();
+const slashed = (dir: string) => dir.replace(/\\/g, "/").replace(/\/+$/, "");
+export const setSongFolders = (dirs: readonly string[]): void => dirs.forEach((d) => known.add(slashed(d)));
+
+/** Folders named for what is in them, not for the song. */
+const PLAIN = /^(individual )?(stems?|tracks?|audio|wavs?|flacs?|mp3s?|exports?|bounces?|files)$/i;
+
+/** The song a folder is named for. */
+function folderSong(bits: readonly string[]): string {
+  const real = bits.filter(Boolean);
+  for (let i = real.length - 1; i >= 0 && i >= real.length - 2; i--) {
+    const t = title(real[i]!);
+    if (t && (i === 0 || !PLAIN.test(t))) return t;
+  }
+  return "";
+}
+
+/** A file of a song's own folder: the folder says the song, the file the part. One called like its folder is the song itself. */
+function inFolder(bits: readonly string[], stem: string): SongName {
+  const song = folderSong(bits) || "Untitled";
+  let t = title(stem);
+  if (t.toLowerCase().startsWith(song.toLowerCase())) t = t.slice(song.length).replace(/^[ \-–_.]+/, "");
+  t = t.replace(/^\d+[\s._\-–]+/, "") || t;
+  if (SUFFIX.exec(t)?.[0] === t) t = label(t);
+  return { title: song, part: t ? t[0]!.toUpperCase() + t.slice(1) : "" };
+}
+
 export function songName(path: string): SongName {
   const bits = path.split(/[\\/]/);
-  let stem = (bits.pop() ?? "").replace(/(?!^)\.[^.]*$/, "").replace(MODEL, "");
+  let stem = (bits.pop() ?? "").replace(/(?!^)\.[^.]*$/, "");
+  if (known.size && known.has(bits.join("/").replace(/\/+$/, ""))) return inFolder(bits, stem);
+  stem = stem.replace(MODEL, "");
   let part = "";
   const found = PAREN.exec(stem) ?? SUFFIX.exec(stem);
   if (found) {
     part = found[1]!;
     stem = stem.replace(found[0], "");
   }
-  return { title: title(stem) || title(bits.pop() ?? "") || "Untitled", part: label(part) };
+  let t = title(stem);
+  if (!t || (part && /^[\d\s._-]*$/.test(t))) t = folderSong(bits) || t; // "vocals", "01 vocals"
+  return { title: t || "Untitled", part: label(part) };
 }

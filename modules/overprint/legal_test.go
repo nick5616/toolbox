@@ -54,7 +54,7 @@ func TestSongsOfOneNameStayTwoSongs(t *testing.T) {
 	for _, g := range doc.Groups {
 		got = append(got, fmt.Sprintf("%s:%d", g.Name, len(g.Tracks)))
 	}
-	if want := "Intro:1 Intro (2):1 stems:1 stems (2):2"; strings.Join(got, " ") != want {
+	if want := "Intro:1 Intro (2):1 p:1 q:2"; strings.Join(got, " ") != want {
 		t.Errorf("groups %v, want %s", got, want)
 	}
 }

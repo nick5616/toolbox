@@ -32,6 +32,7 @@ type Config struct {
 	Resolve   func(ctx context.Context, depID string) (string, error)
 	CacheDir  string // <support>/cache/arrange
 	ModelsDir string
+	StateDir  string // "" remembers no song folders (tests)
 	Jobs      *core.Jobs
 	Emitter   core.Emitter
 	// Outputs and Lineage say what a file was made from (nil = unknown).
@@ -73,7 +74,7 @@ func (m *Module) Descriptor() core.Descriptor {
 	return core.Descriptor{
 		ID: ModuleID, Name: "Music work", Icon: "audio-lines", Category: core.CategoryAudio,
 		Tagline: "Listens to and prepares sounds for the music tools", Status: core.StatusReady,
-		Accepts: core.Accepts{Any: true}, Hidden: true, Quiet: true, NotAStep: true, Interactive: true, MaxConcurrent: 2, Order: 999,
+		Accepts: core.Accepts{Any: true}, Hidden: true, Quiet: true, NotAStep: true, Interactive: true, Beside: true, MaxConcurrent: 8, Order: 999,
 	}
 }
 

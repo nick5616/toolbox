@@ -9,6 +9,8 @@ export function normalizeDep(d: DepStatus): DepView {
 }
 
 interface DepsState {
+  /** The graphics card the AI engine is working on; busy only while it really is. */
+  card: { busy: boolean; name: string };
   list: DepView[];
   byId: Record<string, DepView>;
   checking: boolean;
@@ -21,6 +23,7 @@ interface DepsState {
 }
 
 export const useDeps = create<DepsState>((set, get) => ({
+  card: { busy: false, name: "" },
   list: [],
   byId: {},
   checking: false,

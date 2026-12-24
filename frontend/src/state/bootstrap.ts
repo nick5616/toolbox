@@ -43,6 +43,7 @@ export function subscribeAll(): void {
     on("library:added", (o) => useLibrary.getState().add(o)),
     on("library:removed", (p) => useLibrary.getState().removeLocal(p.ids ?? [])),
     on("deps:changed", (p) => useDeps.getState().setAll(p.deps ?? [], true)),
+    on("engine:card", (c) => useDeps.setState({ card: c })),
     // Phase 24: outside tools added, removed or re-checked after start-up.
     on("modules:changed", () => {
       void ModulesService.List().then((list) => useModules.getState().setAll(list ?? []));
@@ -142,6 +143,9 @@ export async function bootstrap(): Promise<void> {
   useModules.getState().setAll(modules ?? []);
   useJobs.getState().setAll(jobs ?? []);
   // A deps:changed that arrived while loading is newer than this reply (start-up detection races the first List).
+  void DepsService.EngineCard()
+    .then((card) => useDeps.setState({ card }))
+    .catch(() => {});
   if (useDeps.getState().gen === depsGen) useDeps.getState().setAll(deps ?? []);
   useLibrary.getState().setPage(recent.items ?? [], recent.nextCursor);
   useDesktop.getState().setClipboardState(clip);

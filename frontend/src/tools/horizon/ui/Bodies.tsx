@@ -115,6 +115,9 @@ export function Table({ session, children }: { session: Session; children?: Reac
         <Button size="sm" variant="ghost" icon="plus" onClick={() => void session.choose()} data-tip="Add sounds from your computer (or drop them anywhere)">
           Sounds
         </Button>
+        <Button size="sm" variant="ghost" icon="folder-open" onClick={() => void session.chooseFolder()} data-tip="A song's folder of stems, or a folder of songs to pick one from">
+          Folder
+        </Button>
         <FromLibrary session={session} />
       </div>
     </div>

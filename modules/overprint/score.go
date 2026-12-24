@@ -23,6 +23,8 @@ type Built struct {
 	Missing []string
 	// Marks are where the twists and the swing did something.
 	Marks []Mark
+	// TwistAt is where every dial of every twist stands, by twist and dial.
+	TwistAt map[string]map[string]float64
 }
 
 // trackGrid is a track's own grid: the group's, moved by its offset.

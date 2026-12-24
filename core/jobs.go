@@ -378,7 +378,9 @@ func (m *Jobs) kick() {
 		perMod := map[string]int{}
 		for _, aj := range m.active {
 			if aj.job.Status == JobRunning {
-				running++
+				if d, ok := m.reg.Descriptor(aj.job.ModuleID); !ok || !d.Beside {
+					running++
+				}
 				perMod[aj.job.ModuleID]++
 			}
 		}
@@ -396,7 +398,7 @@ func (m *Jobs) kick() {
 				if interactive {
 					slots = m.limit + 1
 				}
-				if running >= slots && !(ok && d.Immediate) {
+				if running >= slots && !(ok && (d.Immediate || d.Beside)) {
 					continue
 				}
 				if ok && d.MaxConcurrent > 0 && perMod[mod] >= d.MaxConcurrent {
@@ -405,7 +407,9 @@ func (m *Jobs) kick() {
 				aj.job.Status = JobRunning
 				aj.job.StartedAt = NowMillis()
 				aj.ctx, aj.cancel = context.WithCancel(m.root)
-				running++
+				if !ok || !d.Beside {
+					running++
+				}
 				perMod[mod]++
 				m.wg.Add(1)
 				start = append(start, aj)

@@ -30,7 +30,7 @@ Personal, local-only desktop app (Wails v3 + Go + React/TS) that wraps open-sour
 
 ### Safety rules (we run in bypass permissions mode, so these are strict)
 - Never modify, delete, or create files outside this repository, except: installing dev tools via Homebrew/go/npm/uv, and the app's own support directory.
-- Never `git push`, never change git remotes, never rewrite main's history (no force, no rebase of main).
+- Push only `main` to `origin main`, and only as a fast-forward (Nicole, 2026-12-24). Never force, never change git remotes, never rewrite main's history (no rebase of main). The GitHub repo is public: before a push, check the new commits for secrets, songs and song names.
 - No `sudo`. No `rm -rf` on any path outside the repo. Never touch ~/.ssh, keychains, shell profiles, or other projects.
 - Never commit secrets, tokens, or personal files.
 - **Never open the real camera or microphone while developing.** Tests use a fake `MediaDevices`; real-app checks of Flipbook's Shoot mode and recording use Chromium's fake devices (`TOOLBOX_FAKE_MEDIA=1`, which only a sandboxed run honours). The demo never enters Shoot mode.
@@ -628,4 +628,4 @@ Full list in docs/specs/phase-12.md §13.1. In short:
 - **TS**: strict + `noUncheckedIndexedAccess`; no `any` in `src/**` (enforced by `npm run check:any`). Import bindings only through `@/lib/api`. Zustand stores in `state/`; selectors must return stable references (use the provided hooks or `useMemo`, never build new arrays inside a selector).
 - **CSS**: CSS Modules (`*.module.css`) + tokens from `styles/tokens.css`. No component libraries, no CSS frameworks. Every colour comes from a token.
 - **Small windows**: every app works in a desktop window at its minimum size (`desktop/apps.ts`, default 900 × 540 content) and maximised in a 960 × 600 main window. Workspace tools set `height: 100%` on their root so the shell's `<main>` never scrolls them (form tools may scroll as pages). Use `useMediaQuery(NARROW_QUERY | SHORT_QUERY)` from `lib/media.ts`, `useElementSize` for container-driven columns, and `collapsible` buttons inside a `container: toolbar-compact / inline-size` toolbar. Check with the survey scripts (`QA_W=960 QA_H=600`).
-- **Commits**: small and descriptive, one concern each. Never push. Finished, checked work is merged into `main` on this computer (Nicole, 2026-12-24); her uncommitted changes and untracked files are left as they are.
+- **Commits**: small and descriptive, one concern each. Finished, checked work is merged into `main` on this computer and `main` is pushed to `origin main` (Nicole, 2026-12-24); her uncommitted changes and untracked files are left as they are.

@@ -9,6 +9,7 @@ const (
 	EventLibraryAdded    = "library:added"     // Output
 	EventLibraryRemoved  = "library:removed"   // OutputsRemoved
 	EventDepsChanged     = "deps:changed"      // DepsChanged
+	EventEngineCard      = "engine:card"       // EngineCard (the AI engine starts or stops using a graphics card)
 	EventSettingsChanged = "settings:changed"  // Settings
 	EventFilesDropped    = "app:files-dropped" // FilesDropped
 	EventNavigate        = "app:navigate"      // Navigate

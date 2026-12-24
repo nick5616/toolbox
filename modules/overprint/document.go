@@ -160,6 +160,9 @@ type Twist struct {
 	Amount float64 `json:"amount"`
 	Seed   int64   `json:"seed"`
 	Off    bool    `json:"off"`
+	// Set are the dials moved by hand, by TwistDial ID ("from" and "to" are the
+	// print bars it works between). A dial that isn't here follows Amount.
+	Set map[string]float64 `json:"set,omitempty"`
 }
 
 // Shift is semitones for one group.

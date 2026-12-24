@@ -12,6 +12,8 @@ import { SOUND_PLAN_VERSION, type SoundClip, type SoundPlan as LivePlan } from "
 import { toast } from "@/components";
 import { JobsService, JobStatus, MediaService, OverprintService, StemsService, type ProjectInfo } from "@/lib/api";
 import * as TasteService from "@bindings/core/arrange/taste/service";
+import type { Word } from "./words";
+import { loadSongFolders } from "@/lib/gather";
 import { toAppError } from "@/lib/errors";
 import { newHistory, pushHistory, redo, undo, type History } from "@/lib/history";
 import { muteWhenDone, useJobs, type JobView } from "@/state/jobs";
@@ -23,6 +25,8 @@ import { nudgeVoice, swapSeat, toggleSeat, type Seat } from "./sections";
 import { Previews, type Take } from "./wall/preview";
 import { pickArt, songArt } from "@/lib/songArt";
 import { barMs, baseName, beatsBetween, inkHex, lay, moveBlock, normalize, PLAIN_MIX, removeBlock, resizeBlock, setMuted, toggleKeepsake, trackIndex, type Doc, type Fragment, type Grid, type Print, type Sound, type Study } from "./model";
+
+const WORDS_KEY = "overprint.words";
 
 export type Room = "songs" | "register" | "press" | "wall" | "match";
 
@@ -36,6 +40,8 @@ export interface PressInfo {
   lanes: { id: string; source: string }[];
   /** Where twists and swing are heard. */
   marks: { source: string; bar: number; bars: number; twist: string }[];
+  /** Where every dial of every twist stands, by twist and dial. */
+  twistAt: Record<string, Record<string, number>>;
   /** Where blocks are drawn but nothing plays, and the twist that does it ("" = something else). */
   quiet: { source: string; bar: number; bars: number; twist: string }[];
   /** How loud each track comes out along the print (null until the engine says). */
@@ -96,6 +102,10 @@ export interface OverprintState {
   /** What threads could still be found by listening for words. */
   words: { sung: Sung[]; cost: string };
   wordJobs: string[];
+  /** What each voice sings, by file; a file that isn't here hasn't been read yet. */
+  sungWords: Record<string, readonly Word[]>;
+  /** Words on the clips, and reading them by itself. */
+  wordsOn: boolean;
   /** The thread whose moment is playing. */
   auditioning: string;
   /** Prints being printed on the wall right now, in the order they go up. */
@@ -150,6 +160,8 @@ const first = (): OverprintState => ({
   menu: null,
   words: { sung: [], cost: "" },
   wordJobs: [],
+  sungWords: {},
+  wordsOn: window.localStorage.getItem(WORDS_KEY) !== "off",
   auditioning: "",
   inking: [],
   wallBusy: "",
@@ -183,6 +195,9 @@ const usable = (d: Doc) => d.groups.some((g) => !g.hitsOnly && g.grid.bpm > 0);
 export async function urlFor(path: string): Promise<string> {
   return clickUrl(path) ?? (await MediaService.URLFor(path));
 }
+
+/** This many heard songs are enough for a first wall. */
+const ENOUGH = 6;
 
 export class Session {
   private engine: Engine | null = null;
@@ -247,6 +262,7 @@ export class Session {
 
   private async boot(): Promise<void> {
     useOverprint.setState(first());
+    await loadSongFolders();
     this.offs.push(useJobs.subscribe(() => this.follow()));
     // an audition and the press never sound together
     this.offs.push(
@@ -259,6 +275,7 @@ export class Session {
     this.put({ projects, menu: await OverprintService.Menu() });
     if (projects[0]) await this.open(projects[0].id);
     this.put({ ready: true });
+    void this.pullWords();
   }
 
   // ---------- the document ----------
@@ -470,7 +487,12 @@ export class Session {
   }
 
   private async pullIfAsked(): Promise<void> {
-    if (!this.pullWhenHeard || this.s.listening.length || this.s.unheard.length || !usable(this.doc)) return;
+    if (!this.pullWhenHeard || !usable(this.doc)) return;
+    // with a folder full of songs the first wall doesn't wait for the last of them
+    if (this.s.listening.length || this.s.unheard.length) {
+      const heard = this.doc.groups.filter((g) => g.grid.bpm > 0 && !this.s.unheard.includes(g.id)).length;
+      if (heard < ENOUGH) return;
+    }
     this.pullWhenHeard = false;
     // the whole wall goes up by itself, with its first print the open one
     if (this.s.room === "songs") this.put({ room: "wall" });
@@ -577,10 +599,16 @@ export class Session {
     }
     const worded = wordJobs.filter((id) => done(id));
     if (worded.length) {
-      this.put({ wordJobs: wordJobs.filter((id) => !worded.includes(id)) });
       const bad = worded.map((id) => done(id)!).find((j) => j.status === JobStatus.JobFailed);
-      if (bad) toast({ title: `Couldn't listen for words: ${bad.error || "something went wrong"}`, tone: "danger" });
-      void this.findThreads();
+      const left = wordJobs.filter((id) => !worded.includes(id));
+      this.put({ wordJobs: left });
+      if (bad && !this.wordsFailed) {
+        // said once: the other voices would fail the same way
+        this.wordsFailed = true;
+        toast({ title: `Couldn't read the words: ${bad.error || "something went wrong"}`, tone: "danger" });
+      }
+      void this.pullWords();
+      if (!left.length) void this.findThreads();
     }
     const heard = listening.filter((id) => done(id));
     if (heard.length) {
@@ -594,6 +622,7 @@ export class Session {
       void this.refresh().then(async () => {
         await this.pullIfAsked();
         this.replan();
+        void this.pullWords();
       });
     }
     const warped = warping.filter((id) => done(id));
@@ -681,7 +710,7 @@ export class Session {
       const got = await OverprintService.Plan(wire(doc), print.id);
       if (seq !== this.planSeq || this.gone || this.clicking || this.audit) return;
       const lanes = (got.lanes ?? []).map((l) => ({ id: l.id, source: l.source }));
-      this.put({ press: { notes: got.notes ?? [], breaks: got.breaks ?? [], missing: got.missing ?? [], waiting: got.waiting, seconds: got.plan.seconds, lanes, marks: got.marks ?? [], quiet: got.quiet ?? [], loud: (got.loud ?? []).map((l) => ({ source: l.source, step: l.step, v: l.v ?? [] })) } });
+      this.put({ press: { notes: got.notes ?? [], breaks: got.breaks ?? [], missing: got.missing ?? [], waiting: got.waiting, seconds: got.plan.seconds, lanes, marks: got.marks ?? [], twistAt: (got.twistAt ?? {}) as PressInfo["twistAt"], quiet: got.quiet ?? [], loud: (got.loud ?? []).map((l) => ({ source: l.source, step: l.step, v: l.v ?? [] })) } });
       // stretching starts at once; until it's done the engine plays at tape speed
       const pitch = JSON.stringify([print.id, print.bpm, print.shifts]);
       if (this.s.warping.length && (!got.waiting || pitch !== this.warpingFor)) {
@@ -1474,6 +1503,45 @@ export class Session {
       this.put({ wordJobs: jobs.map((j) => j.id) });
     } catch (e) {
       say(e, "Couldn't listen for words");
+    }
+  }
+
+  private asked = new Set<string>();
+  private wordsFailed = false;
+
+  /** Fetches the words that are known, then has the rest read: the open print's voices first. */
+  async pullWords(): Promise<void> {
+    if (!this.doc.groups.length || this.gone) return;
+    try {
+      const got = (await OverprintService.Words(wire(this.doc))) ?? [];
+      if (this.gone) return;
+      const known = Object.fromEntries(got.filter((f) => f.heard).map((f) => [f.path, f.words ?? []]));
+      const was = this.s.sungWords;
+      if (Object.keys(known).length !== Object.keys(was).length || Object.entries(known).some(([k, v]) => was[k]?.length !== v.length)) this.put({ sungWords: known });
+      if (!this.s.wordsOn || this.wordsFailed || this.s.listening.length) return;
+      const used = new Set(openPrint(this.doc)?.blocks.map((b) => b.source));
+      const rank = new Map(this.doc.groups.flatMap((g) => g.tracks.map((t) => [t.path, used.has(t.id) ? 0 : 1] as const)));
+      const todo = got.filter((f) => !f.heard && !this.asked.has(f.path) && this.s.studies.size > 0).sort((a, b) => (rank.get(a.path) ?? 1) - (rank.get(b.path) ?? 1));
+      if (!todo.length) return;
+      for (const f of todo) this.asked.add(f.path);
+      const jobs = (await OverprintService.ReadVoices(todo.map((f) => f.path))) ?? [];
+      for (const j of jobs) muteWhenDone(j.id);
+      if (jobs.length) this.put({ wordJobs: [...this.s.wordJobs, ...jobs.map((j) => j.id)] });
+    } catch (e) {
+      console.warn("words", e);
+    }
+  }
+
+  /** Shows or hides the words; shown, whatever hasn't been read is. */
+  showWords(on: boolean): void {
+    window.localStorage.setItem(WORDS_KEY, on ? "on" : "off");
+    this.put({ wordsOn: on });
+    this.wordsFailed = false;
+    this.asked.clear();
+    if (on) void this.pullWords();
+    else {
+      for (const id of this.s.wordJobs) void JobsService.Cancel(id).catch(() => {});
+      this.put({ wordJobs: [] });
     }
   }
 

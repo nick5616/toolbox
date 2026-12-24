@@ -36,6 +36,7 @@ import { sceneView } from "./ui/geometry";
 import { Scroll } from "./ui/Scroll";
 import { Slip } from "./ui/Slip";
 import { Wall } from "./ui/Wall";
+import { WhichSong } from "./ui/WhichSong";
 import { Welcome } from "./ui/Welcome";
 import s from "./ui/horizon.module.css";
 
@@ -382,6 +383,7 @@ export default function HorizonView(_: ToolViewProps) {
             <Forks session={session} />
             <DareCard session={session} />
             {overlay === "pieces" && <Wall session={session} />}
+            <WhichSong session={session} />
             {overlay === "export" && <ExportSheet session={session} />}
           </div>
           <Table session={session}>

@@ -22,6 +22,13 @@ export function ClearModels(): $CancellablePromise<void> {
 }
 
 /**
+ * EngineCard says whether the AI engine is working on a graphics card now.
+ */
+export function EngineCard(): $CancellablePromise<core$0.EngineCard> {
+    return $Call.ByID(2648832046);
+}
+
+/**
  * InstallAudioEngine queues install / update / repair of the AI engine.
  */
 export function InstallAudioEngine(): $CancellablePromise<core$0.Job> {

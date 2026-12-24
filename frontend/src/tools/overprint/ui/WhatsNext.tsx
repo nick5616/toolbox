@@ -7,6 +7,8 @@ import { useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointer
 import { TrackName } from "@/blocks/track-name";
 import { useLabels } from "@/lib/trackLabels";
 import { useWindowKey } from "@/lib/shortcuts";
+import { firstLine } from "../words";
+import { useWords } from "./useWords";
 import { barMs, factor, roleLabel, trackHex, trackIndex, type Doc, type Print } from "../model";
 import { closeNext, hearOption, layDown, loadNext, openNext, useNext, type Next, type NextOption } from "../next";
 import { useOverprint, type Session } from "../session";
@@ -46,6 +48,9 @@ export function WhatsNext({ print, session }: { print: Print; session: Session }
   const previewing = useOverprint((x) => !!x.previewing);
   const cueing = useOverprint((x) => x.cueing);
   const names = useLabels((x) => x.by);
+  const words = useWords(doc, print.bpm);
+  /** What an option's voice sings first ("" = nobody sings, or it hasn't been read yet). */
+  const line = (o: NextOption) => (o.picks ?? []).map((p) => firstLine(words.get(p.source) ?? [], p.offset, o.bars)).find(Boolean) ?? "";
   const track = useMemo(() => faces(doc, print), [doc, print]);
   const box = useRef<HTMLElement>(null);
 
@@ -120,6 +125,7 @@ export function WhatsNext({ print, session }: { print: Print; session: Session }
         {(data?.options ?? []).map((o) => {
           const open = option?.id === o.id;
           const now = open ? option : o;
+          const sung = line(now);
           return (
             <li key={o.id} className={s.card} data-open={open}>
               <button type="button" className={s.pick} aria-pressed={open} onClick={() => (open && previewing ? session.endPreview() : void hearOption(session, now, true))}>
@@ -127,6 +133,7 @@ export function WhatsNext({ print, session }: { print: Print; session: Session }
                   {open && previewing ? "■" : "▶"}
                 </span>
                 <span className={s.words}>
+                  {sung && <q className={s.sung}>{sung}</q>}
                   <b>{o.name}</b>
                   <small>{o.line}</small>
                 </span>

@@ -111,5 +111,9 @@ class Context:
     def log(self, line: str, level: str = "info") -> None:
         self._writer.event(self.id, "log", {"line": line, "level": level})
 
+    def card(self, name: str) -> None:
+        """Says this request is working on a graphics card ("" = it isn't any more). The end of the request ends it too."""
+        self._writer.event(self.id, "card", {"name": name})
+
     def output(self, path: str) -> None:
         self._writer.event(self.id, "output", {"path": path})

@@ -7,7 +7,7 @@ export interface Earlier {
 }
 
 const KEY = "jam.earlier";
-const MOST = 200;
+const MOST = 1000;
 
 function read(): Earlier[] {
   try {

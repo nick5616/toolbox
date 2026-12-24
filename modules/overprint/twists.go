@@ -23,7 +23,26 @@ type TwistKind struct {
 	// Low and High name the two ends of its amount ("" = it is on or off).
 	Low  string `json:"low"`
 	High string `json:"high"`
+	// Dials are its own settings, besides the bars it works between, which every
+	// twist has.
+	Dials []TwistDial `json:"dials"`
 }
+
+// TwistDial is one setting of a twist.
+type TwistDial struct {
+	ID   string  `json:"id"`
+	Name string  `json:"name"`
+	Unit string  `json:"unit"` // bars | beats | % | nth | times | sections | switch | speed
+	Min  float64 `json:"min"`
+	Max  float64 `json:"max"`
+	Step float64 `json:"step"`
+}
+
+// The bars a twist works between.
+const (
+	dialFrom = "from"
+	dialTo   = "to"
+)
 
 // Mark is a stretch of a lane where something laid over the blocks is heard.
 type Mark struct {
@@ -51,18 +70,18 @@ const (
 
 // TwistKinds are the twists on offer.
 var TwistKinds = []TwistKind{
-	{TwistBass, "Bass takes over", "Every other section starts with only the bass and drums.", "Short", "Every section"},
-	{TwistWall, "Through the wall", "Muffled like next door, until the first chorus opens up.", "A little muffled", "Very muffled"},
-	{TwistChop, "Chop the vocals", "Bits of words stutter on the beat.", "Now and then", "All the time"},
-	{TwistEcho, "Echo the last word", "The end of a sung line rings away in echoes.", "Faint", "Long"},
-	{TwistCall, "Call and answer", "The voice sings, then the music answers on its own.", "Two bars each", "One bar each"},
-	{TwistBuild, "Big build-ups", "The sound thins and the drums roll into each chorus.", "Two bars", "Four bars"},
-	{TwistDrop, "Drop everything", "A moment of silence just before each chorus.", "One beat", "Two beats"},
-	{TwistHalf, "Half-time break", "The drums drop to half speed for a stretch.", "Once", "Twice"},
-	{TwistStuck, "Record gets stuck", "The end of a section catches and repeats.", "Now and then", "Often"},
-	{TwistPhone, "Telephone voice", "The voice comes down a phone line.", "In the verses", "All the way through"},
-	{TwistStrip, "Strip it back", "Loses a layer each time round, and all of it returns for the end.", "One layer", "Down to the voice"},
-	{TwistTapeStop, "Tape stop endings", "The music slows to a stop before each chorus and at the end.", "Quick", "Slow"},
+	{TwistBass, "Bass takes over", "Every other section starts with only the bass and drums.", "Short", "Every section", []TwistDial{{"length", "Bass alone for", "bars", 1, 16, 1}, {"every", "How often", "nth", 1, 4, 1}}},
+	{TwistWall, "Through the wall", "Muffled like next door, until the first chorus opens up.", "A little muffled", "Very muffled", []TwistDial{{"muffle", "How muffled", "%", 0, 100, 5}, {"open", "Opens up over", "bars", 0, 16, 1}}},
+	{TwistChop, "Chop the vocals", "Bits of words stutter on the beat.", "Now and then", "All the time", []TwistDial{{"every", "A chop every", "bars", 0.5, 8, 0.5}, {"length", "Each lasts", "beats", 1, 8, 1}, {"speed", "How fast", "speed", 1, 5, 1}}},
+	{TwistEcho, "Echo the last word", "The end of a sung line rings away in echoes.", "Faint", "Long", []TwistDial{{"wet", "How loud", "%", 5, 100, 5}, {"every", "Which lines", "nth", 1, 6, 1}}},
+	{TwistCall, "Call and answer", "The voice sings, then the music answers on its own.", "Two bars each", "One bar each", []TwistDial{{"turn", "Each turn", "bars", 0.5, 8, 0.5}, {"first", "Music goes first", "switch", 0, 1, 1}}},
+	{TwistBuild, "Big build-ups", "The sound thins and the drums roll into each chorus.", "Two bars", "Four bars", []TwistDial{{"length", "How long", "bars", 1, 16, 1}, {"thin", "How thin it gets", "%", 0, 100, 5}, {"roll", "Drum roll", "beats", 0, 16, 1}}},
+	{TwistDrop, "Drop everything", "A moment of silence just before each chorus.", "One beat", "Two beats", []TwistDial{{"length", "Silence", "beats", 1, 8, 1}, {"voice", "Keep the voice", "switch", 0, 1, 1}}},
+	{TwistHalf, "Half-time break", "The drums drop to half speed for a stretch.", "Once", "Twice", []TwistDial{{"times", "How many times", "times", 1, 6, 1}}},
+	{TwistStuck, "Record gets stuck", "The end of a section catches and repeats.", "Now and then", "Often", []TwistDial{{"length", "Stuck for", "beats", 1, 16, 1}, {"piece", "Piece that repeats", "speed", 1, 5, 1}, {"every", "Which sections", "nth", 1, 4, 1}}},
+	{TwistPhone, "Telephone voice", "The voice comes down a phone line.", "In the verses", "All the way through", []TwistDial{{"thin", "How thin", "%", 0, 100, 5}, {"gain", "How loud", "%", 0, 100, 5}, {"chorus", "Choruses too", "switch", 0, 1, 1}}},
+	{TwistStrip, "Strip it back", "Loses a layer each time round, and all of it returns for the end.", "One layer", "Down to the voice", []TwistDial{{"most", "Layers it loses", "times", 1, 3, 1}, {"back", "Whole again for the last", "sections", 1, 6, 1}}},
+	{TwistTapeStop, "Tape stop endings", "The music slows to a stop before each chorus and at the end.", "Quick", "Slow", []TwistDial{{"length", "How slow", "beats", 1, 16, 1}, {"chorus", "Before each chorus", "switch", 0, 1, 1}, {"end", "At the end", "switch", 0, 1, 1}}},
 }
 
 func twistByID(id string) (TwistKind, bool) {
@@ -115,11 +134,41 @@ type twister struct {
 	src    map[string]arrange.Source
 	secs   []arrange.Section
 	marks  []Mark
+	set    map[string]float64
+	// at is where each dial stands, moved by hand or not.
+	at       map[string]float64
+	from, to float64
 }
+
+// dial is a setting: what a hand put it at, else what the amount means by it.
+func (x *twister) dial(id string, def float64) float64 {
+	v, ok := x.set[id]
+	if !ok || math.IsNaN(v) || math.IsInf(v, 0) {
+		v = def
+	} else if k, found := twistByID(x.id); found {
+		for _, d := range k.Dials {
+			if d.ID == id {
+				v = math.Max(d.Min, math.Min(d.Max, v))
+			}
+		}
+	}
+	x.at[id] = v
+	return v
+}
+
+// between sets the bars the twist works between; hands move either end.
+func (x *twister) between(from, to float64) {
+	x.from = math.Max(0, x.dial(dialFrom, from))
+	x.to = math.Max(x.from, x.dial(dialTo, to))
+}
+
+// within says whether something at a bar belongs to this twist's stretch.
+func (x *twister) within(bar float64) bool { return bar > x.from-1e-6 && bar < x.to+1e-6 }
 
 // twist lays a print's twists over its built score and says where.
 func twist(doc Document, p Print, b *Built) []Mark {
 	marks := []Mark{}
+	b.TwistAt = map[string]map[string]float64{}
 	src := map[string]arrange.Source{}
 	for _, s := range b.Score.Sources {
 		src[s.ID] = s
@@ -129,9 +178,11 @@ func twist(doc Document, p Print, b *Built) []Mark {
 		if _, ok := twistByID(t.ID); !ok || t.Off || len(secs) == 0 {
 			continue
 		}
-		x := &twister{id: t.ID, amount: math.Max(0, math.Min(1, t.Amount)), rng: rand.New(rand.NewPCG(uint64(t.Seed), 0x7157)), b: b, src: src, secs: secs}
+		x := &twister{id: t.ID, amount: math.Max(0, math.Min(1, t.Amount)), rng: rand.New(rand.NewPCG(uint64(t.Seed), 0x7157)), b: b, src: src, secs: secs, set: t.Set, at: map[string]float64{}}
 		spared := x.spare()
+		x.between(0, secs[len(secs)-1].Bar+secs[len(secs)-1].Bars)
 		x.run()
+		b.TwistAt[t.ID] = x.at
 		b.Score.Blocks = append(b.Score.Blocks, spared...)
 		marks = append(marks, x.marks...)
 	}
@@ -168,6 +219,7 @@ func (x *twister) part(i int) string { return partOfRole(x.src[x.b.Score.Blocks[
 
 // over calls do for every block that is heard somewhere in [from, to).
 func (x *twister) over(from, to float64, do func(i int, a, z float64)) {
+	from, to = math.Max(from, x.from), math.Min(to, x.to)
 	for i := range x.b.Score.Blocks {
 		b := x.b.Score.Blocks[i]
 		a, z := math.Max(from, b.Bar), math.Min(to, b.Bar+b.Bars)
@@ -280,19 +332,39 @@ func (x *twister) split(at float64, match func(int) bool) {
 	}
 }
 
+// onOff reads a switch.
+func onOff(b bool) float64 {
+	if b {
+		return 1
+	}
+	return 0
+}
+
+func pick(b bool, yes, no float64) float64 {
+	if b {
+		return yes
+	}
+	return no
+}
+
+// pieces is how many pieces a bar is cut in at each notch of a "speed" dial.
+func pieces(notch float64) float64 { return math.Pow(2, math.Round(notch)) }
+
 func (x *twister) run() {
 	drop := arrange.MoveDropOut
 	switch x.id {
 	case TwistBass:
-		n := 4.0
-		if x.amount >= 0.4 {
-			n = 8
-		}
+		_, asked := x.set["length"]
+		n := x.dial("length", pick(x.amount >= 0.4, 8, 4))
+		every := int(x.dial("every", pick(x.amount < 0.7, 2, 1)))
 		for i, s := range x.secs {
-			if i%2 == 0 && x.amount < 0.7 {
+			if (i+1)%every != 0 {
 				continue
 			}
-			to := s.Bar + math.Min(n, s.Bars/2)
+			to := s.Bar + math.Min(n, s.Bars)
+			if !asked {
+				to = s.Bar + math.Min(n, s.Bars/2)
+			}
 			if !x.plays("bass", s.Bar, to) {
 				continue
 			}
@@ -303,24 +375,24 @@ func (x *twister) run() {
 			})
 		}
 	case TwistWall:
-		c := x.choruses()
-		to := x.secs[len(x.secs)/2].Bar
-		for _, s := range c {
-			if s.Bar >= 8 {
-				to = s.Bar
-				break
-			}
-		}
-		at := 0.34 - 0.18*x.amount
-		x.over(0, to, func(i int, a, z float64) {
+		x.between(0, x.wallEnd())
+		at := 0.34 - 0.18*x.dial("muffle", 100*x.amount)/100
+		opens := math.Min(x.dial("open", 0), x.to-x.from)
+		shut := x.to - opens
+		x.over(x.from, shut, func(i int, a, z float64) {
 			x.move(i, arrange.MoveFilterBuild, a, z, map[string]float64{"from": at, "to": at})
 		})
-	case TwistChop:
-		every := []float64{4, 2, 1}[min(2, int(x.amount*3))]
-		div := 8.0
-		if x.amount > 0.8 {
-			div = 16
+		if opens <= 0 {
+			break
 		}
+		up := func(bar float64) float64 { return at + (0.5-at)*(bar-shut)/opens }
+		x.over(shut, x.to, func(i int, a, z float64) {
+			x.move(i, arrange.MoveFilterBuild, a, z, map[string]float64{"from": up(a), "to": up(z)})
+		})
+	case TwistChop:
+		every := x.dial("every", []float64{4, 2, 1}[min(2, int(x.amount*3))])
+		long := math.Min(every, x.dial("length", 2)/4)
+		div := pieces(x.dial("speed", pick(x.amount > 0.8, 4, 3)))
 		x.over(0, 1e6, func(i int, a, z float64) {
 			if x.part(i) != "voice" {
 				return
@@ -328,44 +400,44 @@ func (x *twister) run() {
 			lines := x.lines(i)
 			for w := math.Floor(a/every) * every; w < z; w += every {
 				// the last beat of the window that has a word under it
-				for q := w + every - 0.5; q >= w; q -= 0.25 {
-					if q >= a && q+0.5 <= z && slices.ContainsFunc(lines, func(l [2]float64) bool { return l[0] <= q+0.02 && l[1] >= q+0.2 }) {
-						x.move(i, arrange.MoveStutter, q, q+0.5, map[string]float64{"div": div})
+				for q := w + every - long; q >= w; q -= 0.25 {
+					if q >= a && q+long <= z && slices.ContainsFunc(lines, func(l [2]float64) bool { return l[0] <= q+0.02 && l[1] >= q+0.2 }) {
+						x.move(i, arrange.MoveStutter, q, q+long, map[string]float64{"div": div})
 						break
 					}
 				}
 			}
 		})
 	case TwistEcho:
+		wet := x.dial("wet", 35+65*x.amount) / 100
+		every := int(x.dial("every", pick(x.amount < 0.34, 2, 1)))
 		n := 0
 		x.over(0, 1e6, func(i int, a, z float64) {
 			if x.part(i) != "voice" {
 				return
 			}
 			for _, l := range x.lines(i) {
-				if l[1]-l[0] < 0.4 {
+				if l[1]-l[0] < 0.4 || l[1] <= a+0.02 || l[1] > z+0.02 {
 					continue
 				}
-				if n++; x.amount < 0.34 && n%2 == 0 {
+				if n++; (n-1)%every != 0 {
 					continue
 				}
 				x.move(i, arrange.MoveEchoOut, math.Max(a, l[1]-0.25), l[1], nil)
 				b := &x.b.Score.Blocks[i]
-				b.Moves[len(b.Moves)-1].Amount = 0.35 + 0.65*x.amount
+				b.Moves[len(b.Moves)-1].Amount = wet
 			}
 		})
 	case TwistCall:
-		unit := 2.0
-		if x.amount > 0.5 {
-			unit = 1
-		}
+		unit := x.dial("turn", pick(x.amount > 0.5, 1, 2))
+		first := x.dial("first", 0) >= 0.5
 		for _, s := range x.secs {
 			if !x.plays("voice", s.Bar, s.Bar+s.Bars) || !x.plays("music", s.Bar, s.Bar+s.Bars) {
 				continue
 			}
-			for k, at := 0, s.Bar; at < s.Bar+s.Bars-0.5; k, at = k+1, at+unit {
+			for k, at := 0, s.Bar; at < s.Bar+s.Bars-math.Min(0.5, unit/2); k, at = k+1, at+unit {
 				quiet := "music" // the call
-				if k%2 == 1 {
+				if (k%2 == 1) != first {
 					quiet = "voice" // the answer
 				}
 				x.over(at, math.Min(at+unit, s.Bar+s.Bars), func(i int, a, z float64) {
@@ -376,33 +448,36 @@ func (x *twister) run() {
 			}
 		}
 	case TwistBuild:
-		n := 2.0
-		if x.amount >= 0.5 {
-			n = 4
-		}
+		n := x.dial("length", pick(x.amount >= 0.5, 4, 2))
+		thin := x.dial("thin", 100*x.amount) / 100
+		roll := math.Min(n, x.dial("roll", 4)/4)
 		for _, c := range x.lifts() {
+			if !x.within(c) {
+				continue
+			}
 			x.over(c-n, c, func(i int, a, z float64) {
 				if x.part(i) != "drums" {
-					from := 0.5 + (0.22+0.14*x.amount)*(a-(c-n))/n
-					x.move(i, arrange.MoveFilterBuild, a, z, map[string]float64{"from": from, "to": 0.72 + 0.14*x.amount})
+					rise := func(bar float64) float64 { return 0.5 + (0.22+0.14*thin)*(bar-(c-n))/n }
+					x.move(i, arrange.MoveFilterBuild, a, z, map[string]float64{"from": rise(a), "to": rise(z)})
 					return
 				}
-				for _, roll := range [][3]float64{{c - 1, c - 0.5, 8}, {c - 0.5, c, 16}} {
-					if f, t := math.Max(a, roll[0]), math.Min(z, roll[1]); t-f > 0.05 {
-						x.move(i, arrange.MoveStutter, f, t, map[string]float64{"div": roll[2]})
+				for _, r := range [][3]float64{{c - roll, c - roll/2, 8}, {c - roll/2, c, 16}} {
+					if f, t := math.Max(a, r[0]), math.Min(z, r[1]); t-f > 0.05 {
+						x.move(i, arrange.MoveStutter, f, t, map[string]float64{"div": r[2]})
 					}
 				}
 			})
 		}
 	case TwistDrop:
-		n := 0.25
-		if x.amount > 0.5 {
-			n = 0.5
-		}
+		n := x.dial("length", pick(x.amount > 0.5, 2, 1)) / 4
+		keep := x.dial("voice", 1) >= 0.5
 		for _, c := range x.lifts() {
+			if !x.within(c) {
+				continue
+			}
 			x.over(c-n, c, func(i int, a, z float64) {
 				// the words leading into the chorus stay
-				if x.part(i) == "voice" && x.b.Score.Blocks[i].Bar > c-1.3 {
+				if keep && x.part(i) == "voice" && x.b.Score.Blocks[i].Bar > c-1.3 {
 					return
 				}
 				x.move(i, drop, a, z, nil)
@@ -410,40 +485,45 @@ func (x *twister) run() {
 		}
 	case TwistHalf:
 		var at []arrange.Section
+		fits := func(s arrange.Section) bool {
+			return s.Bar > x.from-0.1 && s.Bar < x.to-0.5 && !slices.Contains(at, s) && x.plays("drums", s.Bar, math.Min(x.to, s.Bar+s.Bars))
+		}
 		for _, s := range x.secs {
-			if s.Color == "violet" && s.Bars >= 4 && x.plays("drums", s.Bar, s.Bar+s.Bars) {
+			if s.Color == "violet" && s.Bars >= 4 && fits(s) {
 				at = append(at, s)
 			}
 		}
 		for _, f := range []float64{0.55, 0.3, 0.75, 0.1} {
-			s := x.secs[int(f*float64(len(x.secs)))]
-			if !slices.Contains(at, s) && x.plays("drums", s.Bar, s.Bar+s.Bars) {
+			if s := x.secs[int(f*float64(len(x.secs)))]; fits(s) {
 				at = append(at, s)
 			}
 		}
-		want := 1
-		if x.amount > 0.6 {
-			want = 2
+		want := int(x.dial("times", pick(x.amount > 0.6, 2, 1)))
+		// a stretch set by hand is looked through for as many as were asked for
+		for _, s := range x.secs {
+			if len(at) < want && len(x.set) > 0 && fits(s) {
+				at = append(at, s)
+			}
 		}
 		low := func(i int) bool { return x.part(i) == "drums" }
 		for _, s := range at[:min(want, len(at))] {
+			end := math.Min(x.to, s.Bar+s.Bars)
 			x.split(s.Bar, low)
-			x.split(s.Bar+s.Bars, low)
-			x.over(s.Bar, s.Bar+s.Bars, func(i int, a, z float64) {
+			x.split(end, low)
+			x.over(s.Bar, end, func(i int, a, z float64) {
 				b := &x.b.Score.Blocks[i]
-				if low(i) && b.Bar >= s.Bar-0.05 && b.Bar+b.Bars <= s.Bar+s.Bars+0.05 {
+				if low(i) && b.Bar >= s.Bar-0.05 && b.Bar+b.Bars <= end+0.05 {
 					b.Speed = 0.5
 					x.mark(b.Source, b.Bar, b.Bar+b.Bars)
 				}
 			})
 		}
 	case TwistStuck:
-		n, div := 1.0, 4.0
-		if x.amount > 0.5 {
-			n, div = 2, 2
-		}
+		n := x.dial("length", pick(x.amount > 0.5, 8, 4)) / 4
+		div := pieces(x.dial("piece", pick(x.amount > 0.5, 1, 2)))
+		every := int(x.dial("every", pick(x.amount < 0.7, 2, 1)))
 		for i, s := range x.secs {
-			if i == len(x.secs)-1 || x.amount < 0.7 && i%2 == 0 {
+			if i == len(x.secs)-1 || (i+1)%every != 0 || !x.within(s.Bar+s.Bars) {
 				continue
 			}
 			end := s.Bar + s.Bars
@@ -454,26 +534,32 @@ func (x *twister) run() {
 			})
 		}
 	case TwistPhone:
-		at := 0.7 + 0.12*x.amount
+		at := 0.7 + 0.12*x.dial("thin", 100*x.amount)/100
+		gain := (x.dial("gain", 67) - 50) / 8.5 // half way is as loud as it was
+		choruses := x.dial("chorus", onOff(x.amount >= 0.34)) >= 0.5
 		x.over(0, 1e6, func(i int, a, z float64) {
-			if x.part(i) != "voice" || x.amount < 0.34 && (&desk{p: Print{Sections: x.secs}}).sectionAt(a+0.5).Color == "pink" {
+			if x.part(i) != "voice" || !choruses && (&desk{p: Print{Sections: x.secs}}).sectionAt(a+0.5).Color == "pink" {
 				return
 			}
 			x.move(i, arrange.MoveFilterBuild, a, z, map[string]float64{"from": at, "to": at})
 			b := &x.b.Score.Blocks[i]
-			b.GainDB += 2
+			b.GainDB += gain
 			b.Effects = append(slices.Clone(b.Effects), arrange.EffectUse{
 				ID: "tw-phone", Effect: "eq3", At: a - b.Bar, Bars: z - a,
 				Params: map[string]float64{"low": 0.2, "mid": 0.93, "high": 0.3}, Curves: map[string][]arrange.CurvePoint{},
 			})
 		})
 	case TwistStrip:
-		most := 1 + min(2, int(x.amount*3))
-		body := len(x.secs) - 2
+		most := int(x.dial("most", float64(1+min(2, int(x.amount*3)))))
+		var body []arrange.Section
+		for k := 1; k < len(x.secs)-int(x.dial("back", 1)); k++ {
+			if s := x.secs[k]; s.Bar > x.from-0.1 && s.Bar < x.to-0.5 {
+				body = append(body, s)
+			}
+		}
 		order := []string{"music", "drums", "bass"}
-		for k := 1; k <= body; k++ {
-			s := x.secs[k]
-			lose := order[:min(most, 1+(k-1)*3/body)]
+		for k, s := range body {
+			lose := order[:min(most, 1+k*3/len(body))]
 			// something must be left
 			left := false
 			x.over(s.Bar, s.Bar+s.Bars, func(i int, _, _ float64) { left = left || !slices.Contains(lose, x.part(i)) })
@@ -487,9 +573,19 @@ func (x *twister) run() {
 			})
 		}
 	case TwistTapeStop:
-		n := 0.25 + 0.75*x.amount
-		last := x.secs[len(x.secs)-1]
-		for _, c := range append(x.lifts(), last.Bar+last.Bars) {
+		n := x.dial("length", 1+3*x.amount) / 4
+		var at []float64
+		if x.dial("chorus", 1) >= 0.5 {
+			at = x.lifts()
+		}
+		if x.dial("end", 1) >= 0.5 {
+			last := x.secs[len(x.secs)-1]
+			at = append(at, math.Min(x.to, last.Bar+last.Bars))
+		}
+		for _, c := range at {
+			if !x.within(c) {
+				continue
+			}
 			x.over(c-n, c, func(i int, a, z float64) {
 				if x.part(i) != "voice" || x.b.Score.Blocks[i].Bar <= c-1.3 {
 					x.move(i, arrange.MoveTapeStop, a, z, nil)
@@ -497,4 +593,29 @@ func (x *twister) run() {
 			})
 		}
 	}
+}
+
+// wallMost is as long as a print stays behind the wall by itself.
+const wallMost = 16.0
+
+// wallEnd is where the wall comes down: the first chorus, or before it when
+// that is a long way off.
+func (x *twister) wallEnd() float64 {
+	to := x.secs[len(x.secs)/2].Bar
+	for _, s := range x.choruses() {
+		if s.Bar >= 8 {
+			to = s.Bar
+			break
+		}
+	}
+	if to <= wallMost {
+		return to
+	}
+	best := wallMost
+	for _, s := range x.secs {
+		if s.Bar >= 8 && s.Bar <= wallMost {
+			best = s.Bar
+		}
+	}
+	return best
 }

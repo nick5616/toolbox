@@ -11,6 +11,7 @@ import (
 
 	"toolbox/core"
 	"toolbox/core/arrange"
+	"toolbox/core/arrange/names"
 	"toolbox/core/arrange/tracks"
 )
 
@@ -115,6 +116,9 @@ func (s *Service) Groups(paths []string) ([][]string, error) {
 	items := make([]loopItem, 0, len(paths))
 	for _, p := range paths {
 		it := loopItem{path: p, dir: filepath.Dir(p), title: stemTitle(p)}
+		if names.IsFolder(it.dir) {
+			it.title = "in one song's folder"
+		}
 		if t, err := s.m.Tracks().Track(p); err == nil && t != nil {
 			it.ms = t.DurationMs
 		}

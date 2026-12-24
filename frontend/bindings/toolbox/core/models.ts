@@ -602,6 +602,15 @@ export interface DiskInfo {
 }
 
 /**
+ * EngineCard is the payload of engine:card: whether the AI engine is working on
+ * a graphics card right now, and which one.
+ */
+export interface EngineCard {
+    "busy": boolean;
+    "name": string;
+}
+
+/**
  * ErrorCode classifies an AppError. It crosses the Wails boundary as JSON and
  * is what the frontend switches on.
  */

@@ -111,7 +111,7 @@ export interface MixBoard {
   /** Corrects the key a stream's song was heard in ("" = as heard). */
   setStreamKey(id: string, key: string): void;
   setTune(channel: string, p: Partial<Tune>): void;
-  queueSongs(paths: string[]): void;
+  queueSongs(paths: string[]): Promise<void>;
   /** Brings the next song in over so many bars (0 = on the next bar line); with `swap` the one there longest fades out as it rises, and goes. */
   bringIn(id: string, bars: number, swap: boolean): void;
   unqueue(id: string): void;

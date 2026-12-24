@@ -340,6 +340,14 @@ export function Read(doc: $models.Document): $CancellablePromise<$models.Sheet> 
 }
 
 /**
+ * ReadVoices queues reading the words of voices nobody has read yet, in the
+ * order they are given.
+ */
+export function ReadVoices(paths: string[] | null): $CancellablePromise<core$0.Job[] | null> {
+    return $Call.ByID(680365598, paths);
+}
+
+/**
  * RearrangeSection gives one section another arrangement.
  */
 export function RearrangeSection(doc: $models.Document, id: string, section: string, seed: number): $CancellablePromise<$models.Idea> {
@@ -485,4 +493,11 @@ export function Wave(path: string): $CancellablePromise<$models.Wave> {
  */
 export function WhoIsThere(doc: $models.Document, id: string, source: string, $from: number, bars: number): $CancellablePromise<string[] | null> {
     return $Call.ByID(932878155, doc, id, source, $from, bars);
+}
+
+/**
+ * Words are the voices of a sheet with what they sing, as far as it is known.
+ */
+export function Words(doc: $models.Document): $CancellablePromise<$models.SungFile[] | null> {
+    return $Call.ByID(3903235914, doc);
 }

@@ -179,6 +179,16 @@ def run(ctx: Context, params: dict[str, Any]) -> dict[str, Any]:
     vad = params.get("vad", True)
     if not isinstance(vad, bool):
         raise HandlerError("validation", "vad must be a boolean")
+    # Singing is held, breathy and full of repeats: a speech detector misses half
+    # of it, and carrying the last line over makes Whisper loop on a chorus.
+    singing = params.get("singing") is True
+    extra: dict[str, Any] = {}
+    if singing:
+        vad = True
+        extra = {
+            "vad_parameters": {"threshold": 0.2, "min_silence_duration_ms": 900, "speech_pad_ms": 300},
+            "condition_on_previous_text": False,
+        }
     out_dir = os.path.abspath(out_dir)
     os.makedirs(out_dir, exist_ok=True)
 
@@ -197,7 +207,7 @@ def run(ctx: Context, params: dict[str, Any]) -> dict[str, Any]:
 
         ctx.stage("Transcribing")
         seg_iter, info = model.transcribe(
-            path, language=language or None, task=task, vad_filter=vad, word_timestamps=("json" in formats)
+            path, language=language or None, task=task, vad_filter=vad, word_timestamps=("json" in formats), **extra
         )
         duration = float(getattr(info, "duration", 0.0) or 0.0)
         segs = _collect(ctx, seg_iter, duration, "json" in formats)

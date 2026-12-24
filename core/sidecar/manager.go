@@ -73,6 +73,8 @@ type Manager struct {
 	warmup       bool
 	now          func() time.Time
 
+	cards cards
+
 	mu        sync.Mutex
 	cur       *instance
 	crashes   []time.Time
@@ -396,6 +398,7 @@ func (i *instance) register(c *call) bool {
 }
 
 func (i *instance) finish(c *call) {
+	defer i.m.setCard(c.id, "")
 	i.mu.Lock()
 	if _, ok := i.calls[c.id]; !ok {
 		i.mu.Unlock()
@@ -522,6 +525,16 @@ func (i *instance) onLine(line string) {
 		return
 	}
 	switch {
+	case msg.Event == "card":
+		var d struct{ Name string }
+		if json.Unmarshal(msg.Data, &d) == nil {
+			i.mu.Lock()
+			_, open := i.calls[c.id]
+			i.mu.Unlock()
+			if open {
+				i.m.setCard(c.id, d.Name)
+			}
+		}
 	case msg.Error != nil:
 		c.push(item{final: true, err: mapError(msg.Error)})
 	case msg.Result != nil:

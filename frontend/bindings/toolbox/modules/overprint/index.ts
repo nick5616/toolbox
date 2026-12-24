@@ -48,10 +48,12 @@ export type {
     SongGroup,
     Sound,
     Sung,
+    SungFile,
     Threads,
     Track,
     TrackStudy,
     Twist,
+    TwistDial,
     TwistKind,
     Wave
 } from "./models.js";

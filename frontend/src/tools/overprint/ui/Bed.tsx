@@ -8,6 +8,8 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, typ
 import { useWindowKey } from "@/lib/shortcuts";
 import { factor, inkHex, roleLabel, rowsOf, trackIndex, type Block as Data, type Print, type Row } from "../model";
 import * as E from "../edit";
+import type { SungLine } from "../words";
+import { useWords } from "./useWords";
 import { openPrint, useOverprint, type Session } from "../session";
 import { BedContext, HEAD, position, type BedApi, type Item, type Lines } from "./bed";
 import { dragged, near, type Gesture } from "./drag";
@@ -32,6 +34,7 @@ import o from "./Overprint.module.css";
 let clipboard: Data[] = [];
 /** Room after the last bar for the "+". */
 const PLUS = 30;
+const NO_LINES: readonly SungLine[] = [];
 
 export function Bed({ print: base, session, at, goTo }: { print: Print; session: Session; at: number; goTo(bar: number): void }) {
   const doc = useOverprint((x) => x.history.present);
@@ -45,6 +48,7 @@ export function Bed({ print: base, session, at, goTo }: { print: Print; session:
   const [width, setWidth] = useState(800);
   const [snap, setSnap] = useState<E.Snap>("words");
   const [blade, setBlade] = useState(false);
+  const wordsOn = useOverprint((x) => x.wordsOn);
   const [sel, setSel] = useState<string[]>([]);
   const [gesture, setGesture] = useState<Gesture | null>(null);
   const [menu, setMenu] = useState<{ at: { x: number; y: number }; items: () => Item[]; title?: string } | null>(null);
@@ -81,6 +85,8 @@ export function Bed({ print: base, session, at, goTo }: { print: Print; session:
     return out;
   }, [places, studies, base.bpm]);
   const lines = useCallback((source: string): Lines => lineMap.get(source) ?? [], [lineMap]);
+  const wordMap = useWords(doc, base.bpm);
+  const sungBy = useCallback((source: string) => wordMap.get(source) ?? NO_LINES, [wordMap]);
   const lengthOf = useCallback<E.LengthOf>((source) => (studies.get(source)?.bars ?? 0) * factor(places.get(source)?.group.grid.bpm ?? 0, base.bpm), [studies, places, base.bpm]);
 
   const print = useMemo(() => (gesture ? dragged(base, gesture, px, snap, lines, lengthOf) : base), [base, gesture, px, snap, lines, lengthOf]);
@@ -475,6 +481,7 @@ export function Bed({ print: base, session, at, goTo }: { print: Print; session:
     selected,
     studies,
     lines,
+    words: sungBy,
     home: (id) => homes.get(id),
     playFrom,
     blockMenu,
@@ -552,6 +559,9 @@ export function Bed({ print: base, session, at, goTo }: { print: Print; session:
               ))}
             </select>
           </label>
+          <button type="button" className={s.tool} aria-pressed={wordsOn} title="What the voices sing, written on their clips" onClick={() => session.showWords(!wordsOn)}>
+            Words
+          </button>
           <button type="button" className={s.tool} aria-pressed={blade} title="Blade: click a block to split it (or press S over it)" onClick={() => setBlade(!blade)}>
             ✂ Blade
           </button>

@@ -51,6 +51,7 @@ export type {
     DepsChanged,
     Descriptor,
     DiskInfo,
+    EngineCard,
     FileInfo,
     FilesDropped,
     HiddenToTray,

@@ -2,6 +2,7 @@
 import { FromLibraryButton } from "@/blocks/library-picker";
 import { Button, IconButton, SegmentedControl } from "@/components";
 import { FilesService } from "@/lib/api";
+import { chooseFolder } from "@/lib/gather";
 import { useState } from "react";
 import { AUDIO_EXTS, jamBoard, useJam } from "../store";
 import { mix, useMix } from "./board";
@@ -26,7 +27,7 @@ export function Queue({ dropId }: { dropId: string }) {
   const choose = async () => {
     try {
       const paths = (await FilesService.PickWith("Choose songs or stems", AUDIO_EXTS.map((x) => `.${x}`), true)) ?? [];
-      if (paths.length) mix.queueSongs(paths);
+      if (paths.length) void mix.queueSongs(paths);
     } catch {
       // closing the chooser is not a mistake
     }
@@ -51,13 +52,13 @@ export function Queue({ dropId }: { dropId: string }) {
         {!queue.length && <li className={s.none}>Drop songs here</li>}
       </ol>
       {(earlier.length > 0 || find) && (
-        <section className={s.earlier} aria-label="Songs from earlier">
-          <h4>Earlier</h4>
-          {(all.length > 8 || find) && <input type="search" value={find} placeholder="Find" aria-label="Find an earlier song" onChange={(e) => setFind(e.target.value)} onKeyDown={(e) => e.stopPropagation()} />}
+        <section className={s.earlier} aria-label="Your songs">
+          <h4>Your songs</h4>
+          {(all.length > 8 || find) && <input type="search" value={find} placeholder={`Find in ${all.length}`} aria-label="Find a song" onChange={(e) => setFind(e.target.value)} onKeyDown={(e) => e.stopPropagation()} />}
           <ul>
             {earlier.map((x) => (
               <li key={x.paths[0]}>
-                <button type="button" title={`Queue ${x.name} again`} onClick={() => mix.queueSongs(x.paths)}>
+                <button type="button" title={`Get ${x.name} ready`} onClick={() => void mix.queueSongs(x.paths)}>
                   <i aria-hidden="true">+</i>
                   <span>{x.name}</span>
                 </button>
@@ -102,7 +103,10 @@ export function Queue({ dropId }: { dropId: string }) {
         <Button size="sm" variant="ghost" icon="plus" onClick={() => void choose()}>
           Add songs
         </Button>
-        <FromLibraryButton onPick={(p) => mix.queueSongs(p)} exts={AUDIO_EXTS} multiple />
+        <Button size="sm" variant="ghost" icon="folder-open" data-tip="Every song in a folder, however deep" onClick={() => void chooseFolder("Add a folder of songs or stems").then((d) => (d ? mix.queueSongs([d]) : undefined))}>
+          Folder
+        </Button>
+        <FromLibraryButton onPick={(p) => void mix.queueSongs(p)} exts={AUDIO_EXTS} multiple />
       </div>
     </aside>
   );

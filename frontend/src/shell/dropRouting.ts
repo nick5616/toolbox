@@ -74,13 +74,16 @@ function routePipelineDrop(id: string, paths: string[]): void {
 }
 // --- end pipelines ---
 
+/** Tools that go through a dropped folder themselves. */
+const TAKES_FOLDERS = new Set(["overprint", "jam", "horizon"]);
+
 /** Hands the paths a ready tool accepts to it (toasting what it skipped); false if it takes none. */
 function handToTool(moduleId: string, paths: string[]): boolean {
   const mod = useModules.getState().byId[moduleId];
   if (!mod || !isReady(mod)) return false;
   const exts = mod.accepts.extensions ?? [];
   if (!mod.accepts.any && exts.length === 0) return false; // takes no files (Pipelines, Dev Utilities…)
-  const accepted = paths.filter((p) => acceptsPath(exts, p));
+  const accepted = paths.filter((p) => acceptsPath(exts, p) || (TAKES_FOLDERS.has(moduleId) && !/\.[a-z0-9]{2,5}$/i.test(p)));
   if (accepted.length === 0) return false;
   const skipped = paths.length - accepted.length;
   useUI.getState().handOff({ moduleId: mod.id, inputs: accepted });

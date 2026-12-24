@@ -51,13 +51,16 @@ func registerMusicWiring(name string, fn musicWiring) {
 func wireMusic(d *musicDeps) ([]application.Service, error) {
 	d.Work = arrangework.New(arrangework.Config{
 		Engine: d.Engine, Host: d.Host, Resolve: d.resolve(), CacheDir: filepath.Join(d.Paths.CacheDir, "arrange"),
-		ModelsDir: d.Paths.ModelsDir, Jobs: d.Jobs, Emitter: d.Emitter, Outputs: d.DB, Lineage: d.DB,
+		ModelsDir: d.Paths.ModelsDir, StateDir: d.stateDir(), Jobs: d.Jobs, Emitter: d.Emitter, Outputs: d.DB, Lineage: d.DB,
 	})
 	if err := arrangework.Register(d.Reg, d.Work); err != nil {
 		return nil, err
 	}
 	cuts := arrangework.NewLoose(d.Work, arrangework.LooseConfig{StateDir: d.stateDir(), Library: func() string { return d.Settings.Current().LibraryDir }})
 	if err := d.Reg.Register(cuts); err != nil {
+		return nil, err
+	}
+	if err := d.Reg.Register(arrangework.NewWords(d.Work)); err != nil {
 		return nil, err
 	}
 	out := []application.Service{

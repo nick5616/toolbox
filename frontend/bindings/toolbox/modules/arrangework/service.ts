@@ -22,6 +22,9 @@ import * as arrange$0 from "../../core/arrange/models.js";
 import * as bloom$0 from "../../core/arrange/bloom/models.js";
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
 // @ts-ignore: Unused imports
+import * as gather$0 from "../../core/arrange/gather/models.js";
+// eslint-disable-next-line @typescript-eslint/ban-ts-comment
+// @ts-ignore: Unused imports
 import * as pcm$0 from "../../core/arrange/pcm/models.js";
 
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
@@ -59,6 +62,14 @@ export function Fit(items: $models.FitItem[] | null, tempo: number): $Cancellabl
 }
 
 /**
+ * Gather goes through folders to the bottom and returns the sounds in them, song
+ * by song. Files are passed on as they are.
+ */
+export function Gather(paths: string[] | null, exts: string[] | null): $CancellablePromise<gather$0.Result> {
+    return $Call.ByID(558737866, paths, exts);
+}
+
+/**
  * Groups suggests which files should be prepared together: the stems or loops
  * in one folder whose lengths say they were made to play together (equal, or
  * one a 2, 4 or 8 times repeat of another). Files that aren't prepared are
@@ -91,6 +102,13 @@ export function Prepare(files: $models.PrepareFile[] | null, opts: $models.Prepa
  */
 export function SongArt(songs: (string[] | null)[] | null): $CancellablePromise<(string[] | null)[] | null> {
     return $Call.ByID(1795139017, songs);
+}
+
+/**
+ * SongFolders are the folders known to hold one song's stems.
+ */
+export function SongFolders(): $CancellablePromise<string[] | null> {
+    return $Call.ByID(3357204201);
 }
 
 /**

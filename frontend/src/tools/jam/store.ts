@@ -24,6 +24,7 @@ import { pickArt, songArt } from "@/lib/songArt";
 import { useJobs } from "@/state/jobs";
 import { channelNames, control, controlsOn, isStream, engineControl, placeOf, toReal, type ControlDef } from "./controls";
 import { sectionsOf, type MapSection } from "./storeSections";
+import { bySong, gather, loadSongFolders } from "@/lib/gather";
 import { songName } from "@/lib/songName";
 import { follow, Odometer, Replay, restClocks, sidePos, type SideClocks } from "./storeTransport";
 import { controlTable, keyOf, openingEvents, planOf, rateOf, restOf, SAMPLE_RATE, SIDES, targetsOf, valueOf, type Board, type BoardChannel, type Copy, type PlanFx } from "./storePlan";
@@ -32,6 +33,9 @@ import { remember } from "./mix/earlier";
 import { blend, faderAt, faderDb, type BlendInput } from "./mix/blend";
 import type { Fx, KeyMatch, MixBoard, MixState, Queued, Stream, Tune } from "./mix/types";
 import { Recorder } from "./storeRecorder";
+
+/** How many songs a folder puts straight on an empty stage. */
+const STAGE_AT_ONCE = 2;
 
 export const AUDIO_EXTS = ["wav", "mp3", "flac", "m4a", "aac", "ogg", "opus", "aif", "aiff", "wma"];
 export const isAudioPath = (p: string): boolean => AUDIO_EXTS.includes(p.split(".").pop()?.toLowerCase() ?? "");
@@ -870,7 +874,9 @@ export class JamBoard implements MixBoard {
 
   // ---------- what comes next ----------
 
-  queueSongs(paths: string[]): void {
+  async queueSongs(given: string[]): Promise<void> {
+    const { paths, songs: found } = await gather(given, AUDIO_EXTS);
+    if (found > STAGE_AT_ONCE) return this.keep(bySong(paths.filter(isAudioPath), songOf));
     const songs = new Map<string, string[]>();
     for (const p of paths.filter(isAudioPath)) if (!this.s.channels.some((c) => c.path === p)) songs.set(songOf(p), [...(songs.get(songOf(p)) ?? []), p]);
     if (!songs.size) return;
@@ -879,6 +885,12 @@ export class JamBoard implements MixBoard {
     this.put({ queue: [...this.s.queue, ...added] });
     this.save();
     void this.ready(added);
+  }
+
+  /** Puts a folder's songs in the list to pick from; nothing is read until one is picked. */
+  private keep(songs: { name: string; paths: string[] }[]): void {
+    remember([...songs].reverse().map((x) => ({ name: x.name || songName(x.paths[0]!).title, paths: x.paths })));
+    toast({ title: `${songs.length} songs are in your list`, description: "They're in the mixer, under Next. Press one to get it ready", tone: "success" });
   }
 
   /** Listens to and fits the queued songs while the sound carries on. */
@@ -959,6 +971,7 @@ export class JamBoard implements MixBoard {
 
   private async boot(): Promise<void> {
     this.put({ ...initial, stamp: this.s.stamp });
+    await loadSongFolders();
     const engine = await createLiveEngine();
     if (this.gone) return void engine.dispose();
     this.engine = engine;
@@ -1074,8 +1087,17 @@ export class JamBoard implements MixBoard {
    * crossfader left on the one already playing, and every song after that in a
    * stream of its own with its fader down, ready to be brought in.
    */
-  async addFiles(paths: string[]): Promise<void> {
+  async addFiles(given: string[]): Promise<void> {
+    const { paths, songs } = await gather(given, AUDIO_EXTS);
     const audio = paths.filter(isAudioPath);
+    // A whole folder doesn't fit on a stage: two songs start, the rest wait in the list beside it.
+    if (songs > STAGE_AT_ONCE) {
+      const all = bySong(audio, songOf);
+      this.keep(all);
+      await this.start();
+      if (!this.s.channels.length) await this.join(all.slice(0, STAGE_AT_ONCE).flatMap((x) => x.paths));
+      return;
+    }
     if (!audio.length) {
       if (paths.length) toast({ title: "Jam takes sound files", tone: "warn" });
       return;

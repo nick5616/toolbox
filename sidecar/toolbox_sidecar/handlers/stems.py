@@ -68,6 +68,18 @@ def _on_gpu() -> bool:
         return False
 
 
+def _card_of(sep: Any) -> str:
+    """The NVIDIA card this separator really runs on ("" = the processor)."""
+    if getattr(getattr(sep, "torch_device", None), "type", "") != "cuda":
+        return ""
+    try:
+        import torch
+
+        return str(torch.cuda.get_device_name(sep.torch_device)) or "NVIDIA"
+    except Exception:
+        return "NVIDIA"
+
+
 def _out_of_memory(e: BaseException) -> bool:
     return "out of memory" in f"{type(e).__name__} {e}".lower()
 
@@ -144,6 +156,9 @@ def _separate_locked(ctx: Context, path: str, out_dir: str, model: str, fmt: str
         sep = _state["sep"]
         ctx.check_cancelled()
 
+        card = _card_of(sep)
+        if card:
+            ctx.card(card)
         ctx.stage("Separating")
         names = {s: f"{base} - {_title(s)}" for s in KNOWN_STEMS}
         files = sep.separate(path, custom_output_names=names)
@@ -155,6 +170,7 @@ def _separate_locked(ctx: Context, path: str, out_dir: str, model: str, fmt: str
             import torch
 
             torch.cuda.empty_cache()
+            ctx.card("")
             ctx.stage("The graphics card is full, using the processor")
             return _separate_locked(ctx, path, out_dir, model, fmt, base, models_dir, key, cpu=True)
         logging.getLogger(__name__).exception("stems.separate failed")  # the traceback goes to the app log

@@ -21,6 +21,7 @@ func init() {
 	application.RegisterEvent[core.Output]("library:added")
 	application.RegisterEvent[core.OutputsRemoved]("library:removed")
 	application.RegisterEvent[core.DepsChanged]("deps:changed")
+	application.RegisterEvent[core.EngineCard]("engine:card")
 	application.RegisterEvent[core.Settings]("settings:changed")
 	application.RegisterEvent[core.FilesDropped]("app:files-dropped")
 	application.RegisterEvent[core.Navigate]("app:navigate")

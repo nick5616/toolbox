@@ -11,6 +11,7 @@ import { useAppWindow } from "@/desktop/window/context";
 import { useKeepAwake, useWindowDocument } from "@/desktop/window/hooks";
 import { LastExport } from "@/editor/export/LastExport";
 import { FilesService } from "@/lib/api";
+import { chooseFolder, gather } from "@/lib/gather";
 import { registerDropTarget } from "@/lib/dropTargets";
 import { useToolHandoff } from "@/lib/embed";
 import { useWindowKey } from "@/lib/shortcuts";
@@ -68,12 +69,14 @@ export default function OverprintView(_: ToolViewProps) {
     };
   }, []);
 
-  const take = (paths: string[], loose: boolean) => {
+  const take = async (given: string[], loose: boolean) => {
+    const { paths, songs } = await gather(given, AUDIO_EXTS);
     const sounds = paths.filter(isAudioPath);
     if (!sounds.length) {
       if (paths.length) toast({ title: "Overprint takes sound files (or video with sound)", tone: "warn" });
       return;
     }
+    if (songs > 1 && !loose) toast({ title: `${songs} songs on the bench`, description: "Each is heard once. The first prints come while the rest are still being heard", tone: "success" });
     if (loose || sounds.every(isLoose)) void held.current?.addSounds(sounds);
     else void held.current?.addSongs(sounds);
     // a loose sound dragged onto the press stays on the press
@@ -81,9 +84,9 @@ export default function OverprintView(_: ToolViewProps) {
   };
   const takeRef = useRef(take);
   takeRef.current = take;
-  useEffect(() => registerDropTarget(DROP, (rest, paths) => takeRef.current(paths, rest === "sounds")), []);
+  useEffect(() => registerDropTarget(DROP, (rest, paths) => void takeRef.current(paths, rest === "sounds")), []);
   useToolHandoff("overprint", (h) => {
-    if (h.inputs.length) takeRef.current(h.inputs, false);
+    if (h.inputs.length) void takeRef.current(h.inputs, false);
   });
 
   const busy = state.wordJobs.length > 0 || state.listening.length > 0 || state.splitting.length > 0 || state.exporting.length > 0 || state.warping.length > 0;
@@ -131,10 +134,14 @@ export default function OverprintView(_: ToolViewProps) {
   const choose = async (loose = false) => {
     try {
       const paths = (await FilesService.PickWith(loose ? "Add loose sounds" : "Add songs or stems", AUDIO_EXTS.map((x) => `.${x}`), true)) ?? [];
-      take(paths, loose);
+      await take(paths, loose);
     } catch {
       // closing the chooser is not a mistake
     }
+  };
+  const chooseWhole = async () => {
+    const dir = await chooseFolder("Add a folder of songs or stems");
+    if (dir) await take([dir], false);
   };
 
   const relink = async (from: string) => {
@@ -143,8 +150,9 @@ export default function OverprintView(_: ToolViewProps) {
   };
 
   const jobs = useJobs((j) => j.byId);
-  const working = state.wordJobs.length ? "Listening for words" : state.splitting.length ? "Splitting into stems" : state.listening.length ? "Listening to the songs" : state.exporting.length ? "Printing the export" : state.warping.length ? "Fitting the songs together" : state.wallBusy === "wall" ? "Printing nine" : "";
-  const progress = [...state.wordJobs, ...state.splitting.map((x) => x.job), ...state.listening, ...state.exporting, ...state.warping].map((id) => jobs[id]?.progress ?? 0);
+  const working = state.splitting.length ? "Splitting into stems" : state.listening.length ? "Listening to the songs" : state.exporting.length ? "Printing the export" : state.warping.length ? "Fitting the songs together" : state.wallBusy === "wall" ? "Printing nine" : state.wordJobs.length ? "Reading the words" : "";
+  const front = [...state.splitting.map((x) => x.job), ...state.listening, ...state.exporting, ...state.warping];
+  const progress = (front.length ? front : state.wordJobs).map((id) => jobs[id]?.progress ?? 0);
   const percent = progress.length ? Math.round((100 * progress.reduce((a, b) => a + b, 0)) / progress.length) : 0;
 
   return (
@@ -238,7 +246,7 @@ export default function OverprintView(_: ToolViewProps) {
       )}
 
       <div className={s.room} role="tabpanel" aria-label={ROOMS.find((r) => r.id === room)?.label}>
-        {session && room === "songs" && <SongsRoom session={session} onChoose={(loose) => void choose(loose)} onFiles={take} dropId={`${DROP}sounds`} />}
+        {session && room === "songs" && <SongsRoom session={session} onChoose={(loose) => void choose(loose)} onFolder={() => void chooseWhole()} onFiles={(p, loose) => void take(p, loose)} dropId={`${DROP}sounds`} />}
         {session && room === "register" && <RegisterRoom session={session} />}
         {session && room === "press" && <PressRoom session={session} />}
         {session && room === "wall" && <Wall session={session} />}

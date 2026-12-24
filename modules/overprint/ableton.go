@@ -7,9 +7,7 @@ package overprint
 
 import (
 	"context"
-	"encoding/binary"
 	"fmt"
-	"io"
 	"math"
 	"os"
 	"path/filepath"
@@ -316,7 +314,7 @@ func (w *setWriter) sample(path, title string) (als.Sample, error) {
 		return s, nil
 	}
 	ext := strings.ToLower(filepath.Ext(path))
-	sec, rate, ok := soundLength(path)
+	sec, rate, ok := wav.Length(path)
 	if !ok {
 		ext = ".wav"
 	}
@@ -343,43 +341,12 @@ func (w *setWriter) sample(path, title string) (als.Sample, error) {
 		if _, err := proc.Run(w.ctx, proc.Spec{Path: ffmpeg, Args: []string{"-hide_banner", "-nostdin", "-v", "error", "-n", "-i", path, "-vn", "-c:a", "pcm_s24le", s.File}}); err != nil {
 			return s, core.Errorf(core.CodeToolFailed, "%s couldn't be turned into a WAV", filepath.Base(path)).WithCause(err)
 		}
-		if s.Seconds, s.Rate, ok = soundLength(s.File); !ok {
+		if s.Seconds, s.Rate, ok = wav.Length(s.File); !ok {
 			return s, core.Errorf(core.CodeToolFailed, "%s couldn't be turned into a WAV", filepath.Base(path))
 		}
 	}
 	w.samples[path] = s
 	return s, nil
-}
-
-// soundLength reads the length of a WAV or FLAC from its header.
-func soundLength(path string) (sec float64, rate int, ok bool) {
-	switch strings.ToLower(filepath.Ext(path)) {
-	case ".wav":
-		r, err := wav.Open(path)
-		if err != nil {
-			return 0, 0, false
-		}
-		defer r.Close()
-		return float64(r.Frames) / float64(r.Rate), r.Rate, r.Rate > 0
-	case ".flac":
-		f, err := os.Open(path)
-		if err != nil {
-			return 0, 0, false
-		}
-		defer f.Close()
-		// "fLaC", a block header, then STREAMINFO
-		h := make([]byte, 42)
-		if _, err := io.ReadFull(f, h); err != nil || string(h[:4]) != "fLaC" || h[4]&0x7f != 0 {
-			return 0, 0, false
-		}
-		v := binary.BigEndian.Uint64(h[18:26])
-		rate, frames := int(v>>44), v&(1<<36-1)
-		if rate == 0 || frames == 0 {
-			return 0, 0, false
-		}
-		return float64(frames) / float64(rate), rate, true
-	}
-	return 0, 0, false
 }
 
 // names are what each sound is called in the set: her label, else song and part.

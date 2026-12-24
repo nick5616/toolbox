@@ -10,6 +10,7 @@ import { toast } from "@/components";
 import { Arrange, ArrangeService, FilesService, HorizonService, JobStatus, MediaService } from "@/lib/api";
 import { isOwn, hexOfSlot, slotOfHex } from "@/blocks/looks/ink/pigments";
 import { toAppError } from "@/lib/errors";
+import { bySong, chooseFolder, gather, loadSongFolders } from "@/lib/gather";
 import { songName } from "@/lib/songName";
 import { pickArt, songArt } from "@/lib/songArt";
 import { useJobs, type JobView } from "@/state/jobs";
@@ -104,6 +105,7 @@ export class Session {
       this.schedulePlan();
       return;
     }
+    await loadSongFolders();
     const pieces = (await HorizonService.List()) ?? [];
     if (this.gone) return;
     const last = pieces[0];
@@ -208,10 +210,20 @@ export class Session {
     this.joinTimer = window.setTimeout(() => void findJoins(), 900);
   }
 
+  /** What's in a folder. A piece grows from one song, so a folder of many asks which. */
+  private async unfold(given: string[]): Promise<string[]> {
+    const { paths, songs } = await gather(given, [...AUDIO_DOTS, ".als"]);
+    if (songs < 2) return paths;
+    this.put({ choosing: bySong(paths, (p) => songName(p).title) });
+    return [];
+  }
+
   // ---------- plots ----------
 
   /** Files dropped on the window, or on a plot of it. */
-  async drop(paths: string[], plot = ""): Promise<void> {
+  async drop(given: string[], plot = ""): Promise<void> {
+    const paths = await this.unfold(given);
+    if (!paths.length) return;
     const jam = paths.find(isJamFile);
     if (jam) return this.openJam(jam);
     const sound = paths.find(isAudioPath);
@@ -407,7 +419,8 @@ export class Session {
   }
 
   /** Files dropped, picked or handed over. */
-  async add(paths: string[], o: { quiet?: boolean; bpm?: number } = {}): Promise<void> {
+  async add(given: string[], o: { quiet?: boolean; bpm?: number } = {}): Promise<void> {
+    const paths = await this.unfold(given);
     const jam = paths.find(isJamFile);
     if (jam) return this.openJam(jam);
     const als = paths.find((p) => /\.als$/i.test(p));
@@ -538,6 +551,11 @@ export class Session {
     } catch {
       // closing the chooser is not a mistake
     }
+  }
+
+  async chooseFolder(): Promise<void> {
+    const dir = await chooseFolder("Add a folder of sounds or stems");
+    if (dir) await this.add([dir]);
   }
 
   async relink(partId: string): Promise<void> {

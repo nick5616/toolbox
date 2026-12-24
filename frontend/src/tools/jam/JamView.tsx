@@ -13,6 +13,7 @@ import { Button, Icon, IconButton, SegmentedControl, toast, ToolHeader } from "@
 import { useFullscreen, useKeepAwake, useWindowDocument } from "@/desktop/window/hooks";
 import { FilesService, JamService } from "@/lib/api";
 import { toAppError } from "@/lib/errors";
+import { chooseFolder } from "@/lib/gather";
 import { registerDropTarget } from "@/lib/dropTargets";
 import { useToolHandoff } from "@/lib/embed";
 import { useCommands } from "@/lib/commands";
@@ -218,7 +219,7 @@ export default function JamView(_: ToolViewProps) {
     () =>
       registerDropTarget(DROP, (rest, paths) => {
         // onto "Next": they wait there; anywhere else they go straight on stage
-        if (rest === "queue") mix.queueSongs(paths);
+        if (rest === "queue") void mix.queueSongs(paths);
         else addRef.current(paths);
       }),
     [],
@@ -291,6 +292,9 @@ export default function JamView(_: ToolViewProps) {
     <>
       <Button size="sm" variant="ghost" icon="plus" onClick={() => void choose()} data-tip="Up to eight sounds; drop files anywhere">
         Add sounds
+      </Button>
+      <Button size="sm" variant="ghost" icon="folder-open" onClick={() => void chooseFolder("Add a folder of songs or stems").then((d) => d && addFiles([d]))} data-tip="Every song in it: two start, the rest wait in the mixer's list">
+        Add folder
       </Button>
       <FromLibraryButton onPick={addFiles} exts={AUDIO_EXTS} multiple />
       <LoosePicker onUse={(path) => addFiles([path])} />

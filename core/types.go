@@ -257,6 +257,13 @@ type DepsChanged struct {
 	Deps []DepStatus `json:"deps"`
 }
 
+// EngineCard is the payload of engine:card: whether the AI engine is working on
+// a graphics card right now, and which one.
+type EngineCard struct {
+	Busy bool   `json:"busy"`
+	Name string `json:"name"`
+}
+
 // ModuleMatch is a module that accepts some of the given paths.
 type ModuleMatch struct {
 	Module Descriptor `json:"module"`

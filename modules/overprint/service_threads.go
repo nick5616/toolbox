@@ -7,7 +7,6 @@ import (
 	"encoding/json"
 	"fmt"
 	"math"
-	"os"
 	"slices"
 	"strings"
 	"time"
@@ -97,7 +96,7 @@ func (s *Service) Handshakes(doc Document) Threads {
 	missing := 0
 	for _, g := range UsableGroups(doc, s.m.look) {
 		if t, ok := voiceOf(g); ok {
-			heard := len(words(t.Path)) > 0
+			heard := s.read(t.Path)
 			if !heard {
 				missing++
 			}
@@ -188,19 +187,61 @@ func reorder(found []handshake.Found, at []int, order []int) {
 
 // HearWords queues Transcribe on every voice whose words aren't known.
 func (s *Service) HearWords(doc Document) ([]core.Job, error) {
-	words := s.m.words(context.Background())
 	var inputs []string
 	for _, g := range UsableGroups(doc, s.m.look) {
-		if t, ok := voiceOf(g); ok && len(words(t.Path)) == 0 {
-			if _, err := os.Stat(t.Path); err == nil {
-				inputs = append(inputs, t.Path)
-			}
+		if t, ok := voiceOf(g); ok && !s.read(t.Path) {
+			inputs = append(inputs, t.Path)
 		}
 	}
-	if len(inputs) == 0 {
-		return []core.Job{}, nil
+	return s.m.cfg.Work.HearWords(inputs)
+}
+
+// read says whether a file's words are known, or known to be none.
+func (s *Service) read(path string) bool {
+	if len(s.m.words(context.Background())(path)) > 0 {
+		return true
 	}
-	return s.m.cfg.Jobs.Submit(context.Background(), transcribeID, inputs, `{"model":"small","language":"","task":"transcribe","formats":["json","txt"],"vad":true}`)
+	_, done := s.m.cfg.Work.Sung(path)
+	return done
+}
+
+// SungFile is one voice's words, in milliseconds of its file.
+type SungFile struct {
+	Path  string         `json:"path"`
+	Words []arrange.Word `json:"words"`
+	Heard bool           `json:"heard"`
+}
+
+// Words are the voices of a sheet with what they sing, as far as it is known.
+func (s *Service) Words(doc Document) []SungFile {
+	words := s.m.words(context.Background())
+	out := []SungFile{}
+	for _, g := range doc.Groups {
+		for _, t := range g.Tracks {
+			if !isVoice(t.Role) {
+				continue
+			}
+			f := SungFile{Path: t.Path, Words: words(t.Path)}
+			if f.Words == nil {
+				f.Words = []arrange.Word{}
+			}
+			f.Heard = len(f.Words) > 0 || s.read(t.Path)
+			out = append(out, f)
+		}
+	}
+	return out
+}
+
+// ReadVoices queues reading the words of voices nobody has read yet, in the
+// order they are given.
+func (s *Service) ReadVoices(paths []string) ([]core.Job, error) {
+	var inputs []string
+	for _, p := range paths {
+		if !s.read(p) {
+			inputs = append(inputs, p)
+		}
+	}
+	return s.m.cfg.Work.HearWords(inputs)
 }
 
 // moment is a tiny print of one handshake: both places at once, so it can be

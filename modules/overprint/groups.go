@@ -184,6 +184,10 @@ func taken(g SongGroup, path string, role arrange.Role) bool {
 		if filepath.Dir(t.Path) == filepath.Dir(path) {
 			return false
 		}
+		// two folders of stems are two songs, whatever they are called
+		if names.IsFolder(filepath.Dir(t.Path)) && names.IsFolder(filepath.Dir(path)) {
+			return true
+		}
 		return (t.Role == role && !several) || (bare && stemBare.MatchString(baseStem(t.Path)))
 	})
 }

@@ -3,6 +3,7 @@ import { createContext, useContext, type PointerEvent as ReactPointerEvent } fro
 import type { Block, Doc, Print, Study } from "../model";
 import type { Session } from "../session";
 import type { Snap } from "../edit";
+import type { SungLine } from "../words";
 
 /** Width of the lane heads, px. */
 export const HEAD = 204;
@@ -36,6 +37,8 @@ export interface BedApi {
   selected: ReadonlySet<string>;
   studies: ReadonlyMap<string, Study>;
   lines(source: string): Lines;
+  /** What a voice sings, line by line, in bars of its own recording at this tempo. */
+  words(source: string): readonly SungLine[];
   /** Where a block stands while nothing is dragged: a moving one keeps the colour it had there. */
   home(block: string): number | undefined;
   grab(e: ReactPointerEvent, b: Block, how: Grab): void;

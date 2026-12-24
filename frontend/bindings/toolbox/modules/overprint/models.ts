@@ -619,6 +619,11 @@ export interface Press {
     "marks": Mark[] | null;
 
     /**
+     * TwistAt is where every dial of every twist stands, by twist and dial.
+     */
+    "twistAt": { [_ in string]?: { [_ in string]?: number } | null } | null;
+
+    /**
      * Quiet is where blocks are drawn but nothing plays, and which twist does it.
      */
     "quiet": Mark[] | null;
@@ -864,6 +869,15 @@ export interface Sung {
 }
 
 /**
+ * SungFile is one voice's words, in milliseconds of its file.
+ */
+export interface SungFile {
+    "path": string;
+    "words": arrange$0.Word[] | null;
+    "heard": boolean;
+}
+
+/**
  * Threads are the sheet's handshakes and what's left to listen for.
  */
 export interface Threads {
@@ -933,6 +947,28 @@ export interface Twist {
     "amount": number;
     "seed": number;
     "off": boolean;
+
+    /**
+     * Set are the dials moved by hand, by TwistDial ID ("from" and "to" are the
+     * print bars it works between). A dial that isn't here follows Amount.
+     */
+    "set"?: { [_ in string]?: number } | null;
+}
+
+/**
+ * TwistDial is one setting of a twist.
+ */
+export interface TwistDial {
+    "id": string;
+    "name": string;
+
+    /**
+     * bars | beats | % | nth | times | sections | switch | speed
+     */
+    "unit": string;
+    "min": number;
+    "max": number;
+    "step": number;
 }
 
 /**
@@ -952,6 +988,12 @@ export interface TwistKind {
      */
     "low": string;
     "high": string;
+
+    /**
+     * Dials are its own settings, besides the bars it works between, which every
+     * twist has.
+     */
+    "dials": TwistDial[] | null;
 }
 
 /**

@@ -83,6 +83,8 @@ export interface HorizonState {
   notes: string[];
   problem: string;
   overlay: "pieces" | "export" | null;
+  /** The songs of a folder, to pick one from. */
+  choosing: { name: string; paths: string[] }[] | null;
   results: FileResult[];
   jobs: string[];
   /** Where the path is splitting, or null. */
@@ -148,6 +150,7 @@ export function firstState() {
     notes: [] as string[],
     problem: "",
     overlay: null,
+    choosing: null,
     results: [] as FileResult[],
     jobs: [] as string[],
     forking: null,

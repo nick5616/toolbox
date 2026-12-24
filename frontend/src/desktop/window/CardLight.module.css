@@ -1,0 +1,35 @@
+.light {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 20px;
+  padding: 0 7px;
+  border-radius: 4px;
+  color: var(--ok);
+  background: var(--ok-soft);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+}
+
+.fan {
+  transform-origin: 10.5px 6.5px;
+  animation: turn 1.6s linear infinite;
+}
+
+@keyframes turn {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .fan {
+    animation: none;
+  }
+}
+
+:global(:root[data-reduce-motion]) .fan {
+  animation: none;
+}

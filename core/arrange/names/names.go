@@ -6,6 +6,7 @@ package names
 import (
 	"regexp"
 	"strings"
+	"sync"
 	"unicode"
 )
 
@@ -87,9 +88,67 @@ func capital(s string) bool {
 	return false
 }
 
+// Folders known to hold one song's stems, whatever the files are called.
+// The gather package decides which; both twins are told.
+var known sync.Map // slashed folder path to true
+
+func slashed(dir string) string { return strings.TrimRight(strings.ReplaceAll(dir, `\`, "/"), "/") }
+
+// SetFolder notes a folder as one song's.
+func SetFolder(dir string) { known.Store(slashed(dir), true) }
+
+// IsFolder says whether a folder is known to be one song's.
+func IsFolder(dir string) bool { _, ok := known.Load(slashed(dir)); return ok }
+
+// plain are folders named for what is in them, not for the song.
+var plain = regexp.MustCompile(`(?i)^(individual )?(stems?|tracks?|audio|wavs?|flacs?|mp3s?|exports?|bounces?|files)$`)
+
+// Folder is the song a folder is named for ("" = none).
+func Folder(dir string) string {
+	bits := strings.FieldsFunc(dir, func(r rune) bool { return r == '/' || r == '\\' })
+	for i := len(bits) - 1; i >= 0 && i >= len(bits)-2; i-- {
+		if t := title(bits[i]); t != "" && (i == 0 || !plain.MatchString(t)) {
+			return t
+		}
+	}
+	return ""
+}
+
+var (
+	numbered = regexp.MustCompile(`^[\d\s._\-]*$`)
+	leading  = regexp.MustCompile(`^\d+[\s._\-–]+`)
+)
+
+// inFolder reads a file of a song's own folder: the folder says the song, the
+// file says the part. A file called like its folder is the song itself.
+func inFolder(dir, stem string) Name {
+	song := Folder(dir)
+	if song == "" {
+		song = "Untitled"
+	}
+	t := title(stem)
+	if n := len(song); len(t) >= n && strings.EqualFold(t[:n], song) {
+		t = strings.TrimLeft(t[n:], " -–_.")
+	}
+	if rest := leading.ReplaceAllString(t, ""); rest != "" {
+		t = rest
+	}
+	if suffix.FindString(t) == t {
+		t = label(t)
+	}
+	if r := []rune(t); len(r) > 0 {
+		r[0] = unicode.ToUpper(r[0])
+		t = string(r)
+	}
+	return Name{Title: song, Part: t}
+}
+
 // Split reads a file's path. A bare "vocals.wav" takes its folder's name.
 func Split(path string) Name {
 	dir, stem := base(path)
+	if IsFolder(dir) {
+		return inFolder(dir, stem)
+	}
 	stem = modelTag.ReplaceAllString(stem, "")
 	part := ""
 	if m := paren.FindStringSubmatch(stem); m != nil {
@@ -98,11 +157,10 @@ func Split(path string) Name {
 		part, stem = m[1], suffix.ReplaceAllString(stem, "")
 	}
 	t := title(stem)
-	if t == "" {
-		if i := strings.LastIndexAny(dir, `/\`); i >= 0 {
-			dir = dir[i+1:]
+	if t == "" || (part != "" && numbered.MatchString(t)) { // "vocals", "01 vocals"
+		if f := Folder(dir); f != "" {
+			t = f
 		}
-		t = title(dir)
 	}
 	if t == "" {
 		t = "Untitled"

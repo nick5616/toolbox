@@ -219,6 +219,8 @@ type Press struct {
 	Waiting int             `json:"waiting"`
 	// Marks are where the twists and the swing did something, for the bed.
 	Marks []Mark `json:"marks"`
+	// TwistAt is where every dial of every twist stands, by twist and dial.
+	TwistAt map[string]map[string]float64 `json:"twistAt"`
 	// Quiet is where blocks are drawn but nothing plays, and which twist does it.
 	Quiet []Mark `json:"quiet"`
 	// Loud is how loud each track comes out along the print.
@@ -244,7 +246,7 @@ func (s *Service) press(doc Document, p Print) (Press, error) {
 	if err != nil {
 		return Press{}, err
 	}
-	out := Press{Plan: res.Plan, Lanes: res.Lanes, Missing: built.Missing, Waiting: len(s.m.cfg.Work.WarpMissing(built.Score)), Marks: built.Marks}
+	out := Press{Plan: res.Plan, Lanes: res.Lanes, Missing: built.Missing, Waiting: len(s.m.cfg.Work.WarpMissing(built.Score)), Marks: built.Marks, TwistAt: built.TwistAt}
 	out.Loud = loud(p, res.Plan, res.Lanes)
 	out.Quiet = quietFrom(p, built, out.Loud)
 	out.Plan.Master = masterFor(built.Score.Finish, p.Seed)

@@ -23,6 +23,8 @@ const DRAG = "application/x-overprint-track";
 export interface SongsRoomProps {
   session: Session;
   onChoose(loose: boolean): void;
+  /** Asks for a folder and takes every song in it. */
+  onFolder(): void;
   onFiles(paths: string[], loose: boolean): void;
   dropId: string;
 }
@@ -35,7 +37,7 @@ function firstSoundSec(study: Study | undefined, g: Group, offsetMs: number): nu
   return bar > 0 ? Math.max(0, (barMs(g.grid, bar) + offsetMs) / 1000) : 0;
 }
 
-export function SongsRoom({ session, onChoose, onFiles, dropId }: SongsRoomProps) {
+export function SongsRoom({ session, onChoose, onFolder, onFiles, dropId }: SongsRoomProps) {
   const doc = useOverprint((x) => x.history.present);
   const listening = useOverprint((x) => x.listening.length > 0);
   const ready = useOverprint((x) => x.ready);
@@ -61,10 +63,13 @@ export function SongsRoom({ session, onChoose, onFiles, dropId }: SongsRoomProps
         <Mark at="bl" />
         <Mark at="br" />
         <h2 className={s.wood}>Drop two songs on the bench</h2>
-        <p>Whole songs, stems or both. Each song gets its own ink, and a print is one laid over another.</p>
+        <p>Whole songs, stems or both, or a folder full of them. Each song gets its own ink, and a print is one laid over another.</p>
         <div className={s.row}>
           <button type="button" className={`${s.key} ${s.primary}`} onClick={() => onChoose(false)} disabled={!ready}>
             Add songs…
+          </button>
+          <button type="button" className={s.key} onClick={onFolder} disabled={!ready} data-tip="Every song in it, however deep: one folder a song, its stems inside">
+            Add a folder…
           </button>
           <FromLibraryButton exts={exts} multiple onPick={(p) => onFiles(p, false)} />
           <button type="button" className={s.key} onClick={() => onChoose(true)}>
@@ -104,6 +109,9 @@ export function SongsRoom({ session, onChoose, onFiles, dropId }: SongsRoomProps
         <div className={s.row}>
           <button type="button" className={s.key} onClick={() => onChoose(false)}>
             Add songs…
+          </button>
+          <button type="button" className={s.key} onClick={onFolder} data-tip="Every song in it, however deep: one folder a song, its stems inside">
+            Add a folder…
           </button>
           <FromLibraryButton exts={exts} multiple onPick={(p) => onFiles(p, false)} />
         </div>

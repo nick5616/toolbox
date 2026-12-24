@@ -195,6 +195,10 @@ func fakeHandle(out *fakeOut, r fakeReq, cancel chan struct{}) {
 		out.send(map[string]any{"id": r.ID, "result": map[string]any{}})
 	case "echo", "ping":
 		result(map[string]any{"params": json.RawMessage(orNull(r.Params))})
+	case "card":
+		out.send(map[string]any{"id": r.ID, "event": "card", "data": map[string]any{"name": p.Tag}})
+		time.Sleep(time.Duration(p.Ms) * time.Millisecond)
+		result(nil)
 	case "sleep":
 		time.Sleep(time.Duration(p.Ms) * time.Millisecond)
 		result(nil)

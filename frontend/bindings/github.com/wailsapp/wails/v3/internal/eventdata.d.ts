@@ -47,6 +47,7 @@ declare module "@wailsio/runtime" {
             "clipboard:removed": core$0.ClipsRemoved;
             "clipboard:state": core$0.ClipboardState;
             "deps:changed": core$0.DepsChanged;
+            "engine:card": core$0.EngineCard;
             "focus:blocked": focus$0.BlockEvent;
             "focus:changed": focus$0.State;
             "foundry:items": foundry$0.ItemsChanged;

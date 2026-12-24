@@ -240,6 +240,9 @@ func runPrepare(ctx context.Context, m *Module, job *core.JobContext, raw json.R
 	return nil
 }
 
+// ears is how many songs are heard at once.
+var ears = make(chan struct{}, 2)
+
 // listen calls arrange.prepare for a batch and records how it was made.
 func (m *Module) listen(ctx context.Context, job *core.JobContext, batch []prepareItem, group string, bpm float64) error {
 	if _, err := job.Tool(sidecar.DepID); err != nil {
@@ -257,6 +260,13 @@ func (m *Module) listen(ctx context.Context, job *core.JobContext, batch []prepa
 			return fmt.Errorf("make the sound cache: %w", err)
 		}
 		files = append(files, map[string]any{"path": it.Path, "outDir": dir, "role": it.Role, "fileKey": it.key, "words": it.Words})
+	}
+	// the engine is one process: more than two songs at a time only slow each other
+	select {
+	case ears <- struct{}{}:
+		defer func() { <-ears }()
+	case <-ctx.Done():
+		return ctx.Err()
 	}
 	_, err := m.Cfg.Engine.Call(ctx, "arrange.prepare", map[string]any{"files": files, "bpm": bpm}, func(e sidecar.Event) {
 		switch e.Kind {

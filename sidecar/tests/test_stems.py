@@ -104,6 +104,7 @@ def test_a_full_graphics_card_falls_back(cap, cmaj_120, tmp_path, models_dir, mo
     class FakeSep:
         def __init__(self, cpu):
             self.cpu = cpu
+            self.torch_device = types.SimpleNamespace(type="cpu" if cpu else "cuda")
 
         def load_model(self, model_filename):
             pass
@@ -116,11 +117,13 @@ def test_a_full_graphics_card_falls_back(cap, cmaj_120, tmp_path, models_dir, mo
             (out / n).write_bytes(b"x")
             return [n]
 
-    monkeypatch.setitem(sys.modules, "torch", types.SimpleNamespace(cuda=types.SimpleNamespace(empty_cache=lambda: None)))
+    monkeypatch.setitem(sys.modules, "torch", types.SimpleNamespace(cuda=types.SimpleNamespace(empty_cache=lambda: None, get_device_name=lambda d: "NVIDIA Test")))
     monkeypatch.setattr(stems, "_on_gpu", lambda: True)
     monkeypatch.setattr(stems, "_new_separator", lambda fmt, o, cpu=False: FakeSep(cpu))
     r = stems.stems_separate(cap.ctx, {"input": cmaj_120, "outputDir": str(out), "model": "m.onnx", "baseName": "Song"})
     assert tried == [False, True]
+    # the light goes on for the card and off when the processor takes over
+    assert [e["name"] for e in cap.events("card")] == ["NVIDIA Test", ""]
     assert len(r["stems"]) == 1
     # the next song tries the card again
     assert stems._state["sep"] is None

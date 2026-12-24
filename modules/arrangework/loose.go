@@ -59,7 +59,7 @@ func (l *Loose) Descriptor() core.Descriptor {
 	return core.Descriptor{
 		ID: LooseModuleID, Name: "Loose sounds", Icon: "scissors", Category: core.CategoryAudio,
 		Tagline: "Cuts loose sounds out of your songs", Status: core.StatusReady,
-		Accepts: core.Accepts{Any: true}, Hidden: true, Quiet: true, NotAStep: true, MaxConcurrent: 1, Order: 999,
+		Accepts: core.Accepts{Any: true}, Hidden: true, Quiet: true, NotAStep: true, Beside: true, MaxConcurrent: 1, Order: 999,
 	}
 }
 

@@ -14,6 +14,9 @@ export function Welcome({ session }: { session: Session }) {
       <div onPointerDown={(e) => e.stopPropagation()}>
         <Button variant="primary" icon="plus" onClick={() => void session.choose()}>
           Add sounds
+        </Button>{" "}
+        <Button variant="secondary" icon="folder-open" onClick={() => void session.chooseFolder()}>
+          Add a folder
         </Button>
       </div>
     </div>

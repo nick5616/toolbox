@@ -64,6 +64,11 @@ export const ClipboardState = "clipboard:state";
 export const DepsChanged = "deps:changed";
 
 /**
+ * Name of the custom event "engine:card".
+ */
+export const EngineCard = "engine:card";
+
+/**
  * Name of the custom event "focus:blocked".
  */
 export const FocusBlocked = "focus:blocked";

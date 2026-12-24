@@ -10,5 +10,13 @@
   { "path": "/m/one-second.wav", "title": "one-second", "part": "" },
   { "path": "/m/idea 2 173bpm.wav", "title": "idea 2 173bpm", "part": "" },
   { "path": "/m/Orchard [Interlude].wav", "title": "Orchard [Interlude]", "part": "" },
-  { "path": "/m/Orchard_Lead_Vocals_htdemucs.wav", "title": "Orchard", "part": "Lead vocals" }
+  { "path": "/m/Orchard_Lead_Vocals_htdemucs.wav", "title": "Orchard", "part": "Lead vocals" },
+  { "path": "/m/Night Bus/stems/vocals.wav", "title": "Night Bus", "part": "Vocals" },
+  { "path": "/m/Night Bus/01 Drums.wav", "title": "Night Bus", "part": "Drums" },
+  { "path": "/m/99 Lanterns.wav", "title": "99 Lanterns", "part": "" },
+  { "path": "/set/paper tide/stem 1.wav", "title": "paper tide", "part": "Stem 1", "folder": true },
+  { "path": "C:\\set\\paper tide\\Stems\\03 - synth bass.wav", "title": "paper tide", "part": "Synth bass", "folder": true },
+  { "path": "/set/paper tide/paper tide - lead_vocals.wav", "title": "paper tide", "part": "Lead vocals", "folder": true },
+  { "path": "/set/paper tide/paper tide.wav", "title": "paper tide", "part": "", "folder": true },
+  { "path": "/set/paper tide/2.wav", "title": "paper tide", "part": "2", "folder": true }
 ]

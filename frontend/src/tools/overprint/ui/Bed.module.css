@@ -81,6 +81,7 @@
 .block[data-broken="true"] { outline: 2px dashed #8a5a00; }
 .line { position: absolute; bottom: 0; height: 5px; box-sizing: border-box; background: var(--op-on-paper); border-right: 1px solid var(--op-paper); pointer-events: none; }
 .line[data-open="true"]::before { content: ""; position: absolute; left: 0; bottom: 5px; border-left: 7px solid var(--op-on-paper); border-bottom: 7px solid transparent; transform: translateY(-20px); }
+.sung { position: absolute; bottom: 5px; box-sizing: border-box; padding: 0 4px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; border-radius: 0 2px 2px 0; border-left: 2px solid var(--op-on-paper); background: color-mix(in srgb, var(--op-paper) 88%, transparent); color: var(--op-on-paper); font: 700 10.5px/14px var(--op-type); pointer-events: none; }
 .fades { position: absolute; inset: 0; width: 100%; height: 100%; fill: var(--op-paper); opacity: 0.75; pointer-events: none; }
 .db { display: none; position: absolute; right: 9px; top: 2px; padding: 0 3px; border-radius: 2px; background: var(--op-paper); font: 700 9px/11px var(--op-type); pointer-events: none; }
 .block:hover .db, .block[data-selected="true"] .db { display: block; }

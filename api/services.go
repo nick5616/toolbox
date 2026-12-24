@@ -305,6 +305,9 @@ func (s *DepsService) RemoveAudioEngine() error {
 	return nil
 }
 
+// EngineCard says whether the AI engine is working on a graphics card now.
+func (s *DepsService) EngineCard() core.EngineCard { return s.Engine.Card() }
+
 // ModelsUsage is the size of downloaded models in bytes.
 func (s *DepsService) ModelsUsage() (int64, error) { return sidecar.ModelsUsage(s.Paths) }
 
