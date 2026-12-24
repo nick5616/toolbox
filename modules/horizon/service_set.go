@@ -6,8 +6,8 @@ import (
 	"toolbox/core/arrange/als"
 )
 
-// The Ableton Live Set writer (experimental). It needs a set saved from the
-// person's own Live 12 as a template, remembered once.
+// The Ableton Live Set writer. It fills a set saved by Live 11 or 12: one the
+// person chose once, or one of Live's own.
 
 // SetTemplate is the remembered template.
 type SetTemplate struct {
@@ -17,7 +17,7 @@ type SetTemplate struct {
 
 // AbletonTemplate says what set will be filled.
 func (s *Service) AbletonTemplate() SetTemplate {
-	t, err := als.LoadTemplate(s.m.cfg.StateDir)
+	t, err := als.FindTemplate(s.m.cfg.StateDir)
 	switch {
 	case err != nil:
 		return SetTemplate{Problem: err.Error()}

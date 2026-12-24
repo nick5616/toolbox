@@ -7,10 +7,10 @@ package als
 // export to rely on.
 
 import (
-	"fmt"
 	"math"
 	"os"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -78,6 +78,7 @@ func LoadTemplate(stateDir string) (*Template, error) {
 type proto struct {
 	track *node
 	clip  *node
+	group *node // nil = the template has no group track to copy
 }
 
 // events is the arrangement clip list of an audio track (not the frozen one).
@@ -85,61 +86,132 @@ func events(track *node) *node {
 	return track.at("DeviceChain", "MainSequencer", "Sample", "ArrangerAutomation", "Events")
 }
 
+const noClip = "That set has no sound on an audio track to copy. In Live, drag any sound onto an audio track, save the set, and choose it again"
+
 func parts(root *node) (liveSet *node, p proto, err error) {
 	creator := root.get("Creator")
-	if !strings.HasPrefix(creator, "Ableton Live 12") {
+	if !strings.HasPrefix(creator, "Ableton Live 12") && !strings.HasPrefix(creator, "Ableton Live 11") {
 		if creator == "" {
 			creator = "something else"
 		}
-		return nil, p, refuse("That set was saved by " + creator + ". The writer only fills sets saved by Live 12")
+		return nil, p, refuse("That set was saved by " + creator + ". It has to come from Live 11 or 12")
 	}
 	liveSet = root.child("LiveSet")
 	tracks := liveSet.child("Tracks")
-	if tracks == nil || liveSet.child("NextPointeeId") == nil || (liveSet.child("MainTrack") == nil && liveSet.child("MasterTrack") == nil) {
+	if tracks == nil || liveSet.child("NextPointeeId") == nil || mainTrack(liveSet) == nil {
 		return nil, p, refuse("That set is laid out in a way the writer doesn't know")
 	}
-	for _, t := range tracks.kids {
-		if t.name != "AudioTrack" {
-			continue
+	usable := func(c *node) bool { return c != nil && c.find("SampleRef").child("FileRef") != nil && c.child("Loop") != nil }
+	// An arrangement clip first; one in a session slot is laid out the same.
+	for _, session := range []bool{false, true} {
+		for _, t := range tracks.kids {
+			if t.name != "AudioTrack" || events(t) == nil {
+				continue
+			}
+			var c *node
+			if session {
+				c = t.at("DeviceChain", "MainSequencer", "ClipSlotList").find("AudioClip")
+			} else {
+				c = events(t).child("AudioClip")
+			}
+			if usable(c) {
+				p.track, p.clip = t, c
+				break
+			}
 		}
-		if c := events(t).child("AudioClip"); c != nil && c.find("SampleRef") != nil {
-			return liveSet, proto{track: t, clip: c}, nil
+		if p.track != nil {
+			break
 		}
 	}
-	return nil, p, refuse("That set has no audio clip to copy. In Live 12, drag any sound onto an audio track in the arrangement, save the set, and choose it again")
+	if p.track == nil {
+		return nil, p, refuse(noClip)
+	}
+	for _, t := range tracks.kids {
+		if t.name == "GroupTrack" && p.group == nil {
+			p.group = t
+		}
+	}
+	return liveSet, p, nil
 }
 
-// Clip is a clip to place: it starts at StartBeat and reads its file from OffsetSec.
-type NewClip struct {
-	Name      string
-	StartBeat float64
-	EndBeat   float64
-	OffsetSec float64
+func mainTrack(liveSet *node) *node {
+	if m := liveSet.child("MainTrack"); m != nil {
+		return m
+	}
+	return liveSet.child("MasterTrack")
 }
 
-// NewTrack is an audio track of clips reading one file.
-type NewTrack struct {
-	Name  string
-	Color int
+// Sample is a sound a clip reads.
+type Sample struct {
 	// File is the sample's path; RelPath the same, from the set's folder, with
 	// forward slashes.
 	File, RelPath string
 	Seconds       float64
 	Rate          int
-	Clips         []NewClip
+}
+
+// NewClip is a clip to place: it starts at StartBeat and reads its file from
+// OffsetSec. Every clip is warped at the set's tempo, so the file plays as it
+// is and still follows a tempo change.
+type NewClip struct {
+	Name      string
+	StartBeat float64
+	EndBeat   float64
+	OffsetSec float64
+	// Gain is the clip's own level, linear (0 = unity).
+	Gain float64
+	// FadeIn and FadeOut are in beats.
+	FadeIn, FadeOut float64
+	Disabled        bool
+	WarpMode        int     // one of the Warp constants
+	Sample          *Sample // nil = the track's
+}
+
+// Live's warp modes, as sets carry them.
+const (
+	WarpBeats      = 0
+	WarpComplex    = 4
+	WarpComplexPro = 6
+)
+
+// Point is one step of a track's volume line: V is the fader, linear.
+type Point struct{ Beat, V float64 }
+
+// NewTrack is an audio track of clips.
+type NewTrack struct {
+	Name  string
+	Color int
+	Sample
+	Clips []NewClip
+	// Volume is the fader, linear (0 = unity; Live's stops at MaxFader).
+	Volume float64
+	Muted  bool
+	// Group is 1 + the index into Project.Groups (0 = none).
+	Group      int
+	Automation []Point
+}
+
+// MaxFader is the top of Live's volume fader, +6 dB.
+const MaxFader = 1.99526238
+
+// NewGroup is a group track. It is only made when the template has one to copy.
+type NewGroup struct {
+	Name  string
+	Color int
 }
 
 // Project is what is written into the template.
 type Project struct {
 	Tempo    float64
 	Tracks   []NewTrack
+	Groups   []NewGroup
 	Locators []Locator
 }
 
 // Colors are Live palette slots for tracks, dealt round.
 var Colors = []int{14, 2, 26, 9, 18, 5, 22, 11}
 
-func num4(v float64) string { return strconv.FormatFloat(math.Round(v*1e6)/1e6, 'f', -1, 64) }
+func num9(v float64) string { return strconv.FormatFloat(math.Round(v*1e9)/1e9, 'f', -1, 64) }
 
 // pointee says an element's Id is one of the set's global automation targets.
 func pointee(name string) bool {
@@ -204,47 +276,77 @@ func (t *Template) Write(path string, p Project) error {
 			keep = append(keep, k)
 		}
 	}
+	main := mainTrack(ls)
+	out := "Master"
+	if main.name == "MainTrack" {
+		out = "Main"
+	}
+	line := tempoEnvelope(main) // the shape of an automation line, to copy
 	made := make([]*node, 0, len(p.Tracks)+len(keep))
+	groupID := map[int]string{}
 	for i, nt := range p.Tracks {
+		if nt.Group > 0 && nt.Group <= len(p.Groups) && pr.group != nil && groupID[nt.Group] == "" {
+			x := pr.group.clone()
+			g.fresh(x)
+			track++
+			groupID[nt.Group] = strconv.Itoa(track)
+			x.put("Id", groupID[nt.Group])
+			dress(x, p.Groups[nt.Group-1].Name, p.Groups[nt.Group-1].Color)
+			mix(x, 1, false)
+			route(x, "AudioOut/"+out, out)
+			x.val("TrackGroupId", "-1")
+			made = append(made, x)
+		}
 		x := pr.track.clone()
 		g.fresh(x)
 		track++
 		x.put("Id", strconv.Itoa(track))
-		name := x.child("Name")
-		name.val("EffectiveName", nt.Name)
-		name.val("UserName", nt.Name)
 		color := nt.Color
 		if color < 0 {
 			color = Colors[i%len(Colors)]
 		}
-		x.val("Color", strconv.Itoa(color))
-		x.val("ColorIndex", strconv.Itoa(color))
-		x.val("TrackGroupId", "-1")
-		// session clips belong to the template, not to this piece
-		x.walk(func(s *node) {
-			if s.name == "ClipSlot" {
-				if v := s.child("Value"); v != nil {
-					v.kids = nil
-				}
-			}
-		})
-		// automation drawn on the template's track isn't this piece's either
-		if env := x.at("AutomationEnvelopes", "Envelopes"); env != nil {
-			env.kids = nil
+		dress(x, nt.Name, color)
+		volume := nt.Volume
+		if volume <= 0 {
+			volume = 1
+		}
+		mix(x, math.Min(volume, MaxFader), nt.Muted)
+		if id := groupID[nt.Group]; id != "" {
+			x.val("TrackGroupId", id)
+			route(x, "AudioOut/GroupTrack", "Group")
+		} else {
+			x.val("TrackGroupId", "-1")
+			route(x, "AudioOut/"+out, out)
 		}
 		ev := events(x)
 		ev.kids = nil
 		for k, c := range nt.Clips {
-			ev.kids = append(ev.kids, makeClip(pr.clip, g, k, color, p.Tempo, nt, c))
+			smp := nt.Sample
+			if c.Sample != nil {
+				smp = *c.Sample
+			}
+			ev.kids = append(ev.kids, makeClip(pr.clip, g, k, color, p.Tempo, smp, c))
 		}
+		automate(x, line, nt.Automation)
 		made = append(made, x)
 	}
 	list.kids = append(made, keep...)
 
-	main := ls.child("MainTrack")
-	if main == nil {
-		main = ls.child("MasterTrack")
+	// the template's master chain and drawn lines aren't this piece's
+	if d := main.at("DeviceChain", "DeviceChain", "Devices"); d != nil {
+		d.kids = nil
 	}
+	main.at("DeviceChain", "Mixer", "Volume").val("Manual", "1")
+	targets := map[string]bool{}
+	for _, name := range []string{"Tempo", "TimeSignature"} {
+		targets[main.at("DeviceChain", "Mixer", name, "AutomationTarget").get("Id")] = true
+	}
+	if env := main.at("AutomationEnvelopes", "Envelopes"); env != nil {
+		env.kids = slices.DeleteFunc(env.kids, func(e *node) bool {
+			return e.name == "AutomationEnvelope" && !targets[e.at("EnvelopeTarget", "PointeeId").get("Value")]
+		})
+	}
+	setSignature(main)
 	if err := setTempo(main, p.Tempo); err != nil {
 		return err
 	}
@@ -256,53 +358,198 @@ func (t *Template) Write(path string, p Project) error {
 	return nil
 }
 
-func makeClip(proto *node, g *ids, n, color int, bpm float64, t NewTrack, c NewClip) *node {
+// dress names and colours a copied track and empties it of what it held.
+func dress(x *node, title string, color int) {
+	name := x.child("Name")
+	name.val("EffectiveName", title)
+	name.val("UserName", title)
+	name.val("Annotation", "")
+	name.val("MemorizedFirstClipName", "")
+	x.val("Color", strconv.Itoa(color))
+	x.val("ColorIndex", strconv.Itoa(color))
+	x.val("LinkedTrackGroupId", "-1")
+	x.val("Freeze", "false")
+	// session clips belong to the template, not to this piece
+	x.walk(func(s *node) {
+		if s.name == "ClipSlot" {
+			if v := s.child("Value"); v != nil {
+				v.kids = nil
+			}
+		}
+	})
+	for _, path := range [][]string{{"AutomationEnvelopes", "Envelopes"}, {"TakeLanes", "TakeLanes"}, {"DeviceChain", "DeviceChain", "Devices"}} {
+		if n := x.at(path...); n != nil {
+			n.kids = nil
+		}
+	}
+}
+
+// mix sets a track's fader and mute, with nothing sent anywhere.
+func mix(x *node, volume float64, muted bool) {
+	m := x.at("DeviceChain", "Mixer")
+	if m == nil {
+		return
+	}
+	m.child("Volume").val("Manual", num9(volume))
+	m.child("Pan").val("Manual", "0")
+	m.child("Speaker").val("Manual", strconv.FormatBool(!muted))
+	m.val("SoloSink", "false")
+	if sends := m.child("Sends"); sends != nil {
+		for _, h := range sends.kids {
+			if s := h.child("Send"); s != nil {
+				if low := s.at("MidiControllerRange", "Min").get("Value"); low != "" {
+					s.val("Manual", low)
+				}
+			}
+		}
+	}
+}
+
+func route(x *node, target, label string) {
+	if r := x.at("DeviceChain", "AudioOutputRouting"); r != nil {
+		r.val("Target", target)
+		r.val("UpperDisplayString", label)
+		r.val("LowerDisplayString", "")
+	}
+}
+
+// tempoEnvelope is the main track's tempo line, or nil.
+func tempoEnvelope(main *node) *node {
+	id := main.at("DeviceChain", "Mixer", "Tempo", "AutomationTarget").get("Id")
+	if env := main.at("AutomationEnvelopes", "Envelopes"); env != nil && id != "" {
+		for _, e := range env.kids {
+			if e.name == "AutomationEnvelope" && e.at("EnvelopeTarget", "PointeeId").get("Value") == id && e.at("Automation", "Events") != nil {
+				return e.clone()
+			}
+		}
+	}
+	return nil
+}
+
+// automate draws a track's volume line.
+func automate(x, line *node, points []Point) {
+	env := x.at("AutomationEnvelopes", "Envelopes")
+	target := x.at("DeviceChain", "Mixer", "Volume", "AutomationTarget").get("Id")
+	if env == nil || line == nil || target == "" || len(points) == 0 {
+		return
+	}
+	e := line.clone()
+	e.put("Id", "0")
+	e.at("EnvelopeTarget").val("PointeeId", target)
+	ev := e.at("Automation", "Events")
+	ev.kids = nil
+	// Live keeps a first point before the song starts.
+	all := append([]Point{{Beat: -63072000, V: points[0].V}}, points...)
+	for i, p := range all {
+		ev.kids = append(ev.kids, el("FloatEvent", "Id", strconv.Itoa(i), "Time", num9(p.Beat), "Value", num9(math.Max(minFader, math.Min(MaxFader, p.V)))))
+	}
+	env.kids = []*node{e}
+}
+
+const minFader = 0.0003162277571
+
+// setSignature puts the set in 4/4 (201 is how a set writes it).
+func setSignature(main *node) {
+	ts := main.at("DeviceChain", "Mixer", "TimeSignature")
+	ts.val("Manual", "201")
+	target := ts.child("AutomationTarget").get("Id")
+	main.walk(func(e *node) {
+		if e.name == "AutomationEnvelope" && target != "" && e.at("EnvelopeTarget", "PointeeId").get("Value") == target {
+			e.walk(func(f *node) {
+				if f.name == "EnumEvent" {
+					f.put("Value", "201")
+				}
+			})
+		}
+	})
+}
+
+func makeClip(proto *node, g *ids, n, color int, bpm float64, s Sample, c NewClip) *node {
 	x := proto.clone()
 	g.fresh(x)
 	beats := c.EndBeat - c.StartBeat
-	from, to := c.OffsetSec, c.OffsetSec+beats*60/bpm
+	// warped at the set's tempo: the loop is counted in beats of the sample
+	from := c.OffsetSec * bpm / 60
+	to, whole := from+beats, s.Seconds*bpm/60
 	x.put("Id", strconv.Itoa(n))
-	x.put("Time", num4(c.StartBeat))
-	x.val("CurrentStart", num4(c.StartBeat))
-	x.val("CurrentEnd", num4(c.EndBeat))
+	x.put("Time", num9(c.StartBeat))
+	x.val("CurrentStart", num9(c.StartBeat))
+	x.val("CurrentEnd", num9(c.EndBeat))
 	x.val("Name", c.Name)
+	x.val("Annotation", "")
 	x.val("Color", strconv.Itoa(color))
 	x.val("ColorIndex", strconv.Itoa(color))
-	x.val("Disabled", "false")
-	x.val("IsWarped", "false") // the stems are already in time
+	x.val("Disabled", strconv.FormatBool(c.Disabled))
+	x.val("IsWarped", "true")
+	x.val("WarpMode", strconv.Itoa(c.WarpMode))
+	x.val("TakeId", "1")
+	x.val("Legato", "false")
+	x.val("PitchCoarse", "0")
+	x.val("PitchFine", "0")
+	gain := c.Gain
+	if gain <= 0 {
+		gain = 1
+	}
+	x.val("SampleVolume", num9(gain))
+	x.val("MarkersGenerated", "false")
+	x.child("GrooveSettings").val("GrooveId", "-1")
+	x.val("Fade", "true")
+	if f := x.child("Fades"); f != nil {
+		f.val("FadeInLength", num9(c.FadeIn))
+		f.val("FadeOutLength", num9(c.FadeOut))
+		f.val("ClipFadesAreInitialized", "true")
+		f.val("CrossfadeInState", "0")
+		for _, k := range []string{"FadeInCurveSkew", "FadeInCurveSlope", "FadeOutCurveSkew", "FadeOutCurveSlope"} {
+			f.val(k, "0")
+		}
+		f.val("IsDefaultFadeIn", strconv.FormatBool(c.FadeIn == 0))
+		f.val("IsDefaultFadeOut", strconv.FormatBool(c.FadeOut == 0))
+	}
+	// what was drawn or found in the template's own sound
+	for _, path := range [][]string{{"Envelopes", "Envelopes"}, {"Onsets", "UserOnsets"}, {"SavedWarpMarkersForStretched"}} {
+		if n := x.at(path...); n != nil {
+			n.kids = nil
+		}
+	}
+	x.child("Onsets").val("HasUserOnsets", "false")
 	loop := x.child("Loop")
-	// with warp off these are seconds into the sample
 	for _, f := range [][2]string{
-		{"LoopStart", num4(from)}, {"LoopEnd", num4(to)}, {"StartRelative", "0"}, {"LoopOn", "false"},
-		{"OutMarker", num4(to)}, {"HiddenLoopStart", num4(from)}, {"HiddenLoopEnd", num4(to)},
+		{"LoopStart", num9(from)}, {"LoopEnd", num9(to)}, {"StartRelative", "0"}, {"LoopOn", "false"},
+		{"OutMarker", num9(to)}, {"HiddenLoopStart", "0"}, {"HiddenLoopEnd", num9(math.Max(whole, to))},
 	} {
 		loop.val(f[0], f[1])
 	}
 	if ref := x.find("SampleRef"); ref != nil {
+		var size, when int64
+		if st, err := os.Stat(s.File); err == nil {
+			size, when = st.Size(), st.ModTime().Unix()
+		}
 		if f := ref.child("FileRef"); f != nil {
-			f.val("RelativePathType", "3")
-			f.val("RelativePath", t.RelPath)
-			f.val("Path", filepath.ToSlash(t.File))
-			f.val("Name", filepath.Base(t.File))
-			size := int64(0)
-			if st, err := os.Stat(t.File); err == nil {
-				size = st.Size()
-			}
+			f.val("RelativePathType", "3") // from the project folder
+			f.val("RelativePath", s.RelPath)
+			f.val("Path", filepath.ToSlash(s.File))
+			f.val("Name", filepath.Base(s.File))
+			f.val("Type", "1")
+			f.val("LivePackName", "")
+			f.val("LivePackId", "")
+			f.val("SourceHint", "")
 			f.val("OriginalFileSize", strconv.FormatInt(size, 10))
 			f.val("OriginalCrc", "0")
 		}
+		ref.val("LastModDate", strconv.FormatInt(when, 10))
 		if sc := ref.child("SourceContext"); sc != nil {
 			sc.kids = nil // where the template's sample came from
 		}
-		if t.Rate > 0 {
-			ref.val("DefaultSampleRate", strconv.Itoa(t.Rate))
-			ref.val("DefaultDuration", strconv.FormatInt(int64(math.Round(t.Seconds*float64(t.Rate))), 10))
+		if s.Rate > 0 {
+			ref.val("DefaultSampleRate", strconv.Itoa(s.Rate))
+			ref.val("DefaultDuration", strconv.FormatInt(int64(math.Round(s.Seconds*float64(s.Rate))), 10))
 		}
 	}
 	if w := x.child("WarpMarkers"); w != nil {
+		// two exact markers: the start, and a bar of four beats at the tempo
 		w.kids = []*node{
 			el("WarpMarker", "Id", "0", "SecTime", "0", "BeatTime", "0"),
-			el("WarpMarker", "Id", "1", "SecTime", num4(t.Seconds), "BeatTime", num4(t.Seconds*bpm/60)),
+			el("WarpMarker", "Id", "1", "SecTime", num9(240/bpm), "BeatTime", "4"),
 		}
 	}
 	return x
@@ -316,7 +563,7 @@ func setTempo(main *node, bpm float64) error {
 	if manual == nil {
 		return refuse("That set is laid out in a way the writer doesn't know")
 	}
-	manual.put("Value", num4(bpm))
+	manual.put("Value", num9(bpm))
 	target := tempo.child("AutomationTarget").get("Id")
 	if target == "" {
 		return nil
@@ -325,7 +572,7 @@ func setTempo(main *node, bpm float64) error {
 		if e.name == "AutomationEnvelope" && e.at("EnvelopeTarget", "PointeeId").get("Value") == target {
 			e.walk(func(f *node) {
 				if f.name == "FloatEvent" {
-					f.put("Value", num4(bpm))
+					f.put("Value", num9(bpm))
 				}
 			})
 		}
@@ -351,11 +598,10 @@ func setLocators(ls *node, marks []Locator) {
 		}
 		l := el("Locator", "Id", strconv.Itoa(i))
 		l.kids = []*node{
-			el("LomId", "Value", "0"), el("Time", "Value", num4(m.Beat)), el("Name", "Value", m.Name),
+			el("LomId", "Value", "0"), el("Time", "Value", num9(m.Beat)), el("Name", "Value", m.Name),
 			el("Annotation", "Value", ""), el("IsSongStart", "Value", "false"),
 		}
 		inner.kids = append(inner.kids, l)
 	}
 }
 
-func setName(base string) string { return fmt.Sprintf("%s.als", base) }
