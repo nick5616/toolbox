@@ -10,6 +10,8 @@ import { BodyCanvas, type BodyData } from "@/blocks/bodies";
 import { organWords, type Genome, type Palette, type RGB, type SystemKind } from "@/blocks/looks/body";
 import { IconButton } from "@/components";
 import { control, format } from "../controls";
+import { mix, streamOf, useMembers, useMix, useStopped } from "../mix/board";
+import type { Stream } from "../mix/types";
 import { jamBoard, songOfSide, useJam, type Channel } from "../store";
 import { mute } from "./Creature";
 import { stage } from "./shared";
@@ -126,8 +128,57 @@ function Pod({ c, genome, heard, index }: { c: Channel; genome: Genome | null; h
   );
 }
 
+/** With three songs or more, a pod is a whole stream, in the mixer's colour and name: click to stop or start it. */
+function StreamPod({ stream, stems, index }: { stream: Stream; stems: Channel[]; index: number }) {
+  const stopped = useStopped(stream.id);
+  return (
+    <li className={s.pod} data-muted={stopped || undefined} style={{ "--organ": stream.color, "--level": stream.fader } as React.CSSProperties}>
+      <button
+        type="button"
+        ref={(el) => {
+          // the body's threads run from every stem to its stream
+          for (const c of stems) {
+            if (el) stage.pods.set(c.id, el);
+            else stage.pods.delete(c.id);
+            stage.colors.set(c.id, stream.color);
+          }
+        }}
+        className={s.vessel}
+        aria-pressed={stopped}
+        aria-label={`${stream.name}. ${stopped ? "Stopped" : "Playing"}. Enter ${stopped ? "starts" : "stops"} it.`}
+        data-tip={`${stream.name}: ${stems.map((c) => c.name).join(", ")}. Click to ${stopped ? "start" : "stop"} it; its faders are in the Mixer.`}
+        onClick={() => mix.playStream(stream.id, stopped)}
+      >
+        <span className={s.vesselLevel} aria-hidden="true" />
+      </button>
+      <span className={s.podName}>
+        <span aria-hidden="true" className={s.podNum}>
+          {index + 1}
+        </span>
+        {stream.name}
+      </span>
+    </li>
+  );
+}
+
 export function Pods({ genome, heard }: { genome: Genome | null; heard: ReadonlyMap<string, Heard> }) {
   const channels = useJam((j) => j.channels);
+  const streams = useMix((m) => m.streams);
+  useMembers();
+  if (streams.length > 2) {
+    const half = Math.ceil(streams.length / 2);
+    return (
+      <>
+        {[streams.slice(0, half), streams.slice(half)].map((list, side) => (
+          <ul key={side} className={s.pods} data-side={side ? "b" : "a"} data-many="" aria-label={side ? "Streams, right" : "Streams, left"}>
+            {list.map((x, i) => (
+              <StreamPod key={x.id} stream={x} stems={channels.filter((c) => streamOf(c) === x.id)} index={side * half + i} />
+            ))}
+          </ul>
+        ))}
+      </>
+    );
+  }
   return (
     <>
       {(["a", "b"] as const).map((side) => (
