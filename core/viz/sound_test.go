@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"math"
+	"math/rand"
 	"os"
 	"path/filepath"
 	"strings"
@@ -131,15 +132,16 @@ func TestRenderSoundWritesFloatWAVs(t *testing.T) {
 }
 
 func TestRenderSoundFailures(t *testing.T) {
+	shortWait(t)
 	for name, tc := range map[string]struct {
 		msgs []string
 		want string
 	}{
 		"window error":   {[]string{soundStart, `error|{"message":"Couldn't read the sound in drums.wav"}`}, "Couldn't read the sound in drums.wav"},
 		"wrong setup":    {[]string{`start|{"encoder":"wav-f32","sampleRate":48000,"outputs":["mix"]}`}, "set up differently"},
-		"out of order":   {[]string{soundStart, "data|3|0|AAAA"}, "out of order"},
+		"out of order":   {[]string{soundStart, "data|3|0|AAAA", "data|3|0|AAAA"}, "out of order"},
 		"odd silence":    {[]string{soundStart, "data|0|0|~7"}, "damaged"},
-		"bad output":     {[]string{soundStart, "data|0|9|AAAA"}, "out of order"},
+		"bad output":     {[]string{soundStart, "data|0|9|AAAA"}, "isn't there"},
 		"short":          {[]string{soundStart, `done|{"frames":10,"bytes":0}`}, "didn't arrive intact"},
 		"bytes mismatch": {[]string{soundStart, `done|{"frames":10,"bytes":80}`}, "didn't arrive intact"},
 	} {
@@ -197,4 +199,49 @@ func onlyMatch(t *testing.T, pattern string) string {
 		t.Fatalf("%s: %v %v", pattern, m, err)
 	}
 	return m[0]
+}
+
+// Big messages and tiny ones for silence, all at once from many goroutines,
+// the way Wails delivers them: every sample still lands where it belongs.
+func TestRenderSoundAllAtOnce(t *testing.T) {
+	h := newHarness(t)
+	ch := startSound(h, context.Background(), soundPlan(t))
+	st := h.em.waitStart(t)
+	const rounds, frames = 60, 500
+	msgs := []string{soundStart}
+	seq := 0
+	for i := range rounds {
+		for out := range 3 {
+			body := fmt.Sprintf("~%d", frames*8)
+			if (i+out)%3 != 0 {
+				body = base64.StdEncoding.EncodeToString(floats(float32(i*3+out+1), frames))
+			}
+			msgs = append(msgs, fmt.Sprintf("data|%d|%d|%s", seq, out, body))
+			seq++
+		}
+	}
+	msgs = append(msgs, fmt.Sprintf(`done|{"frames":%d,"bytes":%d,"peak":0.5}`, rounds*frames, rounds*3*frames*8))
+	rand.Shuffle(len(msgs), func(i, j int) { msgs[i], msgs[j] = msgs[j], msgs[i] })
+	for _, m := range msgs {
+		go h.send(st.Token, m)
+	}
+	got := <-ch
+	if got.err != nil {
+		t.Fatal(got.err)
+	}
+	for out, path := range []string{got.res.Mix, got.res.Stems["drums"], got.res.Stems["../odd:name"]} {
+		data, err := os.ReadFile(path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for i := range rounds {
+			want := float32(0)
+			if (i+out)%3 != 0 {
+				want = float32(i*3 + out + 1)
+			}
+			if v := math.Float32frombits(binary.LittleEndian.Uint32(data[58+i*frames*8:])); v != want {
+				t.Fatalf("track %d, piece %d is %v, want %v", out, i, v, want)
+			}
+		}
+	}
 }

@@ -369,9 +369,10 @@ func (b *RenderBroker) handleSound(r *render, kind, args string) bool {
 	case "start":
 		if r.beginSound(b, args) {
 			r.push(renderEvent{kind: evStart})
+			r.catchUp(r.takeSound)
 		}
 	case "data":
-		r.soundData(args)
+		r.inOrder(args, r.takeSound)
 	case "done":
 		var d struct {
 			Frames int     `json:"frames"`
@@ -385,7 +386,7 @@ func (b *RenderBroker) handleSound(r *render, kind, args string) bool {
 		r.mu.Lock()
 		r.sound.peak = d.Peak
 		r.mu.Unlock()
-		r.push(renderEvent{kind: evDone, frames: d.Frames, bytes: d.Bytes})
+		r.end(renderEvent{kind: evDone, frames: d.Frames, bytes: d.Bytes})
 	default:
 		return false
 	}
@@ -464,23 +465,16 @@ func (r *render) soundWriter(b *RenderBroker, files []*os.File, chunks chan soun
 	}
 }
 
-// soundData takes "<seq>|<output>|<base64>", or "~<bytes>" for silence.
-func (r *render) soundData(args string) {
-	seqStr, rest, ok := strings.Cut(args, "|")
-	outStr, payload, ok2 := strings.Cut(rest, "|")
-	seq, e1 := strconv.Atoi(seqStr)
-	output, e2 := strconv.Atoi(outStr)
-	r.mu.Lock()
-	defer r.mu.Unlock()
-	if r.failed || r.closed {
-		return
-	}
-	if !ok || !ok2 || e1 != nil || e2 != nil || !r.started || seq != r.nextSeq || output < 0 || output >= len(r.sound.outputs) {
-		r.failLocked(core.Errorf(core.CodeInternal, "The renderer sent data out of order"))
+// takeSound writes the next "<output>|<base64>", or "<output>|~<bytes>" for
+// silence; the caller holds the lock.
+func (r *render) takeSound(rest string) {
+	outStr, payload, ok := strings.Cut(rest, "|")
+	output, err := strconv.Atoi(outStr)
+	if !ok || err != nil || output < 0 || output >= len(r.sound.outputs) {
+		r.failLocked(core.Errorf(core.CodeInternal, "The renderer sent sound for a track that isn't there"))
 		return
 	}
 	var raw []byte
-	var err error
 	hush := int64(0)
 	if z, silent := strings.CutPrefix(payload, "~"); silent {
 		if hush, err = strconv.ParseInt(z, 10, 64); err == nil && (hush <= 0 || hush%frameBytes != 0) {
@@ -498,7 +492,6 @@ func (r *render) soundData(args string) {
 		r.failLocked(core.Errorf(core.CodeInternal, "The rendered sound is too large").WithHint("Render a shorter piece, or without stems"))
 		return
 	}
-	r.nextSeq++
 	r.received += n
 	r.sound.got[output] += n
 	r.sound.chunks <- soundChunk{output, raw, hush}
