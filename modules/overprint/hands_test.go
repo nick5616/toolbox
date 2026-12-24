@@ -1,6 +1,8 @@
 package overprint
 
 import (
+	"os"
+	"path/filepath"
 	"reflect"
 	"slices"
 	"testing"
@@ -167,5 +169,32 @@ func TestATracksChainIsOnItsLaneAndTheBedKnowsHowLoudItIs(t *testing.T) {
 	louds := loud(p, res.Plan, res.Lanes)
 	if n == 0 || len(louds) == 0 || louds[0].Step != quietStep {
 		t.Fatalf("lanes %d, loud %d", n, len(louds))
+	}
+}
+
+func TestUnsplitSongsNeverPlayOverEachOther(t *testing.T) {
+	dir := t.TempDir()
+	cache := map[string]*arrange.Track{}
+	var paths []string
+	for _, name := range []string{"One", "Two", "Three"} {
+		p := filepath.Join(dir, name+".wav")
+		if err := os.WriteFile(p, []byte("x"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		paths, cache[p] = append(paths, p), heard(120, arrange.RoleFullMix)
+	}
+	doc, _, _ := AddFiles(NewDocument(), paths, func(string) string { return "" })
+	look := func(p string) *arrange.Track { return cache[p] }
+	doc, _ = SyncGroups(doc, look)
+	p, err := FirstPrint(doc, look, 1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, x := range p.Blocks {
+		for _, y := range p.Blocks {
+			if x.Source != y.Source && shared(y, x.Bar, x.Bar+x.Bars) > 1 {
+				t.Fatalf("two whole songs at once at bar %.0f", x.Bar)
+			}
+		}
 	}
 }

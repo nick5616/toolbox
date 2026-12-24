@@ -246,7 +246,10 @@ func reprint(doc Document, look Lookup, was Print, o PrintOptions) (Print, error
 	p.ID, p.Name, p.Parents, p.State, p.Locked = was.ID, name, was.Parents, was.State, was.Locked
 	p.Seed = seedFor(layoutOf(was.Seed), o.Seed)
 	// what was laid over it stays on
-	p.Mix, p.Swing, p.SwingGrid, p.Twists = was.Mix, was.Swing, was.SwingGrid, was.Twists
+	p.Mix, p.Swing, p.SwingGrid, p.Twists = slices.Clone(was.Mix), was.Swing, was.SwingGrid, was.Twists
+	for i := range p.Mix {
+		p.Mix[i].Rested = nil // they belonged to the old blocks
+	}
 	return p, nil
 }
 

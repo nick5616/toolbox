@@ -62,6 +62,11 @@ func songLanes(doc Document, look Lookup, bpm float64) (out []*setSong) {
 	return out
 }
 
+// unsplit is a song that is only its whole mix or instrumental.
+func (x *setSong) unsplit() bool {
+	return len(x.lanes["whole"]) > 0 && len(x.lanes["drums"])+len(x.lanes["bass"])+len(x.lanes["music"]) == 0
+}
+
 // walk orders the songs so that neighbours are close in tempo and key.
 func walk(songs []*setSong, bpm float64, start int) []*setSong {
 	cost := func(a, b *setSong) float64 {
@@ -159,7 +164,7 @@ func lanesFor(ring []*setSong, who int, part string) (*setSong, []*lane) {
 		if l := x.lanes[part]; len(l) > 0 {
 			return x, l
 		}
-		if part == "music" && len(x.lanes["whole"]) > 0 && len(x.lanes["drums"]) == 0 && len(x.lanes["bass"]) == 0 {
+		if part == "music" && who == 0 && k == 0 && x.unsplit() {
 			return x, x.lanes["whole"]
 		}
 	}
@@ -236,7 +241,15 @@ func (s *setter) section(kind string, heat int, ring []*setSong, at, bars float6
 	from := map[string]stretch{}
 	taken := map[string][][2]float64{}
 	s.lifts = append(s.lifts, lift(sec.Name, heat))
-	for _, st := range hot(seats(kind, bars), kind, heat) {
+	list := hot(seats(kind, bars), kind, heat)
+	if host := ring[0]; host.unsplit() {
+		// an unsplit song is its whole band: nothing plays under or beside it,
+		// and only an instrumental has room for another voice
+		voiceToo := host.lanes["whole"][0].role == arrange.RoleInstrumental
+		list = slices.DeleteFunc(list, func(x seat) bool { return x.part != "voice" || !voiceToo })
+		list = append([]seat{{part: "music"}}, list...)
+	}
+	for _, st := range list {
 		who := ring
 		if ids := s.must[st.part]; len(ids) > 0 && s.count%2 == 0 {
 			id := ids[(s.count/2)%len(ids)]
