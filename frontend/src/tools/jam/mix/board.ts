@@ -70,6 +70,8 @@ export function useMembers(): string {
 // ---------- the stand-in ----------
 
 const sent = new Map<string, number>();
+/** While a song is coming on: today's board can't load sounds under a take, and any touch begins one. */
+let arriving = false;
 
 function level(channel: string, db: number): void {
   const v = db <= -59 ? -60 : Math.round(db * 4) / 4;
@@ -87,7 +89,7 @@ function settle(touch = true): void {
   const stems = channels.map((c) => ({ id: c.id, stream: s.of[c.id] ?? "", role: c.role }));
   const room = s.strict ? { pulls: {}, heard: Object.fromEntries(s.streams.map((x) => [x.id, x.muted ? 0 : x.fader])) } : makeRoom(s.streams, stems, s.raised, new Set(s.held));
   put(room);
-  if (!touch) return;
+  if (!touch || arriving) return;
   for (const c of channels) {
     const stream = s.streams.find((x) => x.id === s.of[c.id]);
     if (!stream) continue;
@@ -259,13 +261,15 @@ const stand: MixBoard = {
     const q = st().queue.find((x) => x.id === id);
     if (!q) return;
     put({ queue: st().queue.filter((x) => x.id !== id) });
-    void enter(q, bars);
+    // one at a time
+    entries = entries.then(() => enter(q, bars)).catch(() => {});
   },
   unqueue(id) {
     put({ queue: st().queue.filter((x) => x.id !== id) });
   },
 };
 
+let entries: Promise<void> = Promise.resolve();
 const roleOf = (name: string) => (/drum|beat|perc|kit/i.test(name) ? "drums" : /bass|808/i.test(name) ? "bass" : /vocal|voice|vox|acapella/i.test(name) ? "lead-vocal" : "music");
 
 /** Puts a queued song on the stage, silent, and slides it up over `bars`. */
@@ -275,6 +279,7 @@ async function enter(q: Queued, bars: number): Promise<void> {
   await board.start();
   const playing = useJam.getState().playing;
   const from = playing ? b.corePos() : undefined;
+  arriving = true;
   await board.endSession();
   const j = useJam.getState();
   let n = j.channels.reduce((m, c) => Math.max(m, Number(c.id.slice(1)) || 0), 0);
@@ -283,20 +288,28 @@ async function enter(q: Queued, bars: number): Promise<void> {
   const fresh: Channel[] = q.paths.map((path) => ({ id: `c${++n}`, name: channelName(path), path, role: roleOf(channelName(path)), side: stream, gainDb: 0, bpm: 0, firstMs: 0, durationMs: 0 }));
   put({ made, streams: [...st().streams, { id: stream, name: q.name, color: COLORS[(made - 1) % COLORS.length]!, fader: 0, muted: false }], of: { ...st().of, ...Object.fromEntries(fresh.map((c) => [c.id, stream])) } });
   useJam.setState({ channels: [...j.channels, ...fresh], values: { ...j.values, "master/xfade": 0, ...Object.fromEntries(fresh.map((c) => [`${c.id}/gain`, -60])) } });
-  await b.measure(q.paths);
-  await b.reload();
-  if (playing) await board.play({ from });
+  try {
+    await b.measure(q.paths);
+    await b.reload();
+    if (playing) await board.play({ from });
+  } finally {
+    arriving = false;
+  }
+  // It leads from here: the others give way as it rises, unless her hand takes over.
+  put({ raised: [stream, ...st().raised.filter((x) => x !== stream)] });
+  useHands.setState({ riser: stream });
   const span = (bars * 240_000) / useJam.getState().tempoBpm;
   const t0 = performance.now();
+  let last = 0;
   const step = () => {
     const s = st().streams.find((x) => x.id === stream);
     // Her hand on it ends the ride.
     if (!s || s.fader < last - 0.001 || s.fader > last + 0.001) return;
     const p = span ? Math.min(1, (performance.now() - t0) / span) : 1;
-    stand.setFader(stream, (last = 0.8 * p));
+    change(stream, { fader: (last = 0.8 * p) });
+    settle();
     if (p < 1) window.setTimeout(step, 100);
   };
-  let last = 0;
   step();
 }
 

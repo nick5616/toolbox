@@ -73,7 +73,7 @@ button[data-fx] { color: var(--jam-ink); border-color: var(--hue); box-shadow: 0
 .queue button { color: var(--jam-ink-dim); }
 @keyframes breathe { 50% { opacity: 0.4; } }
 
-.chain { position: absolute; left: 8px; right: 8px; bottom: 8px; z-index: 5; max-height: 70%; overflow: auto; border-radius: 16px; border: 1px solid #3a3360; background: rgba(10, 8, 20, 0.95); padding: 8px 10px; }
+.chain { --fx-ink: #6d6490; --fx-acc: #52dfc0; --fx-soft: #a9a2b6; position: absolute; left: 8px; right: 8px; bottom: 8px; z-index: 5; max-height: 70%; overflow: auto; border-radius: 16px; border: 1px solid #3a3360; background: rgba(10, 8, 20, 0.95); padding: 8px 10px; }
 .chain header { display: flex; align-items: center; gap: 10px; }
 .chain header b { font: italic 15px ui-serif, Georgia, serif; }
 .chain header em { color: var(--jam-music); font-size: 11px; }

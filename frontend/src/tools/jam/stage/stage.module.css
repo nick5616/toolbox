@@ -104,3 +104,6 @@
   .podName { display: none; }
   .fx { top: 4px; bottom: 4px; }
 }
+/* many streams: they close ranks so all of them fit */
+.pods[data-many] { gap: 2px; overflow: hidden; }
+.pods[data-many] .vessel { width: 28px; height: 28px; background: radial-gradient(circle, var(--organ), transparent 72%); }

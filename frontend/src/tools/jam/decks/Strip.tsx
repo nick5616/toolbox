@@ -2,6 +2,7 @@ import { useState } from "react";
 /** One channel: three EQ bands with their kills, the one-knob filter, mute, solo, the fader and its level. */
 import { TrackName } from "@/blocks/track-name";
 import { useLabel } from "@/lib/trackLabels";
+import { streamOf, useMix } from "../mix/board";
 import { jamBoard, useJam, type Channel } from "../store";
 import { colorVar } from "../ui/palette";
 import { Fader, GAIN_TICKS, Meter } from "./Fader";
@@ -54,9 +55,11 @@ export function Strip({ c, n }: { c: Channel; n: number }) {
   const bpm = useJam((j) => j.tempoBpm);
   const name = useLabel(c.path, c.name);
   const [naming, setNaming] = useState(false);
+  // the mixer's colour for the stream it stands in, so it is the same thing everywhere
+  const stream = useMix((m) => m.streams.find((x) => x.id === streamOf(c))?.color);
   return (
     <div className={s.strip} role="group" aria-label={name} style={{ "--hue": color } as React.CSSProperties} data-missing={c.missing || undefined}>
-      <header className={s.stripHead} data-tip={`${c.path}${c.bpm > 0 ? ` · ${Math.round(c.bpm * 10) / 10} BPM, played at ${bpm}` : ""}`}>
+      <header className={s.stripHead} style={stream ? { boxShadow: `inset 0 3px ${stream}` } : undefined} data-tip={`${c.path}${c.bpm > 0 ? ` · ${Math.round(c.bpm * 10) / 10} BPM, played at ${bpm}` : ""}`}>
         <span className={s.num}>{n}</span>
         <span
           className={s.stripName}

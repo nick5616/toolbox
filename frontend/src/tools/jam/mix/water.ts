@@ -202,10 +202,10 @@ export function startWater(canvas: HTMLCanvasElement, still: () => boolean): Wat
         const cw = Math.max(3, b.w * 0.1);
         c.fillRect(b.x + b.w / 2 - cw / 2, ly, cw, b.y + b.h - ly);
         c.drawImage(s.glow, b.x + b.w / 2 - b.w * 0.45, ly - b.w * 0.45, b.w * 0.9, b.w * 0.9);
-        c.globalAlpha = 0.9;
-        c.fillStyle = "#fff";
+        c.globalAlpha = 0.7;
+        c.fillStyle = v.color;
         const py = b.y + b.h - Math.min(b.peak, 1) * (b.h - PAD);
-        c.fillRect(b.x + b.w * 0.3, py, b.w * 0.4, 1.5);
+        c.fillRect(b.x + b.w * 0.41, py, b.w * 0.18, 1.5);
       }
       c.globalAlpha = 1;
       wave(b, top, amp, phase);

@@ -1,6 +1,6 @@
 /** One stream: its creature and name, its fader in the water, its song's map, and its stems when open. */
 import { Icon } from "@/components";
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { jamBoard, useJam, type Channel } from "../store";
 import { mix, sectionsFor, setStemLevel, useHeld, useMix, useStemLevel, useStopped } from "./board";
 import { at, useFader } from "./hand";
@@ -10,7 +10,6 @@ import s from "./mix.module.css";
 
 /** Hands an element to the water to fill. */
 export function useVessel(key: string, v: Omit<Vessel, "el">, changed: () => void) {
-  const ref = useRef<HTMLDivElement | null>(null);
   const [el, setEl] = useState<HTMLDivElement | null>(null);
   useLayoutEffect(() => {
     if (!el) return;
@@ -21,8 +20,20 @@ export function useVessel(key: string, v: Omit<Vessel, "el">, changed: () => voi
       changed();
     };
   }, [el, key, v.color, v.stream, v.kind, v.channel, changed]);
-  return { ref, set: setEl };
+  return setEl;
 }
+
+/** One element for both the hand and the water; the same function every render. */
+const useBoth = (mine: React.MutableRefObject<HTMLDivElement | null>, water: (el: HTMLDivElement | null) => void) =>
+  useCallback(
+    (el: HTMLDivElement | null) => {
+      mine.current = el;
+      water(el);
+    },
+    [mine, water],
+  );
+
+const NONE: never[] = [];
 
 export const ROLE = (role: string): { color: string; word: string; path: string } =>
   role.includes("vocal")
@@ -47,12 +58,12 @@ function Ghost({ target, value, heard, why, name, onTake }: { target: string; va
             type="button"
             className={s.ghost}
             style={{ bottom: at(value) }}
+            data-ghost="1"
             aria-label={`Take ${name} back`}
             title={`${why}. Click to take it back`}
-            onPointerDown={(e) => e.stopPropagation()}
             onClick={(e) => {
-              e.stopPropagation();
-              onTake();
+              // the keyboard's way; a pointer is the fader's to read (tap or drag)
+              if (e.detail === 0) onTake();
             }}
           />
           <span className={s.why} style={{ bottom: at(heard) }} title={why}>
@@ -96,7 +107,8 @@ function Stem({ c, stream, changed, onDrag, onChain }: { c: Channel; stream: Str
   const fx = useMix((m) => m.chains[c.id]?.length ?? 0);
   const r = ROLE(c.role);
   const box = useVessel(`stem:${c.id}`, { kind: "stem", stream: stream.id, channel: c.id, color: r.color }, changed);
-  const hand = useFader(`${c.name} of ${stream.name}`, value, (v) => setStemLevel(c.id, v));
+  const hand = useFader(`${c.name} of ${stream.name}`, value, (v) => setStemLevel(c.id, v), () => mix.hold(c.id));
+  const ref = useBoth(hand.ref, box);
   const heard = pull ? Math.max(0, value * 10 ** (pull.db / 40)) : value;
   return (
     <div className={s.stem} style={{ "--hue": r.color } as React.CSSProperties} data-muted={muted || undefined}>
@@ -106,10 +118,7 @@ function Stem({ c, stream, changed, onDrag, onChain }: { c: Channel; stream: Str
       </button>
       <div
         {...hand}
-        ref={(el) => {
-          hand.ref.current = el;
-          box.set(el);
-        }}
+        ref={ref}
         className={s.stemFader}
       >
         <Ghost target={c.id} value={value} heard={heard} why={pull?.why ?? ""} name={c.name} onTake={() => mix.hold(c.id)} />
@@ -150,7 +159,7 @@ function SongMap({ stream, path }: { stream: Stream; path: string }) {
   return (
     <>
       <div className={s.part}>
-        <b>{now.part || "…"}</b>
+        <b>{now.part}</b>
         <span>{now.bars ? `bar ${now.bar + 1}/${now.bars}` : ""}</span>
       </div>
       <div className={s.map} role="group" aria-label={`Parts of ${stream.name}`}>
@@ -214,14 +223,15 @@ export function Column({ stream, channels, number, chosen, open, onChoose, onOpe
     }
     return worst?.why ?? "";
   });
-  const fx = useMix((m) => m.chains[stream.id] ?? []);
+  const fx = useMix((m) => m.chains[stream.id] ?? NONE);
   const [naming, setNaming] = useState(false);
   const face = useVessel(`face:${stream.id}`, { kind: "face", stream: stream.id, color: stream.color }, changed);
   const box = useVessel(`stream:${stream.id}`, { kind: "stream", stream: stream.id, color: stream.color }, changed);
   const hand = useFader(`${stream.name} fader`, stream.fader, (v) => {
     onChoose();
     mix.setFader(stream.id, v);
-  });
+  }, () => mix.hold(stream.id));
+  const ref = useBoth(hand.ref, box);
   const rename = (name: string) => {
     setNaming(false);
     if (name.trim() && name.trim() !== stream.name) mix.renameStream(stream.id, name.trim());
@@ -230,7 +240,7 @@ export function Column({ stream, channels, number, chosen, open, onChoose, onOpe
     <section className={s.column} data-open={open || undefined} data-chosen={chosen || undefined} data-drop={stream.id} style={{ "--hue": stream.color, "--stems": open ? channels.length : 0 } as React.CSSProperties} aria-label={stream.name} onPointerDown={onChoose}>
       <div className={s.main}>
         <header className={s.head}>
-          <div ref={face.set} className={s.face}>
+          <div ref={face} className={s.face}>
             {number <= 9 && <span className={s.num}>{number}</span>}
           </div>
           {naming ? (
@@ -255,10 +265,7 @@ export function Column({ stream, channels, number, chosen, open, onChoose, onOpe
         </header>
         <div
           {...hand}
-          ref={(el) => {
-            hand.ref.current = el;
-            box.set(el);
-          }}
+          ref={ref}
           className={s.fader}
         >
           <Ghost target={stream.id} value={stream.fader} heard={heard} why={why} name={stream.name} onTake={() => mix.hold(stream.id)} />
