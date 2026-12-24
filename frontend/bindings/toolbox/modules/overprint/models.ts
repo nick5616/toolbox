@@ -63,6 +63,24 @@ export interface BlendAsk {
 }
 
 /**
+ * Brilliance is what is asked of it.
+ */
+export interface Brilliance {
+    "off": boolean;
+    "seed": number;
+
+    /**
+     * Amount is how far to go with all of it, 0 (as arranged) to 2 (insanity).
+     */
+    "amount": number;
+
+    /**
+     * by GeniusKind ID, 0..1
+     */
+    "set": { [_ in string]?: number } | null;
+}
+
+/**
  * Candidate is a Library song weighed against the chosen one.
  */
 export interface Candidate {
@@ -248,6 +266,15 @@ export interface Fragment {
 }
 
 /**
+ * GeniusKind is one principle.
+ */
+export interface GeniusKind {
+    "id": string;
+    "name": string;
+    "line": string;
+}
+
+/**
  * Handshake is a place two songs already know each other.
  */
 export interface Handshake {
@@ -347,11 +374,16 @@ export interface Kept {
 
     /**
      * Kind is "twists" (all of a print's), "twist" (one, with its dials) or
-     * "sauce".
+     * "sauce" or "brilliance".
      */
     "kind": string;
     "twists"?: Twist[] | null;
     "sauce"?: Sauce | null;
+
+    /**
+     * Brilliance is a "brilliance"'s.
+     */
+    "brilliance"?: Brilliance | null;
 }
 
 /**
@@ -557,6 +589,7 @@ export interface Menu {
     "styles": drums$0.Style[] | null;
     "twists": TwistKind[] | null;
     "sauces": SauceKind[] | null;
+    "genius": GeniusKind[] | null;
 }
 
 /**
@@ -952,6 +985,11 @@ export interface Print {
     "sauce"?: Sauce | null;
 
     /**
+     * Brilliance is what the engine has thought of for it (nil = nothing).
+     */
+    "brilliance"?: Brilliance | null;
+
+    /**
      * Recipe is what it was made to (nil = Plain).
      */
     "recipe": Recipe | null;
@@ -1004,6 +1042,11 @@ export interface Recipe {
      */
     "from"?: number;
     "to"?: number;
+
+    /**
+     * Far is how brilliant new prints are, 0 (as arranged) to 2 (Brilliance).
+     */
+    "far"?: number;
 }
 
 /**

@@ -21,10 +21,12 @@ type Kept struct {
 	ID   string `json:"id"` // "" = new
 	Name string `json:"name"`
 	// Kind is "twists" (all of a print's), "twist" (one, with its dials) or
-	// "sauce".
+	// "sauce" or "brilliance".
 	Kind   string  `json:"kind"`
 	Twists []Twist `json:"twists,omitempty"`
 	Sauce  *Sauce  `json:"sauce,omitempty"`
+	// Brilliance is a "brilliance"'s.
+	Brilliance *Brilliance `json:"brilliance,omitempty"`
 }
 
 const (
@@ -91,9 +93,11 @@ func (s *Service) Keep(k Kept) ([]Kept, error) {
 	k.Twists = slices.DeleteFunc(slices.Clone(k.Twists), func(t Twist) bool { _, ok := twistByID(t.ID); return !ok })
 	switch {
 	case k.Kind == "sauce" && k.Sauce != nil:
-		k.Twists = nil
+		k.Twists, k.Brilliance = nil, nil
+	case k.Kind == "brilliance" && k.Brilliance != nil:
+		k.Twists, k.Sauce = nil, nil
 	case k.Kind == "twists" && len(k.Twists) > 0, k.Kind == "twist" && len(k.Twists) == 1:
-		k.Sauce = nil
+		k.Sauce, k.Brilliance = nil, nil
 	default:
 		return nil, core.ValidationError("There's nothing in it to save yet", nil)
 	}

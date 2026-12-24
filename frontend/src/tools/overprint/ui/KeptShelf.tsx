@@ -9,7 +9,7 @@ interface Props {
   /** Which twist, for a "twist". */
   twist?: string;
   /** What would be saved now (null = nothing is on). */
-  now: Pick<Kept, "twists" | "sauce"> | null;
+  now: Pick<Kept, "twists" | "sauce" | "brilliance"> | null;
   isOn(k: Kept): boolean;
   use(k: Kept): void;
   save: string;

@@ -114,6 +114,11 @@ func pullMash(doc Document, look Lookup, o PrintOptions, form string, lead int) 
 		m.fadeSongs(doc, look)
 	}
 	m.excuse(doc, look)
+	if r0.Far > 0.01 {
+		if b, ok := dreamFor(doc, m.p, look, r0.Far, o.Seed, 5); ok {
+			m.p.Brilliance = &b
+		}
+	}
 	m.p.Key = printKey(doc, m.p)
 	if doc.KeyMatch != "" && len(o.Frozen) == 0 {
 		rekey(doc, &m.p)

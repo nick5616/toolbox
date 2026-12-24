@@ -135,6 +135,14 @@ export function Delete(id: string): $CancellablePromise<void> {
 }
 
 /**
+ * Dream looks for the mixture that makes the most of a print: it tries many,
+ * listens to each on paper, and gives back the best.
+ */
+export function Dream(doc: $models.Document, id: string, amount: number, seed: number): $CancellablePromise<$models.Brilliance> {
+    return $Call.ByID(988688476, doc, id, amount, seed);
+}
+
+/**
  * Duplicate copies a project.
  */
 export function Duplicate(id: string): $CancellablePromise<core$0.ProjectInfo> {
@@ -235,6 +243,13 @@ export function Host(doc: $models.Document, id: string, ask: $models.HostAsk): $
  */
 export function Keep(k: $models.Kept): $CancellablePromise<$models.Kept[] | null> {
     return $Call.ByID(3473205000, k);
+}
+
+/**
+ * KeepBrilliance puts the ideas on the sheet as blocks of their own, to edit.
+ */
+export function KeepBrilliance(doc: $models.Document, id: string): $CancellablePromise<$models.Idea> {
+    return $Call.ByID(3395660461, doc, id);
 }
 
 /**

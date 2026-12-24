@@ -57,7 +57,8 @@ export function Lane({ row, held, heard, choruses, from, to, rack, setRack, ask,
   const swings = print.swing > 0.005 && (groove === "swing" || (groove === "" && !voice));
   const twists = useOverprint((x) => x.menu?.twists);
   const sauces = useOverprint((x) => x.menu?.sauces);
-  const twistName = (id: string) => twists?.find((t) => t.id === id)?.name ?? sauces?.find((k) => `sauce-${k.id}` === id)?.name ?? id;
+  const genius = useOverprint((x) => x.menu?.genius);
+  const twistName = (id: string) => twists?.find((t) => t.id === id)?.name ?? sauces?.find((k) => `sauce-${k.id}` === id)?.name ?? genius?.find((k) => `br-${k.id}` === id)?.name ?? id;
   const marks = press?.marks.filter((m) => m.source === row.trackId && m.twist !== "swing") ?? [];
 
   const gain = useMemo(() => (bar: number) => loudAt(heard, row.trackId, bar), [heard, row.trackId]);

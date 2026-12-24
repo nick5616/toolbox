@@ -13,6 +13,14 @@ import type { Document, Fragment, Print as RawPrint, LaneMix, Shift, Sound, Song
 export { clearSpan };
 export type { Block, Break, Grid, Section, Fragment, Sound, Track, Shift, LaneMix, PrintSong, Tune, Twist };
 export type Group = Omit<SongGroup, "tracks" | "must"> & { tracks: Track[]; must: string[] };
+/** What the engine is asked to think of: how much of each principle, and how far to go. */
+export interface Brilliance {
+  off: boolean;
+  seed: number;
+  amount: number;
+  set: Record<string, number>;
+}
+
 /** What is poured over a print: how much of each ingredient, and of all of it. */
 export interface Sauce {
   off: boolean;
@@ -21,7 +29,7 @@ export interface Sauce {
   set: Record<string, number>;
 }
 
-export type Print = Omit<RawPrint, "blocks" | "sections" | "shifts" | "locked" | "parents" | "mix" | "twists" | "tunes" | "songs" | "sauce"> & { sauce: Sauce | null; mix: LaneMix[]; twists: Twist[]; tunes: Tune[]; songs: PrintSong[]; blocks: Block[]; sections: Section[]; shifts: Shift[]; locked: string[]; parents: string[] };
+export type Print = Omit<RawPrint, "blocks" | "sections" | "shifts" | "locked" | "parents" | "mix" | "twists" | "tunes" | "songs" | "sauce" | "brilliance"> & { sauce: Sauce | null; brilliance: Brilliance | null; mix: LaneMix[]; twists: Twist[]; tunes: Tune[]; songs: PrintSong[]; blocks: Block[]; sections: Section[]; shifts: Shift[]; locked: string[]; parents: string[] };
 export type Doc = Omit<Document, "groups" | "sounds" | "keepsakes" | "prints" | "handshakes" | "onPurpose"> & {
   groups: Group[];
   sounds: Sound[];
@@ -47,7 +55,7 @@ export function normalize(d: Document): Doc {
     groups: (d.groups ?? []).map((g) => ({ ...g, must: g.must ?? [], tracks: g.tracks ?? [] })),
     sounds: d.sounds ?? [],
     keepsakes: d.keepsakes ?? [],
-    prints: (d.prints ?? []).map((p) => ({ ...p, blocks: p.blocks ?? [], sections: p.sections ?? [], shifts: p.shifts ?? [], locked: p.locked ?? [], parents: p.parents ?? [], mix: p.mix ?? [], twists: p.twists ?? [], tunes: p.tunes ?? [], songs: p.songs ?? [], sauce: p.sauce ? { ...p.sauce, set: (p.sauce.set ?? {}) as Record<string, number> } : null })),
+    prints: (d.prints ?? []).map((p) => ({ ...p, blocks: p.blocks ?? [], sections: p.sections ?? [], shifts: p.shifts ?? [], locked: p.locked ?? [], parents: p.parents ?? [], mix: p.mix ?? [], twists: p.twists ?? [], tunes: p.tunes ?? [], songs: p.songs ?? [], sauce: p.sauce ? { ...p.sauce, set: (p.sauce.set ?? {}) as Record<string, number> } : null, brilliance: p.brilliance ? { ...p.brilliance, set: (p.brilliance.set ?? {}) as Record<string, number> } : null })),
     handshakes: d.handshakes ?? [],
     onPurpose: d.onPurpose ?? [],
   };

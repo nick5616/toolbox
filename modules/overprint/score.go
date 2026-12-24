@@ -67,6 +67,7 @@ func shiftFor(p Print, group string) float64 {
 // counted in the print's bars (half and double time don't stretch).
 func BuildScore(doc Document, p Print, look Lookup) Built {
 	out := Built{Tracks: map[string]*arrange.Track{}, Notes: []string{}, Missing: []string{}}
+	p, ideas := brilliant(doc, p, look)
 	s := &out.Score
 	s.TempoBPM, s.Bars, s.Key, s.Sections, s.OnPurpose, s.Finish, s.Seed = p.BPM, p.Bars, p.Key, p.Sections, doc.OnPurpose, p.Finish, p.Seed
 	if s.Finish == "" {
@@ -164,7 +165,7 @@ func BuildScore(doc Document, p Print, look Lookup) Built {
 		s.Blocks = append(s.Blocks, b)
 	}
 	s.Blocks = joinSplits(s.Blocks)
-	out.Marks = append(twist(doc, p, &out), sauce(p, &out)...)
+	out.Marks = append(append(ideas, twist(doc, p, &out)...), sauce(p, &out)...)
 	tuneScore(doc, p, s)
 	roles, groups := map[string]arrange.Role{}, map[string]string{}
 	for _, src := range s.Sources {

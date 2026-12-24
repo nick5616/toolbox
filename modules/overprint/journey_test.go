@@ -117,7 +117,7 @@ func TestSongsASection(t *testing.T) {
 			role[x.ID], song[x.ID] = x.Role, g.ID
 		}
 	}
-	for _, r := range []Recipe{{4, 0.4, 0.5, 1, 1}, {4, 0.4, 0.5, 2, 2}, {4, 0.4, 0.5, 2, 4}, {4, 0.4, 0.5, 6, 8}, {4, 0.8, 0.5, 8, 8}, {3, 0, 0.5, 3, 5}} {
+	for _, r := range []Recipe{{4, 0.4, 0.5, 1, 1, 0}, {4, 0.4, 0.5, 2, 2, 0}, {4, 0.4, 0.5, 2, 4, 0}, {4, 0.4, 0.5, 6, 8, 0}, {4, 0.8, 0.5, 8, 8, 0}, {3, 0, 0.5, 3, 5, 0}} {
 		for seed := int64(1); seed <= 4; seed++ {
 			doc.Recipe = &r
 			p, err := Pull(doc, look, PrintOptions{Seed: seed})

@@ -47,6 +47,7 @@ type Menu struct {
 	Styles []drums.Style `json:"styles"`
 	Twists []TwistKind   `json:"twists"`
 	Sauces []SauceKind   `json:"sauces"`
+	Genius []GeniusKind  `json:"genius"`
 }
 
 // Angle is what a print once was pulled by.
@@ -58,7 +59,7 @@ type Angle struct {
 
 // Menu returns the twists and drum styles.
 func (s *Service) Menu() Menu {
-	return Menu{Angles: []Angle{}, Styles: DrumStyles(), Twists: slices.Clone(TwistKinds), Sauces: slices.Clone(SauceKinds)}
+	return Menu{Angles: []Angle{}, Styles: DrumStyles(), Twists: slices.Clone(TwistKinds), Sauces: slices.Clone(SauceKinds), Genius: slices.Clone(GeniusKinds)}
 }
 
 // LayDrums replaces a print's drum pattern.

@@ -1,10 +1,11 @@
 /** What new prints are made to: how long, how much at once, how much changes, how mashed up. */
 import type { Doc } from "../model";
 import { useOverprint, type Session } from "../session";
+import { farSaid } from "./Brilliance";
 import s from "./Recipe.module.css";
 
 /** As the engine has it (modules/overprint Plain). */
-const PLAIN: { minutes: number; busy: number; variety: number; from?: number; to?: number } = { minutes: 3.5, busy: 0.35, variety: 0.5 };
+const PLAIN: { minutes: number; busy: number; variety: number; from?: number; to?: number; far?: number } = { minutes: 3.5, busy: 0.35, variety: 0.5 };
 const LENGTHS = [1, 1.5, 2, 2.5, 3, 3.5, 4, 5, 6, 8, 10, 15, 20, 30, 45, 60];
 
 export const recipeOf = (doc: Doc) => (doc.recipe && doc.recipe.minutes > 0 ? doc.recipe : PLAIN);
@@ -13,7 +14,7 @@ const changes = (v: number) => (v < 0.15 ? "one groove" : v < 0.4 ? "a little" :
 
 export function RecipeDials({ session, stacked = false }: { session: Session; stacked?: boolean }) {
   const r = useOverprint((x) => recipeOf(x.history.present));
-  const set = (p: Partial<typeof PLAIN>) => session.setRecipe({ minutes: r.minutes, busy: r.busy, variety: r.variety, from: r.from ?? 0, to: r.to ?? 0, ...p });
+  const set = (p: Partial<typeof PLAIN>) => session.setRecipe({ minutes: r.minutes, busy: r.busy, variety: r.variety, from: r.from ?? 0, to: r.to ?? 0, far: r.far ?? 0, ...p });
   const at = LENGTHS.reduce((best, m, i) => (Math.abs(m - r.minutes) < Math.abs(LENGTHS[best]! - r.minutes) ? i : best), 0);
   const songs = useOverprint((x) => x.history.present.groups.filter((g) => !g.hitsOnly).length);
   // the engine's own count (Recipe.atOnce)
@@ -37,6 +38,12 @@ export function RecipeDials({ session, stacked = false }: { session: Session; st
           Variety <b>{changes(r.variety)}</b>
         </span>
         <input type="range" min={0} max={1} step={0.05} value={r.variety} aria-valuetext={changes(r.variety)} onChange={(e) => set({ variety: Number(e.target.value) })} />
+      </label>
+      <label data-tip="Ideas nobody would think of, looked for on every new print: canons, mirrors, two songs that turn out to be one. All the way left is a plain arrangement, all the way right is insanity">
+        <span>
+          Brilliance <b>{farSaid(r.far ?? 0)}</b>
+        </span>
+        <input type="range" min={0} max={2} step={0.1} value={r.far ?? 0} aria-valuetext={farSaid(r.far ?? 0)} onChange={(e) => set({ far: Number(e.target.value) })} />
       </label>
       {songs > 1 && <SongsASection from={r.from ?? 0} to={r.to ?? 0} most={Math.min(12, songs)} onSet={(from, to) => set({ from, to })} />}
     </div>

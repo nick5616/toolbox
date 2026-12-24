@@ -259,7 +259,7 @@ func reprint(doc Document, look Lookup, was Print, o PrintOptions) (Print, error
 		p.Drums = &d
 	}
 	// what was laid over it stays on
-	p.Mix, p.Swing, p.SwingGrid, p.Twists, p.Sauce = slices.Clone(was.Mix), was.Swing, was.SwingGrid, was.Twists, was.Sauce
+	p.Mix, p.Swing, p.SwingGrid, p.Twists, p.Sauce, p.Brilliance = slices.Clone(was.Mix), was.Swing, was.SwingGrid, was.Twists, was.Sauce, was.Brilliance
 	for i := range p.Mix {
 		p.Mix[i].Rested = nil // they belonged to the old blocks
 	}

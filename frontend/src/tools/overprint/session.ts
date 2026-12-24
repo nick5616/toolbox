@@ -30,7 +30,7 @@ import { clever, oldAuto, stamp } from "./sheetName";
 import { withTune } from "./tunes";
 import { patternOf, SHAPES, travel, type Row } from "./journeys";
 import { heardIn } from "./songs";
-import { barMs, baseName, beatsBetween, inkHex, lay, moveBlock, normalize, PLAIN_MIX, removeBlock, resizeBlock, setMuted, toggleKeepsake, trackIndex, type Doc, type Fragment, type Grid, type Print, type PrintSong, type Sauce, type Sound, type Study, type Tune } from "./model";
+import { barMs, baseName, beatsBetween, inkHex, lay, moveBlock, normalize, PLAIN_MIX, removeBlock, resizeBlock, setMuted, toggleKeepsake, trackIndex, type Doc, type Fragment, type Grid, type Print, type PrintSong, type Brilliance, type Sauce, type Sound, type Study, type Tune } from "./model";
 
 const WORDS_KEY = "overprint.words";
 
@@ -848,6 +848,11 @@ export class Session {
   }
 
   /** Where the playhead is, in seconds (for drawing). */
+  /** The bar of the open print the playhead is at. */
+  nowBar(): number {
+    const print = openPrint(this.doc);
+    return print ? clockOf(print).bar(this.now()) : 0;
+  }
   now(): number {
     const s = this.engine?.state();
     if (!s) return 0;
@@ -1127,6 +1132,30 @@ export class Session {
   /** Every section back at the print's own tempo, or its own key. */
   flatten(row: "tempo" | "key"): void {
     this.editPrint((p) => ({ ...p, tunes: p.sections.reduce((tunes, sec) => withTune({ ...p, tunes }, sec.id, row === "tempo" ? { bpm: 0, glide: false, ease: 0 } : { key: "", host: "", match: "" }), p.tunes) }));
+  }
+  setBrilliance(brilliance: Brilliance | null, key = ""): void {
+    this.editPrint((x) => ({ ...x, brilliance }), key);
+  }
+  /** Tries many mixtures of principles on the open print and puts the best one on. */
+  async dream(amount: number): Promise<void> {
+    const print = openPrint(this.doc);
+    if (!print || this.s.thinking) return;
+    this.put({ thinking: "dream" });
+    try {
+      const got = await OverprintService.Dream(wire(this.doc), print.id, amount, roll());
+      this.editPrint((x) => (x.id === print.id ? { ...x, brilliance: { off: false, seed: got.seed, amount: got.amount, set: (got.set ?? {}) as Record<string, number> } } : x));
+    } catch (e) {
+      say(e, "Nothing came of it");
+    } finally {
+      this.put({ thinking: "" });
+    }
+  }
+  /** Its ideas as clips of their own. */
+  async keepBrilliance(): Promise<void> {
+    const got = await this.idea("keep", (doc, id) => OverprintService.KeepBrilliance(doc, id));
+    if (!got) return;
+    this.setBrilliance(null, "keep");
+    toast({ title: got.said, tone: "success", action: { label: "Undo", onClick: () => (this.undo(), this.undo()) } });
   }
   setSauce(sauce: Sauce | null, key = ""): void {
     this.editPrint((x) => ({ ...x, sauce }), key);

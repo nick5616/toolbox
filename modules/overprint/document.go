@@ -129,6 +129,8 @@ type Print struct {
 	Density float64 `json:"density"`
 	// Sauce is what is poured over it (nil = none).
 	Sauce *Sauce `json:"sauce,omitempty"`
+	// Brilliance is what the engine has thought of for it (nil = nothing).
+	Brilliance *Brilliance `json:"brilliance,omitempty"`
 	// Recipe is what it was made to (nil = Plain).
 	Recipe *Recipe `json:"recipe"`
 }

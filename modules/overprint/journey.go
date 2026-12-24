@@ -34,6 +34,8 @@ type Recipe struct {
 	// Busy still says how much plays at once.
 	From int `json:"from,omitempty"`
 	To   int `json:"to,omitempty"`
+	// Far is how brilliant new prints are, 0 (as arranged) to 2 (Brilliance).
+	Far float64 `json:"far,omitempty"`
 }
 
 // maxSongs is as many songs as a section can be asked to hold.
@@ -47,6 +49,9 @@ func (r *Recipe) or(d Recipe) Recipe {
 		return d
 	}
 	out := Recipe{Minutes: math.Max(1, math.Min(MaxMinutes, r.Minutes)), Busy: math.Max(0, math.Min(1, r.Busy)), Variety: math.Max(0, math.Min(1, r.Variety))}
+	if r.Far > 0 {
+		out.Far = math.Min(2, r.Far)
+	}
 	if r.From > 0 && r.To > 0 {
 		out.From, out.To = min(r.From, r.To, maxSongs), min(max(r.From, r.To), maxSongs)
 	}

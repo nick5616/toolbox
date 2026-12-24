@@ -188,4 +188,3 @@ func fond(likes []Like, lanes []*lane) (v float64, out bool) {
 	}
 	return math.Max(-2, math.Min(2, v)), bars > 0 && bad >= 0.85*bars
 }
-

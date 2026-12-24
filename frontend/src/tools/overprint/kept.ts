@@ -4,14 +4,15 @@ import type { Kept as RawKept } from "@bindings/modules/overprint/models";
 import { toast } from "@/components";
 import { OverprintService } from "@/lib/api";
 import { toAppError } from "@/lib/errors";
-import type { Sauce, Twist } from "./model";
+import type { Brilliance, Sauce, Twist } from "./model";
 
 export interface Kept {
   id: string;
   name: string;
-  kind: "twists" | "twist" | "sauce";
+  kind: "twists" | "twist" | "sauce" | "brilliance";
   twists?: Twist[];
   sauce?: Sauce | null;
+  brilliance?: Brilliance | null;
 }
 
 export const useKept = create<{ list: Kept[] }>(() => ({ list: [] }));
