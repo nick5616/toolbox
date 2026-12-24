@@ -108,7 +108,7 @@
 .hit:hover { opacity: 1; top: 6px; bottom: 6px; }
 .hit[data-muted="true"] { opacity: 0.2; }
 
-.playhead { position: absolute; top: 0; bottom: 0; left: 0; width: 2px; margin-left: -1px; background: var(--op-on-paper); z-index: 3; pointer-events: none; }
+.playhead { will-change: transform; position: absolute; top: 0; bottom: 0; left: 0; width: 2px; margin-left: -1px; background: var(--op-on-paper); z-index: 3; pointer-events: none; }
 .marquee { position: absolute; z-index: 7; border: 1.5px dashed var(--op-on-paper); background: rgba(45, 95, 196, 0.12); pointer-events: none; }
 
 .menu { position: absolute; z-index: 50; min-width: 200px; max-width: 320px; max-height: calc(100% - 12px); overflow: auto; padding: 4px; border: 1.5px solid #221e2a; border-radius: 3px; background: #f6f2e7; color: #221e2a; box-shadow: 0 3px 0 #221e2a, 0 14px 30px -10px rgba(0, 0, 0, 0.6); font-size: 12px; }

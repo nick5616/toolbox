@@ -4,6 +4,7 @@
  * read back from the mixer's own meters, so picture and sound share a clock and
  * a replayed take moves the animal as it moved.
  */
+import { frames, useSeen } from "@/desktop/window/frames";
 import { useState, useEffect, useRef } from "react";
 import { createBody, describeGenome, organWords, REST, type BodyPose, type BodyStem, type Genome } from "@/blocks/looks/body";
 import { useWindowKey } from "@/lib/shortcuts";
@@ -118,6 +119,7 @@ export function Creature({ genome, still }: { genome: Genome | null; still: bool
   const pointer = useRef<{ x: number; y: number } | null>(null);
   const bodyRef = useRef<ReturnType<typeof createBody> | null>(null);
 
+  const seen = useSeen();
   useEffect(() => {
     const el = canvas.current;
     const top = over.current;
@@ -142,7 +144,6 @@ export function Creature({ genome, still }: { genome: Genome | null; still: bool
     /** Pan and level before the hands pulled it apart. */
     let apartBase: Map<string, { pan: number; gain: number }> | null = null;
     const trail = new Trail();
-    let frame = 0;
     let time = 1.7;
     let beat = 0;
     let impact = 0;
@@ -158,7 +159,6 @@ export function Creature({ genome, still }: { genome: Genome | null; still: bool
     };
 
     const draw = (now: number) => {
-      frame = requestAnimationFrame(draw);
       const dt = Math.min(0.05, (now - last) / 1000);
       last = now;
       if (!size.w || !el.isConnected || !el.offsetParent) return;
@@ -293,7 +293,7 @@ export function Creature({ genome, still }: { genome: Genome | null; still: bool
         }
       }
     };
-    frame = requestAnimationFrame(draw);
+    const stop = frames(draw, seen);
     const release = () => {
       stage.hands.reset();
       drops.cancel();
@@ -301,7 +301,7 @@ export function Creature({ genome, still }: { genome: Genome | null; still: bool
     window.addEventListener("blur", release);
     return () => {
       window.removeEventListener("blur", release);
-      cancelAnimationFrame(frame);
+      stop();
       observer.disconnect();
       release();
       stage.focus = "";

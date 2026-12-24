@@ -3,6 +3,7 @@
  * across the print's time) and under it the whole of the one you're holding,
  * to cut a stretch from and lay down.
  */
+import { frames, useSeen } from "@/desktop/window/frames";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useJobs } from "@/state/jobs";
 import { clock, factor, pressPrintOf, rowsOf, type Print } from "../model";
@@ -63,16 +64,20 @@ function Press({ print, session }: { print: Print; session: Session }) {
   // the sheet follows the sound, without re-rendering the room
   const sheet = useRef<HTMLCanvasElement>(null);
   const time = useRef<HTMLSpanElement>(null);
+  const seen = useSeen();
   useEffect(() => {
-    let frame = 0;
     let drawn = "";
+    // asked once a change of size, not every frame: reading it lays the whole room out
+    let wide = sheet.current?.clientWidth || 360;
+    const watch = new ResizeObserver(() => (wide = sheet.current?.clientWidth || 360));
+    if (sheet.current) watch.observe(sheet.current);
     const tick = () => {
       const c = sheet.current;
       // a preview isn't this print: the sheet doesn't follow it
       const on = useOverprint.getState().playing && !useOverprint.getState().previewing;
       const sec = on ? session.now() : at * barSec;
       if (c && pp.groups.length) {
-        const width = Math.max(240, Math.min(960, Math.round((c.clientWidth || 360) * (window.devicePixelRatio || 1))));
+        const width = Math.max(240, Math.min(960, Math.round(wide * (window.devicePixelRatio || 1))));
         const playhead = on ? Math.round((sec / seconds) * 720) / 720 : undefined;
         const key = `${width}/${playhead}/${inking?.toFixed(2)}`;
         if (key !== drawn) {
@@ -82,10 +87,13 @@ function Press({ print, session }: { print: Print; session: Session }) {
       }
       const said = `${clock(sec)} / ${clock(seconds)}`;
       if (time.current && time.current.textContent !== said) time.current.textContent = said;
-      frame = requestAnimationFrame(tick);
     };
     tick();
-    return () => cancelAnimationFrame(frame);
+    const stop = frames(tick, seen);
+    return () => {
+      stop();
+      watch.disconnect();
+    };
   }, [session, pp, at, barSec, seconds, inking]);
 
   const goTo = (bar: number) => {

@@ -3,6 +3,7 @@
  * to compose on with the mouse. Sections and who sits in them on top, the
  * pattern and loose sounds underneath.
  */
+import { frames, useSeen } from "@/desktop/window/frames";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
 import { useWindowKey } from "@/lib/shortcuts";
 import { factor, inkHex, roleLabel, rowsOf, trackIndex, type Block as Data, type Print, type Row } from "../model";
@@ -84,7 +85,9 @@ export function Bed({ print: base, session, at, goTo }: { print: Print; session:
   const print = useMemo(() => (gesture ? dragged(base, gesture, px, snap, lines, lengthOf) : base), [base, gesture, px, snap, lines, lengthOf]);
   const rows = useMemo(() => rowsOf(doc, print), [doc, print]);
   const choruses = useChoruses(doc, base);
-  const heard = useMemo<Heard>(() => ({ print, loud: press?.loud, quiet: press?.quiet, solo }), [print, press, solo]);
+  // the print as it is played: a drag changes nothing in it until she lets go, so no other wave is drawn again
+  const heard = useMemo<Heard>(() => ({ print: base, loud: press?.loud, quiet: press?.quiet, solo }), [base, press, solo]);
+  const homes = useMemo(() => new Map(base.blocks.map((b) => [b.id, b.bar])), [base]);
   const half = Math.max(200, width / 2);
   const from = ((screen - 1) * half) / px;
   const to = from + (width + 3 * half) / px;
@@ -106,9 +109,14 @@ export function Bed({ print: base, session, at, goTo }: { print: Print; session:
 
   // ---------- zoom ----------
 
+  /** Where the bed is rolled to, kept from its own events: asking the page every frame would lay it out again. */
+  const rolled = useRef({ left: 0, width: 0 });
   useLayoutEffect(() => {
     const el = scroll.current!;
-    const measure = () => setWidth(el.clientWidth);
+    const measure = () => {
+      rolled.current.width = el.clientWidth;
+      setWidth(el.clientWidth);
+    };
     measure();
     const watch = new ResizeObserver(measure);
     watch.observe(el);
@@ -122,10 +130,13 @@ export function Bed({ print: base, session, at, goTo }: { print: Print; session:
 
   useEffect(() => {
     const el = scroll.current!;
-    const seen = () => setScreen(Math.floor(el.scrollLeft / half));
-    seen();
-    el.addEventListener("scroll", seen, { passive: true });
-    return () => el.removeEventListener("scroll", seen);
+    const moved = () => {
+      rolled.current.left = el.scrollLeft;
+      setScreen(Math.floor(el.scrollLeft / half));
+    };
+    moved();
+    el.addEventListener("scroll", moved, { passive: true });
+    return () => el.removeEventListener("scroll", moved);
   }, [half, px]);
 
   const offerAt = (source: string, start: number, bars: number, at: { clientX: number; clientY: number }) => {
@@ -179,9 +190,9 @@ export function Bed({ print: base, session, at, goTo }: { print: Print; session:
     return () => el.removeEventListener("wheel", wheel);
   }, [px, zoomTo, session]);
 
+  const seen = useSeen();
   // the playhead follows the sound, and the bed follows the playhead
   useEffect(() => {
-    let frame = 0;
     const tick = () => {
       const on = useOverprint.getState().playing && !useOverprint.getState().previewing;
       const bar = on ? session.now() / barSec : at;
@@ -189,19 +200,18 @@ export function Bed({ print: base, session, at, goTo }: { print: Print; session:
       if (head.current) {
         const x = Math.min(base.bars, bar) * px;
         // written only when it moves: a write every frame repaints the whole bed
-        const move = `translateX(${HEAD + x}px)`;
+        const move = `translateX(${Math.round((HEAD + x) * 4) / 4}px)`;
         if (head.current.style.transform !== move) head.current.style.transform = move;
-        const gone = !!el && x < el.scrollLeft - 1;
+        const gone = x < rolled.current.left - 1;
         if (head.current.hidden !== gone) head.current.hidden = gone;
       }
       if (el && on && zoom && !live.current) {
-        const x = bar * px - el.scrollLeft;
-        if (x > el.clientWidth - HEAD - 30 || x < 0) el.scrollLeft = bar * px - 40;
+        const x = bar * px - rolled.current.left;
+        if (x > rolled.current.width - HEAD - 30 || x < 0) el.scrollLeft = bar * px - 40;
       }
-      frame = requestAnimationFrame(tick);
     };
     tick();
-    return () => cancelAnimationFrame(frame);
+    return frames(tick, seen);
   }, [session, at, barSec, px, zoom, base.bars]);
 
   // ---------- dragging ----------
@@ -252,6 +262,7 @@ export function Bed({ print: base, session, at, goTo }: { print: Print; session:
 
   useEffect(() => {
     if (!dragging) return;
+    let waiting = 0;
     const move = (e: PointerEvent) => {
       const g = live.current;
       if (!g) return;
@@ -269,7 +280,11 @@ export function Bed({ print: base, session, at, goTo }: { print: Print; session:
         setSel(ids);
       }
       live.current = { ...g, x2: e.clientX, y2: e.clientY, moved, ids, free: e.shiftKey };
-      setGesture(live.current);
+      // a mouse can speak a thousand times a second: once a frame is all that shows
+      waiting ||= requestAnimationFrame(() => {
+        waiting = 0;
+        if (live.current) setGesture(live.current);
+      });
     };
     const up = () => {
       const g = live.current;
@@ -280,6 +295,7 @@ export function Bed({ print: base, session, at, goTo }: { print: Print; session:
     window.addEventListener("pointermove", move);
     window.addEventListener("pointerup", up);
     return () => {
+      cancelAnimationFrame(waiting);
       window.removeEventListener("pointermove", move);
       window.removeEventListener("pointerup", up);
     };
@@ -458,6 +474,7 @@ export function Bed({ print: base, session, at, goTo }: { print: Print; session:
     selected,
     studies,
     lines,
+    home: (id) => homes.get(id),
     playFrom,
     blockMenu,
     menu: (where, items, title) => setMenu({ at: where, items, title }),

@@ -27,6 +27,10 @@ export function applyLightLevel(level: LightLevel, reduceMotion: boolean): void 
   else delete root.dataset.reduceMotion;
 }
 
+/** How far the pointer's light reaches (the gradient in styles/forge.css). */
+const REACH_X = 420;
+const REACH_Y = 300;
+
 /** Plays a Flare on an element once (finished / arrived). */
 export function flare(el: Element | null | undefined, color?: string): void {
   if (!(el instanceof HTMLElement)) return;
@@ -52,7 +56,11 @@ export function useForge(): void {
   useEffect(() => {
     if (level !== "lively" || reduce) return;
     if (typeof window === "undefined" || window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) return;
-    const root = document.documentElement;
+    const sheens = document.getElementsByClassName(LIGHT.sheen);
+    const dark = (el: HTMLElement) => {
+      el.style.removeProperty("--light-x");
+      el.style.removeProperty("--light-y");
+    };
     let raf = 0;
     let x = 0;
     let y = 0;
@@ -62,16 +70,26 @@ export function useForge(): void {
       if (raf) return;
       raf = requestAnimationFrame(() => {
         raf = 0;
-        root.style.setProperty("--light-x", `${x}px`);
-        root.style.setProperty("--light-y", `${y}px`);
+        // Only the metal within the light's reach is told: on <html> every move of the
+        // mouse worked out the style of everything on screen again.
+        const near = [...sheens].map((el) => {
+          const r = el.getBoundingClientRect();
+          return r.width > 0 && x > r.left - REACH_X && x < r.right + REACH_X && y > r.top - REACH_Y && y < r.bottom + REACH_Y;
+        });
+        near.forEach((on, i) => {
+          const el = sheens[i] as HTMLElement;
+          if (on) {
+            el.style.setProperty("--light-x", `${x}px`);
+            el.style.setProperty("--light-y", `${y}px`);
+          } else if (el.style.getPropertyValue("--light-x")) dark(el);
+        });
       });
     };
     window.addEventListener("pointermove", move, { passive: true });
     return () => {
       cancelAnimationFrame(raf);
       window.removeEventListener("pointermove", move);
-      root.style.removeProperty("--light-x");
-      root.style.removeProperty("--light-y");
+      for (const el of [...sheens]) dark(el as HTMLElement);
     };
   }, [level, reduce]);
 

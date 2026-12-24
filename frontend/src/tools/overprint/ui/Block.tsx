@@ -6,7 +6,7 @@ import { barsText, position, useBed, type Lines } from "./bed";
 import { FineWave } from "./FineWave";
 import s from "./Bed.module.css";
 
-export function Block({ b, f, name, ink, locked, broken, lines, kind, gain }: { b: Data; f: number; name: string; ink: string; locked: boolean; broken: boolean; lines: Lines; kind: PressLaneKind; gain(bar: number): number }) {
+export function Block({ b, f, name, ink, locked, broken, lines, kind, gain, home = b.bar }: { b: Data; f: number; name: string; ink: string; locked: boolean; broken: boolean; lines: Lines; kind: PressLaneKind; gain(bar: number): number; home?: number | undefined }) {
   const bed = useBed();
   const width = b.bars * bed.px;
   const speed = b.speed || 1;
@@ -36,7 +36,7 @@ export function Block({ b, f, name, ink, locked, broken, lines, kind, gain }: { 
         bed.blockMenu(e, b);
       }}
     >
-      <FineWave b={b} f={f} px={bed.px} ink={ink} kind={kind} gain={gain} />
+      <FineWave b={b} f={f} px={bed.px} ink={ink} kind={kind} gain={gain} home={home} />
       {flags.map(([a, z]) => (
         <span key={a} className={s.line} data-open={a >= -1e-6} style={{ left: Math.max(0, a) * bed.px, width: Math.max(2, (Math.min(b.bars, z) - Math.max(0, a)) * bed.px) }} />
       ))}

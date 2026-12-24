@@ -40,9 +40,11 @@ export interface WaveProps {
   kind: PressLaneKind;
   /** The gain at a print bar. A new function means the colours changed. */
   gain(bar: number): number;
+  /** The bar its start is heard at. */
+  home: number;
 }
 
-export function FineWave({ b, f, px, ink, kind, gain }: WaveProps) {
+export function FineWave({ b, f, px, ink, kind, gain, home }: WaveProps) {
   const doc = useOverprint((x) => x.history.present);
   const place = useMemo(() => trackIndex(doc).get(b.source), [doc, b.source]);
   const study = useOverprint((x) => x.studies.get(b.source));
@@ -75,7 +77,7 @@ export function FineWave({ b, f, px, ink, kind, gain }: WaveProps) {
   return (
     <span className={s.fine} aria-hidden>
       {Array.from({ length: Math.ceil(width / TILE) }, (_, i) => (
-        <Tile key={i} left={i * TILE} width={Math.max(1, Math.min(TILE, width - i * TILE))} tall={tall} gain={(x) => gain(b.bar + x / px)} stamp={gain} ink={ink} kind={kind} />
+        <Tile key={i} left={i * TILE} width={Math.max(1, Math.min(TILE, width - i * TILE))} tall={tall} gain={(x) => gain(home + x / px)} stamp={gain} ink={ink} kind={kind} />
       ))}
     </span>
   );

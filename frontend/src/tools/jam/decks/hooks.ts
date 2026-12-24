@@ -1,4 +1,5 @@
 /** What Jam's trays share: a control's value, the frame loop, turning with the hand. */
+import { useSeen } from "@/desktop/window/frames";
 import { useEffect, useRef, useState } from "react";
 import { control, format, toNorm, toReal, type ControlDef } from "../controls";
 import { jamBoard, useJam } from "../store";
@@ -35,12 +36,13 @@ function frame(t: number): void {
 export function useFrame(draw: (t: number) => void): void {
   const ref = useRef(draw);
   ref.current = draw;
+  const seen = useSeen();
   useEffect(() => {
-    const d = (t: number) => ref.current(t);
+    const d = (t: number) => void (seen.current && ref.current(t));
     drawers.add(d);
     if (!running) running = requestAnimationFrame(frame);
     return () => void drawers.delete(d);
-  }, []);
+  }, [seen]);
 }
 
 export function useReduced(): boolean {

@@ -1,4 +1,5 @@
 /** The original recording behind the track you're holding: hear it, choose a stretch, put it on the track. */
+import { frames, useSeen } from "@/desktop/window/frames";
 import { useEffect, useMemo, useRef, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent } from "react";
 import { Icon } from "@/components";
 import { hear, heardAt, hush, useHearing } from "../hear";
@@ -53,26 +54,28 @@ export function Stone({ row, session, study, onLay, at }: { row: Row; session: S
   const reading = useRef<HTMLDivElement>(null);
   const audition = useRef<HTMLDivElement>(null);
   const words = useRef<HTMLSpanElement>(null);
+  const seen = useSeen();
   useEffect(() => {
-    let frame = 0;
     const place = (el: HTMLElement | null, bar: number | null) => {
       if (!el) return;
-      el.hidden = bar === null;
-      if (bar !== null) el.style.left = `${Math.max(0, Math.min(100, (100 * bar) / total))}%`;
+      if (el.hidden !== (bar === null)) el.hidden = bar === null;
+      // a tenth of a percent is under a pixel: written any finer, every frame lays the strip out again
+      const left = bar === null ? "" : `${Math.max(0, Math.min(100, (100 * bar) / total)).toFixed(1)}%`;
+      if (left && el.style.left !== left) el.style.left = left;
     };
     const tick = () => {
       const on = useOverprint.getState().playing && !useOverprint.getState().previewing;
       const t = on && print ? session.now() / (240 / (print.bpm || 120)) : -1;
       const bar = t >= 0 ? readingAt(row.blocks, t, f, total) : null;
       place(reading.current, bar);
-      if (words.current) words.current.textContent = !on ? "" : bar === null ? "Not in the print right now" : `The print is reading bar ${Math.floor(bar) + 1}`;
+      const says = !on ? "" : bar === null ? "Not in the print right now" : `The print is reading bar ${Math.floor(bar) + 1}`;
+      if (words.current && words.current.textContent !== says) words.current.textContent = says;
       const key = useHearing.getState().key;
       const sec = key === stretchKey || key === fromKey ? heardAt() : null;
       place(audition.current, sec === null || !grid ? null : barAt(grid, sec * 1000 - (track?.offsetMs ?? 0)));
-      frame = requestAnimationFrame(tick);
     };
     tick();
-    return () => cancelAnimationFrame(frame);
+    return frames(tick, seen);
   }, [session, print, row.blocks, f, total, grid, track, stretchKey, fromKey]);
 
   const select = (from: number, bars: number) => {

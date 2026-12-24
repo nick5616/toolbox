@@ -2,6 +2,7 @@
  * The song at a glance: its loudness from end to end, where you are, and the
  * stretch that repeats. Click to jump, drag to repeat a stretch.
  */
+import { frames, useSeen } from "@/desktop/window/frames";
 import { useEffect, useMemo, useRef, useState } from "react";
 import s from "./Strip.module.css";
 
@@ -34,16 +35,16 @@ export function Strip({ seconds, loop, overview, position, onSeek, onLoop }: Str
     return `${d}Z`;
   }, [overview]);
 
+  const seen = useSeen();
   useEffect(() => {
-    let raf = 0;
     const tick = () => {
       const x = at.current();
-      if (head.current) head.current.style.left = `${(x / seconds) * 100}%`;
-      if (time.current) time.current.textContent = `${clock(x)} / ${clock(seconds)}`;
-      raf = requestAnimationFrame(tick);
+      const left = `${((x / seconds) * 100).toFixed(1)}%`;
+      if (head.current && head.current.style.left !== left) head.current.style.left = left;
+      const said = `${clock(x)} / ${clock(seconds)}`;
+      if (time.current && time.current.textContent !== said) time.current.textContent = said;
     };
-    raf = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(raf);
+    return frames(tick, seen);
   }, [seconds]);
 
   const where = (clientX: number) => {

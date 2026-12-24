@@ -3,6 +3,7 @@
  * up takes light out of the others (they make room), unless "Strictly
  * add/subtract" is ticked.
  */
+import { useSeen } from "@/desktop/window/frames";
 import { useReduced } from "../decks/hooks";
 import { Button } from "@/components";
 import { useWindowKey } from "@/lib/shortcuts";
@@ -54,12 +55,13 @@ export function Mixer({ dropId, record }: { dropId: string; record: React.ReactN
   const canvas = useRef<HTMLCanvasElement>(null);
   const row = useRef<HTMLDivElement>(null);
   const water = useRef<Water | null>(null);
+  const seen = useSeen();
   const stillRef = useRef(still);
   stillRef.current = still;
   const changed = useCallback(() => water.current?.measure(), []);
 
   useEffect(() => {
-    water.current = startWater(canvas.current!, () => stillRef.current);
+    water.current = startWater(canvas.current!, () => stillRef.current, seen);
     const watch = new ResizeObserver(() => water.current?.measure());
     watch.observe(row.current!);
     watch.observe(canvas.current!);

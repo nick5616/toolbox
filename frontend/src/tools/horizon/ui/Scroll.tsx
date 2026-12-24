@@ -3,6 +3,7 @@
  * before there is a horizon draws one; after, it grabs a part's stretch and
  * moves, stretches, copies or levels it. A tap walks from there.
  */
+import { frames, useSeen } from "@/desktop/window/frames";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { createInk, hitInk, type InkHit, type InkRenderer, type InkScene } from "@/blocks/looks/ink";
 import { effect } from "@/blocks/cabinet/registry";
@@ -68,6 +69,7 @@ export function Scroll({ session, children, onZoomIn }: { session: Session; chil
     dirty.current = true;
   }, []);
 
+  const seen = useSeen();
   // the picture: one renderer, redrawn only when something in it moved
   useEffect(() => {
     const el = box.current;
@@ -96,15 +98,12 @@ export function Scroll({ session, children, onZoomIn }: { session: Session; chil
       dirty.current = true;
     });
     themes.observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
-    let raf = 0;
     let last = performance.now();
     let wasPlaying = false;
     let lastHover: string | undefined;
     const frame = (now: number) => {
-      raf = requestAnimationFrame(frame);
       const dt = Math.min(0.1, (now - last) / 1000);
       last = now;
-      if (document.hidden) return;
       const st = useHorizon.getState();
       const bars = songBars(st.doc);
       const playing = st.playing;
@@ -170,9 +169,9 @@ export function Scroll({ session, children, onZoomIn }: { session: Session; chil
         setGeo(geoRef.current);
       }
     };
-    raf = requestAnimationFrame(frame);
+    const stop = frames(frame, seen);
     return () => {
-      cancelAnimationFrame(raf);
+      stop();
       ro.disconnect();
       themes.disconnect();
       r.dispose();

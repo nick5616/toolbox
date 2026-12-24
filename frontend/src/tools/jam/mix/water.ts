@@ -4,6 +4,7 @@
  * through it; the light that leaves a sinking vessel flows into the rising one.
  * One canvas, one loop; the boxes are measured when they change, never per frame.
  */
+import { frames } from "@/desktop/window/frames";
 import { jamBoard, useJam } from "../store";
 import { dbOf } from "./rule";
 import { mixState, stemLevel, streamOf, useHands } from "./board";
@@ -91,7 +92,7 @@ export interface Water {
   stop(): void;
 }
 
-export function startWater(canvas: HTMLCanvasElement, still: () => boolean): Water {
+export function startWater(canvas: HTMLCanvasElement, still: () => boolean, seen: { readonly current: boolean }): Water {
   const c = canvas.getContext("2d", { alpha: false })!;
   const boxes = new Map<string, Drawn>();
   const motes: Mote[] = [];
@@ -100,7 +101,6 @@ export function startWater(canvas: HTMLCanvasElement, still: () => boolean): Wat
   let H = 0;
   let dpr = 1;
   let dirty = true;
-  let raf = 0;
   let last = 0;
   let spawn = 0;
 
@@ -294,10 +294,8 @@ export function startWater(canvas: HTMLCanvasElement, still: () => boolean): Wat
   };
 
   const frame = (t: number) => {
-    raf = requestAnimationFrame(frame);
     const calm = still();
     if (calm && t - last < 120) return;
-    if (document.hidden) return;
     const dt = Math.min(0.05, (t - last) / 1000 || 0.016);
     if (last && !calm) {
       perf.frames.push(t - last);
@@ -423,11 +421,11 @@ export function startWater(canvas: HTMLCanvasElement, still: () => boolean): Wat
     perf.work.push(performance.now() - t0);
     if (perf.work.length > 600) perf.work.shift();
   };
-  raf = requestAnimationFrame(frame);
+  const stop = frames(frame, seen);
   return {
     measure: () => {
       dirty = true;
     },
-    stop: () => cancelAnimationFrame(raf),
+    stop,
   };
 }

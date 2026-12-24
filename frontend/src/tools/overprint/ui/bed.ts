@@ -36,6 +36,8 @@ export interface BedApi {
   selected: ReadonlySet<string>;
   studies: ReadonlyMap<string, Study>;
   lines(source: string): Lines;
+  /** Where a block stands while nothing is dragged: a moving one keeps the colour it had there. */
+  home(block: string): number | undefined;
   grab(e: ReactPointerEvent, b: Block, how: Grab): void;
   /** Pressing an empty part of a lane: a marquee, or a stretch to ask for. */
   sweep(e: ReactPointerEvent, source: string): void;

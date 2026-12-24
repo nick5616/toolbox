@@ -4,6 +4,7 @@
  * can be seen. Reduced motion keeps the picture and the meters, and stills the
  * rest.
  */
+import { frames, useSeen } from "@/desktop/window/frames";
 import { useEffect, useMemo, useRef } from "react";
 import { useReducedMotion } from "@/blocks/cabinet/SceneCanvas";
 import type { PointerKind } from "@/blocks/deep/types";
@@ -20,6 +21,7 @@ export function Picture({ inst, onSay }: { inst: Instrument; onSay(line: string)
   say.current = onSay;
   const scene = useMemo(() => inst.scene(hostFor(11)), [inst]);
 
+  const shown = useSeen();
   useEffect(() => {
     const holder = box.current;
     if (!holder) return;
@@ -34,7 +36,6 @@ export function Picture({ inst, onSay }: { inst: Instrument; onSay(line: string)
     let w = 0;
     let h = 0;
     let dpr = 1;
-    let raf = 0;
     let last = 0;
     let t = 0;
     let said = "";
@@ -53,8 +54,7 @@ export function Picture({ inst, onSay }: { inst: Instrument; onSay(line: string)
     };
     const frame = (dt: number) => frameOf(inst.short, stillRef.current ? 0 : t, stillRef.current ? 0 : dt);
     const draw = (now: number) => {
-      raf = requestAnimationFrame(draw);
-      if (document.hidden || !seen || w < 40 || h < 40) return;
+      if (!seen || w < 40 || h < 40) return;
       if (last && now - last < 24) return;
       const dt = last ? Math.min(0.05, (now - last) / 1000) : 1 / 60;
       last = now;
@@ -70,7 +70,7 @@ export function Picture({ inst, onSay }: { inst: Instrument; onSay(line: string)
       }
     };
     size();
-    raf = requestAnimationFrame(draw);
+    const stop = frames(draw, shown);
     const ro = new ResizeObserver(size);
     ro.observe(holder);
     const io = new IntersectionObserver((es) => (seen = es.some((e) => e.isIntersecting)));
@@ -116,7 +116,7 @@ export function Picture({ inst, onSay }: { inst: Instrument; onSay(line: string)
     canvas.addEventListener("keyup", key);
     if (inst.short === "gear") canvas.addEventListener("blur", blur);
     return () => {
-      cancelAnimationFrame(raf);
+      stop();
       ro.disconnect();
       io.disconnect();
       canvas.remove();

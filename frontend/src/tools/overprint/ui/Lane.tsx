@@ -169,7 +169,7 @@ export function Lane({ row, held, heard, choruses, from, to, rack, setRack, ask,
         {row.blocks
           .filter((b) => seen(b.bar, b.bars))
           .map((b) => (
-            <Block key={b.id} b={b} f={f} ink={colour} kind={kindOf(row.role)} gain={gain} name={`${name}, ${row.group}`} locked={locked || print.locked.includes(b.id)} broken={press?.breaks.some((x) => x.blocks?.includes(b.id)) ?? false} lines={bed.lines(row.trackId)} />
+            <Block key={b.id} b={b} f={f} ink={colour} kind={kindOf(row.role)} gain={gain} name={`${name}, ${row.group}`} locked={locked || print.locked.includes(b.id)} broken={press?.breaks.some((x) => x.blocks?.includes(b.id)) ?? false} lines={bed.lines(row.trackId)} home={bed.home(b.id)} />
           ))}
         {choruses &&
           row.blocks

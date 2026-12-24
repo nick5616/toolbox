@@ -97,6 +97,10 @@
   box-shadow: var(--chrome-bevel);
 }
 
+/* Told to each surface by itself (forge/light.ts), so what stands on it isn't worked out again. */
+@property --light-x { syntax: "<length>"; inherits: false; initial-value: -999px; }
+@property --light-y { syntax: "<length>"; inherits: false; initial-value: -999px; }
+
 /* The pointer's specular sheen (lively only): a fixed-attachment gradient, so every
    chrome surface reads the same light position with no per-element maths. */
 :root[data-light="lively"] .forge-sheen,
