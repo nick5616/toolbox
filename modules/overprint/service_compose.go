@@ -283,10 +283,10 @@ func (s *Service) SetDensity(doc Document, id string, amount float64) (Idea, err
 
 // Extend makes a print as long as asked, using more of every song.
 func (s *Service) Extend(doc Document, id string, minutes float64, seed int64) (Idea, error) {
-	return Idea{Doc: doc}, errSoon
+	return extend(doc, id, minutes, seed, s.m.look)
 }
 
 // MoreOf gives one song more room, from what the print hasn't used of it.
 func (s *Service) MoreOf(doc Document, id, group string, seed int64) (Idea, error) {
-	return Idea{Doc: doc}, errSoon
+	return moreOf(doc, id, group, seed, s.m.look)
 }

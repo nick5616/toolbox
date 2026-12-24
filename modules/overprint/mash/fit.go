@@ -204,3 +204,6 @@ func tempo(songs []Song, lean float64) float64 {
 	}
 	return math.Round(best*10) / 10
 }
+
+// Tempo is the one tempo that stretches these songs' voices least.
+func Tempo(songs []Song) float64 { return tempo(songs, 0) }
