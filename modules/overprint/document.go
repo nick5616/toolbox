@@ -26,9 +26,10 @@ type Document struct {
 	Seed       int64             `json:"seed"`
 	// Recipe is what new prints are made to (nil = Plain).
 	Recipe *Recipe `json:"recipe"`
-	// KeyMatch is how songs follow the host's key: "" moves each up to three
-	// semitones to where it fits, "exact" moves it all the way, "off" leaves
-	// every song as it was recorded.
+	// KeyMatch is how songs are tuned to each other: "" lets them meet wherever
+	// they clash least; "close" moves each up to three semitones to where it fits
+	// the host's key; "exact" all the way into it; "off" leaves every song as it
+	// was recorded.
 	KeyMatch string `json:"keyMatch"`
 }
 

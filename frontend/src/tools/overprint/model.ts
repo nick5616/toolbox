@@ -326,3 +326,6 @@ export function tapTempo(taps: readonly number[]): number | null {
 export const clock = (sec: number): string => `${Math.floor(Math.max(0, sec) / 60)}:${String(Math.floor(Math.max(0, sec) % 60)).padStart(2, "0")}`;
 
 export const baseName = (p: string): string => p.split(/[\\/]/).pop() ?? p;
+
+/** A track nothing was changed on. */
+export const PLAIN_MIX = { gainDb: 0, groove: "", presence: null, effects: null, key: "", semitones: 0, voice: "", tone: 0 };

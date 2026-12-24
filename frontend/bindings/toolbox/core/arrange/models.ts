@@ -779,6 +779,18 @@ export interface Source {
     "shift": number;
 
     /**
+     * Voice says what a shift does to the sound's formants (its body, what makes
+     * a voice small or big): "keep" them where they were, "follow" the pitch, or
+     * "" for the usual: voices keep, everything else follows.
+     */
+    "voice": string;
+
+    /**
+     * Tone moves the formants by themselves, in semitones on top of that.
+     */
+    "tone": number;
+
+    /**
      * LeaveAs allows only fades and level.
      */
     "leaveAs": boolean;

@@ -404,11 +404,27 @@ export function SetKey(doc: $models.Document, id: string, key: string): $Cancell
 }
 
 /**
+ * SetKeyMatch makes a song the host and tunes the others to it (Document.KeyMatch
+ * has the ways). The open print follows now and new prints are made that way.
+ */
+export function SetKeyMatch(doc: $models.Document, id: string, host: string, how: string): $CancellablePromise<$models.Document> {
+    return $Call.ByID(2553521003, doc, id, host, how);
+}
+
+/**
  * SetPresence is how much of the print a track is in, 0..1. The same value
  * always gives the same places.
  */
 export function SetPresence(doc: $models.Document, id: string, source: string, amount: number): $CancellablePromise<$models.Idea> {
     return $Call.ByID(985208578, doc, id, source, amount);
+}
+
+/**
+ * SetSongKey corrects the key a song was heard in, and retunes it on the open
+ * print by the difference.
+ */
+export function SetSongKey(doc: $models.Document, id: string, group: string, key: string): $CancellablePromise<$models.Document> {
+    return $Call.ByID(3881180529, doc, id, group, key);
 }
 
 /**

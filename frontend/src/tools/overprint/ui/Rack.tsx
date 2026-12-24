@@ -2,7 +2,7 @@
 import { PlainKnob } from "@/blocks/cabinet/PlainKnob";
 import { formatParam, fromNorm, toNorm } from "@/blocks/cabinet/params";
 import { DEVICES, device } from "@/blocks/dsp/registry";
-import { trackIndex } from "../model";
+import { PLAIN_MIX, trackIndex } from "../model";
 import { openPrint, useOverprint } from "../session";
 import { useBed, type Item } from "./bed";
 import s from "./Bed.module.css";
@@ -34,7 +34,7 @@ export function Rack({ source, name, colour }: { source: string; name: string; c
     if (!p) return;
     const mix = new Map(p.mix.map((m) => [m.source, m]));
     for (const id of targets) {
-      const was = mix.get(id) ?? { source: id, gainDb: 0, groove: "", presence: null, effects: [] };
+      const was = mix.get(id) ?? { ...PLAIN_MIX, source: id };
       mix.set(id, { ...was, effects: chain.map((x) => ({ ...x, id: newId(), params: { ...x.params } })) });
     }
     session.editPrint((q) => ({ ...q, mix: [...mix.values()] }));

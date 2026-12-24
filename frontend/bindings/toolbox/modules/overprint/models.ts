@@ -96,7 +96,7 @@ export interface Document {
     "mutation": number;
 
     /**
-     * a group that lends its structure ("" = none)
+     * the song that lends its structure and its key ("" = none)
      */
     "hostId": string;
     "prints": Print[] | null;
@@ -114,6 +114,14 @@ export interface Document {
      * Recipe is what new prints are made to (nil = Plain).
      */
     "recipe": Recipe | null;
+
+    /**
+     * KeyMatch is how songs are tuned to each other: "" lets them meet wherever
+     * they clash least; "close" moves each up to three semitones to where it fits
+     * the host's key; "exact" all the way into it; "off" leaves every song as it
+     * was recorded.
+     */
+    "keyMatch": string;
 }
 
 /**
@@ -313,6 +321,19 @@ export interface LaneMix {
      * Effects are this track's own chain, in order.
      */
     "effects": LaneEffect[] | null;
+
+    /**
+     * Key is how it is tuned: "" with its song, "own" as recorded, "hand" at
+     * Semitones.
+     */
+    "key": string;
+    "semitones": number;
+
+    /**
+     * Voice and Tone are what that does to its formants (arrange.Source).
+     */
+    "voice": string;
+    "tone": number;
 
     /**
      * Rested are blocks presence or density has taken off the print, waiting to

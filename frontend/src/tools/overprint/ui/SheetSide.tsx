@@ -4,6 +4,7 @@ import { useJobs } from "@/state/jobs";
 import { clock, type Print } from "../model";
 import { useOverprint, type Session } from "../session";
 import { HowFull } from "./HowFull";
+import { Keys } from "./Keys";
 import { MessWith } from "./MessWith";
 import { PressControls } from "./PressControls";
 import { RecipeDials } from "./RecipeDials";
@@ -96,6 +97,7 @@ export function SheetSide({ print, session, from, time }: { print: Print; sessio
       <MessWith session={session} />
       <HowFull print={print} session={session} />
       <Twists print={print} session={session} />
+      <Keys print={print} session={session} />
       <PressControls print={print} session={session} />
       <div className={k.fresh}>
         <RecipeDials session={session} stacked />

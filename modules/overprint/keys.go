@@ -67,6 +67,17 @@ func rekey(doc Document, p *Print) {
 	}
 }
 
+// retune tunes a print's songs again the way the sheet says.
+func (s *Service) retune(doc Document, i int) {
+	if doc.KeyMatch != "" {
+		rekey(doc, &doc.Prints[i])
+		return
+	}
+	m := maker{p: doc.Prints[i]}
+	m.tune(doc, s.m.look)
+	doc.Prints[i] = m.p
+}
+
 // sitsBest is the shift of at most three semitones that sits best on a key.
 func sitsBest(host, key string) float64 {
 	want, ok := tonic(host)
@@ -87,11 +98,10 @@ func sitsBest(host, key string) float64 {
 	return float64(best)
 }
 
-// SetKeyMatch makes a song the host and tunes the others to it: "" as far as
-// three semitones reach, "exact" all the way, "off" not at all. The open print
-// follows now and new prints are made that way.
+// SetKeyMatch makes a song the host and tunes the others to it (Document.KeyMatch
+// has the ways). The open print follows now and new prints are made that way.
 func (s *Service) SetKeyMatch(doc Document, id, host, how string) (Document, error) {
-	if !slices.Contains([]string{"", "exact", "off"}, how) {
+	if !slices.Contains([]string{"", "close", "exact", "off"}, how) {
 		return doc, core.ValidationError("Songs can fit the host's key, match it exactly or stay as they are", nil)
 	}
 	i, err := printIndex(doc, id)
@@ -100,7 +110,7 @@ func (s *Service) SetKeyMatch(doc Document, id, host, how string) (Document, err
 	}
 	doc.HostID, doc.KeyMatch = host, how
 	doc.Prints = slices.Clone(doc.Prints)
-	rekey(doc, &doc.Prints[i])
+	s.retune(doc, i)
 	doc.Prints[i].Reason = saidShift.ReplaceAllString(doc.Prints[i].Reason, "$1")
 	return doc, nil
 }
@@ -119,6 +129,6 @@ func (s *Service) SetSongKey(doc Document, id, group, key string) (Document, err
 	doc.Groups = slices.Clone(doc.Groups)
 	doc.Groups[k].Key = key
 	doc.Prints = slices.Clone(doc.Prints)
-	rekey(doc, &doc.Prints[i])
+	s.retune(doc, i)
 	return doc, nil
 }

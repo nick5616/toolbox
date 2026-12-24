@@ -21,7 +21,7 @@ import { hush, onHear } from "./hear";
 import { diffPlans, isRough, type Span } from "./known";
 import { nudgeVoice, swapSeat, toggleSeat, type Seat } from "./sections";
 import { Previews, type Take } from "./wall/preview";
-import { barMs, baseName, beatsBetween, lay, moveBlock, normalize, removeBlock, resizeBlock, setMuted, toggleKeepsake, trackIndex, type Doc, type Fragment, type Grid, type Print, type Sound, type Study } from "./model";
+import { barMs, baseName, beatsBetween, lay, moveBlock, normalize, PLAIN_MIX, removeBlock, resizeBlock, setMuted, toggleKeepsake, trackIndex, type Doc, type Fragment, type Grid, type Print, type Sound, type Study } from "./model";
 
 export type Room = "songs" | "register" | "press" | "wall" | "match";
 
@@ -163,7 +163,7 @@ const first = (): OverprintState => ({
 });
 
 export function emptyDoc(): Doc {
-  return { version: 1, groups: [], sounds: [], keepsakes: [], keep: 0.15, angle: "", finish: "clean", mutation: 35, hostId: "", prints: [], openId: "", handshakes: [], onPurpose: [], askUsed: false, seed: 1, recipe: null };
+  return { version: 1, groups: [], sounds: [], keepsakes: [], keep: 0.15, angle: "", finish: "clean", mutation: 35, hostId: "", prints: [], openId: "", handshakes: [], onPurpose: [], askUsed: false, seed: 1, recipe: null, keyMatch: "" };
 }
 
 export const useOverprint = create<OverprintState>(() => first());
@@ -996,7 +996,7 @@ export class Session {
   /** How one track or loose sound sits on this print: its level and its groove. */
   setMix(source: string, p: Partial<Omit<Print["mix"][number], "source">>, key = `mix:${source}`): void {
     this.editPrint((x) => {
-      const was = x.mix.find((m) => m.source === source) ?? { source, gainDb: 0, groove: "", presence: null, effects: null };
+      const was = x.mix.find((m) => m.source === source) ?? { ...PLAIN_MIX, source };
       return { ...x, mix: [...x.mix.filter((m) => m.source !== source), { ...was, ...p }] };
     }, key);
   }
@@ -1377,6 +1377,24 @@ export class Session {
       this.replace(await OverprintService.SetKey(wire(this.doc), print.id, key));
     } catch (e) {
       say(e, "Couldn't change the key");
+    }
+  }
+
+  /** Makes a song the host and tunes the others to it (Document.keyMatch has the ways). */
+  setKeyMatch(host: string, how: string): Promise<void> {
+    return this.rekey((doc, print) => OverprintService.SetKeyMatch(doc, print, host, how));
+  }
+  /** Corrects the key a song was heard in. */
+  setSongKey(group: string, key: string): Promise<void> {
+    return this.rekey((doc, print) => OverprintService.SetSongKey(doc, print, group, key));
+  }
+  private async rekey(ask: (doc: Document, print: string) => Promise<Document>): Promise<void> {
+    const print = openPrint(this.doc);
+    if (!print) return;
+    try {
+      this.replace(await ask(wire(this.doc), print.id));
+    } catch (e) {
+      say(e, "Couldn't change the keys");
     }
   }
 

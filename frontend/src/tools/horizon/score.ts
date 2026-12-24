@@ -29,7 +29,7 @@ export function scoreOf(d: Doc, solo: readonly string[] = []): Arrange.Score {
       bars: p.bars,
       grid: p.grid,
       key: p.key,
-      shift: 0,
+      shift: 0, voice: "", tone: 0,
       leaveAs: p.leaveAs,
       swing: 0,
       swingGrid: 0,
