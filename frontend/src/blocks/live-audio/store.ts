@@ -13,8 +13,11 @@ export type Ready = (file: string) => Promise<SoundFile>;
 /** A file's path in a plan, a piece of it, and how many seconds until it is heard. */
 export type Wanted = readonly [path: string, piece: number, urgency: number];
 
-/** Sounds a tool computes itself ("builtin:…"): no file behind them, decoded by the window. */
-export const isBuiltin = (path: string): boolean => path.startsWith("builtin:");
+/**
+ * Sounds a tool computes itself ("builtin:…", "cabinet:…"): no file behind
+ * them, decoded by the window. (A drive letter is one letter.)
+ */
+export const isBuiltin = (path: string): boolean => /^[a-z]{2,}:/i.test(path);
 
 export const BUDGET = 300 * 1024 * 1024;
 const AT_ONCE = 3;
