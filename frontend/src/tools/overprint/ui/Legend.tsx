@@ -31,6 +31,7 @@ export function Legend() {
           </span>
         ))}
       </div>
+      <h4>A gold strip on a block: that song’s chorus</h4>
       <h4>Sections</h4>
       <div className={s.kinds}>
         {KINDS.map((k) => (

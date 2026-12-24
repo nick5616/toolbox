@@ -230,3 +230,6 @@
   .snapWord { display: none; }
   .tools { gap: 5px; }
 }
+
+/* where a track is in its own song's chorus */
+.chorus { position: absolute; top: 3px; z-index: 2; box-sizing: border-box; height: 9px; overflow: hidden; border-radius: 2px 2px 0 0; background: #ffbe1a; color: #221e2a; box-shadow: 0 0 0 1px rgba(34, 30, 42, 0.5); padding: 0 3px; font: 800 8px/9px var(--op-type); text-transform: uppercase; white-space: nowrap; pointer-events: none; }

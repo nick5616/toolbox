@@ -8,6 +8,7 @@ import { loudAt, type Heard } from "./loud";
 import { sectionItems } from "./sectionMenu";
 import { useMemo } from "react";
 import { Rack } from "./Rack";
+import { chorusIn } from "./choruses";
 import { Block } from "./Block";
 import { LaneHead } from "./LaneHead";
 import s from "./Bed.module.css";
@@ -17,6 +18,8 @@ export interface LaneProps {
   held: boolean;
   /** What the colours are read from. */
   heard: Heard;
+  /** The song's own choruses, [bar, bars]. */
+  choruses?: readonly (readonly [number, number])[] | undefined;
   /** Bars in sight: nothing outside them is drawn. */
   from: number;
   to: number;
@@ -31,7 +34,7 @@ export interface LaneProps {
   setInk(track: string, ink: string, key?: string): void;
 }
 
-export function Lane({ row, held, heard, from, to, rack, setRack, ask, offer, askSpan, setInk }: LaneProps) {
+export function Lane({ row, held, heard, choruses, from, to, rack, setRack, ask, offer, askSpan, setInk }: LaneProps) {
   const bed = useBed();
   const { session, print, doc } = bed;
   const placed = trackIndex(doc).get(row.trackId);
@@ -168,6 +171,16 @@ export function Lane({ row, held, heard, from, to, rack, setRack, ask, offer, as
           .map((b) => (
             <Block key={b.id} b={b} f={f} ink={colour} kind={kindOf(row.role)} gain={gain} name={`${name}, ${row.group}`} locked={locked || print.locked.includes(b.id)} broken={press?.breaks.some((x) => x.blocks?.includes(b.id)) ?? false} lines={bed.lines(row.trackId)} />
           ))}
+        {choruses &&
+          row.blocks
+            .filter((b) => seen(b.bar, b.bars) && !b.reverse && !b.loop)
+            .flatMap((b) =>
+              chorusIn(b, f, choruses).map(([a, z]) => (
+                <span key={`${b.id}/${a}`} className={s.chorus} title="This is the song’s chorus" style={{ left: a * bed.px, width: (z - a) * bed.px }}>
+                  {(z - a) * bed.px > 34 && "★ chorus"}
+                </span>
+              )),
+            )}
         {(press?.quiet ?? [])
           .filter((m) => m.source === row.trackId && seen(m.bar, m.bars))
           .map((m, i) => (

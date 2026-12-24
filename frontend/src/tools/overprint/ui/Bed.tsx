@@ -12,6 +12,7 @@ import { BedContext, HEAD, position, type BedApi, type Item, type Lines } from "
 import { dragged, near, type Gesture } from "./drag";
 import { Lane } from "./Lane";
 import { Legend } from "./Legend";
+import { useChoruses } from "./choruses";
 import type { Heard } from "./loud";
 import { washOf } from "./loud";
 import { MiniMap } from "./MiniMap";
@@ -82,6 +83,7 @@ export function Bed({ print: base, session, at, goTo }: { print: Print; session:
 
   const print = useMemo(() => (gesture ? dragged(base, gesture, px, snap, lines, lengthOf) : base), [base, gesture, px, snap, lines, lengthOf]);
   const rows = useMemo(() => rowsOf(doc, print), [doc, print]);
+  const choruses = useChoruses(doc, base);
   const heard = useMemo<Heard>(() => ({ print, loud: press?.loud, quiet: press?.quiet, solo }), [print, press, solo]);
   const half = Math.max(200, width / 2);
   const from = ((screen - 1) * half) / px;
@@ -471,7 +473,7 @@ export function Bed({ print: base, session, at, goTo }: { print: Print; session:
     else next.delete(id);
     return next;
   };
-  const lane = (r: Row) => <Lane key={r.trackId} row={r} held={held === r.trackId} heard={heard} from={from} to={to} rack={racks.has(r.trackId)} setRack={(on) => setRacks(flip(racks, r.trackId, on))} ask={(a, b, c, d) => void ask(a, b, c, d)} offer={offerAt} askSpan={setAsking} setInk={setInk} />;
+  const lane = (r: Row) => <Lane key={r.trackId} row={r} held={held === r.trackId} heard={heard} choruses={choruses.get(r.trackId)} from={from} to={to} rack={racks.has(r.trackId)} setRack={(on) => setRacks(flip(racks, r.trackId, on))} ask={(a, b, c, d) => void ask(a, b, c, d)} offer={offerAt} askSpan={setAsking} setInk={setInk} />;
   const pillName = () => {
     const p = places.get(pill!.source);
     return p ? labelOf(p.track.path, roleLabel(p.track.role)) : "";
