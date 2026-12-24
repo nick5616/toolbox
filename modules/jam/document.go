@@ -7,9 +7,6 @@ import "toolbox/core/arrange"
 // DocumentVersion is the current document format.
 const DocumentVersion = 1
 
-// MaxChannels is the most channels on the stage.
-const MaxChannels = 8
-
 // Document is a Jam (projectdocs kind "jam"). Frozen.
 type Document struct {
 	Version  int       `json:"version"`
@@ -26,18 +23,53 @@ type Document struct {
 	Chords   []arrange.SoundChord `json:"chords"`
 	Sections []arrange.Section    `json:"sections"`
 	Seed     int64                `json:"seed"`
+	// Streams are the faders: any set of channels (a channel's Side is its
+	// stream). Empty in an older Jam, whose sides are its streams.
+	Streams []Stream `json:"streams"`
+	// Strict: a fader moves nothing but itself.
+	Strict bool `json:"strict"`
+	// Chains are each stream's and each channel's own effects, by their ID.
+	Chains map[string][]Fx `json:"chains"`
+	// Queue is what comes in next.
+	Queue []Queued `json:"queue"`
+}
+
+// Stream is one fader with its own transport and chain.
+type Stream struct {
+	ID    string  `json:"id"`
+	Name  string  `json:"name"`
+	Color string  `json:"color"`
+	Fader float64 `json:"fader"` // 0..1
+	Muted bool    `json:"muted"`
+}
+
+// Fx is one device in a stream's or a channel's chain.
+type Fx struct {
+	ID     string             `json:"id"`
+	Device string             `json:"device"`
+	Off    bool               `json:"off"`
+	Params map[string]float64 `json:"params"`
+}
+
+// Queued is a song waiting to come in.
+type Queued struct {
+	ID    string   `json:"id"`
+	Name  string   `json:"name"`
+	Paths []string `json:"paths"`
 }
 
 // Channel is one stem on the stage.
 type Channel struct {
-	ID     string       `json:"id"`
-	Name   string       `json:"name"`
-	Path   string       `json:"path"`
-	Role   arrange.Role `json:"role"`
-	Side   string       `json:"side"` // a | b
-	Group  string       `json:"group"`
-	Grid   arrange.Grid `json:"grid"`
-	GainDB float64      `json:"gainDb"`
+	ID   string       `json:"id"`
+	Name string       `json:"name"`
+	Path string       `json:"path"`
+	Role arrange.Role `json:"role"`
+	Side string       `json:"side"` // its stream: a, b, s3, …
+	// ShiftSec is how far along its stream's timeline it reads (a moved stem).
+	ShiftSec float64      `json:"shiftSec"`
+	Group    string       `json:"group"`
+	Grid     arrange.Grid `json:"grid"`
+	GainDB   float64      `json:"gainDb"`
 }
 
 // Placed is an instrument standing on the stage.
@@ -141,5 +173,6 @@ func NewDocument() Document {
 		Version: DocumentVersion, Channels: []Channel{}, TempoBPM: 120, Sessions: []Session{}, Bindings: []Binding{},
 		Snap: "beat", Deep: []Placed{}, HotCues: map[string][]Cue{}, Scenes: []Scene{}, Chords: []arrange.SoundChord{},
 		Sections: []arrange.Section{}, Seed: 1,
+		Streams: []Stream{}, Chains: map[string][]Fx{}, Queue: []Queued{},
 	}
 }
