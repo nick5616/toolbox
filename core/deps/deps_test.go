@@ -226,13 +226,13 @@ func TestDetectStates(t *testing.T) {
 	s.knownDirs = func() []string { return []string{sys} }
 
 	pre := s.List()
-	if len(pre) != 14 || pre[0].State != core.DepMissing || pre[0].InstallHint == "" || pre[0].RequiredBy == nil {
+	if len(pre) != 15 || pre[0].State != core.DepMissing || pre[0].InstallHint == "" || pre[0].RequiredBy == nil {
 		t.Fatalf("pre-detect list: %+v", pre[0])
 	}
 
 	// deno hang: shrink nothing; real 5s timeout applies.
 	got := s.Detect(context.Background())
-	if len(got) != 14 {
+	if len(got) != 15 {
 		t.Fatalf("len=%d", len(got))
 	}
 	if d := find(t, got, FFmpeg); d.State != core.DepOK || d.Version != "8.0" || d.Source != core.SourceKnownDir || d.CheckedAt == 0 {
@@ -251,7 +251,7 @@ func TestDetectStates(t *testing.T) {
 		t.Errorf("exiftool: %+v", d)
 	}
 	mu.Lock()
-	if len(events) != 1 || len(events[0].Deps) != 14 {
+	if len(events) != 1 || len(events[0].Deps) != 15 {
 		t.Errorf("events: %d", len(events))
 	}
 	mu.Unlock()

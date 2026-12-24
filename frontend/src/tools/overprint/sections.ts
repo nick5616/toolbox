@@ -40,7 +40,7 @@ export const takers = (doc: Doc, seat: Seat): Group[] => doc.groups.filter((g) =
 
 const kind = (name: string) => name.split(":")[0]!.trim().toLowerCase();
 
-/** Puts a song in a section's seat, or takes it out: any number may sit at once. */
+/** Puts a song in a section's seat, or takes it out; several may sit at once. */
 export function toggleSeat(doc: Doc, print: Print, sectionId: string, seat: Seat, groupId: string): Print {
   const sec = print.sections.find((x) => x.id === sectionId);
   const group = doc.groups.find((g) => g.id === groupId);

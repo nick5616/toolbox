@@ -1,5 +1,5 @@
 /**
- * The Mixer: any number of streams side by side as vessels of light. Sliding one
+ * The Mixer: as many streams as she likes, side by side as vessels of light. Sliding one
  * up takes light out of the others (they make room), unless "Strictly
  * add/subtract" is ticked.
  */
