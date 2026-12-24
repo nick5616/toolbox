@@ -3,7 +3,7 @@
  * up takes light out of the others (they make room), unless "Strictly
  * add/subtract" is ticked.
  */
-import { useReducedMotion } from "@/blocks/cabinet/SceneCanvas";
+import { useReduced } from "../decks/hooks";
 import { Button } from "@/components";
 import { useWindowKey } from "@/lib/shortcuts";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -43,7 +43,7 @@ export function Mixer({ dropId, record }: { dropId: string; record: React.ReactN
   const channels = useJam((j) => j.channels);
   const playing = useJam((j) => j.playing);
   const busy = useJam((j) => j.busy);
-  const still = useReducedMotion();
+  const still = useReduced();
   const [open, setOpen] = useState<string[]>([]);
   const [chosen, setChosen] = useState("");
   const [chain, setChain] = useState<{ target: string; title: string } | null>(null);
