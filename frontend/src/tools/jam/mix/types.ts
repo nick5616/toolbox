@@ -1,0 +1,87 @@
+/**
+ * Jam as a mixer of any number of songs (docs/specs/phase-29-round5.md, J).
+ * The contract between the board (store.ts, mix/blend.ts) and the mixer the
+ * hands are on (mix/*.tsx). Frozen while both are being built.
+ *
+ * A stream is any set of stems with one fader, one transport and one effect
+ * chain: usually a song. A channel's `side` is its stream's id.
+ */
+export interface Stream {
+  id: string;
+  /** The song's name, or what she called it. */
+  name: string;
+  /** "#rrggbb". */
+  color: string;
+  /** Where its fader is, 0..1. */
+  fader: number;
+  muted: boolean;
+}
+
+/** What the blend is doing to one stem right now. */
+export interface Pull {
+  /** dB taken off (0 or below) to make room. */
+  db: number;
+  /** Bass taken out of the way as well, 0..1. */
+  low: number;
+  /** Plain words: "makes room for Vocals · Creep". */
+  why: string;
+}
+
+export interface MixState {
+  streams: Stream[];
+  /** Strictly add/subtract: a fader moves nothing but itself. */
+  strict: boolean;
+  /** By channel id; missing = nothing. */
+  pulls: Record<string, Pull>;
+  /** A stream's fader as it comes out after the others' pulls, 0..1, for the ghost. */
+  heard: Record<string, number>;
+  /** What comes in next, in order. */
+  queue: Queued[];
+  /** By stream or channel id. */
+  chains: Record<string, Fx[]>;
+}
+
+export interface Queued {
+  id: string;
+  name: string;
+  paths: string[];
+  /** Loaded, on the beat and in tempo. */
+  ready: boolean;
+}
+
+/** One device in a stream's or a stem's own chain. */
+export interface Fx {
+  id: string;
+  /** A device in blocks/dsp. */
+  device: string;
+  off: boolean;
+  params: Record<string, number>;
+}
+
+/** Methods the board (`jamBoard()`) gains. Every one is recorded in the take. */
+export interface MixBoard {
+  /** Live while dragging; the others make room unless `strict`. */
+  setFader(stream: string, value: number): void;
+  setStrict(on: boolean): void;
+  /** Takes hold of a stem or stream the blend has moved: from now on it is hers. */
+  hold(target: string): void;
+  release(target: string): void;
+  addStream(name?: string): string;
+  removeStream(id: string): void;
+  renameStream(id: string, name: string): void;
+  /** Moves a stem without a gap; "new" makes a stream of its own. */
+  moveChannel(channel: string, stream: string | "new"): void;
+  /** Where a stream is in its song, seconds and bars. */
+  streamAt(id: string): { sec: number; bar: number; bars: number; part: string };
+  /** Jumps a stream to a bar of its song, on the snap. */
+  jumpStream(id: string, bar: number): void;
+  playStream(id: string, on: boolean): void;
+  addFx(target: string, device: string): string;
+  setFx(target: string, id: string, p: Partial<Pick<Fx, "off" | "params">>): void;
+  moveFx(target: string, id: string, to: number): void;
+  removeFx(target: string, id: string): void;
+  queueSongs(paths: string[]): void;
+  /** Brings the next song in over so many bars (0 = on the next bar line). */
+  bringIn(id: string, bars: number): void;
+  unqueue(id: string): void;
+}
