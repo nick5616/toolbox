@@ -149,6 +149,13 @@ export function ExportLanes(doc: $models.Document, id: string, sources: string[]
 }
 
 /**
+ * Extend makes a print as long as asked, using more of every song.
+ */
+export function Extend(doc: $models.Document, id: string, minutes: number, seed: number): $CancellablePromise<$models.Idea> {
+    return $Call.ByID(121436425, doc, id, minutes, seed);
+}
+
+/**
  * FindMatch weighs every Library song against one on the sheet. Songs already
  * listened to are ranked at once; the rest are listed with what hearing them
  * would cost.
@@ -253,11 +260,18 @@ export function Menu(): $CancellablePromise<$models.Menu> {
 }
 
 /**
- * MessWith changes a few things about a print at once, keeping its shape and
- * everything locked. Amount 0..1 is how much.
+ * MessWith changes a print by as much of each kind as asked. Locked and
+ * hand-placed things stay.
  */
-export function MessWith(doc: $models.Document, id: string, amount: number, seed: number): $CancellablePromise<$models.Idea> {
-    return $Call.ByID(3327069537, doc, id, amount, seed);
+export function MessWith(doc: $models.Document, id: string, ask: $models.MessAsk, seed: number): $CancellablePromise<$models.Idea> {
+    return $Call.ByID(3327069537, doc, id, ask, seed);
+}
+
+/**
+ * MixIn plays a track in a stretch, on the terms she chose.
+ */
+export function MixIn(doc: $models.Document, id: string, ask: $models.MixAsk): $CancellablePromise<$models.Idea> {
+    return $Call.ByID(2658021858, doc, id, ask);
 }
 
 /**
@@ -265,6 +279,13 @@ export function MessWith(doc: $models.Document, id: string, amount: number, seed
  */
 export function Moment(doc: $models.Document, id: string): $CancellablePromise<$models.Press> {
     return $Call.ByID(1403947101, doc, id);
+}
+
+/**
+ * MoreOf gives one song more room, from what the print hasn't used of it.
+ */
+export function MoreOf(doc: $models.Document, id: string, group: string, seed: number): $CancellablePromise<$models.Idea> {
+    return $Call.ByID(941828929, doc, id, group, seed);
 }
 
 /**
@@ -308,6 +329,13 @@ export function PullThread(doc: $models.Document, id: string, seed: number): $Ca
  */
 export function Read(doc: $models.Document): $CancellablePromise<$models.Sheet> {
     return $Call.ByID(3408822661, doc);
+}
+
+/**
+ * RearrangeSection gives one section another arrangement.
+ */
+export function RearrangeSection(doc: $models.Document, id: string, section: string, seed: number): $CancellablePromise<$models.Idea> {
+    return $Call.ByID(1903996591, doc, id, section, seed);
 }
 
 /**
@@ -362,10 +390,25 @@ export function Save(id: string, name: string, doc: $models.Document): $Cancella
 }
 
 /**
+ * SetDensity is how full the whole print is, 0..1.
+ */
+export function SetDensity(doc: $models.Document, id: string, amount: number): $CancellablePromise<$models.Idea> {
+    return $Call.ByID(3752048557, doc, id, amount);
+}
+
+/**
  * SetKey moves every pitched part of a print so that it sounds in key.
  */
 export function SetKey(doc: $models.Document, id: string, key: string): $CancellablePromise<$models.Document> {
     return $Call.ByID(1769478682, doc, id, key);
+}
+
+/**
+ * SetPresence is how much of the print a track is in, 0..1. The same value
+ * always gives the same places.
+ */
+export function SetPresence(doc: $models.Document, id: string, source: string, amount: number): $CancellablePromise<$models.Idea> {
+    return $Call.ByID(985208578, doc, id, source, amount);
 }
 
 /**
@@ -393,6 +436,13 @@ export function SwapStems(doc: $models.Document, group: string, stems: string[] 
 }
 
 /**
+ * TakeOut empties a stretch of one track (bars 0 = all of it).
+ */
+export function TakeOut(doc: $models.Document, id: string, source: string, $from: number, bars: number): $CancellablePromise<$models.Idea> {
+    return $Call.ByID(2153882106, doc, id, source, $from, bars);
+}
+
+/**
  * Warp queues the stretching a print still needs.
  */
 export function Warp(doc: $models.Document, id: string): $CancellablePromise<core$0.Job[] | null> {
@@ -404,4 +454,11 @@ export function Warp(doc: $models.Document, id: string): $CancellablePromise<cor
  */
 export function Wave(path: string): $CancellablePromise<$models.Wave> {
     return $Call.ByID(2789143956, path);
+}
+
+/**
+ * WhoIsThere are the tracks a source would share a stretch with, the likeliest first.
+ */
+export function WhoIsThere(doc: $models.Document, id: string, source: string, $from: number, bars: number): $CancellablePromise<string[] | null> {
+    return $Call.ByID(932878155, doc, id, source, $from, bars);
 }

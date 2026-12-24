@@ -9,7 +9,7 @@ export function MessWith({ session }: { session: Session }) {
   const [amount, setAmount] = useState(0.35);
   const busy = thinking === "mess";
   const roll = async () => {
-    const got = await session.messWith(amount);
+    const got = await session.messWith({ arrangement: amount, sounds: amount, parts: amount });
     if (got) void session.hearFrom(Math.floor(got.from));
   };
   return (

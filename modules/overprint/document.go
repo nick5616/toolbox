@@ -108,6 +108,8 @@ type Print struct {
 	SwingGrid int       `json:"swingGrid"` // 8 or 16; 0 = 16
 	Twists    []Twist   `json:"twists"`
 	Drums     *Drumming `json:"drums"` // the pattern as it was last laid
+	// Density is how full the print is, 0..1 (0 = as it was made).
+	Density float64 `json:"density"`
 }
 
 // LaneMix is how one track or loose sound sits on one print.
@@ -117,6 +119,19 @@ type LaneMix struct {
 	// Groove: "" = voices stay straight and everything else swings; "swing" or
 	// "straight" says so for this one.
 	Groove string `json:"groove"`
+	// Presence is how much of the print this track is in, 0..1 (nil = as it was
+	// laid).
+	Presence *float64 `json:"presence"`
+	// Effects are this track's own chain, in order.
+	Effects []LaneEffect `json:"effects"`
+}
+
+// LaneEffect is one device in a track's chain.
+type LaneEffect struct {
+	ID     string             `json:"id"`     // unique in the print; its sound carries over edits
+	Device string             `json:"device"` // a device in blocks/dsp
+	Off    bool               `json:"off"`
+	Params map[string]float64 `json:"params"` // real values; missing = default
 }
 
 // Twist is one thing done to a whole print (or part of it). They stack, in order.

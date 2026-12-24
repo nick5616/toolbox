@@ -255,6 +255,37 @@ export interface LaneAsk {
 }
 
 /**
+ * LaneEffect is one device in a track's chain.
+ */
+export interface LaneEffect {
+    /**
+     * unique in the print; its sound carries over edits
+     */
+    "id": string;
+
+    /**
+     * a device in blocks/dsp
+     */
+    "device": string;
+    "off": boolean;
+
+    /**
+     * real values; missing = default
+     */
+    "params": { [_ in string]?: number } | null;
+}
+
+/**
+ * LaneLoud is a track's gain along a print: 1 = as loud as the recording is,
+ * 0 = silent, sampled every Step bars.
+ */
+export interface LaneLoud {
+    "source": string;
+    "step": number;
+    "v": number[] | null;
+}
+
+/**
  * LaneMix is how one track or loose sound sits on one print.
  */
 export interface LaneMix {
@@ -266,6 +297,17 @@ export interface LaneMix {
      * "straight" says so for this one.
      */
     "groove": string;
+
+    /**
+     * Presence is how much of the print this track is in, 0..1 (nil = as it was
+     * laid).
+     */
+    "presence": number | null;
+
+    /**
+     * Effects are this track's own chain, in order.
+     */
+    "effects": LaneEffect[] | null;
 }
 
 /**
@@ -322,6 +364,43 @@ export interface Menu {
     "angles": Angle[] | null;
     "styles": drums$0.Style[] | null;
     "twists": TwistKind[] | null;
+}
+
+/**
+ * MessAsk is how much of each thing may change, 0..1; 0 leaves it alone.
+ */
+export interface MessAsk {
+    /**
+     * the order, length and kind of sections, and who leads
+     */
+    "arrangement": number;
+
+    /**
+     * twists, levels, swing, effects, kits
+     */
+    "sounds": number;
+
+    /**
+     * which stretches of each song play
+     */
+    "parts": number;
+}
+
+/**
+ * MixAsk is a track that wants in on a stretch of a print.
+ */
+export interface MixAsk {
+    "source": string;
+    "from": number;
+    "bars": number;
+
+    /**
+     * With are the tracks it makes room with; How is "share" (they trade and
+     * tuck under each other), "top" (nothing else changes) or "instead".
+     */
+    "with": string[] | null;
+    "how": string;
+    "seed": number;
 }
 
 /**
@@ -501,6 +580,11 @@ export interface Press {
      * Quiet is where blocks are drawn but nothing plays, and which twist does it.
      */
     "quiet": Mark[] | null;
+
+    /**
+     * Loud is how loud each track comes out along the print.
+     */
+    "loud": LaneLoud[] | null;
 }
 
 /**
@@ -564,6 +648,11 @@ export interface Print {
      * the pattern as it was last laid
      */
     "drums": Drumming | null;
+
+    /**
+     * Density is how full the print is, 0..1 (0 = as it was made).
+     */
+    "density": number;
 }
 
 /**

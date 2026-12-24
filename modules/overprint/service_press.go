@@ -219,6 +219,8 @@ type Press struct {
 	Marks []Mark `json:"marks"`
 	// Quiet is where blocks are drawn but nothing plays, and which twist does it.
 	Quiet []Mark `json:"quiet"`
+	// Loud is how loud each track comes out along the print.
+	Loud []LaneLoud `json:"loud"`
 }
 
 // Plan lays a print out for live playing: exactly the clips an export renders.

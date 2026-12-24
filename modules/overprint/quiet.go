@@ -113,3 +113,11 @@ func envAt(env []arrange.SoundPoint, sec float64) float64 {
 	}
 	return env[len(env)-1].V
 }
+
+// LaneLoud is a track's gain along a print: 1 = as loud as the recording is,
+// 0 = silent, sampled every Step bars.
+type LaneLoud struct {
+	Source string    `json:"source"`
+	Step   float64   `json:"step"`
+	V      []float32 `json:"v"`
+}

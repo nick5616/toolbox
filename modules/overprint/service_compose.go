@@ -115,10 +115,17 @@ func bringIdea(doc Document, id, group string, parts []string, seed int64, look 
 	return idea(doc, i, b.p, m), nil
 }
 
-// MessWith changes a few things about a print at once, keeping its shape and
-// everything locked. Amount 0..1 is how much.
-func (s *Service) MessWith(doc Document, id string, amount float64, seed int64) (Idea, error) {
-	return messWith(doc, id, amount, seed, s.m.look)
+// MessAsk is how much of each thing may change, 0..1; 0 leaves it alone.
+type MessAsk struct {
+	Arrangement float64 `json:"arrangement"` // the order, length and kind of sections, and who leads
+	Sounds      float64 `json:"sounds"`      // twists, levels, swing, effects, kits
+	Parts       float64 `json:"parts"`       // which stretches of each song play
+}
+
+// MessWith changes a print by as much of each kind as asked. Locked and
+// hand-placed things stay.
+func (s *Service) MessWith(doc Document, id string, ask MessAsk, seed int64) (Idea, error) {
+	return messWith(doc, id, max(ask.Arrangement, ask.Sounds, ask.Parts), seed, s.m.look)
 }
 
 // ExportLanes writes some of a print's lanes, as they sound on it, to one file.
@@ -223,4 +230,59 @@ func rest(doc Document) []RestOfSong {
 		}
 	}
 	return out
+}
+
+var errSoon = core.Errorf(core.CodeInternal, "Not built yet")
+
+// RearrangeSection gives one section another arrangement.
+func (s *Service) RearrangeSection(doc Document, id, section string, seed int64) (Idea, error) {
+	return Idea{Doc: doc}, errSoon
+}
+
+// MixAsk is a track that wants in on a stretch of a print.
+type MixAsk struct {
+	Source string  `json:"source"`
+	From   float64 `json:"from"`
+	Bars   float64 `json:"bars"`
+	// With are the tracks it makes room with; How is "share" (they trade and
+	// tuck under each other), "top" (nothing else changes) or "instead".
+	With []string `json:"with"`
+	How  string   `json:"how"`
+	Seed int64    `json:"seed"`
+}
+
+// MixIn plays a track in a stretch, on the terms she chose.
+func (s *Service) MixIn(doc Document, id string, ask MixAsk) (Idea, error) {
+	return Idea{Doc: doc}, errSoon
+}
+
+// WhoIsThere are the tracks a source would share a stretch with, the likeliest first.
+func (s *Service) WhoIsThere(doc Document, id, source string, from, bars float64) []string {
+	return []string{}
+}
+
+// TakeOut empties a stretch of one track (bars 0 = all of it).
+func (s *Service) TakeOut(doc Document, id, source string, from, bars float64) (Idea, error) {
+	return Idea{Doc: doc}, errSoon
+}
+
+// SetPresence is how much of the print a track is in, 0..1. The same value
+// always gives the same places.
+func (s *Service) SetPresence(doc Document, id, source string, amount float64) (Idea, error) {
+	return Idea{Doc: doc}, errSoon
+}
+
+// SetDensity is how full the whole print is, 0..1.
+func (s *Service) SetDensity(doc Document, id string, amount float64) (Idea, error) {
+	return Idea{Doc: doc}, errSoon
+}
+
+// Extend makes a print as long as asked, using more of every song.
+func (s *Service) Extend(doc Document, id string, minutes float64, seed int64) (Idea, error) {
+	return Idea{Doc: doc}, errSoon
+}
+
+// MoreOf gives one song more room, from what the print hasn't used of it.
+func (s *Service) MoreOf(doc Document, id, group string, seed int64) (Idea, error) {
+	return Idea{Doc: doc}, errSoon
 }

@@ -994,7 +994,7 @@ export class Session {
   /** How one track or loose sound sits on this print: its level and its groove. */
   setMix(source: string, p: Partial<Omit<Print["mix"][number], "source">>, key = `mix:${source}`): void {
     this.editPrint((x) => {
-      const was = x.mix.find((m) => m.source === source) ?? { source, gainDb: 0, groove: "" };
+      const was = x.mix.find((m) => m.source === source) ?? { source, gainDb: 0, groove: "", presence: null, effects: null };
       return { ...x, mix: [...x.mix.filter((m) => m.source !== source), { ...was, ...p }] };
     }, key);
   }
@@ -1014,7 +1014,7 @@ export class Session {
       const got = await ask(wire(this.doc), print.id);
       const made = normalize(got.doc).prints.find((p) => p.id === print.id);
       if (!made || this.gone) return null;
-      this.editPrint((p) => (p.id === print.id ? { ...p, blocks: made.blocks, sections: made.sections, bars: made.bars, shifts: made.shifts, twists: made.twists, mix: made.mix, drums: made.drums } : p));
+      this.editPrint((p) => (p.id === print.id ? { ...p, blocks: made.blocks, sections: made.sections, bars: made.bars, shifts: made.shifts, twists: made.twists, mix: made.mix, drums: made.drums, density: made.density, name: made.name } : p));
       this.put({ idea: { said: got.said, touched: got.touched ?? [], from: got.from, bars: got.bars, at: Date.now() } });
       return got;
     } catch (e) {
@@ -1031,8 +1031,34 @@ export class Session {
   bringSong(group: string, parts: string[]): Promise<Idea | null> {
     return this.idea(`song:${group}`, (doc, id) => OverprintService.BringSong(doc, id, group, parts, roll()));
   }
-  messWith(amount: number): Promise<Idea | null> {
-    return this.idea("mess", (doc, id) => OverprintService.MessWith(doc, id, amount, roll()));
+  messWith(ask: { arrangement: number; sounds: number; parts: number }): Promise<Idea | null> {
+    return this.idea("mess", (doc, id) => OverprintService.MessWith(doc, id, ask, roll()));
+  }
+  rearrangeSection(section: string): Promise<Idea | null> {
+    return this.idea(`section:${section}`, (doc, id) => OverprintService.RearrangeSection(doc, id, section, roll()));
+  }
+  /** "share" trades and tucks, "top" changes nothing else, "instead" takes the place. */
+  mixIn(source: string, from: number, bars: number, how: "share" | "top" | "instead", others: string[] = []): Promise<Idea | null> {
+    return this.idea(`lane:${source}`, (doc, id) => OverprintService.MixIn(doc, id, { source, from, bars, with: others, how, seed: roll() }));
+  }
+  async whoIsThere(source: string, from: number, bars: number): Promise<string[]> {
+    const print = openPrint(this.doc);
+    return print ? ((await OverprintService.WhoIsThere(wire(this.doc), print.id, source, from, bars)) ?? []) : [];
+  }
+  takeOut(source: string, from = 0, bars = 0): Promise<Idea | null> {
+    return this.idea(`lane:${source}`, (doc, id) => OverprintService.TakeOut(doc, id, source, from, bars));
+  }
+  setPresence(source: string, amount: number): Promise<Idea | null> {
+    return this.idea(`lane:${source}`, (doc, id) => OverprintService.SetPresence(doc, id, source, amount));
+  }
+  setDensity(amount: number): Promise<Idea | null> {
+    return this.idea("density", (doc, id) => OverprintService.SetDensity(doc, id, amount));
+  }
+  extend(minutes: number): Promise<Idea | null> {
+    return this.idea("extend", (doc, id) => OverprintService.Extend(doc, id, minutes, roll()));
+  }
+  moreOf(group: string): Promise<Idea | null> {
+    return this.idea(`song:${group}`, (doc, id) => OverprintService.MoreOf(doc, id, group, roll()));
   }
   async exportLanes(sources: string[], name: string): Promise<void> {
     const print = openPrint(this.doc);
