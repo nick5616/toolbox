@@ -12,6 +12,7 @@ import { jamBoard, useJam, type Channel } from "../store";
 import { mix, mixState, useMembers, useMix } from "./board";
 import { Chain } from "./Chain";
 import { Column, ROLE } from "./Column";
+import { Keys, KeysButton } from "./Keys";
 import { Queue } from "./Queue";
 import { perf, startWater, vessels, type Water } from "./water";
 import s from "./mix.module.css";
@@ -46,6 +47,7 @@ export function Mixer({ dropId, record }: { dropId: string; record: React.ReactN
   const still = useReduced();
   const [open, setOpen] = useState<string[]>([]);
   const [chosen, setChosen] = useState("");
+  const [keys, setKeys] = useState(false);
   const [chain, setChain] = useState<{ target: string; title: string } | null>(null);
   const [drag, setDrag] = useState<{ c: Channel; over: string } | null>(null);
   const floating = useRef<HTMLDivElement>(null);
@@ -93,9 +95,10 @@ export function Mixer({ dropId, record }: { dropId: string; record: React.ReactN
       if (!x) return;
       e.preventDefault();
       mix.setFader(x.id, x.fader + (e.key === "ArrowUp" ? 1 : -1) * (e.shiftKey ? 0.008 : 0.04));
-    } else if (e.key === "Escape" && chain) {
+    } else if (e.key === "Escape" && (chain || keys)) {
       e.preventDefault();
-      setChain(null);
+      if (chain) setChain(null);
+      else setKeys(false);
     }
   });
 
@@ -165,6 +168,7 @@ export function Mixer({ dropId, record }: { dropId: string; record: React.ReactN
             )}
           </div>
           {chain && <Chain target={chain.target} title={chain.title} onClose={() => setChain(null)} />}
+          {keys && !chain && <Keys stemsOf={stemsOf} onClose={() => setKeys(false)} />}
         </div>
         <Queue dropId={dropId} />
       </div>
@@ -178,6 +182,7 @@ export function Mixer({ dropId, record }: { dropId: string; record: React.ReactN
           <input type="checkbox" checked={strict} onChange={(e) => mix.setStrict(e.target.checked)} />
           Strictly add/subtract
         </label>
+        <KeysButton open={keys && !chain} onClick={() => (setChain(null), setKeys(!!chain || !keys))} />
         <span className={s.said}>{strict ? "A fader moves only itself" : "Slide one up and the others make room"}</span>
         <span className={s.out}>
           <Meter target="master" label="Everything" axis="x" />

@@ -27,6 +27,13 @@ export interface BoardChannel {
   role?: string;
 }
 
+/** A copy of a channel's sound at the session's tempo; `tag` says how it is tuned. */
+export interface Copy {
+  tag: string;
+  file: string;
+  firstMs: number;
+}
+
 export interface Board {
   channels: BoardChannel[];
   tempoBpm: number;
@@ -38,8 +45,8 @@ export interface Board {
   streams?: string[];
   /** Each stream's and channel's own effects, as the plan is to start with them. */
   chains?: Record<string, PlanFx[]>;
-  /** Tempo-fitted copies made so far, by the original's path. */
-  fits?: ReadonlyMap<string, { file: string; firstMs: number }>;
+  /** Each channel's copies made so far, at this tempo and some tuning: the first is "fit" 1. */
+  fits?: ReadonlyMap<string, readonly Copy[]>;
 }
 
 export interface PlanFx {
@@ -127,14 +134,12 @@ export function openingEvents(board: Board): SoundEvent[] {
 }
 
 export function planOf(board: Board): SoundPlan {
-  const fitted = board.channels.filter((c) => c.durationMs > 0 && board.fits?.has(c.path));
+  const copiesOf = (c: BoardChannel) => (c.durationMs > 0 ? (board.fits?.get(c.id) ?? []) : []).map((x, i) => ({ ...x, id: `${FITTED}${i ? i + 1 : ""}` }));
   const clipsOf = (c: BoardChannel): SoundClip[] => {
     if (!(c.durationMs > 0)) return [];
     const plain = clipOf(c, board.tempoBpm);
-    const fit = board.fits?.get(c.path);
-    if (!fit) return [plain];
-    // The same loop, in the same place in time, read from the copy made at this tempo.
-    return [plain, { ...plain, id: `${plain.id}${FITTED}`, buffer: `${c.id}${FITTED}`, inSec: fit.firstMs / 1000, loopSec: plain.loopSec / plain.rate, rate: 1 }];
+    // The same loop, in the same place in time, read from the copies made at this tempo.
+    return [plain, ...copiesOf(c).map((x) => ({ ...plain, id: `${plain.id}${x.id}`, buffer: `${c.id}${x.id}`, inSec: x.firstMs / 1000, loopSec: plain.loopSec / plain.rate, rate: 1 }))];
   };
   const lanes: SoundLane[] = board.channels.map((c) => ({
     id: c.id,
@@ -152,7 +157,7 @@ export function planOf(board: Board): SoundPlan {
     seconds: TIMELINE_SEC,
     tempoBpm: board.tempoBpm,
     // A file that couldn't be read has no length: asking the mixer for it would silence the whole stage.
-    buffers: [...board.channels.filter((c) => c.durationMs > 0).map((c) => ({ id: c.id, path: c.path })), ...fitted.map((c) => ({ id: `${c.id}${FITTED}`, path: board.fits!.get(c.path)!.file }))],
+    buffers: [...board.channels.filter((c) => c.durationMs > 0).map((c) => ({ id: c.id, path: c.path })), ...board.channels.flatMap((c) => copiesOf(c).map((x) => ({ id: `${c.id}${x.id}`, path: x.file })))],
     sides: streamsOf(board).filter((id) => board.chains?.[id]?.length).map((id) => ({ id, inserts: fxInserts(board, id) })),
     lanes,
     master: insertsFor(board, "master"),

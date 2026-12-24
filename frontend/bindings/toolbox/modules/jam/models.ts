@@ -81,6 +81,7 @@ export interface Channel {
     "group": string;
     "grid": arrange$0.Grid;
     "gainDb": number;
+    "tune": Tune;
 }
 
 /**
@@ -195,6 +196,13 @@ export interface Document {
      * Queue is what comes in next.
      */
     "queue": Queued[] | null;
+
+    /**
+     * KeyMatch is how the songs follow KeyHost (a stream): "" = every song in its
+     * own key, "close" up to three semitones, "exact" all the way.
+     */
+    "keyMatch": string;
+    "keyHost": string;
 }
 
 /**
@@ -435,6 +443,11 @@ export interface Stream {
      */
     "fader": number;
     "muted": boolean;
+
+    /**
+     * Key is the song's key when she corrected it ("" = as it was heard).
+     */
+    "key": string;
 }
 
 /**
@@ -452,6 +465,17 @@ export interface TempoPoint {
     "ms": number;
     "beat": number;
     "bpm": number;
+}
+
+/**
+ * Tune is one channel's own tuning. Key: "" with its song, "own" as recorded,
+ * "hand" at Semitones; Voice and Tone as arrange.Source has them.
+ */
+export interface Tune {
+    "key": string;
+    "semitones": number;
+    "voice": string;
+    "tone": number;
 }
 
 /**

@@ -32,6 +32,19 @@ type Document struct {
 	Chains map[string][]Fx `json:"chains"`
 	// Queue is what comes in next.
 	Queue []Queued `json:"queue"`
+	// KeyMatch is how the songs follow KeyHost (a stream): "" = every song in its
+	// own key, "close" up to three semitones, "exact" all the way.
+	KeyMatch string `json:"keyMatch"`
+	KeyHost  string `json:"keyHost"`
+}
+
+// Tune is one channel's own tuning. Key: "" with its song, "own" as recorded,
+// "hand" at Semitones; Voice and Tone as arrange.Source has them.
+type Tune struct {
+	Key       string  `json:"key"`
+	Semitones float64 `json:"semitones"`
+	Voice     string  `json:"voice"`
+	Tone      float64 `json:"tone"`
 }
 
 // Stream is one fader with its own transport and chain.
@@ -41,6 +54,8 @@ type Stream struct {
 	Color string  `json:"color"`
 	Fader float64 `json:"fader"` // 0..1
 	Muted bool    `json:"muted"`
+	// Key is the song's key when she corrected it ("" = as it was heard).
+	Key string `json:"key"`
 }
 
 // Fx is one device in a stream's or a channel's chain.
@@ -70,6 +85,7 @@ type Channel struct {
 	Group    string       `json:"group"`
 	Grid     arrange.Grid `json:"grid"`
 	GainDB   float64      `json:"gainDb"`
+	Tune     Tune         `json:"tune"`
 }
 
 // Placed is an instrument standing on the stage.

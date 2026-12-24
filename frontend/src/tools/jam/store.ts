@@ -19,15 +19,16 @@ import { toAppError } from "@/lib/errors";
 import { device } from "@/blocks/dsp/registry";
 import { deckNumber } from "@/blocks/live-audio/auto";
 import { fetchWhole } from "@/lib/wholeFile";
+import { matched, movedBy, shiftKey, sitsBest } from "@/lib/keys";
 import { useJobs } from "@/state/jobs";
 import { channelNames, control, controlsOn, isStream, engineControl, placeOf, toReal, type ControlDef } from "./controls";
 import { sectionsOf, type MapSection } from "./storeSections";
 import { songName } from "@/lib/songName";
 import { follow, Odometer, Replay, restClocks, sidePos, type SideClocks } from "./storeTransport";
-import { controlTable, keyOf, openingEvents, planOf, rateOf, restOf, SAMPLE_RATE, SIDES, targetsOf, valueOf, type Board, type BoardChannel, type PlanFx } from "./storePlan";
+import { controlTable, keyOf, openingEvents, planOf, rateOf, restOf, SAMPLE_RATE, SIDES, targetsOf, valueOf, type Board, type BoardChannel, type Copy, type PlanFx } from "./storePlan";
 import { colorOf, loopOf, mod, soundingAt } from "./storeMix";
 import { blend, faderAt, faderDb, type BlendInput } from "./mix/blend";
-import type { Fx, MixBoard, MixState, Queued, Stream } from "./mix/types";
+import type { Fx, KeyMatch, MixBoard, MixState, Queued, Stream, Tune } from "./mix/types";
 import { Recorder } from "./storeRecorder";
 
 export const AUDIO_EXTS = ["wav", "mp3", "flac", "m4a", "aac", "ogg", "opus", "aif", "aiff", "wma"];
@@ -124,6 +125,10 @@ const initial: JamState = {
   heard: {},
   queue: [],
   chains: {},
+  keyMatch: "",
+  keyHost: "",
+  tunes: {},
+  tuning: [],
   scenes: [null, null, null, null],
   bindings: [],
   deep: [],
@@ -228,6 +233,8 @@ function waitForJobs(ids: string[]): Promise<void> {
   });
 }
 
+const PLAIN_TUNE: Tune = { key: "", semitones: 0, voice: "", tone: 0 };
+
 export class JamBoard implements MixBoard {
   engine: Engine | null = null;
   private recorder: Recorder | null = null;
@@ -254,6 +261,7 @@ export class JamBoard implements MixBoard {
   /** A grid that arrived during a take waits here for it to end. */
   private regrid: (() => Promise<void>) | null = null;
   private listenGen = 0;
+  private aligning: Promise<void> = Promise.resolve();
   private clocks: SideClocks = restClocks();
   private travel = new Odometer();
   /** Changes sent and not yet heard back, by key: older echoes don't move a knob back. */
@@ -263,7 +271,8 @@ export class JamBoard implements MixBoard {
   private take: { opening: SoundEvent[]; extra: SoundEvent[]; channels: Channel[]; born: Map<string, string>; streams: Set<string>; controls: Map<string, ReturnType<typeof controlTable>[number]> } | null = null;
   /** Effects by stream or channel; `base` is what a plan starts them at. */
   private fx: Record<string, Array<Fx & { base: PlanFx; gone?: boolean }>> = {};
-  private fits = new Map<string, { file: string; firstMs: number }>();
+  private fits = new Map<string, Copy[]>();
+  private waiting = new Map<string, number>();
   private heldSet = new Set<string>();
   private loaded = false;
   private blendBars = "";
@@ -407,7 +416,7 @@ export class JamBoard implements MixBoard {
           role: c.role,
           level: (t?.loudness || -18) + (v(c.id, "gain") ?? c.gainDb),
           now: off ? 0 : soundingAt(t?.energy, bar),
-          key: t?.key ?? "",
+          key: shiftKey(t?.key || this.streamKey(c.side), this.semisOf(c)),
           held: this.heldSet.has(c.id) || this.heldSet.has(c.side),
         };
       }),
@@ -471,7 +480,7 @@ export class JamBoard implements MixBoard {
 
   private makeStream(id: string, name: string, fader: number): void {
     const color = colorOf(name, this.s.streams.map((x) => x.color));
-    this.put({ streams: [...this.s.streams, { id, name, color, fader, muted: false }] });
+    this.put({ streams: [...this.s.streams, { id, name, color, fader, muted: false, key: "" }] });
     this.clocks = { ...this.clocks, [id]: { ...this.clocks.master! } };
     const values = without(this.s.values, `${id}/`);
     values[`${id}/gain`] = faderDb(fader);
@@ -679,46 +688,141 @@ export class JamBoard implements MixBoard {
     if (!this.recorder) void this.reload();
   }
 
-  // ---------- tempo-fitted copies ----------
+  // ---------- copies in the session's tempo, and in tune ----------
 
-  /** Has copies made at the session's tempo with the pitch kept, and changes over to them on the bar. Until then they play as vinyl would. */
-  private async fit(paths: string[]): Promise<void> {
-    const tempo = this.s.tempoBpm;
-    const items = () => paths.filter((p) => !this.fits.has(p) && (this.tracks.get(p)?.bpm ?? 0) > 0).map((path) => ({ path, grid: this.tracks.get(path)!.grid }));
-    for (let round = 0; round < 2; round++) {
-      const want = items();
-      if (!want.length || this.gone) return;
-      let jobs: string[];
-      try {
-        const r = await ArrangeService.Fit(want as never, tempo);
-        if (this.s.tempoBpm !== tempo) return;
-        for (const f of r.ready ?? []) this.fits.set(f.path, { file: f.file, firstMs: f.firstMs });
-        if (r.ready?.length) await this.changeOver(new Set(r.ready.map((f) => f.path)));
-        jobs = (r.jobs ?? []).map((j) => j.id);
-      } catch (e) {
-        console.warn("fit", toAppError(e).message);
-        return; // varispeed it stays
-      }
-      if (!jobs.length) return;
-      await waitForJobs(jobs);
-    }
+  /** The key a stream's song is in: hers if she corrected it, else as its music (then bass, then voice) was heard. */
+  streamKey(id: string): string {
+    const own = this.s.streams.find((x) => x.id === id)?.key;
+    return own || this.heardKey(this.s.channels.filter((c) => c.side === id));
+  }
+  private heardKey(on: ReadonlyArray<{ path: string; role: string }>): string {
+    const rank = (role: string) => (role === "drums" ? 3 : role.includes("vocal") ? 2 : role === "bass" ? 1 : 0);
+    return [...on].sort((a, b) => rank(a.role) - rank(b.role)).map((c) => this.tracks.get(c.path)?.key).find((k) => k) ?? "";
   }
 
-  private async changeOver(paths: Set<string>): Promise<void> {
-    const on = this.s.channels.filter((c) => paths.has(c.path));
-    if (!on.length) return;
+  /** The stream the others follow: the one she chose, else the first that has a key. */
+  hostStream(): string {
+    const s = this.s.streams;
+    return (s.find((x) => x.id === this.s.keyHost) ?? s.find((x) => this.streamKey(x.id)))?.id ?? "";
+  }
+  /** How far a song in this key moves to follow the host. */
+  private towards(key: string): number {
+    const how = this.s.keyMatch;
+    const host = how && key ? this.streamKey(this.hostStream()) : "";
+    return !host ? 0 : how === "exact" ? matched(host, key) : sitsBest(host, key);
+  }
+  semisOf(c: Channel): number {
+    return movedBy(c.role, this.s.tunes[c.id], c.side === this.hostStream() ? 0 : this.towards(this.streamKey(c.side)));
+  }
+  private tuneOf(c: Channel) {
+    const t = this.s.tunes[c.id];
+    const shift = this.semisOf(c);
+    return { shift, voice: shift ? (t?.voice ?? "") : "", tone: t?.tone ?? 0 };
+  }
+
+  setKeys(host: string, match: KeyMatch): void {
+    this.put({ keyHost: host, keyMatch: match });
+    this.retune();
+  }
+  setStreamKey(id: string, key: string): void {
+    this.put({ streams: this.s.streams.map((x) => (x.id === id ? { ...x, key } : x)) });
+    this.retune();
+  }
+  setTune(channel: string, p: Partial<Tune>): void {
+    this.put({ tunes: { ...this.s.tunes, [channel]: { ...(this.s.tunes[channel] ?? PLAIN_TUNE), ...p } } });
+    this.retune();
+  }
+  private retune(): void {
+    this.reblend();
+    this.save();
+    void this.fit(this.s.channels.map((c) => c.id));
+  }
+
+  /**
+   * Has copies made at the session's tempo, in the key each is to play in, and
+   * changes over to them on the bar. Until then they play as they did: a new
+   * one as vinyl would.
+   */
+  private async fit(ids: string[]): Promise<void> {
+    const tempo = this.s.tempoBpm;
+    const tagOf = (t: { shift: number; voice: string; tone: number }) => `${t.shift}|${t.voice}|${t.tone}`;
+    for (let round = 0; round < 2; round++) {
+      if (this.gone || this.s.tempoBpm !== tempo) return;
+      const on = this.s.channels.filter((c) => ids.includes(c.id) && c.bpm > 0 && this.tracks.has(c.path)).map((c) => ({ c, tune: this.tuneOf(c) }));
+      const want = on.filter((x) => !this.fits.get(x.c.id)?.some((f) => f.tag === tagOf(x.tune)));
+      const has = on.filter((x) => !want.includes(x)).map((x) => ({ id: x.c.id, tag: tagOf(x.tune), semis: x.tune.shift }));
+      let jobs: string[] = [];
+      const plain = new Set<string>();
+      if (want.length) {
+        try {
+          const r = await ArrangeService.Fit(want.map((x) => ({ id: x.c.id, path: x.c.path, role: x.c.role, grid: this.tracks.get(x.c.path)!.grid, ...x.tune })) as never, tempo);
+          if (this.gone || this.s.tempoBpm !== tempo) return;
+          const asked = new Map(want.map((x) => [x.c.id, x.tune]));
+          for (const f of r.ready ?? []) {
+            const tag = tagOf(asked.get(f.id)!);
+            const had = this.fits.get(f.id) ?? [];
+            if (!had.some((x) => x.tag === tag)) this.fits.set(f.id, [...had, { tag, file: f.file, firstMs: f.firstMs }]);
+            has.push({ id: f.id, tag, semis: asked.get(f.id)!.shift });
+          }
+          for (const id of r.plain ?? []) plain.add(id);
+          for (const id of plain) has.push({ id, tag: "", semis: 0 });
+          jobs = (r.jobs ?? []).map((j) => j.id);
+        } catch (e) {
+          console.warn("fit", toAppError(e).message);
+        }
+      }
+      // what was asked meanwhile is another call's to bring
+      const still = has.filter((x) => {
+        const c = this.s.channels.find((y) => y.id === x.id);
+        return c && (!x.tag || tagOf(this.tuneOf(c)) === x.tag);
+      });
+      await this.changeOver(still);
+      if (!jobs.length) return;
+      const waiting = want.map((x) => x.c.id).filter((id) => !has.some((y) => y.id === id));
+      this.waits(waiting, 1);
+      await waitForJobs(jobs);
+      this.waits(waiting, -1);
+    }
+  }
+  /** Which channels still wait for a copy: several songs may at once. */
+  private waits(ids: string[], by: number): void {
+    for (const id of ids) this.waiting.set(id, (this.waiting.get(id) ?? 0) + by);
+    this.put({ tuning: [...this.waiting].filter(([, n]) => n > 0).map(([id]) => id) });
+  }
+
+  private async changeOver(to: ReadonlyArray<{ id: string; tag: string; semis: number }>): Promise<void> {
+    const copy = (x: { id: string; tag: string }) => (x.tag ? (this.fits.get(x.id)?.findIndex((f) => f.tag === x.tag) ?? -1) + 1 : 0);
+    const now = to.filter((x) => (this.s.values[`${x.id}/fit`] ?? 0) !== copy(x));
+    if (!now.length) return;
     await this.rewire();
     const at = this.recorder && this.s.playing ? this.boundary("bar") : null;
     const values = { ...this.s.values };
-    for (const c of on) {
-      values[`${c.id}/fit`] = 1;
-      if (this.recorder) {
-        if (at === null) this.engine?.set(c.id, "fit", 1);
-        else this.engine?.setAt(at, c.id, "fit", 1);
+    for (const x of now)
+      for (const [id, v] of [["fit", copy(x)], ["semis", x.semis]] as const) {
+        const key = `${x.id}/${id}`;
+        if ((values[key] ?? 0) === v) continue;
+        values[key] = v;
+        if (!this.recorder) continue;
+        if (at === null) this.engine?.set(x.id, id, v);
+        else this.engine?.setAt(at, x.id, id, v);
       }
-    }
     this.put({ values });
     if (!this.recorder) await this.reload();
+  }
+
+  /** The copies made so far are for another tempo. */
+  private dropCopies(): void {
+    this.fits.clear();
+    this.put({ values: Object.fromEntries(Object.entries(this.s.values).filter(([k]) => !k.endsWith("/fit") && !k.endsWith("/semis"))) });
+  }
+
+  /** Has the copies of a song that isn't on the stage yet made, so it comes in ready. */
+  private async warm(paths: string[]): Promise<void> {
+    const on = paths.filter((p) => (this.tracks.get(p)?.bpm ?? 0) > 0).map((path) => ({ path, role: roleFromName(channelName(path)) }));
+    if (!on.length) return;
+    const song = this.towards(this.heardKey(on));
+    const r = await ArrangeService.Fit(on.map((x) => ({ id: "", path: x.path, role: x.role, grid: this.tracks.get(x.path)!.grid, shift: movedBy(x.role, undefined, song), voice: "", tone: 0 })) as never, this.s.tempoBpm);
+    await waitForJobs((r.jobs ?? []).map((j) => j.id));
   }
 
   // ---------- what comes next ----------
@@ -741,7 +845,7 @@ export class JamBoard implements MixBoard {
         await this.prepare(q.paths);
         await this.engine?.preload(q.paths, urlFor);
         for (const p of q.paths) await this.look(p);
-        await this.fit(q.paths);
+        await this.warm(q.paths);
       } catch (e) {
         say(e, `Couldn't get ${q.name} ready`);
       }
@@ -835,8 +939,8 @@ export class JamBoard implements MixBoard {
     const bindings = doc.bindings?.length ? doc.bindings : await defaultBindings();
     const deep = doc.deep?.length ? doc.deep : oldPlaced(id);
     // An older Jam's streams are its sides.
-    const streams: Stream[] = (doc.streams ?? []).map((x) => ({ id: x.id, name: x.name, color: x.color, fader: x.fader, muted: x.muted }));
-    for (const c of channels) if (!streams.some((x) => x.id === c.side)) streams.push({ id: c.side, name: songOf(c.path) || c.name, color: colorOf(songOf(c.path), streams.map((x) => x.color)), fader: 1, muted: false });
+    const streams: Stream[] = (doc.streams ?? []).map((x) => ({ id: x.id, name: x.name, color: x.color, fader: x.fader, muted: x.muted, key: x.key ?? "" }));
+    for (const c of channels) if (!streams.some((x) => x.id === c.side)) streams.push({ id: c.side, name: songOf(c.path) || c.name, color: colorOf(songOf(c.path), streams.map((x) => x.color)), fader: 1, muted: false, key: "" });
     const values: Record<string, number> = standing(deep);
     for (const x of streams) {
       if (x.fader < 1) values[`${x.id}/gain`] = faderDb(x.fader);
@@ -849,7 +953,7 @@ export class JamBoard implements MixBoard {
       const params = Object.fromEntries(Object.entries(f.params ?? {}).filter((e): e is [string, number] => typeof e[1] === "number"));
       return { id: f.id, device: f.device, off: f.off, params, base: { id: f.id, device: f.device, off: f.off, params } };
     });
-    this.put({ deep, bindings, projectId: id, name: info ? info.name : "Jam", channels, streams, strict: !!doc.strict, pulls: {}, heard: {}, queue: [], chains: {}, tempoBpm: doc.tempoBpm || 120, snap: (doc.snap || "beat") as Snap, values, pending: {}, hotCues, scenes, sections: { a: [], b: [] }, songKey: doc.key ?? "" });
+    this.put({ deep, bindings, projectId: id, name: info ? info.name : "Jam", channels, streams, strict: !!doc.strict, keyMatch: (doc.keyMatch ?? "") as KeyMatch, keyHost: doc.keyHost ?? "", tunes: Object.fromEntries((doc.channels ?? []).flatMap((c) => (c.tune && (c.tune.key || c.tune.voice || c.tune.tone) ? [[c.id, c.tune]] : []))), tuning: [], pulls: {}, heard: {}, queue: [], chains: {}, tempoBpm: doc.tempoBpm || 120, snap: (doc.snap || "beat") as Snap, values, pending: {}, hotCues, scenes, sections: { a: [], b: [] }, songKey: doc.key ?? "" });
     this.chainState();
     const queue = (doc.queue ?? []).map((q): Queued => ({ id: `q${this.nextId++}`, name: q.name, paths: q.paths ?? [], ready: false }));
     if (queue.length) {
@@ -859,7 +963,7 @@ export class JamBoard implements MixBoard {
     await this.measure(channels.map((c) => c.path));
     await this.reload();
     this.reblend();
-    void this.fit(channels.map((c) => c.path));
+    void this.fit(channels.map((c) => c.id));
   }
 
   private forget(): void {
@@ -878,7 +982,7 @@ export class JamBoard implements MixBoard {
     this.doc = null;
     this.chords = [];
     this.forget();
-    this.put({ streams: [], pulls: {}, heard: {}, queue: [], chains: {}, strict: false, projectId: "", name: "Jam", channels: [], values: {}, pending: {}, hotCues: { a: [], b: [] }, scenes: [null, null, null, null], sections: { a: [], b: [] }, songKey: "", tempoBpm: 120, problem: "", bindings: await defaultBindings(), deep: [] });
+    this.put({ streams: [], pulls: {}, heard: {}, queue: [], chains: {}, strict: false, keyMatch: "", keyHost: "", tunes: {}, tuning: [], projectId: "", name: "Jam", channels: [], values: {}, pending: {}, hotCues: { a: [], b: [] }, scenes: [null, null, null, null], sections: { a: [], b: [] }, songKey: "", tempoBpm: 120, problem: "", bindings: await defaultBindings(), deep: [] });
     await this.reload();
   }
 
@@ -952,7 +1056,7 @@ export class JamBoard implements MixBoard {
     this.put({ busy: "" });
     await this.enter(fresh);
     this.save();
-    void this.listen(added, takeTempo).then(() => this.fit(added));
+    void this.listen(added, takeTempo).then(() => this.fit(fresh.map((c) => c.id)));
     void grabLoose(added.map((path) => ({ path })));
     // Playing at once; a song that was already going carries on where it was.
     if (!this.s.playing && takeTempo) await this.play({ auto: true });
@@ -982,6 +1086,7 @@ export class JamBoard implements MixBoard {
       starts[`${c.id}/in`] = 0;
       starts[`${c.id}/shift`] = 0;
       starts[`${c.id}/fit`] = 0;
+      starts[`${c.id}/semis`] = 0;
     }
     for (const x of this.s.streams) if (fresh.some((c) => c.side === x.id) && !take.streams.has(x.id) && !take.opening.some((e) => e.target === x.id)) take.extra.push({ sec: 0, target: x.id, control: "gain", value: -60, glide: 0.01 });
     await this.rewire(starts);
@@ -1028,7 +1133,9 @@ export class JamBoard implements MixBoard {
       say(e, "Couldn't listen to them, so they play as they are");
     }
     if (gen === this.listenGen) this.put({ listening: false });
-    await this.align(paths, takeTempo);
+    // One song's grid at a time: each compares the stage with how it found it.
+    this.aligning = this.aligning.then(() => this.align(paths, takeTempo)).catch((e: unknown) => console.warn("align", toAppError(e).message));
+    await this.aligning;
   }
 
   /** Puts a grid that arrived late onto sounds that are already on the stage. */
@@ -1046,13 +1153,21 @@ export class JamBoard implements MixBoard {
     // Hold the old timing and chords until it is safe to change them: Geode
     // follows the chords, so they are as much the sound as the grid is.
     const next = { channels: this.s.channels, tempoBpm: this.s.tempoBpm };
+    const mine = next.channels.filter((c) => on.includes(c.path));
+    const earlier = this.regrid;
     const found = this.chords;
     const apply = async () => {
+      if (earlier) await earlier();
       this.regrid = null;
       this.chords = found;
-      this.put({ tempoBpm: next.tempoBpm, channels: this.s.channels.map((c) => next.channels.find((x) => x.id === c.id) ?? c) });
+      if (next.tempoBpm !== this.s.tempoBpm) this.dropCopies();
+      this.put({ tempoBpm: next.tempoBpm, channels: this.s.channels.map((c) => {
+        const x = mine.find((y) => y.id === c.id);
+        return x ? { ...c, bpm: x.bpm, firstMs: x.firstMs, durationMs: x.durationMs } : c;
+      }) });
       await this.reload();
       this.save();
+      void this.fit(this.s.channels.map((c) => c.id));
     };
     // Songs that joined a take in progress take their grid at once: the take keeps its own tempo.
     if (this.take && next.tempoBpm === tempo && this.s.streams.length > 1) {
@@ -1139,11 +1254,11 @@ export class JamBoard implements MixBoard {
   async setTempo(bpm: number): Promise<void> {
     if (!(bpm >= 40 && bpm <= 220)) return;
     await this.endSession();
-    this.fits.clear();
-    this.put({ tempoBpm: bpm, values: Object.fromEntries(Object.entries(this.s.values).filter(([k]) => !k.endsWith("/fit"))) });
+    this.dropCopies();
+    this.put({ tempoBpm: bpm });
     await this.reload();
     this.save();
-    void this.fit(this.s.channels.map((c) => c.path));
+    void this.fit(this.s.channels.map((c) => c.id));
   }
 
   setDeep(deep: Jam.Placed[]): void {
@@ -1650,9 +1765,12 @@ export class JamBoard implements MixBoard {
         grid: { ...(fresh.channels?.find((x) => x.id === c.id && x.path === c.path)?.grid ?? {}), bpm: c.bpm, firstMs: c.firstMs } as never,
         gainDb: c.gainDb,
         shiftSec: s.values[`${c.id}/shift`] ?? 0,
+        tune: s.tunes[c.id] ?? PLAIN_TUNE,
       })),
       streams: s.streams,
       strict: s.strict,
+      keyMatch: s.keyMatch,
+      keyHost: s.keyHost,
       chains: s.chains as never,
       queue: s.queue.map((q) => ({ id: q.id, name: q.name, paths: q.paths })),
       tempoBpm: s.tempoBpm,

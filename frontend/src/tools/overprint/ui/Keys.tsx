@@ -5,6 +5,7 @@
 import { useState } from "react";
 import { KeyPicker } from "@/blocks/arrangement";
 import { TrackName } from "@/blocks/track-name";
+import { movedBy, signed } from "@/lib/keys";
 import { roleLabel, trackHex, type Print } from "../model";
 import { useOverprint, type Session } from "../session";
 import s from "./Keys.module.css";
@@ -16,7 +17,6 @@ const HOW = [
   { id: "close", name: "Close to it", line: "Up to 3 semitones towards the host, where it still sits well" },
   { id: "off", name: "Off", line: "Every song stays in the key it was recorded in" },
 ];
-const signed = (v: number) => (v > 0 ? `+${v}` : v < 0 ? `−${-v}` : "0");
 const isVoice = (role: string) => role.includes("vocal");
 
 /** The song others follow when none was chosen: the first one playing that has a key. */
@@ -25,13 +25,6 @@ export function hostOf(doc: { hostId: string; groups: { id: string; key: string;
   if (chosen) return chosen.id;
   const used = new Set(print.blocks.map((b) => b.source));
   return doc.groups.find((g) => g.key && g.tracks.some((t) => used.has(t.id)))?.id ?? "";
-}
-
-/** The semitones a track is really moved. */
-export function movedBy(role: string, mix: { key?: string; semitones?: number } | undefined, song: number): number {
-  if (mix?.key === "own") return 0;
-  if (mix?.key === "hand") return mix.semitones ?? 0;
-  return role === "drums" ? 0 : song;
 }
 
 export function Keys({ print, session }: { print: Print; session: Session }) {

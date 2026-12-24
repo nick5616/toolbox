@@ -32,5 +32,6 @@ export type {
     Stream,
     Take,
     TempoPoint,
+    Tune,
     Version
 } from "./models.js";

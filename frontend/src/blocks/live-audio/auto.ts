@@ -14,8 +14,14 @@ import type { StereoBlock } from "./types";
 export const AUTO_SEC = 0.06;
 /** Below about this the low cut takes things out. */
 const LOW_HZ = 220;
-/** A clip whose id ends so is the lane's fitted copy: heard once "fit" is 1. */
+/** A clip whose id ends in this and a number is a copy of the lane's sound made at a tempo and a tuning: heard while "fit" is that number (0 = the sound itself). */
 export const FITTED = "#fit";
+const COPY = /#fit(\d*)$/;
+/** Which copy a clip belongs to: 0 = none. */
+export const copyOf = (clipId: string): number => {
+  const m = COPY.exec(clipId);
+  return m ? Number(m[1] || 1) : 0;
+};
 
 /** Deck numbers on the wire: 1 = "a", 2 = "b", n = "s<n>". */
 export const deckId = (n: number): string => (n === 1 ? "a" : n === 2 ? "b" : `s${Math.round(n)}`);
@@ -31,15 +37,26 @@ export class AutoLane {
   fromSide = "";
   fromShift = 0;
   planSide = "";
-  fit = false;
+  fit = 0;
   plain: Clip[] = [];
-  fitted: Clip[] = [];
+  copies = new Map<number, Clip[]>();
+  /** Takes a plan's clips: the sound itself and its copies. */
+  sort(clips: Clip[]): void {
+    this.plain = [];
+    this.copies = new Map();
+    for (const c of clips) {
+      const n = copyOf(c.id);
+      if (!n) this.plain.push(c);
+      else this.copies.set(n, [...(this.copies.get(n) ?? []), c]);
+    }
+  }
+
   private filters: [Biquad, Biquad] | null = null;
 
   constructor(private readonly sampleRate: number) {}
 
   clips(): Clip[] {
-    return this.fit && this.fitted.length ? this.fitted : this.plain;
+    return this.copies.get(this.fit) ?? this.plain;
   }
 
   /** Crossfades towards a high-passed copy by how far the low cut is in. */

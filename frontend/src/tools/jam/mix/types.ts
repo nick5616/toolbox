@@ -15,6 +15,8 @@ export interface Stream {
   /** Where its fader is, 0..1. */
   fader: number;
   muted: boolean;
+  /** The song's key when she corrected it ("" = as it was heard). */
+  key: string;
 }
 
 /** What the blend is doing to one stem right now. */
@@ -39,6 +41,13 @@ export interface MixState {
   queue: Queued[];
   /** By stream or channel id. */
   chains: Record<string, Fx[]>;
+  keyMatch: KeyMatch;
+  /** The stream whose key the others follow ("" = the first). */
+  keyHost: string;
+  /** By channel id; missing = with its song. */
+  tunes: Record<string, Tune>;
+  /** Channels whose copy in the new key is still being made: they play as before until then. */
+  tuning: string[];
 }
 
 export interface Queued {
@@ -56,6 +65,20 @@ export interface Fx {
   device: string;
   off: boolean;
   params: Record<string, number>;
+}
+
+/** How the songs follow the host's key: each in its own, up to three semitones, or all the way. */
+export type KeyMatch = "" | "close" | "exact";
+
+/** One stem's own tuning (modules/jam Tune). */
+export interface Tune {
+  /** "" with its song, "own" as recorded, "hand" at `semitones`. */
+  key: string;
+  semitones: number;
+  /** Formants when the pitch moves: "keep", "follow", "" = voices keep. */
+  voice: string;
+  /** Formants moved by themselves, semitones. */
+  tone: number;
 }
 
 /** Methods the board (`jamBoard()`) gains. Every one is recorded in the take. */
@@ -80,6 +103,10 @@ export interface MixBoard {
   setFx(target: string, id: string, p: Partial<Pick<Fx, "off" | "params">>): void;
   moveFx(target: string, id: string, to: number): void;
   removeFx(target: string, id: string): void;
+  setKeys(host: string, match: KeyMatch): void;
+  /** Corrects the key a stream's song was heard in ("" = as heard). */
+  setStreamKey(id: string, key: string): void;
+  setTune(channel: string, p: Partial<Tune>): void;
   queueSongs(paths: string[]): void;
   /** Brings the next song in over so many bars (0 = on the next bar line). */
   bringIn(id: string, bars: number): void;

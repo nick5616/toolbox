@@ -182,7 +182,8 @@ registerControl({ ...own, id: "auto.low", label: "bass out of the way", min: 0, 
 registerControl({ ...own, id: "in", label: "on stage", min: 0, max: 1, neutral: 1, unit: "onoff" });
 registerControl({ ...own, id: "to", label: "moved", min: 0, max: 100000, neutral: 0 });
 registerControl({ ...own, id: "shift", label: "moved along", min: 0, max: 36000, neutral: 0, unit: "s" });
-registerControl({ ...own, id: "fit", label: "in tempo", min: 0, max: 1, neutral: 0, unit: "onoff" });
+registerControl({ ...own, id: "fit", label: "in tempo", min: 0, max: 9999, neutral: 0 });
+registerControl({ ...own, id: "semis", label: "tuned", min: -12, max: 12, neutral: 0 });
 registerControl({ ...own, on: ["side"], id: "deck", engine: "tempo", label: "stream play", min: 0, max: 1, neutral: 1, unit: "onoff" });
 
 // ---------- Bend ----------

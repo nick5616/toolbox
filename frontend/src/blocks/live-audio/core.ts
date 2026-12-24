@@ -16,7 +16,7 @@ import { Limiter } from "../dsp/lib/limiter";
 import { EnvelopeFollower } from "../dsp/lib/envelope";
 import { Svf } from "../dsp/lib/filters";
 import { Ramp, clamp, dbToGain, gainToDb } from "../dsp/lib/math";
-import { AUTO_SEC, AutoLane, deckId, FITTED } from "./auto";
+import { AUTO_SEC, AutoLane, deckId } from "./auto";
 import { BLOCK, Insert, stereo } from "./insert";
 import { History, LEVEL_FIELDS, Meter, levelsFrom } from "./levels";
 import { addClip, makeClip, wantClip, type Clip, type Want } from "./sources";
@@ -411,8 +411,7 @@ export class BoardCore {
       // a lane that was moved by hand stays where it went, unless the plan moved it
       if (!was || l.side !== lane.auto.planSide) lane.side = lane.auto.planSide = l.side;
       if (lane.side) this.side(lane.side).used = true;
-      lane.auto.plain = clips.filter((c) => !c.id.endsWith(FITTED));
-      lane.auto.fitted = clips.filter((c) => c.id.endsWith(FITTED));
+      lane.auto.sort(clips);
       lane.clips = lane.auto.clips();
       const slice = l.swingSlice ?? 0;
       // whole frames, so a swung part is still read sample for sample
@@ -519,8 +518,8 @@ export class BoardCore {
         // A lane right down is kept only a few seconds ahead: many songs would not fit whole.
         const to = l.started && l.gl === 0 && l.gr === 0 ? Math.min(b, a + QUIET_AHEAD_SEC) : b;
         for (const c of l.clips) wantClip(c, a - late + at, to + at, soon, emit);
-        // about to change over to its fitted copy
-        if (!l.auto.fit && this.marks.some((e) => e.control === "fit" && e.target === l.id)) for (const c of l.auto.fitted) wantClip(c, a + at, b + at, soon, emit);
+        // about to change over to another copy
+        for (const e of this.marks) if (e.control === "fit" && e.target === l.id && e.value !== l.auto.fit) for (const c of l.auto.copies.get(Math.round(e.value)) ?? l.auto.plain) wantClip(c, a + at, b + at, soon, emit);
         if (l.swap > 0) for (const c of l.oldClips) wantClip(c, a - late, b, soon, emit);
       }
     };
@@ -772,6 +771,8 @@ export class BoardCore {
       case "auto.low":
         a.low.to(clamp(value, 0, 1), smooth);
         return true;
+      case "semis":
+        return true; // says how its copy is tuned; the copy has it already
       case "in":
         a.gate.to(value >= 0.5 ? 1 : 0, gliding ? Math.round(DEFAULT_GLIDE * this.sr) : 0);
         return true;
@@ -799,9 +800,9 @@ export class BoardCore {
         return true;
       }
       case "fit": {
-        const on = value >= 0.5;
-        if (on === a.fit || (on && !a.fitted.length)) return true;
-        a.fit = on;
+        const n = Math.round(value);
+        if (n === a.fit || (n > 0 && !a.copies.has(n))) return true;
+        a.fit = n;
         if (gliding) {
           lane.oldClips = lane.clips;
           lane.oldGroove = lane.groove;

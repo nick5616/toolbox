@@ -60,6 +60,7 @@ func performancePath(plan arrange.SoundPlan, name string, lengthMs float64) Path
 		shift   float64
 		out     bool    // not joined yet, or taken off
 		auto    float64 // the blend's own dB
+		semis   float64 // how far it is tuned from its recording
 	}
 	var chans []*channel
 	for _, l := range plan.Lanes {
@@ -143,7 +144,7 @@ func performancePath(plan arrange.SoundPlan, name string, lengthMs float64) Path
 				continue
 			}
 			offset := posOf(c) / barSec
-			b := arrange.Block{ID: fmt.Sprintf("jam%d", n+1), Source: c.source.ID, Bar: at, Offset: offset, Moves: []arrange.Move{}, Effects: []arrange.EffectUse{}}
+			b := arrange.Block{ID: fmt.Sprintf("jam%d", n+1), Source: c.source.ID, Bar: at, Offset: offset, Shift: c.semis, Moves: []arrange.Move{}, Effects: []arrange.EffectUse{}}
 			if c.source.Bars > 0 {
 				b.Offset, b.Loop = math.Mod(offset, c.source.Bars), true
 			}
@@ -199,7 +200,7 @@ func performancePath(plan arrange.SoundPlan, name string, lengthMs float64) Path
 					c.current = -1
 				}
 			}
-		case "to", "shift", "in", "auto.db":
+		case "to", "shift", "in", "auto.db", "semis":
 			for _, c := range chans {
 				if e.Target != c.lane.ID {
 					continue
@@ -209,6 +210,10 @@ func performancePath(plan arrange.SoundPlan, name string, lengthMs float64) Path
 					c.side, c.current = deckID(e.Value), -1
 				case "shift":
 					c.shift, c.current = e.Value, -1
+				case "semis":
+					if c.semis != e.Value {
+						c.semis, c.current = e.Value, -1
+					}
 				case "in":
 					c.out = e.Value < 0.5
 				case "auto.db":
@@ -221,7 +226,7 @@ func performancePath(plan arrange.SoundPlan, name string, lengthMs float64) Path
 			level[e.Target] = e.Value
 		case "xfade":
 			xfade = e.Value
-		case "mute", "solo", "jump", "loop", "tempo", "play", "pan", "to", "shift", "in", "auto.db", "auto.low", "fit":
+		case "mute", "solo", "jump", "loop", "tempo", "play", "pan", "to", "shift", "in", "auto.db", "auto.low", "fit", "semis":
 		default:
 			// only what was touched while it played
 			if e.Sec > 0 {

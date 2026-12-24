@@ -28,11 +28,23 @@ export interface BloomItem {
 }
 
 /**
- * FitItem is a sound to be brought to a tempo, pitch kept.
+ * FitItem is a sound to be brought to a tempo, its pitch kept or moved.
  */
 export interface FitItem {
+    /**
+     * ID names it in the answer ("" = its path).
+     */
+    "id": string;
     "path": string;
     "grid": arrange$0.Grid;
+
+    /**
+     * Role, Voice and Tone say what a shift does to its formants (arrange.Source).
+     */
+    "role": arrange$0.Role;
+    "shift": number;
+    "voice": string;
+    "tone": number;
 }
 
 /**
@@ -40,6 +52,11 @@ export interface FitItem {
  */
 export interface FitResult {
     "ready": Fitted[] | null;
+
+    /**
+     * Plain are the IDs that can play as they are.
+     */
+    "plain": string[] | null;
     "jobs": core$0.Job[] | null;
 }
 
@@ -47,6 +64,8 @@ export interface FitResult {
  * Fitted is a finished copy: steady at the tempo, its first downbeat at FirstMs.
  */
 export interface Fitted {
+    "id": string;
+
     /**
      * the original
      */
