@@ -292,8 +292,8 @@ func failing(t *testing.T, msgs func(tok string, plan RenderPlan) []string, want
 	return h
 }
 
-func TestRenderSeqGapAndRepeat(t *testing.T) {
-	for name, seqs := range map[string][]int{"gap": {0, 2}, "repeat": {0, 0}, "start at 1": {1}} {
+func TestRenderSeqRepeat(t *testing.T) {
+	for name, seqs := range map[string][]int{"repeat": {0, 0}, "repeat of one that waits": {2, 2}, "below zero": {-1}} {
 		t.Run(name, func(t *testing.T) {
 			failing(t, func(_ string, p RenderPlan) []string {
 				m := []string{startMsg(p, "h264-sw")}
@@ -306,8 +306,36 @@ func TestRenderSeqGapAndRepeat(t *testing.T) {
 	}
 }
 
-func TestRenderDataBeforeStart(t *testing.T) {
-	failing(t, func(string, RenderPlan) []string { return []string{dataMsg(0, []byte("x"))} }, "The renderer sent data out of order")
+// Wails hands every window message to its own goroutine, so they overtake
+// each other: even the start and the done.
+func TestRenderAnyOrder(t *testing.T) {
+	h := newHarness(t)
+	ch := h.run(context.Background(), testPlan())
+	st := h.em.waitStart(t)
+	msgs := []string{doneMsg(30, 3), dataMsg(2, []byte("c")), dataMsg(1, []byte("b")), startMsg(testPlan(), "h264-sw"), dataMsg(0, []byte("a"))}
+	for _, m := range msgs {
+		h.send(st.Token, m)
+	}
+	got := <-ch
+	if got.err != nil {
+		t.Fatal(got.err)
+	}
+	if data, _ := os.ReadFile(got.out.Path); string(data) != "abc" {
+		t.Fatalf("got %q", data)
+	}
+}
+
+func TestRenderDataMissing(t *testing.T) {
+	shortWait(t)
+	failing(t, func(_ string, p RenderPlan) []string {
+		return []string{startMsg(p, "h264-sw"), dataMsg(0, []byte("x")), dataMsg(2, []byte("x")), doneMsg(30, 3)}
+	}, "The renderer's video didn't arrive intact")
+}
+
+func shortWait(t *testing.T) {
+	old := lateData
+	lateData = 20 * time.Millisecond
+	t.Cleanup(func() { lateData = old })
 }
 
 func TestRenderBadBase64(t *testing.T) {
@@ -323,6 +351,7 @@ func TestRenderFrameMismatch(t *testing.T) {
 }
 
 func TestRenderByteMismatch(t *testing.T) {
+	shortWait(t)
 	failing(t, func(_ string, p RenderPlan) []string {
 		return []string{startMsg(p, "h264-sw"), dataMsg(0, []byte("xx")), doneMsg(30, 5)}
 	}, "The renderer's video didn't arrive intact")

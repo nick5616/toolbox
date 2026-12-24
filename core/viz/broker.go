@@ -91,6 +91,8 @@ type render struct {
 	failed   bool
 	closed   bool // writeCh closed
 	nextSeq  int
+	early    map[int]string // data that overtook an earlier message, by number
+	ending   *renderEvent   // a done that overtook the last of the data
 	received int64
 	info     startInfo
 	codec    string
@@ -437,7 +439,7 @@ func (b *RenderBroker) handleRender(body string) {
 			r.fail(core.Errorf(core.CodeInternal, "The renderer sent an unreadable message"))
 			return
 		}
-		r.push(renderEvent{kind: evDone, frames: d.Frames, bytes: d.Bytes})
+		r.end(renderEvent{kind: evDone, frames: d.Frames, bytes: d.Bytes})
 	case "cancelled":
 		r.push(renderEvent{kind: evCancelled})
 	case "error":
@@ -453,6 +455,7 @@ func (b *RenderBroker) handleRender(body string) {
 func (b *RenderBroker) handleStart(r *render, args string) {
 	if r.beginStream(b, args) {
 		r.push(renderEvent{kind: evStart})
+		r.catchUp(r.takeVideo)
 	}
 }
 
@@ -503,22 +506,93 @@ func (r *render) beginStream(b *RenderBroker, args string) bool {
 	return true
 }
 
-func (b *RenderBroker) handleData(r *render, args string) {
-	seqStr, payload, ok := strings.Cut(args, "|")
+// maxEarly is how many messages may wait for one that was overtaken, and
+// lateData how long a finished render waits for its last data. Wails hands
+// each window message to a goroutine of its own, so a small one sent after a
+// big one often arrives first.
+const maxEarly = 4096
+
+var lateData = 10 * time.Second
+
+// inOrder takes "<seq>|<rest>" and hands every rest to take in the order the
+// window sent them, whatever order they arrive in.
+func (r *render) inOrder(args string, take func(rest string)) {
+	seqStr, rest, ok := strings.Cut(args, "|")
 	seq, err := strconv.Atoi(seqStr)
 	r.mu.Lock()
-	defer r.mu.Unlock()
 	if r.failed || r.closed {
+		r.mu.Unlock()
 		return
 	}
-	if !ok || err != nil || !r.started {
+	_, twice := r.early[seq]
+	if !ok || err != nil || twice || seq < r.nextSeq || len(r.early) >= maxEarly {
 		r.failLocked(core.Errorf(core.CodeInternal, "The renderer sent data out of order"))
+		r.mu.Unlock()
 		return
 	}
-	if seq != r.nextSeq {
-		r.failLocked(core.Errorf(core.CodeInternal, "The renderer sent data out of order"))
+	if r.early == nil {
+		r.early = map[int]string{}
+	}
+	r.early[seq] = rest
+	r.mu.Unlock()
+	r.catchUp(take)
+}
+
+// catchUp takes the waiting data that is next in line, once the render has
+// started, and lets a waiting done through when nothing is missing any more.
+func (r *render) catchUp(take func(rest string)) {
+	r.mu.Lock()
+	for r.started && !r.failed && !r.closed {
+		rest, ok := r.early[r.nextSeq]
+		if !ok {
+			break
+		}
+		delete(r.early, r.nextSeq)
+		r.nextSeq++
+		take(rest)
+	}
+	done := r.endingLocked()
+	r.mu.Unlock()
+	if done != nil {
+		r.push(*done)
+	}
+}
+
+func (r *render) endingLocked() *renderEvent {
+	if r.ending == nil || !r.started || r.received < r.ending.bytes {
+		return nil
+	}
+	done := r.ending
+	r.ending = nil
+	return done
+}
+
+// end reports a done, after the data it counts has all arrived. If some never
+// does, the render ends anyway and the check at the end says so.
+func (r *render) end(ev renderEvent) {
+	r.mu.Lock()
+	r.ending = &ev
+	done := r.endingLocked()
+	r.mu.Unlock()
+	if done != nil {
+		r.push(*done)
 		return
 	}
+	time.AfterFunc(lateData, func() {
+		r.mu.Lock()
+		late := r.ending
+		r.ending = nil
+		r.mu.Unlock()
+		if late != nil {
+			r.push(*late)
+		}
+	})
+}
+
+func (b *RenderBroker) handleData(r *render, args string) { r.inOrder(args, r.takeVideo) }
+
+// takeVideo writes the next piece of a video; the caller holds the lock.
+func (r *render) takeVideo(payload string) {
 	raw, err := base64.StdEncoding.DecodeString(payload)
 	if err != nil {
 		r.failLocked(core.Errorf(core.CodeInternal, "The renderer sent damaged data"))
@@ -533,7 +607,6 @@ func (b *RenderBroker) handleData(r *render, args string) {
 			WithHint("Use a lower resolution or a shorter range"))
 		return
 	}
-	r.nextSeq++
 	r.received += int64(len(raw))
 	r.writeCh <- raw
 }
