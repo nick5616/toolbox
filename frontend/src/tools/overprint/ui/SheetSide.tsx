@@ -30,9 +30,11 @@ export function SheetSide({ print, session, from, time }: { print: Print; sessio
   const barSec = 240 / (print.bpm || 120);
   const bar = (sec: number) => Math.floor(sec / barSec + 1e-6);
 
+  const previewing = useOverprint((x) => !!x.previewing);
   const stopped = !playing && !cueing;
-  const label =
-    cueing && !playing
+  const label = previewing
+    ? "Stop preview"
+    : cueing && !playing
       ? "Loading…"
       : playing
         ? "Stop"
@@ -50,35 +52,36 @@ export function SheetSide({ print, session, from, time }: { print: Print; sessio
   return (
     <>
       <div className={s.transport}>
-        <button type="button" className={`${s.key} ${s.primary} ${k.play}`} data-news={stopped && heard.state === "replay"} data-tip="Play or stop (Space)" onClick={() => (stopped ? start() : session.stop())}>
+        <button type="button" className={`${s.key} ${s.primary} ${k.play}`} data-news={stopped && heard.state === "replay"} data-tip="Play or stop (Space)" onClick={() => (previewing ? session.endPreview() : stopped ? start() : session.stop())}>
           {label}
         </button>
         <span ref={time} className={s.time}>
           {clock(from)}
         </span>
       </div>
-      <div className={k.state} data-state={heard.state === "quiet" && warming ? "rough" : heard.state} role="status" aria-live="polite">
-        {heard.state === "making" && (
+      <div className={k.state} data-state={previewing ? "coming" : heard.state === "quiet" && warming ? "rough" : heard.state} role="status" aria-live="polite">
+        {previewing && <>A preview. It isn’t on your print yet.</>}
+        {!previewing && heard.state === "making" && (
           <>
             <span className={k.bar} style={{ ["--p" as string]: `${heard.percent}%` }} />
             Your change is being made{heard.percent > 0 ? ` ${made(heard.percent)}` : "…"}
             {playing ? " You hear the old one until then." : ""}
           </>
         )}
-        {heard.state === "rough" && (
+        {!previewing && heard.state === "rough" && (
           <>
             <span className={k.bar} style={{ ["--p" as string]: `${heard.percent}%` }} />
             {playing ? "You hear it roughly." : "Plays roughly for now."} The clean version is being made: {made(heard.percent)}
           </>
         )}
-        {heard.state === "quiet" && warming && (
+        {!previewing && heard.state === "quiet" && warming && (
           <>
             <span className={k.bar} style={{ ["--p" as string]: `${percent}%` }} />
             Getting the songs ready: {made(percent)}
           </>
         )}
-        {heard.state === "now" && <>You’re hearing your change.</>}
-        {(heard.state === "coming" || heard.state === "behind") && (
+        {!previewing && heard.state === "now" && <>You’re hearing your change.</>}
+        {!previewing && (heard.state === "coming" || heard.state === "behind") && (
           <>
             {heard.state === "coming" ? `Your change comes up at bar ${bar(heard.sec) + 1}.` : `Your change is back at bar ${bar(heard.sec) + 1}.`}
             <button type="button" className={k.mini} onClick={() => void session.hearFrom(Math.max(0, bar(heard.sec) - 1))}>
@@ -86,7 +89,7 @@ export function SheetSide({ print, session, from, time }: { print: Print; sessio
             </button>
           </>
         )}
-        {heard.state === "replay" && <>You haven’t heard your change yet.</>}
+        {!previewing && heard.state === "replay" && <>You haven’t heard your change yet.</>}
       </div>
       <MessWith session={session} />
       <Twists print={print} session={session} />

@@ -10,6 +10,7 @@ import (
 	"strings"
 
 	"toolbox/core"
+	"toolbox/core/arrange/labels"
 	"toolbox/core/arrange/names"
 )
 
@@ -50,7 +51,19 @@ func idea(doc Document, i int, p Print, m made) Idea {
 
 // Lane fills or shuffles one lane of a print.
 func (s *Service) Lane(doc Document, id string, ask LaneAsk) (Idea, error) {
-	return laneIdea(doc, id, ask, s.m.look)
+	got, err := laneIdea(doc, id, ask, s.m.look)
+	// what it says names the track as she does
+	if part, rest, ok := strings.Cut(got.Said, ":"); ok && err == nil {
+		lib := labels.Shared(s.m.cfg.StateDir)
+		for _, g := range doc.Groups {
+			for _, t := range g.Tracks {
+				if t.ID == ask.Source {
+					got.Said = lib.Of(t.Path, part) + ":" + rest
+				}
+			}
+		}
+	}
+	return got, err
 }
 
 func laneIdea(doc Document, id string, ask LaneAsk, look Lookup) (Idea, error) {

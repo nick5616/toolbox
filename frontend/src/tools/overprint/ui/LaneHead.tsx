@@ -1,9 +1,14 @@
 /** The head of a lane: its colour, its name, its level, mute, solo and the rest behind ⋯. */
+import { useState } from "react";
+import { TrackName } from "@/blocks/track-name";
 import { useBed, type Item } from "./bed";
 import s from "./Bed.module.css";
 
 export interface HeadProps {
   name: string;
+  /** The file, and its name when nobody gave it one: it can be renamed here. */
+  path?: string;
+  own?: string;
   detail: string;
   colour: string;
   db: number;
@@ -21,6 +26,8 @@ export interface HeadProps {
 
 export function LaneHead(p: HeadProps) {
   const bed = useBed();
+  const [renaming, setRenaming] = useState(false);
+  const items = (): Item[] => (p.path ? [{ label: "Rename", run: () => setRenaming(true) }, ...p.items()] : p.items());
   const at = (e: { currentTarget: Element }) => {
     const r = e.currentTarget.getBoundingClientRect();
     return { x: r.left, y: r.bottom + 2 };
@@ -31,7 +38,7 @@ export function LaneHead(p: HeadProps) {
       data-held={p.held}
       onContextMenu={(e) => {
         e.preventDefault();
-        bed.menu({ x: e.clientX, y: e.clientY }, p.items, p.name);
+        bed.menu({ x: e.clientX, y: e.clientY }, items, p.name);
       }}
     >
       <div className={s.headTop}>
@@ -40,16 +47,20 @@ export function LaneHead(p: HeadProps) {
         ) : (
           <span className={s.swatch} style={{ background: p.colour }} />
         )}
-        <button type="button" className={s.who} aria-label={`Hold ${p.name}, ${p.detail}`} title={`${p.name}: ${p.detail}`} onClick={p.onHold}>
-          {p.name}
-        </button>
+        {renaming && p.path ? (
+          <TrackName className={s.who} path={p.path} own={p.own ?? p.name} editing onDone={() => setRenaming(false)} />
+        ) : (
+          <button type="button" className={s.who} aria-label={`Hold ${p.name}, ${p.detail}`} title={`${p.name}: ${p.detail}${p.path ? ". Double-click to rename" : ""}`} onClick={p.onHold} onDoubleClick={() => p.path && setRenaming(true)}>
+            {p.name}
+          </button>
+        )}
         <button type="button" className={s.tog} aria-pressed={p.muted} aria-label={`Mute ${p.name}, ${p.detail}`} title="Mute" disabled={!p.canMute} onClick={p.onMute}>
           M
         </button>
         <button type="button" className={s.tog} aria-pressed={p.solo} aria-label={`Solo ${p.name}, ${p.detail}`} title="Solo" onClick={p.onSolo}>
           S
         </button>
-        <button type="button" className={s.more} aria-label={`More for ${p.name}, ${p.detail}`} aria-haspopup="menu" onClick={(e) => bed.menu(at(e), p.items, p.name)}>
+        <button type="button" className={s.more} aria-label={`More for ${p.name}, ${p.detail}`} aria-haspopup="menu" onClick={(e) => bed.menu(at(e), items, p.name)}>
           ⋯
         </button>
       </div>

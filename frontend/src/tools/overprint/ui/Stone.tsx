@@ -6,6 +6,8 @@ import { firstPhrase, phrases, readingAt, silences, snapStretch, usedSpans } fro
 import { barAt, barMs, factor, inkHex, roleLabel, trackIndex, type Row, type Study } from "../model";
 import { openPrint, useOverprint, type Session } from "../session";
 import { outline } from "./outline";
+import { TrackName } from "@/blocks/track-name";
+import { useLabel } from "@/lib/trackLabels";
 import s from "./Stone.module.css";
 
 interface Drag {
@@ -37,7 +39,7 @@ export function Stone({ row, session, study, onLay, at }: { row: Row; session: S
   const d = useMemo(() => outline((i) => study?.energy[i] ?? 0, total * 4), [study, total]);
   const kept = doc.keepsakes.filter((k) => k.track === row.trackId);
   const isKept = kept.some((k) => Math.abs(k.bar - sel.bar) < 0.5);
-  const part = roleLabel(row.role);
+  const part = useLabel(track?.path ?? "", roleLabel(row.role));
   const said = `${part}, ${row.group}`;
 
   /** Seconds into the file of one of the song's own bars. */
@@ -141,7 +143,7 @@ export function Stone({ row, session, study, onLay, at }: { row: Row; session: S
         <span className={s.what} title={track?.path}>
           <small>The original recording</small>
           <b>
-            {part}, {row.group}
+            {track ? <TrackName path={track.path} own={roleLabel(row.role)} /> : part}, {row.group}
           </b>
         </span>
         <span className={s.range}>{sel.silent ? "Nothing plays here" : `Chosen: bars ${sel.bar + 1}–${sel.bar + sel.bars} (${sel.bars} ${sel.bars === 1 ? "bar" : "bars"})`}</span>

@@ -3,6 +3,7 @@ import { useState } from "react";
 import { baseName, emptyBlock, type Block, type Sound } from "../model";
 import { MIN, removeBlocks, stepOf, uidFor } from "../edit";
 import { useOverprint } from "../session";
+import { useLabel } from "@/lib/trackLabels";
 import { position, useBed, type Item } from "./bed";
 import { LaneHead } from "./LaneHead";
 import s from "./Bed.module.css";
@@ -41,7 +42,8 @@ function HitLane({ sound, sounds }: { sound: Sound; sounds: readonly Sound[] }) 
   const solo = useOverprint((x) => x.solo.includes(sound.id));
   const [drag, setDrag] = useState<{ id: string; x: number; by: number } | null>(null);
   const mine = print.blocks.filter((b) => b.source === sound.id);
-  const name = soundName(sound, sounds);
+  const own = soundName(sound, sounds);
+  const name = useLabel(sound.path, own);
   const mix = print.mix.find((m) => m.source === sound.id);
   const step = stepOf(bed.snap) || MIN;
   const length = mine[0]?.bars ?? (sound.bars > 0 ? sound.bars : 0.25);
@@ -66,6 +68,8 @@ function HitLane({ sound, sounds }: { sound: Sound; sounds: readonly Sound[] }) 
     <div className={`${s.row} ${s.hitRow}`} style={{ ["--ink" as string]: INK }}>
       <LaneHead
         name={name}
+        path={sound.path}
+        own={own}
         detail={sound.hit || sound.kind}
         colour={INK}
         db={mix?.gainDb ?? 0}

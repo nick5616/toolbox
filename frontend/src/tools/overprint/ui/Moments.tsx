@@ -1,4 +1,5 @@
 /** Favourite moments: stretches she saved. New prints are built around them. */
+import { useLabels } from "@/lib/trackLabels";
 import { songName } from "@/lib/songName";
 import { barMs, inkHex, roleLabel, trackIndex } from "../model";
 import { openPrint, useOverprint, type Session } from "../session";
@@ -9,6 +10,7 @@ export function Moments({ session }: { session: Session }) {
   const doc = useOverprint((x) => x.history.present);
   const tracks = trackIndex(doc);
   const print = openPrint(doc);
+  const names = useLabels((x) => x.by);
   return (
     <section className={`${s.paper} ${s.loose}`} aria-label="Favourite moments">
       <h3 className={s.wood}>Favourite moments</h3>
@@ -19,7 +21,7 @@ export function Moments({ session }: { session: Session }) {
         if (!at) return null;
         const from = (barMs(at.group.grid, k.bar) + at.track.offsetMs) / 1000;
         const sec = (barMs(at.group.grid, k.bar + k.bars) + at.track.offsetMs) / 1000 - from;
-        const part = songName(at.track.path).part || roleLabel(at.track.role);
+        const part = names[at.track.path] || songName(at.track.path).part || roleLabel(at.track.role);
         return (
           <div key={k.id} className={s.moment} style={{ ["--ink" as string]: inkHex(at.group.ink) }}>
             <HearButton path={at.track.path} from={from} sec={sec} what={k.name} />
