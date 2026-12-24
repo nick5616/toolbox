@@ -48,11 +48,14 @@ func barPower(t *arrange.Track, bar float64) float64 {
 	if t == nil || len(t.Energy) == 0 {
 		return math.Pow(10, -1.8)
 	}
-	mean := 0.0
+	// over the bars that sound, as integrated loudness is gated
+	mean, n := 0.0, 0.0
 	for _, e := range t.Energy {
-		mean += math.Pow(10, 3.6*(float64(e)-1))
+		if e > 0.3 {
+			mean, n = mean+math.Pow(10, 3.6*(float64(e)-1)), n+1
+		}
 	}
-	mean /= float64(len(t.Energy))
+	mean /= math.Max(n, 1)
 	i := int(math.Mod(math.Max(0, bar), float64(len(t.Energy))))
 	return math.Pow(10, t.Loudness/10) * math.Pow(10, 3.6*(float64(t.Energy[i])-1)) / math.Max(mean, 1e-9)
 }

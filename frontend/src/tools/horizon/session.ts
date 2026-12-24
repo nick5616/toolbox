@@ -450,6 +450,8 @@ export class Session {
       const bodies = await ArrangeService.Bodies(paths);
       if (piece !== this.piece) return;
       this.put({ bodies: { ...this.s.bodies, ...(bodies as HorizonState["bodies"]) }, arriving: this.s.arriving.filter((a) => !paths.includes(a.path)) });
+      // now that they are heard, the level is known
+      this.schedulePlan();
       const parts = heard.filter((h) => h.prepared).map((h) => normPart(h.part));
       const bad = heard.filter((h) => h.problem);
       if (bad.length) this.put({ notes: bad.map((h) => `${h.part.name}: ${PROBLEMS[h.problem] ?? h.problem}`) });
