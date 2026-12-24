@@ -22,6 +22,6 @@
 .menu button { border: 0; background: transparent; color: inherit; font: inherit; text-align: left; padding: 6px 10px; border-radius: 4px; cursor: pointer; }
 .menu button:hover { background: rgba(255, 255, 255, 0.14); }
 .picker { position: relative; display: inline-flex; }
-.pop { position: fixed; z-index: 50; top: 84px; right: 12px; display: flex; flex-direction: column; gap: 6px; width: min(380px, 80vw); max-height: calc(100vh - 150px); overflow: auto; padding: 10px; background: var(--bg-raised, #221e2a); color: var(--text, #f6f2e7); border: 1px solid color-mix(in srgb, currentColor 22%, transparent); border-radius: 8px; box-shadow: 0 16px 40px rgba(0, 0, 0, 0.5); text-align: left; font-size: 12px; white-space: normal; }
+.pop { position: fixed; z-index: 50; top: 84px; right: 12px; display: flex; flex-direction: column; gap: 6px; width: min(380px, 80%); max-height: 70%; overflow: auto; padding: 10px; background: var(--bg-raised, #221e2a); color: var(--text, #f6f2e7); border: 1px solid color-mix(in srgb, currentColor 22%, transparent); border-radius: 8px; box-shadow: 0 16px 40px rgba(0, 0, 0, 0.5); text-align: left; font-size: 12px; white-space: normal; }
 .block { display: flex; flex-direction: column; gap: 3px; }
 .title { font-weight: 700; }
