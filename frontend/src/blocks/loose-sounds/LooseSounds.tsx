@@ -152,7 +152,7 @@ export function LooseSong({ song, files, play = (p) => void playLoose(p), ready 
         <span className={s.grow} />
         <label className={s.switch} data-tip="Cut loose sounds from every song you add">
           <input type="checkbox" checked={on} onChange={(e) => void setGrabbing(e.target.checked)} />
-          Grab by itself
+          Auto
         </label>
         <button type="button" className={s.more} onClick={() => void grabLoose(files.map((f) => ({ ...f, song })), true)}>
           Grab more

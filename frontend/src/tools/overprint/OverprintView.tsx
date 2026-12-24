@@ -76,7 +76,8 @@ export default function OverprintView(_: ToolViewProps) {
     }
     if (loose || sounds.every(isLoose)) void held.current?.addSounds(sounds);
     else void held.current?.addSongs(sounds);
-    useOverprint.setState({ room: "songs" });
+    // a loose sound dragged onto the press stays on the press
+    if (!sounds.every(isLoose)) useOverprint.setState({ room: "songs" });
   };
   const takeRef = useRef(take);
   takeRef.current = take;

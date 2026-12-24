@@ -658,6 +658,16 @@ func (f *finder) breaths(spans []Span) {
 	}
 }
 
+func count(cuts []Cut, note string) int {
+	n := 0
+	for _, c := range cuts {
+		if c.Kind == Bass && c.Note == note {
+			n++
+		}
+	}
+	return n
+}
+
 // Pick chooses a round from the candidates: the best of each kind that don't
 // sound like one already chosen, taken (had before) or thrown out.
 func Pick(found []Cut, rate int, mix bool, have [][]float64, taken []float64) []Cut {
@@ -696,6 +706,10 @@ func Pick(found []Cut, rate int, mix bool, have [][]float64, taken []float64) []
 			}
 			same := func(p []float64) bool { return Distance(p, c.Print) < near }
 			if slices.ContainsFunc(have, same) || slices.ContainsFunc(out, func(o Cut) bool { return o.Kind == c.Kind && same(o.Print) }) {
+				continue
+			}
+			// a bass line leans on one note: three of it are plenty
+			if k.ID == Bass && count(out, c.Note) >= 3 {
 				continue
 			}
 			out = append(out, c)
