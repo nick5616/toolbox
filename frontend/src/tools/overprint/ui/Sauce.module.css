@@ -45,6 +45,8 @@
 
 .foot { display: flex; flex: none; flex-wrap: wrap; gap: 5px; }
 .small { min-height: 26px; padding: 3px 9px; border: 1.5px solid var(--op-line); border-radius: 6px; background: var(--op-bench-2); color: var(--op-ink); font: 700 11.5px/1 var(--op-type); cursor: pointer; white-space: nowrap; }
+.ways { display: flex; flex: none; flex-direction: column; gap: 6px; }
+.hear { background: var(--op-ink); border-color: var(--op-ink); color: var(--op-bench); }
 .small:hover:not(:disabled) { border-color: var(--op-ink); }
 .small:disabled { opacity: 0.45; cursor: default; }
 .small[aria-pressed="true"] { background: #ff4a2e; border-color: #ff4a2e; color: #15121b; }

@@ -51,6 +51,7 @@ export function Sauce({ print, session }: { print: Print; session: Session }) {
   const kinds = useOverprint((x) => x.menu?.sauces) ?? [];
   const marks = useOverprint((x) => x.press?.marks) ?? [];
   const thinking = useOverprint((x) => x.thinking);
+  const running = useOverprint((x) => x.playing || x.cueing);
   const open = useShelf((x) => x.open);
   const [squeeze, setSqueeze] = useState(false);
   const on = print.sauce;
@@ -94,9 +95,14 @@ export function Sauce({ print, session }: { print: Print; session: Session }) {
                 <input type="range" min={0} max={2} step={0.05} aria-label="How saucy" disabled={!inks.length} value={on?.amount ?? 1} style={{ ["--v" as string]: `${(on?.amount ?? 1) * 50}%` }} onChange={(e) => pour({ amount: Number(e.target.value) }, "sauce:all")} />
               </label>
             </div>
-            <button type="button" className={s.small} onClick={() => useShelf.setState({ open: false })}>
-              Done
-            </button>
+            <div className={s.ways}>
+              <button type="button" className={s.small} onClick={() => useShelf.setState({ open: false })}>
+                Done
+              </button>
+              <button type="button" className={`${s.small} ${s.hear}`} data-tip="Play or stop (Space)" onClick={() => (running ? session.stop() : void session.play())}>
+                {running ? "Stop" : "Play"}
+              </button>
+            </div>
           </div>
 
           <div className={s.blends} role="group" aria-label="Ready mixed">

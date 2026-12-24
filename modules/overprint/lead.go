@@ -191,8 +191,8 @@ func (b *desk) bringEarly(k int, part string, n float64) bool {
 			y.Gain = curve(0, -16, long*0.6, -6, long, -1)
 			y.Moves = append(y.Moves, filterMove(0.68, 0.5, 0, long))
 		case "drums":
-			y.Gain = curve(0, -12, long*0.6, -5, long, -1)
-			y.Moves = append(y.Moves, filterMove(0.75, 0.5, 0, long))
+			y.Gain = curve(0, -9, long*0.5, -3, long, 0)
+			y.Moves = append(y.Moves, filterMove(0.68, 0.5, 0, long))
 		case "bass":
 			y.Gain = curve(0, -4, long/2, 0)
 			// two basses at once is mud: the old one lets go
@@ -275,20 +275,16 @@ func (b *desk) smooth(k int, asked bool) bool {
 			return done
 		}
 	}
-	for _, part := range []string{"music", "drums"} {
-		m := n
-		if part == "drums" {
-			m = math.Min(n, 4)
-		}
-		if b.bringEarly(k, part, m) {
-			b.bringEarly(k, "voice", m)
-			return true
-		}
+	switch {
+	case b.bringEarly(k, "music", n):
+		done = true
+	default:
+		// nothing new to hear from the next band: its drums come up instead, and
+		// this one's music doesn't stop dead
+		drums := b.bringEarly(k, "drums", math.Min(n, 4))
+		done = b.bringEarly(k, "hang", math.Min(n, 4)) || drums || done
 	}
-	if b.bringEarly(k, "hang", math.Min(n, 4)) {
-		return true
-	}
-	return b.bringEarly(k, "voice", n) || done
+	return b.bringEarly(k, "voice", math.Min(n, 4)) || done
 }
 
 // HostAsk makes a song lead: its voice says the key and its drums the tempo.

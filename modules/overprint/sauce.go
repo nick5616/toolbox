@@ -252,10 +252,14 @@ func sauced(in render.Input, p Print) render.Input {
 		if s.LeaveAs {
 			continue
 		}
-		if push := map[string]float64{"drums": 0.6, "bass": 0.5, "music": 0.35}[part] * heat; push > 0.005 {
+		if push := map[string]float64{"drums": 0.5, "bass": 0.42, "music": 0.3}[part] * heat; push > 0.005 {
 			add(s.ID, sauceHeat, "squeeze", map[string]float64{"amount": push})
 		}
-		low, high := 0.0, 0.0
+		low, high, all := 0.0, 0.0, 0.0
+		if part != "voice" {
+			// glowing, not just louder
+			all = -5 * heat
+		}
 		switch part {
 		case "bass":
 			low = 5 * gravy
@@ -266,8 +270,8 @@ func sauced(in render.Input, p Print) render.Input {
 		case "music":
 			high = 3 * gloss
 		}
-		if low+high > 0.05 {
-			add(s.ID, "tone", "eq3", map[string]float64{"low": low, "high": high})
+		if low+high-all > 0.05 {
+			add(s.ID, "tone", "eq3", map[string]float64{"low": low + all, "mid": all, "high": high + all})
 		}
 		if part == "music" && gloss > 0.01 {
 			add(s.ID, "wide", "width", map[string]float64{"width": 1 + 0.6*gloss, "spread": 0.35 * gloss})

@@ -31,6 +31,7 @@ Personal, local-only desktop app (Wails v3 + Go + React/TS) that wraps open-sour
 ### Safety rules (we run in bypass permissions mode, so these are strict)
 - Never modify, delete, or create files outside this repository, except: installing dev tools via Homebrew/go/npm/uv, and the app's own support directory.
 - Push only `main` to `origin main`, and only as a fast-forward (Nicole, 2026-12-24). Never force, never change git remotes, never rewrite main's history (no rebase of main). The GitHub repo is public: before a push, check the new commits for secrets, songs and song names.
+- **Never delete anything in Nicole's dev sandbox** (`.dev/music-handoff/play/data` and `play/library`, the "Dev sandbox" workspace): it is her real one (Nicole, 2026-12-24). No clearing, resetting, moving or overwriting it, and no test runs against it.
 - No `sudo`. No `rm -rf` on any path outside the repo. Never touch ~/.ssh, keychains, shell profiles, or other projects.
 - Never commit secrets, tokens, or personal files.
 - **Never open the real camera or microphone while developing.** Tests use a fake `MediaDevices`; real-app checks of Flipbook's Shoot mode and recording use Chromium's fake devices (`TOOLBOX_FAKE_MEDIA=1`, which only a sandboxed run honours). The demo never enters Shoot mode.
