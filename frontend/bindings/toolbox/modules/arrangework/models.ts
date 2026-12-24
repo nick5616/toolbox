@@ -6,6 +6,9 @@
 import * as arrange$0 from "../../core/arrange/models.js";
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
 // @ts-ignore: Unused imports
+import * as loose$0 from "../../core/arrange/loose/models.js";
+// eslint-disable-next-line @typescript-eslint/ban-ts-comment
+// @ts-ignore: Unused imports
 import * as render$0 from "../../core/arrange/render/models.js";
 
 /**
@@ -19,6 +22,32 @@ export interface BloomItem {
     "firstMs": number;
     "seed": number;
     "variants": number;
+}
+
+/**
+ * LooseFile is a file to take loose sounds from.
+ */
+export interface LooseFile {
+    "path": string;
+
+    /**
+     * Role is a hint; "" is guessed from the name.
+     */
+    "role": arrange$0.Role;
+
+    /**
+     * Song names the folder; "" is the file's own name.
+     */
+    "song": string;
+}
+
+/**
+ * LooseShelf is every loose sound there is.
+ */
+export interface LooseShelf {
+    "on": boolean;
+    "folder": string;
+    "sets": loose$0.Set[] | null;
 }
 
 /**

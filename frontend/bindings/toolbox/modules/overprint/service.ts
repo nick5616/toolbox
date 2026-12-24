@@ -40,6 +40,14 @@ export function AddSounds(doc: $models.Document, paths: string[] | null): $Cance
 }
 
 /**
+ * ArrangeSection deletes, duplicates or moves a whole section ("delete",
+ * "duplicate", "earlier", "later"), with everything that plays in it.
+ */
+export function ArrangeSection(doc: $models.Document, id: string, section: string, op: string): $CancellablePromise<$models.Idea> {
+    return $Call.ByID(907097346, doc, id, section, op);
+}
+
+/**
  * AskEnable switches Ask on or off (for every music tool).
  */
 export function AskEnable(on: boolean): $CancellablePromise<ask$0.State> {
@@ -200,6 +208,14 @@ export function LayDrums(doc: $models.Document, id: string, d: $models.Drumming)
 }
 
 /**
+ * LayNext lays an option on the print: a new section (what follows moves
+ * along), or a longer one.
+ */
+export function LayNext(doc: $models.Document, id: string, o: $models.NextOption): $CancellablePromise<$models.Idea> {
+    return $Call.ByID(280184488, doc, id, o);
+}
+
+/**
  * Layout returns a print's score, with the blocks as the document has them, and
  * each source's picture.
  */
@@ -256,6 +272,13 @@ export function Moment(doc: $models.Document, id: string): $CancellablePromise<$
  */
 export function NewDocument(): $CancellablePromise<$models.Document> {
     return $Call.ByID(3184155272);
+}
+
+/**
+ * NextOptions offers ways to carry a print on.
+ */
+export function NextOptions(doc: $models.Document, id: string, ask: $models.NextAsk): $CancellablePromise<$models.Next> {
+    return $Call.ByID(3390075094, doc, id, ask);
 }
 
 /**

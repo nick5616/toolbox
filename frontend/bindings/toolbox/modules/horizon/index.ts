@@ -18,6 +18,7 @@ export type {
     GhostView,
     GrowResult,
     Heard,
+    JamPiece,
     Lingering,
     Options,
     Part,

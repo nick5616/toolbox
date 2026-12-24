@@ -217,6 +217,8 @@ type Press struct {
 	Waiting int             `json:"waiting"`
 	// Marks are where the twists and the swing did something, for the bed.
 	Marks []Mark `json:"marks"`
+	// Quiet is where blocks are drawn but nothing plays, and which twist does it.
+	Quiet []Mark `json:"quiet"`
 }
 
 // Plan lays a print out for live playing: exactly the clips an export renders.
@@ -239,6 +241,7 @@ func (s *Service) press(doc Document, p Print) (Press, error) {
 		return Press{}, err
 	}
 	out := Press{Plan: res.Plan, Lanes: res.Lanes, Missing: built.Missing, Waiting: len(s.m.cfg.Work.WarpMissing(built.Score)), Marks: built.Marks}
+	out.Quiet = quiet(p, built, res.Plan, res.Lanes)
 	out.Plan.Master = masterFor(built.Score.Finish, p.Seed)
 	out.Notes = append(append([]string{}, built.Notes...), res.Notes...)
 	if out.Waiting > 0 { // the "no copy yet" notes are only true until the warps finish

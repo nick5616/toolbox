@@ -246,7 +246,8 @@ export function SavedMoves(): $CancellablePromise<$models.SavedMove[] | null> {
 }
 
 /**
- * SendToHorizon writes a version's path into the Library.
+ * SendToHorizon writes a version's path beside its take; the window hands it
+ * straight to Horizon.
  */
 export function SendToHorizon(id: string, v: $models.Version): $CancellablePromise<$models.File> {
     return $Call.ByID(923180676, id, v);

@@ -222,6 +222,19 @@ export interface Heard {
 }
 
 /**
+ * JamPiece is a jam as a new piece.
+ */
+export interface JamPiece {
+    "name": string;
+    "doc": Document;
+
+    /**
+     * Note says what couldn't come along ("" = everything did).
+     */
+    "note": string;
+}
+
+/**
  * Lingering is the piece with one idea held longer.
  */
 export interface Lingering {

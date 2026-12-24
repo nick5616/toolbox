@@ -120,6 +120,13 @@ export function Lane({ row, held, offer, ask, takeOut, askSpan, setInk }: LanePr
         {row.blocks.map((b) => (
           <Block key={b.id} b={b} f={f} ink={colour} name={`${name}, ${row.group}`} locked={locked || print.locked.includes(b.id)} broken={press?.breaks.some((x) => x.blocks?.includes(b.id)) ?? false} lines={bed.lines(row.trackId)} />
         ))}
+        {(press?.quiet ?? [])
+          .filter((m) => m.source === row.trackId)
+          .map((m, i) => (
+            <span key={`q${i}`} className={s.quiet} style={{ left: m.bar * bed.px, width: Math.max(3, m.bars * bed.px) }}>
+              {m.bars * bed.px > 70 && <span>{m.twist ? `Quiet: ${twistName(m.twist)}` : "Quiet here"}</span>}
+            </span>
+          ))}
         {marks.map((m, i) => (
           <span key={i} className={s.mark} style={{ left: m.bar * bed.px, width: Math.max(4, m.bars * bed.px) }}>
             {m.bars * bed.px > 110 && <span>{twistName(m.twist)}</span>}

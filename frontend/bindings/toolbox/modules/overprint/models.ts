@@ -137,7 +137,7 @@ export interface ExportChoices {
     "midi": boolean;
 
     /**
-     * also a Live Set (experimental)
+     * also an Ableton project
      */
     "ableton": boolean;
 
@@ -325,6 +325,105 @@ export interface Menu {
 }
 
 /**
+ * Next is everything the panel needs at one place in a print.
+ */
+export interface Next {
+    "at": number;
+    "section": string;
+
+    /**
+     * the name of the section before the join
+     */
+    "after": string;
+    "rows": NextRow[] | null;
+    "options": NextOption[] | null;
+}
+
+/**
+ * NextAsk is where on a print something is wanted.
+ */
+export interface NextAsk {
+    /**
+     * Section is the one to carry on from ("" = the end of the print).
+     */
+    "section": string;
+
+    /**
+     * Continue grows that section instead of adding one after it.
+     */
+    "continue": boolean;
+    "seed": number;
+}
+
+/**
+ * NextOption is one way on, as plain data the window can change before laying it.
+ */
+export interface NextOption {
+    "id": string;
+    "kind": string;
+    "name": string;
+    "line": string;
+
+    /**
+     * Title is what the new section is called.
+     */
+    "title": string;
+    "bars": number;
+    "at": number;
+    "section": string;
+    "continue": boolean;
+    "picks": NextPick[] | null;
+}
+
+/**
+ * NextPick is one track playing in an option.
+ */
+export interface NextPick {
+    "source": string;
+
+    /**
+     * Offset is where in its song it reads from, in print bars.
+     */
+    "offset": number;
+    "gainDb": number;
+}
+
+/**
+ * NextRow is what one track could play.
+ */
+export interface NextRow {
+    "source": string;
+    "group": string;
+    "song": string;
+    "length": number;
+    "sects": NextSect[] | null;
+
+    /**
+     * Next carries on from where it stopped; Same is what it just played (-1 =
+     * it hasn't yet); Chorus and Verse are the places of each.
+     */
+    "next": number;
+    "same": number;
+    "chorus": number[] | null;
+    "verse": number[] | null;
+    "gainDb": number;
+
+    /**
+     * Lines are a voice's sung lines.
+     */
+    "lines": number[][] | null;
+}
+
+/**
+ * NextSect is one of a song's own sections, in print bars.
+ */
+export interface NextSect {
+    "bar": number;
+    "bars": number;
+    "kind": string;
+}
+
+/**
  * Options are the module's job options, also the "Pull a print" step's.
  */
 export interface Options {
@@ -397,6 +496,11 @@ export interface Press {
      * Marks are where the twists and the swing did something, for the bed.
      */
     "marks": Mark[] | null;
+
+    /**
+     * Quiet is where blocks are drawn but nothing plays, and which twist does it.
+     */
+    "quiet": Mark[] | null;
 }
 
 /**

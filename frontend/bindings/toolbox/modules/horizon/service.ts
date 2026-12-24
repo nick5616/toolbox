@@ -160,6 +160,13 @@ export function Forks(d: $models.Document, atBar: number, seed: number): $Cancel
 }
 
 /**
+ * FromJam reads a jam's path file as a new piece. Nothing is saved.
+ */
+export function FromJam(path: string): $CancellablePromise<$models.JamPiece> {
+    return $Call.ByID(1734495005, path);
+}
+
+/**
  * Get returns a project's document.
  */
 export function Get(id: string): $CancellablePromise<$models.Document> {
@@ -218,6 +225,15 @@ export function LandSet(d: $models.Document, path: string, partOf: { [_ in `${nu
  */
 export function LeanOnGhost(ref: $models.GhostRef, bars: number): $CancellablePromise<arrange$0.Point[] | null> {
     return $Call.ByID(1588725065, ref, bars);
+}
+
+/**
+ * Level is the gain each eight bars of the song should play at, in dB: the
+ * loudest near -14 LUFS and none much more than 6 dB under it. It changes no
+ * document; the window and the export apply it to what is rendered.
+ */
+export function Level(d: $models.Document): $CancellablePromise<number[] | null> {
+    return $Call.ByID(2056833547, d);
 }
 
 /**
@@ -306,6 +322,14 @@ export function SavePicture(id: string, projectID: string, kind: string): $Cance
  */
 export function SaveThumb(id: string, jpegBase64: string): $CancellablePromise<void> {
     return $Call.ByID(2946906710, id, jpegBase64);
+}
+
+/**
+ * Start begins a piece of whole songs: sixteen good bars of the first, every
+ * stem as it was made. ok is false for loops, which are gathered instead.
+ */
+export function Start(d: $models.Document): $CancellablePromise<$models.Document> {
+    return $Call.ByID(3188439305, d);
 }
 
 /**
