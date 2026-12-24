@@ -2,11 +2,13 @@ package overprint
 
 import (
 	"fmt"
+	"maps"
 	"math"
 	"math/rand/v2"
 	"slices"
 
 	"toolbox/core/arrange"
+	"toolbox/core/arrange/warp"
 	"toolbox/modules/overprint/mash"
 )
 
@@ -38,7 +40,8 @@ func (r *Recipe) or(d Recipe) Recipe {
 	return Recipe{Minutes: math.Max(1, math.Min(MaxMinutes, r.Minutes)), Busy: math.Max(0, math.Min(1, r.Busy)), Variety: math.Max(0, math.Min(1, r.Variety))}
 }
 
-// atOnce is how many stems a recipe lets play together.
+// atOnce is how many stems play together when a section is full; calmer ones
+// have fewer, never more.
 func (r Recipe) atOnce() int { return 2 + int(math.Round(5*r.Busy)) }
 
 // scene is who plays in a section. Order is what is kept when there is less
@@ -81,7 +84,7 @@ func (s *setter) journey(order []*setSong, first int, at float64, total int, ope
 	if bpm >= 135 { // a phrase of eight is over before it's there
 		unit = 16
 	}
-	if total < 5*unit {
+	if total < 5*unit || total < (len(order)+2)*unit { // short, or many songs to get round
 		unit = 8
 	}
 	left := total / unit // sections
@@ -102,6 +105,8 @@ func (s *setter) journey(order []*setSong, first int, at float64, total int, ope
 	chapters := max(1, int(math.Round(float64(body)/per)))
 	if len(order) <= 4 { // a few songs all get their turn
 		chapters = max(chapters, min(len(order), body/2))
+	} else if r.Variety >= 0.3 { // of many, half get a band's turn; the rest sing or are laid on top
+		chapters = max(chapters, min((len(order)+1)/2, body/2))
 	}
 	hosts, singers := cast(order, first, chapters, rng)
 	last := -1
@@ -234,41 +239,141 @@ func (s *setter) play(x sceneAt, at, bars float64, r Recipe, rng *rand.Rand, rec
 		}
 		s.lay(song, part, kind, at+a, to-a, partGain[part], x, sec, rng, rec)
 	}
-	// more than one song's worth, only when there is room and only on top of
-	// something standing
-	n := len(parts)
-	extra := func(song *setSong, part string, a, z, gain float64) {
-		if n < room && song != nil && len(song.lanes[part]) > 0 {
-			s.lay(song, part, kind, at+a, z-a, gain, x, sec, rng, rec)
+	if !x.open && !x.close {
+		s.layers(x, parts, kind, at, bars, r, sec, rng, rec)
+	}
+	s.mend(x, sec, rng, rec)
+	rec.Sections = append(rec.Sections, sec)
+}
+
+// mend finds something for any bar of a section where every stem chosen happens
+// to be silent.
+func (s *setter) mend(x sceneAt, sec arrange.Section, rng *rand.Rand, rec *mash.Record) {
+	empty := func(bar int) bool {
+		mid := sec.Bar + float64(bar) + 0.5
+		return !slices.ContainsFunc(rec.Blocks, func(b arrange.Block) bool { return b.Bar <= mid && b.Bar+b.Bars > mid })
+	}
+	for bar := 0; bar < int(sec.Bars); bar++ {
+		if !empty(bar) {
+			continue
+		}
+		n := 1
+		for bar+n < int(sec.Bars) && empty(bar+n) {
 			n++
 		}
-	}
-	other := x.singer
-	if other == x.host {
-		other = nil
-	}
-	more := r.Busy > 0.6 && x.energy > 0 && !x.close
-	if more { // no thin sections in a packed one
-		for _, part := range []string{"drums", "bass", "music"} {
-			if !slices.Contains(x.parts, part) {
-				extra(x.host, part, 0, bars, partGain[part])
+	found:
+		for _, song := range append([]*setSong{x.host, x.singer}, s.songs...) {
+			for _, part := range []string{"music", "drums", "whole", "voice"} {
+				lanes := song.lanes[part]
+				if len(lanes) == 0 {
+					continue
+				}
+				spot, ok := s.take(lanes, n, "", part == "voice", rng)
+				if !ok || lanes[0].share(float64(spot.from), spot.bars) < 0.99 {
+					continue
+				}
+				spot.bars = min(spot.bars, n)
+				s.put(lanes, spot, part, sec.Bar+float64(bar), sec.Bar+sec.Bars, partGain[part], x, sec, rec)
+				if !empty(bar) {
+					break found
+				}
 			}
 		}
 	}
-	if (x.energy >= 2 || more) && !x.open && !x.close {
-		extra(other, "music", bars/2, bars, -6)
+}
+
+// share of a full section each energy asks for.
+var fullness = []float64{0.6, 0.8, 1, 1}
+
+// layers fills a section up to what "at once" asks for (Nicole, 2026-12-24:
+// "i have 8 songs and when i remake it, it only ever puts like 3 at a time even
+// though i have it set to 6"). First what the band itself left out, then other
+// songs, those heard least before the rest, so that everything she gave it gets
+// on. One bass and at most two singers: more of either is mud, not more music.
+func (s *setter) layers(x sceneAt, parts []string, kind string, at, bars float64, r Recipe, sec arrange.Section, rng *rand.Rand, rec *mash.Record) {
+	want := int(math.Round(float64(r.atOnce()) * fullness[x.energy]))
+	if want <= len(parts) {
+		return
 	}
-	if x.energy == 3 || more {
-		third := s.songs[(slices.Index(s.songs, x.singer)+1)%len(s.songs)]
-		if third != x.singer {
-			extra(third, "voice", bars*3/4, bars, -3)
-		}
-		extra(other, "drums", 0, bars, -7)
-		if third != x.host {
-			extra(third, "music", 0, bars/2, -8)
+	type layer struct {
+		song *setSong
+		part string
+	}
+	on := map[layer]bool{}
+	for _, part := range parts {
+		on[layer{x.host, part}] = true
+		if part == "voice" {
+			on[layer{x.singer, part}] = true
 		}
 	}
-	rec.Sections = append(rec.Sections, sec)
+	n := len(parts)
+	for _, part := range []string{"drums", "bass", "music"} {
+		if n < want && !on[layer{x.host, part}] && len(x.host.lanes[part]) > 0 {
+			s.lay(x.host, part, kind, at, bars, partGain[part], x, sec, rng, rec)
+			on[layer{x.host, part}] = true
+			n++
+		}
+	}
+	if n >= want {
+		return
+	}
+	// The layers change half way when there is enough to change to.
+	halves := 1
+	if bars >= 8 && r.Variety >= 0.3 && len(s.songs) > 3 {
+		halves = 2
+	}
+	kinds := []string{"music", "drums", "voice", "music", "music"}
+	if !slices.Contains(parts, "voice") {
+		kinds = []string{"voice", "music", "drums", "music", "music"}
+	}
+	gain := map[string]float64{"music": -6, "drums": -7, "voice": -3}
+	span := bars / float64(halves)
+	for h := range halves {
+		on := maps.Clone(on)
+		m, deep := n, 0.0
+		for _, part := range kinds {
+			if m >= want {
+				break
+			}
+			var best *setSong
+			low := math.Inf(1)
+			for _, y := range s.songs {
+				if len(y.lanes[part]) == 0 || on[layer{y, part}] || part != "voice" && y == x.host {
+					continue
+				}
+				cost := s.heard[y.g.ID]/8 + s.apart(x.host, y, part) + 0.3*rng.Float64()
+				if cost < low {
+					best, low = y, cost
+				}
+			}
+			if best == nil {
+				continue
+			}
+			before := len(rec.Blocks)
+			s.lay(best, part, kind, at+float64(h)*span, span, gain[part]-deep, x, sec, rng, rec)
+			on[layer{best, part}] = true
+			if len(rec.Blocks) > before {
+				m++
+				if part == "music" {
+					deep += 2
+				}
+			}
+		}
+	}
+}
+
+// apart is how badly a song sits on another as they are tuned on this print, 0
+// (the same key) to about 3; drums only mind the stretch.
+func (s *setter) apart(host, y *setSong, part string) float64 {
+	c := 6 * math.Max(0, warp.Stretch(y.g.Grid.BPM, s.b.p.BPM)-0.12)
+	a, ok := tonic(host.g.Key)
+	b, ok2 := tonic(y.g.Key)
+	if part == "drums" || !ok || !ok2 {
+		return c
+	}
+	d := ((b+int(shiftFor(s.b.p, y.g.ID))-a-int(shiftFor(s.b.p, host.g.ID)))%12 + 12) % 12
+	f := (d * 7) % 12
+	return c + 0.5*float64(min(f, 12-f))
 }
 
 // lay plays one part of one song for a while, from where that part had got to.
@@ -302,6 +407,7 @@ func (s *setter) lay(song *setSong, part, kind string, at, bars, gain float64, x
 			s.at[key] = spot.from + spot.bars
 		}
 		s.put(lanes, spot, part, at+float64(pos), at+bars, gain, x, sec, rec)
+		s.heard[song.g.ID] += float64(max(1, spot.bars))
 		pos += max(1, spot.bars)
 	}
 }

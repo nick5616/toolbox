@@ -136,7 +136,11 @@ func pullMash(doc Document, look Lookup, o PrintOptions, form string, lead int) 
 	for _, g := range doc.Groups {
 		if g.HitsOnly || g.Grid.BPM <= 0 || g.Grid.BPM > 0 && warp.Stretch(g.Grid.BPM, m.p.BPM) > 0.14 {
 			if !slices.ContainsFunc(m.p.Blocks, func(b arrange.Block) bool { return g.has(b.Source) }) {
-				s += fmt.Sprintf(" “%s” isn't on this one: it has no steady beat to print with.", g.Name)
+				why := "it has no steady beat to print with"
+				if !g.HitsOnly && g.Grid.BPM > 0 {
+					why = "its tempo is too far from this one's"
+				}
+				s += fmt.Sprintf(" “%s” isn't on this one: %s.", g.Name, why)
 			}
 		}
 	}

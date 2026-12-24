@@ -59,3 +59,50 @@ func TestARecipeIsKept(t *testing.T) {
 		t.Errorf("packed (%.1f) is hardly fuller than calm (%.1f)", full, calm)
 	}
 }
+
+// Eight songs and six at once: the sections that should be full are, and every
+// song gets on ("it only ever puts like 3 at a time even though i have it set
+// to 6").
+func TestManySongsAllGetOn(t *testing.T) {
+	doc, look := sheetOf(t, map[string]float64{"A": 128, "B": 122, "C": 126, "D": 120, "E": 134, "F": 131, "G": 138, "H": 125})
+	role, song := map[string]arrange.Role{}, map[string]string{}
+	for _, g := range doc.Groups {
+		for _, x := range g.Tracks {
+			role[x.ID], song[x.ID] = x.Role, g.ID
+		}
+	}
+	doc.Recipe = &Recipe{Minutes: 2.5, Busy: 0.8, Variety: 0.45}
+	for seed := int64(1); seed <= 6; seed++ {
+		p, err := Pull(doc, look, PrintOptions{Seed: seed})
+		if err != nil {
+			t.Fatal(err)
+		}
+		songs, sum, full := map[string]bool{}, 0, 0
+		for bar := range int(p.Bars) {
+			at, bass, sing := map[string]bool{}, 0, 0
+			for _, b := range p.Blocks {
+				if b.Bar <= float64(bar)+0.5 && b.Bar+b.Bars > float64(bar)+0.5 && role[b.Source] != "" && !at[b.Source] {
+					at[b.Source], songs[song[b.Source]] = true, true
+					switch role[b.Source] {
+					case arrange.RoleBass:
+						bass++
+					case arrange.RoleLeadVocal:
+						sing++
+					}
+				}
+			}
+			sum += len(at)
+			if len(at) >= 6 {
+				full++
+			}
+			if len(at) > 7 || bass > 1 || sing > 2 {
+				t.Errorf("seed %d bar %d: %d at once, %d basses, %d singers", seed, bar, len(at), bass, sing)
+			}
+		}
+		avg := float64(sum) / p.Bars
+		t.Logf("seed %d: %d songs, %.1f at once, full %.0f%%", seed, len(songs), avg, 100*float64(full)/p.Bars)
+		if len(songs) < 7 || avg < 4.6 {
+			t.Errorf("seed %d: %d of 8 songs, %.1f at once", seed, len(songs), avg)
+		}
+	}
+}

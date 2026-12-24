@@ -42,6 +42,8 @@ type setter struct {
 	// are in the section being laid.
 	at  map[string]int
 	now map[string]stretch
+	// heard is the bars each song has had, all its parts together.
+	heard map[string]float64
 	// loved are the favourite moments of each song: from and to in its own
 	// bars, and 1 when it is a voice's.
 	loved map[string][][3]float64
@@ -106,6 +108,9 @@ func walk(songs []*setSong, bpm float64, start int) []*setSong {
 // prime counts what a print already plays, so that the set takes other parts.
 func (s *setter) prime(blocks []arrange.Block) {
 	for _, x := range blocks {
+		if i := slices.IndexFunc(s.songs, func(y *setSong) bool { return y.g.has(x.Source) }); i >= 0 {
+			s.heard[s.songs[i].g.ID] += x.Bars
+		}
 		for k := range int(x.Bars + 0.5) {
 			s.mark(x.Source, int(math.Round(x.Offset))+k)
 		}
@@ -168,7 +173,7 @@ func (s *setter) take(lanes []*lane, n int, kind string, voice bool, rng *rand.R
 func newSetter(doc Document, look Lookup, p Print, songs []*setSong, id string, seed int64) *setter {
 	b := workOn(doc, p, look, seed)
 	b.p.Blocks = []arrange.Block{}
-	s := &setter{b: b, songs: songs, used: map[string]map[int]int{}, seed: seed, id: id, must: map[string][]string{}, at: map[string]int{}, now: map[string]stretch{}}
+	s := &setter{b: b, songs: songs, used: map[string]map[int]int{}, seed: seed, id: id, must: map[string][]string{}, at: map[string]int{}, now: map[string]stretch{}, heard: map[string]float64{}}
 	// a track she set to never stays away
 	for _, x := range songs {
 		for part, list := range x.lanes {
