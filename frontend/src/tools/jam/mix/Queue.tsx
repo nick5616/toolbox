@@ -8,6 +8,7 @@ import { AUDIO_EXTS, jamBoard, useJam } from "../store";
 import { mix, useMix } from "./board";
 import { forget, useEarlier } from "./earlier";
 import s from "./mix.module.css";
+import { Thumb } from "./Thumb";
 
 const SWAP_KEY = "jam.swap";
 
@@ -38,7 +39,10 @@ export function Queue({ dropId }: { dropId: string }) {
       <ol>
         {queue.map((q) => (
           <li key={q.id} data-ready={q.ready || undefined}>
-            <span title={q.name}>{q.name}</span>
+            <span title={q.name}>
+              <Thumb files={q.paths} />
+              {q.name}
+            </span>
             <IconButton icon="x" size="sm" variant="ghost" label={`Take ${q.name} out of the queue`} onClick={() => mix.unqueue(q.id)} />
             {q.ready ? (
               <button type="button" onClick={() => mix.bringIn(q.id, Number(bars), swap)}>
@@ -59,6 +63,7 @@ export function Queue({ dropId }: { dropId: string }) {
             {earlier.map((x) => (
               <li key={x.paths[0]}>
                 <button type="button" title={`Get ${x.name} ready`} onClick={() => void mix.queueSongs(x.paths)}>
+                  <Thumb files={x.paths} />
                   <i aria-hidden="true">+</i>
                   <span>{x.name}</span>
                 </button>

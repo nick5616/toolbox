@@ -21,6 +21,10 @@
   background: radial-gradient(circle at 35% 28%, rgba(255, 255, 255, 0.16), rgba(12, 12, 24, 0.85) 62%);
   box-shadow: 0 0 14px color-mix(in srgb, var(--organ) 30%, transparent), inset 0 -6px 12px color-mix(in srgb, var(--organ) 22%, transparent);
 }
+/* a song with a cover: its stems are round windows on it, dimmed so their bodies and levels read */
+.pods[data-cover] .vessel, .pod[data-cover] .vessel { background: radial-gradient(circle, rgba(8, 7, 18, 0.66) 34%, rgba(8, 7, 18, 0.12) 72%), var(--cover) center / cover; }
+.pod[data-muted] .vessel { filter: saturate(0.2) brightness(0.6); }
+.sleeve { flex: none; align-self: center; width: 56px; height: 56px; border-radius: 50%; background: var(--cover) center / cover; opacity: 0.88; box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.14), 0 0 18px rgba(0, 0, 0, 0.6), inset 0 0 12px rgba(0, 0, 0, 0.5); }
 .vessel:focus-visible { outline: 2px solid var(--jam-focus); outline-offset: 2px; }
 .vessel canvas { border-radius: 50%; pointer-events: none; }
 .vesselLevel { position: absolute; inset: -4px; border-radius: 50%; pointer-events: none; background: conic-gradient(from 225deg, var(--organ) calc(var(--level) * 270deg), transparent 0); mask: radial-gradient(farthest-side, transparent calc(100% - 2px), #000 calc(100% - 2px)); opacity: 0.8; }
@@ -40,6 +44,8 @@
 .pods:has(> li:nth-child(6)) .vessel { width: 34px; height: 34px; }
 .pods:has(> li:nth-child(6)) .vessel canvas { width: 28px !important; height: 28px !important; }
 .pods:has(> li:nth-child(6)) { gap: 3px; }
+/* the sleeve gives way first when the column is crowded or short */
+.pods:has(> li:nth-child(8)) .sleeve { display: none; }
 
 /* ── effects standing on the floor ── */
 .stands { position: absolute; left: 92px; bottom: 30px; display: flex; gap: 6px; margin: 0; padding: 0; list-style: none; z-index: 2; }
@@ -102,8 +108,10 @@
   .vessel { width: 30px; height: 30px; }
   .pods .vessel canvas { width: 24px !important; height: 24px !important; }
   .podName { display: none; }
+  .sleeve { display: none; }
   .fx { top: 4px; bottom: 4px; }
 }
 /* many streams: they close ranks so all of them fit */
 .pods[data-many] { gap: 2px; overflow: hidden; }
 .pods[data-many] .vessel { width: 28px; height: 28px; background: radial-gradient(circle, var(--organ), transparent 72%); }
+.pods[data-many] .pod[data-cover] .vessel { width: 34px; height: 34px; background: radial-gradient(circle, transparent 52%, rgba(8, 7, 18, 0.7)), var(--cover) center / cover; }

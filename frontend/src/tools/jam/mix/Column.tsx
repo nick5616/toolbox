@@ -1,5 +1,6 @@
 /** One stream: its creature and name, its fader in the water, its song's map, and its stems when open. */
 import { Icon } from "@/components";
+import { useCover } from "@/lib/covers";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { jamBoard, useJam, type Channel } from "../store";
 import { mix, sectionsFor, setStemLevel, useHeld, useMix, useStemLevel, useStopped } from "./board";
@@ -233,6 +234,7 @@ export function Column({ stream, channels, number, chosen, open, onChoose, onOpe
   const fx = useMix((m) => m.chains[stream.id] ?? NONE);
   const leaving = useMix((m) => m.leaving.includes(stream.id));
   const [naming, setNaming] = useState(false);
+  const cover = useCover(channels.map((c) => c.path));
   const face = useVessel(`face:${stream.id}`, { kind: "face", stream: stream.id, color: stream.color }, changed);
   const box = useVessel(`stream:${stream.id}`, { kind: "stream", stream: stream.id, color: stream.color }, changed);
   const hand = useFader(`${stream.name} fader`, stream.fader, (v) => {
@@ -245,7 +247,7 @@ export function Column({ stream, channels, number, chosen, open, onChoose, onOpe
     if (name.trim() && name.trim() !== stream.name) mix.renameStream(stream.id, name.trim());
   };
   return (
-    <section className={s.column} data-open={open || undefined} data-chosen={chosen || undefined} data-leaving={leaving || undefined} data-drop={stream.id} style={{ "--hue": stream.color, "--stems": open ? channels.length : 0 } as React.CSSProperties} aria-label={stream.name} onPointerDown={onChoose}>
+    <section className={s.column} data-open={open || undefined} data-chosen={chosen || undefined} data-leaving={leaving || undefined} data-cover={cover ? "" : undefined} data-drop={stream.id} style={{ "--hue": stream.color, "--stems": open ? channels.length : 0 } as React.CSSProperties} aria-label={stream.name} onPointerDown={onChoose}>
       <div className={s.main}>
         <header className={s.head}>
           <div ref={face} className={s.face}>

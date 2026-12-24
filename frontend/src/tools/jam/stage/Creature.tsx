@@ -9,6 +9,7 @@ import { useState, useEffect, useRef } from "react";
 import { createBody, describeGenome, organWords, REST, type BodyPose, type BodyStem, type Genome } from "@/blocks/looks/body";
 import { useWindowKey } from "@/lib/shortcuts";
 import { jamBoard, useJam, type Channel } from "../store";
+import { dresser } from "./covers";
 import { BODY_INSERT, HAND_CONTROLS, type HandControl } from "./controls";
 import { quantise, zoneAt, ZONE_HINT } from "./hands";
 import { toast } from "@/components";
@@ -128,6 +129,7 @@ export function Creature({ genome, still }: { genome: Genome | null; still: bool
     const body = createBody(el, { quality: saved === null ? "auto" : Number(saved) });
     bodyRef.current = body;
     stage.mesh = () => body.mesh();
+    const dress = dresser(body);
     let size = { w: 0, h: 0 };
     const observer = new ResizeObserver(([e]) => {
       size = { w: e!.contentRect.width, h: e!.contentRect.height };
@@ -264,7 +266,7 @@ export function Creature({ genome, still }: { genome: Genome | null; still: bool
       const voice = g?.organs.find((o) => o.system === "heart");
       const vs = voice && stems.find((x) => x.id === voice.stem);
       if (vs) vs.pitch = voice.dna.pitch;
-      body.render({ stems: g ? stems : [], pose, time, beat, seed: g?.seed ?? 1, genome: g ?? undefined, focus: stage.focus || undefined }, { trail: reduced ? 0 : Math.max(pose.stretch, echo * 0.8) });
+      body.render({ stems: g ? stems : [], pose, time, beat, seed: g?.seed ?? 1, genome: g ?? undefined, focus: stage.focus || undefined }, { trail: reduced ? 0 : Math.max(pose.stretch, echo * 0.8), skin: dress(dt) });
 
       // ── what lies over the picture: threads to the vessels, and time passing ──
       const o = top.getContext("2d");

@@ -15,6 +15,7 @@ import { Chain } from "./Chain";
 import { Column, ROLE } from "./Column";
 import { Keys, KeysButton } from "./Keys";
 import { Queue } from "./Queue";
+import { useSleeves } from "./sleeves";
 import { perf, startWater, vessels, type Water } from "./water";
 import s from "./mix.module.css";
 
@@ -80,6 +81,11 @@ export function Mixer({ dropId, record }: { dropId: string; record: React.ReactN
     const id = where.get(c.id) ?? "";
     stemsOf.set(id, [...(stemsOf.get(id) ?? []), c]);
   }
+
+  useSleeves(
+    streams.map((x) => ({ id: x.id, files: (stemsOf.get(x.id) ?? []).map((c) => c.path) })),
+    changed,
+  );
 
   useWindowKey("keydown", (e) => {
     if (e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey || typing(e.target)) return;
