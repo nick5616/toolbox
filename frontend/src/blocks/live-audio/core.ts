@@ -25,6 +25,8 @@ import type { Levels, LoggedEvent, PcmBuffer, SoundChord, SoundPlan, StereoBlock
 /** Controls that may name a deck no lane is on yet. */
 const MOVES = new Set(["gain", "pan", "mute", "solo", "tempo", "jump", "loop"]);
 
+/** How far ahead a silent lane is read. */
+const QUIET_AHEAD_SEC = 6;
 /** Transport crossfade (jumps, loop wraps, clip swaps). */
 const XFADE_SEC = 0.005;
 const DEFAULT_GLIDE = 0.01;
@@ -480,7 +482,9 @@ export class BoardCore {
         if (l.side !== side) continue;
         const late = l.groove.late;
         const at = l.auto.shift;
-        for (const c of l.clips) wantClip(c, a - late + at, b + at, soon, emit);
+        // A lane right down is kept only a few seconds ahead: many songs would not fit whole.
+        const to = l.started && l.gl === 0 && l.gr === 0 ? Math.min(b, a + QUIET_AHEAD_SEC) : b;
+        for (const c of l.clips) wantClip(c, a - late + at, to + at, soon, emit);
         // about to change over to its fitted copy
         if (!l.auto.fit && this.marks.some((e) => e.control === "fit" && e.target === l.id)) for (const c of l.auto.fitted) wantClip(c, a + at, b + at, soon, emit);
         if (l.swap > 0) for (const c of l.oldClips) wantClip(c, a - late, b, soon, emit);
