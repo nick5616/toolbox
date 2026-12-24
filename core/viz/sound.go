@@ -269,6 +269,7 @@ func (b *RenderBroker) RenderSound(ctx context.Context, job *core.JobContext, pl
 				return none, core.Errorf(core.CodeToolFailed, "%s", msg).WithHint(ev.detail)
 			case evCancelled:
 				if ctx.Err() != nil { // our own cancel, heard back before we looked
+					cancelRenderer()
 					return none, context.Canceled
 				}
 				return none, core.Errorf(core.CodeCancelled, "The sound renderer stopped")
