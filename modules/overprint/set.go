@@ -38,6 +38,13 @@ type setter struct {
 	lifts []float64
 	// count is the sections made, for musts.
 	count int
+	// at is the bar each song's band or voice had got to; now is where they
+	// are in the section being laid.
+	at  map[string]int
+	now map[string]stretch
+	// loved are the favourite moments of each song: from and to in its own
+	// bars, and 1 when it is a voice's.
+	loved map[string][][3]float64
 }
 
 // songLanes reads every song once.
@@ -112,65 +119,6 @@ func (s *setter) mark(src string, bar int) {
 	s.used[src][bar]++
 }
 
-// seat is one part in a section: of which song (0 = the chapter's host, then its
-// neighbours), at what level, over which bars of the section.
-type seat struct {
-	who      int
-	part     string
-	gain     float64
-	from, to float64 // 0,0 = all of it
-}
-
-// seats are who plays in a section of a kind.
-func seats(kind string, bars float64) []seat {
-	all := func(who int, part string, gain float64) seat { return seat{who: who, part: part, gain: gain} }
-	const host, next, prev, far = 0, 1, 2, 3
-	trade := func(whos ...int) (out []seat) {
-		for k := 0; float64(k)*4 < bars; k++ {
-			out = append(out, seat{who: whos[k%len(whos)], part: "voice", from: float64(k) * 4, to: math.Min(bars, float64(k+1)*4)})
-		}
-		return out
-	}
-	switch kind {
-	case "open":
-		return []seat{all(host, "music", 0), all(host, "drums", -3), {who: next, part: "voice", gain: -2, from: bars / 2, to: bars}}
-	case "join":
-		return []seat{all(host, "drums", -1), all(host, "bass", -1), all(prev, "music", -2), all(prev, "voice", 0)}
-	case "verse":
-		return []seat{all(host, "drums", 0), all(host, "bass", 0), all(host, "music", -1), all(next, "voice", 0)}
-	case "answer":
-		return []seat{all(host, "drums", 0), all(next, "bass", 0), all(far, "music", -2), all(host, "voice", 0)}
-	case "chorus":
-		return []seat{all(host, "drums", 0), all(host, "bass", 0), all(host, "music", -1), all(next, "music", -4), all(host, "voice", 0)}
-	case "drop":
-		return append([]seat{all(host, "drums", 0), all(next, "bass", 0), all(host, "music", -2), all(far, "music", -4)}, trade(host, next)...)
-	case "break":
-		return []seat{all(host, "music", 0), all(next, "music", -4), all(far, "voice", 0)}
-	case "everybody":
-		return append([]seat{all(host, "drums", 0), all(host, "bass", 0), all(host, "music", -2), all(next, "music", -5), all(far, "music", -5)}, trade(host, next, far, prev)...)
-	}
-	return []seat{all(host, "drums", -2), all(host, "music", -1)} // outro
-}
-
-var sectionLooks = map[string][2]string{
-	"open": {"Intro", "teal"}, "join": {"Blend", "sun"}, "verse": {"Verse", "blue"}, "answer": {"Verse", "blue"}, "chorus": {"Chorus", "pink"},
-	"drop": {"Drop", "pink"}, "break": {"Breakdown", "violet"}, "everybody": {"Everybody", "pink"}, "outro": {"Outro", "teal"},
-}
-
-// lanesFor finds who can take a seat: that song, or the next one round that can.
-func lanesFor(ring []*setSong, who int, part string) (*setSong, []*lane) {
-	for k := range ring {
-		x := ring[(who+k)%len(ring)]
-		if l := x.lanes[part]; len(l) > 0 {
-			return x, l
-		}
-		if part == "music" && who == 0 && k == 0 && x.unsplit() {
-			return x, x.lanes["whole"]
-		}
-	}
-	return nil, nil
-}
-
 // take chooses where in its song a set of stems plays from: a stretch of the
 // right kind that has been used least.
 func (s *setter) take(lanes []*lane, n int, kind string, voice bool, rng *rand.Rand) (stretch, bool) {
@@ -200,6 +148,13 @@ func (s *setter) take(lanes []*lane, n int, kind string, voice bool, rng *rand.R
 		if x.kind == want {
 			v += 1
 		}
+		// a moment she saved is what the record is built around
+		for _, m := range s.loved[l.group.ID] {
+			if over := math.Min(m[1]*l.factor, float64(x.from+x.bars)) - math.Max(m[0]*l.factor, float64(x.from)); over > 0.5 && (m[2] == 0 || voice) {
+				v += 3
+				break
+			}
+		}
 		if voice && l.clean(x) {
 			v += 1.5
 		}
@@ -210,198 +165,10 @@ func (s *setter) take(lanes []*lane, n int, kind string, voice bool, rng *rand.R
 	return best, true
 }
 
-// hot thins a section in a quiet chapter and stacks it in a loud one.
-func hot(list []seat, kind string, heat int) []seat {
-	switch {
-	case heat == 0 && kind != "break" && kind != "open":
-		for i := len(list) - 1; i >= 0; i-- {
-			if list[i].part == "music" && len(list) > 3 {
-				return slices.Delete(list, i, i+1)
-			}
-		}
-	case heat == 2 && (kind == "verse" || kind == "chorus" || kind == "answer" || kind == "join"):
-		return append(list, seat{who: 3, part: "music", gain: -5})
-	}
-	return list
-}
-
-// lift is how far above or below the record's level a section sits.
-func lift(name string, heat int) float64 {
-	v := map[string]float64{"Intro": -4, "Outro": -4, "Breakdown": -4, "Blend": -1, "Verse": -1, "Chorus": 0.5, "Drop": 1.5, "Everybody": 1.5}[name]
-	return v + []float64{-2.5, 0, 1}[heat]
-}
-
-// section lays one section at a bar, with a ring of songs: host first.
-func (s *setter) section(kind string, heat int, ring []*setSong, at, bars float64, rec *mash.Record) {
-	s.secs++
-	s.count++
-	sec := arrange.Section{ID: fmt.Sprintf("%s-s%d", s.id, s.secs), Name: sectionLooks[kind][0], Color: sectionLooks[kind][1], Bar: at, Bars: bars}
-	rng := seeded(s.seed, "sec", s.secs, kind)
-	// stems of one song play from one place
-	from := map[string]stretch{}
-	taken := map[string][][2]float64{}
-	s.lifts = append(s.lifts, lift(sec.Name, heat))
-	list := hot(seats(kind, bars), kind, heat)
-	if host := ring[0]; host.unsplit() {
-		// an unsplit song is its whole band: nothing plays under or beside it,
-		// and only an instrumental has room for another voice
-		voiceToo := host.lanes["whole"][0].role == arrange.RoleInstrumental
-		list = slices.DeleteFunc(list, func(x seat) bool { return x.part != "voice" || !voiceToo })
-		list = append([]seat{{part: "music"}}, list...)
-	}
-	for _, st := range list {
-		who := ring
-		if ids := s.must[st.part]; len(ids) > 0 && s.count%2 == 0 {
-			id := ids[(s.count/2)%len(ids)]
-			if i := slices.IndexFunc(s.songs, func(x *setSong) bool { return x.g.ID == id }); i >= 0 {
-				who = append(slices.Clone(ring), s.songs[i])
-				st.who = len(ring)
-			}
-		}
-		song, lanes := lanesFor(who, st.who%len(who), st.part)
-		if song == nil {
-			continue
-		}
-		if st.to == 0 {
-			st.to = bars
-		}
-		if st.part == "drums" || st.part == "bass" {
-			// one kit and one bass at a time
-			if len(taken[st.part]) > 0 {
-				continue
-			}
-		}
-		if slices.ContainsFunc(taken[lanes[0].id], func(r [2]float64) bool { return st.from < r[1] && st.to > r[0] }) {
-			continue
-		}
-		key := song.g.ID + " band"
-		if st.part == "voice" {
-			key = fmt.Sprintf("%s voice %.0f", song.g.ID, st.from)
-		}
-		for pos := st.from; pos < st.to-0.5; pos += 8 {
-			n := int(math.Round(math.Min(8, st.to-pos)))
-			k := fmt.Sprintf("%s %.0f", key, pos)
-			x, ok := from[k]
-			if !ok || x.bars < n {
-				if x, ok = s.take(lanes, n, kind, st.part == "voice", rng); !ok {
-					break
-				}
-				from[k] = x
-			}
-			x.bars = min(x.bars, n)
-			for _, l := range lanes {
-				if l.share(float64(x.from), x.bars) == 0 {
-					continue
-				}
-				s.b.p.Blocks = s.b.p.Blocks[:0]
-				s.b.put(l, x, at+pos)
-				for _, blk := range s.b.p.Blocks {
-					s.n++
-					blk.ID, blk.Section, blk.GainDB = fmt.Sprintf("%s-%d", s.id, s.n), sec.ID, st.gain
-					blk.OnPurpose = []arrange.Promise{arrange.PromiseAll}
-					if blk.Offset+blk.Bars > l.length+0.01 && !blk.Loop {
-						blk.Bars = math.Max(0.5, l.length-blk.Offset)
-					}
-					if kind == "open" && st.part != "voice" {
-						blk.Moves = []arrange.Move{{ID: "open", Kind: arrange.MoveFilterBuild, Bars: blk.Bars, Amount: 1, Params: map[string]float64{"from": 0.25, "to": 0.5}}}
-					}
-					if kind == "outro" {
-						blk.FadeOut = math.Min(4, blk.Bars)
-					}
-					rec.Blocks = append(rec.Blocks, blk)
-				}
-				for k := range x.bars {
-					s.mark(l.id, x.from+k)
-				}
-			}
-		}
-		taken[st.part] = append(taken[st.part], [2]float64{st.from, st.to})
-		for _, l := range lanes {
-			taken[l.id] = append(taken[l.id], [2]float64{st.from, st.to})
-		}
-	}
-	rec.Sections = append(rec.Sections, sec)
-}
-
-// shapes are a chapter's sections by how hot it runs.
-var shapes = [3][]string{
-	{"verse", "answer", "break", "verse", "chorus"},
-	{"verse", "chorus", "answer", "chorus", "verse", "break"},
-	{"chorus", "answer", "drop", "verse", "chorus", "drop"},
-}
-
-// heat is the set's shape, chapter by chapter.
-var heat = []int{0, 1, 2, 1, 1, 2, 2, 0}
-
-// chapters plans total bars from at. opening starts with an intro; ending
-// finishes with everybody and an outro.
-func (s *setter) chapters(order []*setSong, first int, at float64, total int, opening, ending bool, rec *mash.Record) {
-	end := at + float64(total)
-	tail := 0.0
-	if ending {
-		tail = 24
-		if total < 56 {
-			tail = 8
-		}
-	}
-	body := end - tail - at
-	// at a quick tempo a phrase of eight is over before it's there
-	unit := 8.0
-	if s.b.p.BPM >= 140 && body >= 64*float64(len(order)) {
-		unit = 16
-	}
-	// every song hosts when there's room; none for less than two sections
-	c := max(1, int(math.Round(body/(6*unit))))
-	if len(order) > c {
-		c = min(len(order), max(1, int(body/(2*unit))))
-	}
-	ring := func(k int) []*setSong {
-		n := len(order)
-		h := (first + k) % n
-		out := []*setSong{order[h], order[(h+1)%n], order[(h+n-1)%n], order[(h+max(2, n/2))%n]}
-		return out
-	}
-	left := int(body / unit)
-	for k := 0; k < c; k++ {
-		eights := left / (c - k)
-		left -= eights
-		h := heat[k%len(heat)]
-		if k == c-1 && ending && c > 2 {
-			h = 2
-		}
-		r := ring(k)
-		for i := 0; eights > 0; i++ {
-			kind, n := "", 1
-			switch {
-			case i == 0 && k == 0 && opening:
-				kind = "open"
-			case i == 0 && c > 1:
-				kind = "join"
-			default:
-				kind = shapes[h][(i-1+len(shapes[h])+k/len(heat))%len(shapes[h])]
-				if unit == 8 && (kind == "verse" || kind == "drop") && eights >= 3 {
-					n = 2
-				}
-			}
-			s.section(kind, h, r, at, unit*float64(n), rec)
-			at, eights = at+unit*float64(n), eights-n
-		}
-	}
-	if ending {
-		// the one who opened takes it home
-		r := ring(0)
-		if tail > 8 {
-			s.section("everybody", 2, r, at, tail-8, rec)
-			at += tail - 8
-		}
-		s.section("outro", 1, r, at, end-at, rec)
-	}
-}
-
 func newSetter(doc Document, look Lookup, p Print, songs []*setSong, id string, seed int64) *setter {
 	b := workOn(doc, p, look, seed)
 	b.p.Blocks = []arrange.Block{}
-	s := &setter{b: b, songs: songs, used: map[string]map[int]int{}, seed: seed, id: id, must: map[string][]string{}}
+	s := &setter{b: b, songs: songs, used: map[string]map[int]int{}, seed: seed, id: id, must: map[string][]string{}, at: map[string]int{}, now: map[string]stretch{}}
 	// a track she set to never stays away
 	for _, x := range songs {
 		for part, list := range x.lanes {
@@ -410,6 +177,18 @@ func newSetter(doc Document, look Lookup, p Print, songs []*setSong, id string, 
 				return v != nil && *v == 0
 			})
 		}
+	}
+	s.loved = map[string][][3]float64{}
+	for _, k := range doc.Keepsakes {
+		v := 0.0
+		for _, g := range doc.Groups {
+			for _, t := range g.Tracks {
+				if t.ID == k.Track && isVoice(t.Role) {
+					v = 1
+				}
+			}
+		}
+		s.loved[k.Group] = append(s.loved[k.Group], [3]float64{k.Bar, k.Bar + k.Bars, v})
 	}
 	for _, x := range songs {
 		for _, w := range x.g.Must {
@@ -458,11 +237,6 @@ func (s *setter) levels(req mash.Request, bpm float64, rec *mash.Record) {
 	}
 }
 
-// newMinutes is how long a new print of so many songs runs.
-func newMinutes(songs int) float64 {
-	return math.Max(4.2, math.Min(12, 2.2+0.45*float64(songs)))
-}
-
 // makeSet plans a whole new record the long way.
 func makeSet(doc Document, look Lookup, req mash.Request, lead int) (mash.Record, error) {
 	bpm := req.BPM
@@ -488,30 +262,24 @@ func makeSet(doc Document, look Lookup, req mash.Request, lead int) (mash.Record
 	for _, x := range p.Shifts {
 		rec.Shifts[x.Group] = x.Semitones
 	}
-	total := int(math.Round(newMinutes(len(songs))*bpm/4/8)) * 8
-	s.chapters(order, 0, 0, total, true, true, &rec)
-	// a few songs can all be given their due
-	if len(songs) <= 5 {
-		mash.Cover(req, &rec, req.Seed, s.n)
-		for i := range rec.Blocks {
-			rec.Blocks[i].OnPurpose = []arrange.Promise{arrange.PromiseAll}
-		}
-	}
+	r := doc.Recipe.or(Plain)
+	total := max(16, int(math.Round(r.Minutes*bpm/4/8))*8)
+	s.journey(order, 0, 0, total, true, true, r, &rec)
 	s.levels(req, bpm, &rec)
 	for _, x := range rec.Sections {
 		rec.Bars = math.Max(rec.Bars, x.Bar+x.Bars)
-		if x.Name == "Everybody" {
+		if x.Name == "Chorus" {
 			rec.BestBar = x.Bar
 		}
 	}
 	nick := nicknames(doc)
 	rec.Name = nick[order[0].g.ID] + " and everybody"
-	rec.Story = fmt.Sprintf("A set of %d songs, each one hosting in turn", len(songs))
+	rec.Story = fmt.Sprintf("%d songs, one band and one voice at a time", len(playing(songs, rec.Blocks)))
 	return rec, nil
 }
 
 // more appends to (or opens inside) a print: chapters for order from bar at.
-func more(doc Document, look Lookup, p Print, order []*setSong, songs []*setSong, at float64, total int, ending bool, seed int64) mash.Record {
+func more(doc Document, look Lookup, p Print, order []*setSong, songs []*setSong, at float64, total int, ending bool, r Recipe, seed int64) mash.Record {
 	id := fmt.Sprintf("%s-%d", p.ID, len(p.Blocks)+int(at))
 	keyed(&p, order)
 	s := newSetter(doc, look, p, songs, id, seed)
@@ -521,7 +289,7 @@ func more(doc Document, look Lookup, p Print, order []*setSong, songs []*setSong
 	if len(order) > 1 {
 		first = 1 // the song last on stage hands over
 	}
-	s.chapters(order, first, at, total, false, ending, &rec)
+	s.journey(order, first, at, total, false, ending, r, &rec)
 	// engine IDs are the print's own, numbered
 	for i := range rec.Blocks {
 		rec.Blocks[i].ID = fmt.Sprintf("%s-%d", p.ID, 100000+int(at)*100+i)
@@ -566,7 +334,7 @@ func extend(doc Document, id string, minutes float64, seed int64, look Lookup) (
 		return none, why(doc, look)
 	}
 	order := walk(songs, p.BPM, lastHost(p, songs))
-	rec := more(doc, look, p, order, songs, end, total, true, seed)
+	rec := more(doc, look, p, order, songs, end, total, true, p.Recipe.or(doc.Recipe.or(Plain)), seed)
 	p.Blocks = slices.Clone(p.Blocks)
 	for k := range p.Blocks {
 		// what was the ending no longer fades away
@@ -609,12 +377,12 @@ func moreOf(doc Document, id, group string, seed int64, look Lookup) (Idea, erro
 	s := newSetter(doc, look, p, songs, p.ID, seed)
 	s.prime(p.Blocks)
 	rec := mash.Record{Blocks: []arrange.Block{}, Sections: []arrange.Section{}}
-	n := len(order)
-	ring := []*setSong{order[0], order[1%n], order[(n-1)%n], order[min(2, n-1)]}
 	s.id, s.secs = fmt.Sprintf("%s-more%d", p.ID, len(p.Sections)), 0
-	s.section("answer", 1, ring, at, 16, &rec)
-	s.section("chorus", 1, ring, at+16, 8, &rec)
-	s.section("chorus", 2, ring, at+24, 8, &rec)
+	rng, r := seeded(seed, "more of"), p.Recipe.or(doc.Recipe.or(Plain))
+	company := order[1%len(order)]
+	s.play(sceneAt{scene: scenes["verse"], host: order[0], singer: order[0]}, at, 16, r, rng, &rec)
+	s.play(sceneAt{scene: scenes["low"], host: company, singer: order[0]}, at+16, 8, r, rng, &rec)
+	s.play(sceneAt{scene: scenes["hook"], host: order[0], singer: order[0]}, at+24, 8, r, rng, &rec)
 	for j := range rec.Blocks {
 		rec.Blocks[j].ID = fmt.Sprintf("%s-%d", p.ID, 200000+len(p.Blocks)+j)
 	}
@@ -627,4 +395,14 @@ func moreOf(doc Document, id, group string, seed int64, look Lookup) (Idea, erro
 	ids, _, _ := changed(nil, rec.Blocks)
 	said := fmt.Sprintf("More of “%s”: %d bars at bar %.0f", nicknames(doc)[group], bars, at+1)
 	return idea(doc, i, p, made{said: said, touched: ids, from: at, bars: bars}), nil
+}
+
+// playing are the songs with something in blocks.
+func playing(songs []*setSong, blocks []arrange.Block) (out []*setSong) {
+	for _, x := range songs {
+		if slices.ContainsFunc(blocks, func(b arrange.Block) bool { return x.g.has(b.Source) }) {
+			out = append(out, x)
+		}
+	}
+	return out
 }

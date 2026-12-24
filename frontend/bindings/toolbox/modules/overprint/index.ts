@@ -39,6 +39,7 @@ export type {
     Press,
     Print,
     Pulled,
+    Recipe,
     RegisterData,
     RestOfSong,
     Sheet,

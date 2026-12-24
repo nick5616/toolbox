@@ -4,6 +4,7 @@
  * to breed them, keep or tear. Behind it: the breeding table, the family tree,
  * the drawer and what it thinks you like.
  */
+import { RecipeDials } from "../ui/RecipeDials";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from "react";
 import { Icon } from "@/components";
 import { useWindowKey } from "@/lib/shortcuts";
@@ -229,6 +230,7 @@ export function Wall({ session }: { session: Session }) {
           )}
         </div>
         <div className={s.tools}>
+          <RecipeDials session={session} />
           <label className={s.mutation} data-tip="Mutation: how wild the children get">
             <span>Wild {doc.mutation}</span>
             <input type="range" min={0} max={100} step={5} value={doc.mutation} aria-label="Mutation" onChange={(e) => session.setMutation(Number(e.target.value))} />

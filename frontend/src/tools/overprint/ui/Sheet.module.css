@@ -75,3 +75,6 @@
 .full b { font: 900 13px var(--op-type); text-transform: uppercase; white-space: nowrap; }
 .full input { flex: 1; min-width: 40px; accent-color: #ff4394; }
 .full span { min-width: 34px; text-align: right; font: 700 11px var(--op-type); font-variant-numeric: tabular-nums; }
+
+/* a new version: what it is made to, and the two ways to make one */
+.fresh { display: flex; flex-direction: column; gap: 8px; padding: 10px; border: 1px solid var(--op-line); border-radius: 4px; }

@@ -24,6 +24,8 @@ type Document struct {
 	OnPurpose  []arrange.Promise `json:"onPurpose"`
 	AskUsed    bool              `json:"askUsed"`
 	Seed       int64             `json:"seed"`
+	// Recipe is what new prints are made to (nil = Plain).
+	Recipe *Recipe `json:"recipe"`
 }
 
 // SongGroup is one song with whatever parts of it exist.
@@ -110,6 +112,8 @@ type Print struct {
 	Drums     *Drumming `json:"drums"` // the pattern as it was last laid
 	// Density is how full the print is, 0..1 (0 = as it was made).
 	Density float64 `json:"density"`
+	// Recipe is what it was made to (nil = Plain).
+	Recipe *Recipe `json:"recipe"`
 }
 
 // LaneMix is how one track or loose sound sits on one print.

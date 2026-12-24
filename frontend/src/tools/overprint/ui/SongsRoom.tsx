@@ -100,9 +100,9 @@ export function SongsRoom({ session, onChoose, onFiles, dropId }: SongsRoomProps
         <SongCard key={g.id} group={g} session={session} />
       ))}
       <div className={`${s.paper} ${s.blank}`} style={{ margin: 0, minHeight: 150, padding: 18 }}>
-        <p>{doc.groups.length >= 8 ? "Eight songs is a full sheet." : "Another song, another ink."}</p>
+        <p>Another song, another ink.</p>
         <div className={s.row}>
-          <button type="button" className={s.key} disabled={doc.groups.length >= 8} onClick={() => onChoose(false)}>
+          <button type="button" className={s.key} onClick={() => onChoose(false)}>
             Add songs…
           </button>
           <FromLibraryButton exts={exts} multiple onPick={(p) => onFiles(p, false)} />
@@ -254,7 +254,7 @@ function SongCard({ group: g, session }: { group: Group; session: Session }) {
                     Move to {o.name}
                   </option>
                 ))}
-              {g.tracks.length > 1 && doc.groups.length < 8 && <option value="new">Make it its own song</option>}
+              {g.tracks.length > 1 && <option value="new">Make it its own song</option>}
               <option value="folder">{revealLabel}</option>
               <option value="remove">Take off the sheet</option>
             </select>

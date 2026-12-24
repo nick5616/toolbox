@@ -79,7 +79,8 @@ func pullMash(doc Document, look Lookup, o PrintOptions, form string, lead int) 
 	}
 	var r mash.Record
 	var err error
-	if len(req.Songs) > 2 && req.Thread == nil && len(req.Keepsakes) == 0 {
+	r0 := doc.Recipe.or(Plain)
+	if (len(req.Songs) > 2 || r0 != Plain) && req.Thread == nil {
 		r, err = makeSet(doc, look, req, lead)
 	} else {
 		r, err = mash.Make(req)
@@ -103,6 +104,7 @@ func pullMash(doc Document, look Lookup, o PrintOptions, form string, lead int) 
 			m.p.Shifts = append(m.p.Shifts, Shift{Group: g.ID, Semitones: s})
 		}
 	}
+	m.p.Recipe = &r0
 	m.freeze(doc, o.Frozen, o.Lanes, o.Shifts)
 	if !slices.ContainsFunc(o.Frozen, func(b arrange.Block) bool { return isDrumBlock(b.ID) }) {
 		m.drum(doc, look)

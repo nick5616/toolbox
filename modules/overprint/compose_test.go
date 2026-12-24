@@ -176,7 +176,7 @@ func TestThreeSongsAllComeThroughAndAMustIsPlain(t *testing.T) {
 		st := mash.Measure(mashRequest(doc, look), mash.Record{BPM: p.BPM, Bars: p.Bars, Blocks: p.Blocks, Sections: p.Sections})
 		for i, g := range doc.Groups {
 			for _, tr := range g.Tracks {
-				want := 0.12
+				want := 0.07 // a must takes most of the room
 				if i == 2 && !isVoice(tr.Role) {
 					want = 0.4
 				}

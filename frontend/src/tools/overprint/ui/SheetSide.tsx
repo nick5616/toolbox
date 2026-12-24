@@ -6,6 +6,7 @@ import { useOverprint, type Session } from "../session";
 import { HowFull } from "./HowFull";
 import { MessWith } from "./MessWith";
 import { PressControls } from "./PressControls";
+import { RecipeDials } from "./RecipeDials";
 import { Twists } from "./Twists";
 import { useEars } from "./useEars";
 import s from "./Overprint.module.css";
@@ -96,13 +97,16 @@ export function SheetSide({ print, session, from, time }: { print: Print; sessio
       <HowFull print={print} session={session} />
       <Twists print={print} session={session} />
       <PressControls print={print} session={session} />
+      <div className={k.fresh}>
+        <RecipeDials session={session} stacked />
       <div className={k.again}>
         <button type="button" className={k.mini} disabled={!!busy} data-tip={print.locked.length ? "Makes the rest again. What's locked stays exactly as it is." : "Lock layers or blocks, then make the rest again"} onClick={() => void session.reprint()}>
-          {busy === "reprint" ? "Inking…" : print.locked.length ? "Reprint the rest" : "Reprint"}
+          {busy === "reprint" ? "Inking…" : print.locked.length ? "Make the rest again" : "Make it again"}
         </button>
         <button type="button" className={k.mini} data-tip="A different print from the same songs" onClick={() => void session.pull()}>
           Pull another
         </button>
+      </div>
       </div>
       <details className={s.pattern}>
         <summary>

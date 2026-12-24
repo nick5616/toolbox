@@ -109,6 +109,11 @@ export interface Document {
     "onPurpose": arrange$0.Promise[] | null;
     "askUsed": boolean;
     "seed": number;
+
+    /**
+     * Recipe is what new prints are made to (nil = Plain).
+     */
+    "recipe": Recipe | null;
 }
 
 /**
@@ -659,6 +664,11 @@ export interface Print {
      * Density is how full the print is, 0..1 (0 = as it was made).
      */
     "density": number;
+
+    /**
+     * Recipe is what it was made to (nil = Plain).
+     */
+    "recipe": Recipe | null;
 }
 
 /**
@@ -667,6 +677,25 @@ export interface Print {
 export interface Pulled {
     "doc": Document;
     "print": Print;
+}
+
+/**
+ * Recipe is what a print is made to.
+ */
+export interface Recipe {
+    "minutes": number;
+
+    /**
+     * Busy is how much may go on at once, 0..1: a drum and a voice, up to
+     * layers of several songs.
+     */
+    "busy": number;
+
+    /**
+     * Variety is how much changes, 0..1: two songs and one groove, up to
+     * another song every few sections.
+     */
+    "variety": number;
 }
 
 /**

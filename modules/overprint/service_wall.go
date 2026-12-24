@@ -227,6 +227,9 @@ func (s *Service) Reprint(doc Document, id string, seed int64) (Document, error)
 func reprint(doc Document, look Lookup, was Print, o PrintOptions) (Print, error) {
 	d := doc
 	d.Angle, d.Finish = "", was.Finish
+	if d.Recipe == nil {
+		d.Recipe = was.Recipe
+	}
 	d.Prints = nil
 	o.Handshake = was.Handshake
 	o.Frozen, o.Lanes = Locked(was)

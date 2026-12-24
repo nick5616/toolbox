@@ -178,8 +178,6 @@ export function DesktopShell() {
       ) : null}
       <Switcher />
       <CommandPalette />
-      <ShortcutsOverlay />
-      <BatchResultsDialog />
       <DropOverlay />
       <Suspense fallback={null}>
         {shellOverlays.map((Overlay, i) => (
@@ -187,7 +185,11 @@ export function DesktopShell() {
         ))}
       </Suspense>
       <Toaster />
-      <LibraryPickerHost />
+      <div className={styles.shellDialogs}>
+        <ShortcutsOverlay />
+        <BatchResultsDialog />
+        <LibraryPickerHost />
+      </div>
     </div>
   );
 }

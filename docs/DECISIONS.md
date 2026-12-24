@@ -1400,3 +1400,5 @@ Collected from the seven builders' commits and code comments, plus the integrati
 - **The app's volume** is applied at `speakers(ctx)`; exports and recordings never pass it. Above 100 % a limiter protects the output.
 - **Loose sounds** are cut by themselves from what she adds (she asked), into `Loose sounds/` in the Library; nothing plays them unasked.
 - **The Ableton project** copies the track and clip of a real Live set and changes only fields that are there. Not yet opened in Live.
+- **Records commit** (Nicole: long ones were "so repetitive and like way too much going on"). `modules/overprint/journey.go`: one band holds a chapter and carries straight on through its song, one voice at a time, sections differ by who is there. New prints are 3:30 with at most four tracks at once unless she sets **Length, At once and Variety**. The old set maker cut to a new spot about 22 times a minute; this one about 6.
+- **Dialogs the shell itself shows** sit in `.shellDialogs`, over every window.

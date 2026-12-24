@@ -163,7 +163,7 @@ const first = (): OverprintState => ({
 });
 
 export function emptyDoc(): Doc {
-  return { version: 1, groups: [], sounds: [], keepsakes: [], keep: 0.15, angle: "", finish: "clean", mutation: 35, hostId: "", prints: [], openId: "", handshakes: [], onPurpose: [], askUsed: false, seed: 1 };
+  return { version: 1, groups: [], sounds: [], keepsakes: [], keep: 0.15, angle: "", finish: "clean", mutation: 35, hostId: "", prints: [], openId: "", handshakes: [], onPurpose: [], askUsed: false, seed: 1, recipe: null };
 }
 
 export const useOverprint = create<OverprintState>(() => first());
@@ -1154,6 +1154,10 @@ export class Session {
     this.put({ brood: null });
   }
 
+  /** What new prints are made to. The one that is open changes when it is made again. */
+  setRecipe(recipe: NonNullable<Doc["recipe"]>): void {
+    this.commit({ ...this.doc, recipe }, "recipe");
+  }
   setMutation(mutation: number): void {
     this.commit({ ...this.doc, mutation }, "mutation");
   }

@@ -1,0 +1,6 @@
+.dials { display: flex; gap: 14px; align-items: flex-end; }
+.dials label { display: flex; flex-direction: column; gap: 3px; min-width: 96px; font: 600 11px/14px var(--op-type); color: inherit; }
+.dials label span { display: flex; justify-content: space-between; gap: 8px; opacity: 0.85; white-space: nowrap; }
+.dials b { font-weight: 800; font-variant-numeric: tabular-nums; }
+.dials input { width: 100%; margin: 0; accent-color: #ff4394; }
+.dials[data-stacked="true"] { flex-direction: column; align-items: stretch; gap: 8px; }
