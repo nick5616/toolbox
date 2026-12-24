@@ -2,6 +2,7 @@
  * The performance map: the take as a long-exposure photograph. Every line of
  * light is a move you can take hold of.
  */
+import { labelOf } from "@/lib/trackLabels";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { drawExposure, bookend, lanesFor, moveBox, msOf, xOf, yOf, vOf, type Lane, type Scene } from "@/blocks/performance/draw";
 import { copyMove, moveTo, resize, resizeFromStart, retarget, restore, reverse, smooth, snapMs, barAt, msAtBeat, beatAt, removedBefore, newId, type Snap } from "@/blocks/performance/path";
@@ -62,7 +63,7 @@ export function MapView({ sessionId }: { sessionId: string }) {
         const perf = await JamService.Performance(sessionId);
         const r = await JamService.VersionPlan(sessionId, null);
         if (!live) return;
-        const lanes = (r.plan as unknown as SoundPlan).lanes.map((l) => ({ id: l.id, name: l.name, side: l.side }));
+        const lanes = (r.plan as unknown as SoundPlan).lanes.map((l) => ({ id: l.id, name: labelOf((r.plan as unknown as SoundPlan).buffers.find((b) => b.id === l.id)?.path ?? "", l.name), side: l.side }));
         setLoaded({ perf, lanes });
         setEditing(open((perf.asPlayed ?? []) as unknown as Move[], (perf.versions ?? []) as unknown as Version[], pick.current));
         setSelected([]);
