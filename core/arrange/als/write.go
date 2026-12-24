@@ -484,7 +484,7 @@ func makeClip(proto *node, g *ids, n, color int, bpm float64, s Sample, c NewCli
 	x.val("Disabled", strconv.FormatBool(c.Disabled))
 	x.val("IsWarped", "true")
 	x.val("WarpMode", strconv.Itoa(c.WarpMode))
-	x.val("TakeId", "1")
+	x.val("TakeId", "0")
 	x.val("Legato", "false")
 	x.val("PitchCoarse", "0")
 	x.val("PitchFine", "0")

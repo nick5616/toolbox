@@ -1382,3 +1382,11 @@ Collected from the seven builders' commits and code comments, plus the integrati
 - **Splits don't fade.** Blocks that read straight on are joined before the plan is built.
 - "Register" is called "Line up" and its stamp "Beat found by ear" / "Beat checked".
 - **Shaders of the looks and the Cabinet go through `looks/common/tame.ts`** (safe `pow` and `normalize`). Jam flashed black squares on a real graphics card: one not-a-number pixel in the creature's skin, spread by the glow. The software renderer used for checks never shows this; to look for it, scale `normalize` up by half a millionth and read the float targets.
+
+## 2026-12-23, phase 29 round 4 A: the Ableton project
+
+- **Warp on, two exact markers.** Every clip reads a copy already at the print's tempo, so warping at that tempo changes nothing on opening, the loop is counted in beats (clips snap to her grid), and if she changes the tempo the whole arrangement follows. Unwarped clips would be bit for bit but would fall apart on the first tempo change. Modes: Beats for drums, Complex Pro for voices, Complex for the rest.
+- **What Live can't show is printed, lane by lane.** A lane with effects, swing, a tape stop or a reversed stretch plays a rendered copy of itself (the plain stem still goes into Samples/Imported). Cuts, stutters, loops, levels and fades stay real clips of the real stem. The automatic low cut and the dip under the voice don't force a render: they are left out and the Read me says so.
+- **The template.** Chosen one, else one of Live's own found where Live installs (only sets passing the same checks), else asked once. Live 11 and 12; the clip may be in the arrangement or a session slot. Its devices, clips, automation and master chain are not carried over. Songs are grouped only when the template has a group track to copy.
+- **Format knowledge** comes from public sets (Live 9 to 12.4) read on this machine, none committed. Clip fade lengths are in beats: no public set had a non-zero one, so this rests on how another open-source converter writes them.
+- **Name of the folder:** "<name> Project" beside the export's own folder, self-contained.
