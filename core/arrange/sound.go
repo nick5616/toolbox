@@ -120,7 +120,7 @@ type SoundInsert struct {
 	// real values over timeline seconds.
 	Params map[string]float64      `json:"params"`
 	Curves map[string][]SoundPoint `json:"curves"`
-	// FromSec/ToSec limit it to a stretch (0,0 = always); it crossfades in and out over 10 ms and lets its tail ring.
+	// FromSec/ToSec limit it to a stretch (0,0 = always); it crossfades in and out over 5 ms and lets its tail ring.
 	// Aux are lane IDs the device also hears (Skin Swap's skin, Trade's other side).
 	Aux     []string `json:"aux"`
 	FromSec float64  `json:"fromSec"`

@@ -13,6 +13,17 @@ The one mixer (`frontend/src/blocks/live-audio`, `frontend/src/blocks/dsp`), how
 | `blocks/dsp/lib` | Filters (biquad, SVF, LR4), delays, envelopes, limiter, K-weighting, FFT, phase-vocoder and grain pitch shifters, resonator bank, FDN reverb, seeded RNG, note values. |
 | Devices | `eq3`, `filter`, `limiter`, `echo`, `reverb`, `gate`, `stutter`, `tape`, `width`. |
 
+## Streaming, decks and chains (round 5)
+- **PCM files** (`core/arrange/pcm`, `arrangework.Service.SoundFile(path) → {path, frames, channels}`): raw 48 kHz s16le interleaved in `cache/arrange/pcm`, 8 GB, least recently used first; files handed out by this run are never removed.
+- **In the window**: pieces of 524288 frames (+512 each side), files up to 20 s whole. `store.ts` (main thread) fetches 3 at a time, soonest first, 300 MB (128 MB for renders); the worklet and render worker say what they need (`core.wants`) and hold it (`shelf.ts`). Paths like `cabinet:…` or `builtin:…` are computed sounds, decoded whole.
+- A piece that isn't there is silent with a 5 ms fade, counted in `state().missing`, asked for first. `engine.cue([{sec, side?}])` keeps jump targets ready.
+- `SoundLane.side` is any id. `SoundPlan.sides[].inserts` run on a deck's bus, after its fader and the crossfader; stems are taken before them.
+- Inserts fade 5 ms on add, remove and bypass; a reorder fades through dry. A silent, rung-out device is skipped.
+- `level(plan, sec)` (`level.ts`): linear gain per lane, without ducking or effects.
+- An export fails by name on an unreadable file; playing leaves it silent and reports it once.
+
+Measured (same VM, headless Chrome, generated 4-minute files): 40 files at once: first sound 0.57 s after `load`, no missed pieces in 60 s, jumps 24 to 67 ms of silence, renderer memory 90 → 666 MB. 64 lanes with EQ and filter: audio thread 57% mean, 70% worst. Offline render of 32 four-minute stems: 13 s, renderer peak 579 MB.
+
 ## Rules the code adds to the contract
 - **Two clocks.** `SoundPlan.events[].sec` is output time from the start (a log's `session`). Clips, curves, windows, chords and `setAt` are timeline time. Without jumps, loops or tempo moves they are the same. To render a performance again, use `events = log.map(e => ({...e, sec: e.session}))` and set `seconds` to the captured length.
 - **Stop and play are logged** as `master` `play` 0/1 (plus a `jump` if the playhead moved while stopped), so a re-render follows them. Stop fades 10 ms, then devices forget their sound and curves take over from live touches again.
