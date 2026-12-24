@@ -8,13 +8,16 @@ import { createLiveEngine, type Engine } from "@/blocks/live-audio";
 import type { SoundPlan } from "@/blocks/live-audio/types";
 import { toast } from "@/components";
 import { Arrange, ArrangeService, FilesService, HorizonService, JobStatus, MediaService } from "@/lib/api";
+import { isOwn, hexOfSlot, slotOfHex } from "@/blocks/looks/ink/pigments";
 import { toAppError } from "@/lib/errors";
+import { songName } from "@/lib/songName";
+import { pickArt, songArt } from "@/lib/songArt";
 import { useJobs, type JobView } from "@/state/jobs";
 import { maybeOfferLinger } from "./ghosts/ghosts";
 import { fillPlot, findJoins, keepPlot } from "./crossings/cross";
 import { followExports } from "./follow";
 import { isAudioPath } from "./files";
-import { activePath, addParts, branchForStroke, emptyDoc, gathering, normDoc, normPart, firstSong, normPath, regrown, sameMusic, songBars, type Doc, type Point } from "./model";
+import { activePath, addParts, branchForStroke, emptyDoc, gathering, normDoc, normPart, firstSong, normPath, regrown, sameMusic, songBars, type Doc, type Part, type Point } from "./model";
 import { knock, stopPreview } from "./preview";
 import { ride } from "./level";
 import { forks as waysFrom } from "./forks/source";
@@ -45,6 +48,8 @@ export class Session {
   private planTimer = 0;
   private planSeq = 0;
   private saveTimer = 0;
+  private looked = new Set<string>();
+  private painted = new Map<string, number>();
   private thumbTimer = 0;
   private saving: Promise<void> | null = null;
   private saved: Doc | null = null;
@@ -183,6 +188,7 @@ export class Session {
   // ---------- watching the store ----------
 
   private watch(s: HorizonState, p: HorizonState): void {
+    if (s.doc.parts !== p.doc.parts) void this.paint();
     if (s.doc !== p.doc || s.solo !== p.solo) {
       if (s.doc === p.doc || !sameMusic(s.doc, p.doc)) {
         this.schedulePlan();
@@ -297,6 +303,35 @@ export class Session {
   }
 
   // ---------- sounds arriving ----------
+
+  /** Parts of a song with album art are painted in its colours; a song's stems take turns through them. */
+  private async paint(): Promise<void> {
+    const songs = new Map<string, Part[]>();
+    for (const x of this.s.doc.parts) {
+      if (isOwn(x.color) || this.looked.has(x.id)) continue;
+      this.looked.add(x.id);
+      const song = songName(x.path).title;
+      songs.set(song, [...(songs.get(song) ?? []), x]);
+    }
+    if (songs.size) {
+      const list = [...songs.values()];
+      const art = await songArt(list.map((parts) => parts.map((x) => x.path)));
+      const taken = this.s.doc.parts.map((x) => x.color).filter(isOwn).map(hexOfSlot);
+      const rank = (role: string) => (role === "music" || role === "full-mix" ? 0 : role.includes("vocal") ? 1 : role === "bass" ? 2 : 3);
+      for (const [i, parts] of list.entries())
+        for (const x of [...parts].sort((a, b) => rank(a.role) - rank(b.role))) {
+          const c = pickArt(art[i] ?? [], taken);
+          if (!c) break;
+          taken.push(c);
+          this.painted.set(x.id, slotOfHex(c));
+        }
+    }
+    const waits = (d: Doc) => d.parts.some((x) => !isOwn(x.color) && this.painted.has(x.id));
+    if (!waits(this.s.doc)) return;
+    // not a change of hers: nothing to undo
+    const own = (d: Doc): Doc => (waits(d) ? { ...d, parts: d.parts.map((x) => (isOwn(x.color) ? x : { ...x, color: this.painted.get(x.id) ?? x.color })) } : d);
+    this.put({ doc: own(this.s.doc), past: this.s.past.map(own) });
+  }
 
   async hearBodies(): Promise<void> {
     const paths = this.s.doc.parts.map((p) => p.path);

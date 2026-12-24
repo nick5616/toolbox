@@ -1,3 +1,4 @@
+import { toHex, toLab } from "@/lib/oklab";
 import { hexRgb } from "../common/rand";
 
 export interface Pigment {
@@ -21,7 +22,25 @@ export const PIGMENTS: Pigment[] = [
   p("sage", "#3b4d29", "#869858", "#ccbb80"),
 ];
 
-export const pigmentOf = (slot: number): Pigment => PIGMENTS[((slot % PIGMENTS.length) + PIGMENTS.length) % PIGMENTS.length] as Pigment;
+/** A slot from here up is a colour of its own (a song's album art), not one of the set. */
+const OWN = 0x1000000;
+export const slotOfHex = (hex: string): number => OWN + parseInt(hex.slice(1), 16);
+export const hexOfSlot = (slot: number): string => `#${(slot - OWN).toString(16).padStart(6, "0")}`;
+export const isOwn = (slot: number): boolean => slot >= OWN;
+
+const ground = new Map<number, Pigment>();
+/** Any colour ground as a mineral would be: dark at the crest, dusty in the middle, washing into sand. */
+function grind(slot: number): Pigment {
+  let g = ground.get(slot);
+  if (!g) {
+    const [, a, b] = toLab(hexOfSlot(slot));
+    g = p("album art", toHex([0.33, a * 0.62, b * 0.62]), toHex([0.55, a * 0.78, b * 0.78]), toHex([0.76, 0.006 + a * 0.22, 0.055 + b * 0.22]));
+    ground.set(slot, g);
+  }
+  return g;
+}
+
+export const pigmentOf = (slot: number): Pigment => (isOwn(slot) ? grind(slot) : (PIGMENTS[((slot % PIGMENTS.length) + PIGMENTS.length) % PIGMENTS.length] as Pigment));
 
 export const CINNABAR = hexRgb("#b8321f");
 export const INK = hexRgb("#161d20");

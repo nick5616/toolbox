@@ -51,7 +51,7 @@ func registerMusicWiring(name string, fn musicWiring) {
 func wireMusic(d *musicDeps) ([]application.Service, error) {
 	d.Work = arrangework.New(arrangework.Config{
 		Engine: d.Engine, Host: d.Host, Resolve: d.resolve(), CacheDir: filepath.Join(d.Paths.CacheDir, "arrange"),
-		ModelsDir: d.Paths.ModelsDir, Jobs: d.Jobs, Emitter: d.Emitter,
+		ModelsDir: d.Paths.ModelsDir, Jobs: d.Jobs, Emitter: d.Emitter, Outputs: d.DB, Lineage: d.DB,
 	})
 	if err := arrangework.Register(d.Reg, d.Work); err != nil {
 		return nil, err

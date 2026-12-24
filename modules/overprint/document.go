@@ -37,7 +37,8 @@ type Document struct {
 type SongGroup struct {
 	ID     string       `json:"id"`
 	Name   string       `json:"name"`
-	Ink    string       `json:"ink"` // an ink ID: "pink", "teal", …
+	Ink    string       `json:"ink"`   // an ink ID ("pink", "teal", …) or "#rrggbb"
+	InkBy  string       `json:"inkBy"` // who chose it: "" nobody yet, "art" the album art, "hand"
 	Tracks []Track      `json:"tracks"`
 	Grid   arrange.Grid `json:"grid"`
 	Key    string       `json:"key"`

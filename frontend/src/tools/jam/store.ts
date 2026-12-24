@@ -20,6 +20,7 @@ import { device } from "@/blocks/dsp/registry";
 import { deckNumber } from "@/blocks/live-audio/auto";
 import { fetchWhole } from "@/lib/wholeFile";
 import { matched, movedBy, shiftKey, sitsBest } from "@/lib/keys";
+import { pickArt, songArt } from "@/lib/songArt";
 import { useJobs } from "@/state/jobs";
 import { channelNames, control, controlsOn, isStream, engineControl, placeOf, toReal, type ControlDef } from "./controls";
 import { sectionsOf, type MapSection } from "./storeSections";
@@ -272,6 +273,7 @@ export class JamBoard implements MixBoard {
   /** Effects by stream or channel; `base` is what a plan starts them at. */
   private fx: Record<string, Array<Fx & { base: PlanFx; gone?: boolean }>> = {};
   private fits = new Map<string, Copy[]>();
+  private painted = new Set<string>();
   private waiting = new Map<string, number>();
   private heldSet = new Set<string>();
   private loaded = false;
@@ -480,6 +482,7 @@ export class JamBoard implements MixBoard {
 
   private makeStream(id: string, name: string, fader: number): void {
     const color = colorOf(name, this.s.streams.map((x) => x.color));
+    this.painted.delete(id);
     this.put({ streams: [...this.s.streams, { id, name, color, fader, muted: false, key: "" }] });
     this.clocks = { ...this.clocks, [id]: { ...this.clocks.master! } };
     const values = without(this.s.values, `${id}/`);
@@ -968,6 +971,7 @@ export class JamBoard implements MixBoard {
 
   private forget(): void {
     this.fx = {};
+    this.painted.clear();
     this.fits.clear();
     this.heldSet.clear();
     this.ramps.clear();
@@ -1220,6 +1224,25 @@ export class JamBoard implements MixBoard {
       this.put({ channels: this.s.channels.map((c) => (c.path === path ? { ...c, ...patch } : c)) });
     }
     this.map();
+    void this.paint();
+  }
+
+  /** Streams take their colour from their song's album art. */
+  private async paint(): Promise<void> {
+    const songs = this.s.streams.map((x) => ({ id: x.id, files: this.s.channels.filter((c) => c.side === x.id).map((c) => c.path) })).filter((x) => x.files.length && !this.painted.has(x.id));
+    if (!songs.length) return;
+    for (const x of songs) this.painted.add(x.id);
+    const art = await songArt(songs.map((x) => x.files));
+    const from = new Map(songs.map((x, i) => [x.id, art[i] ?? []]));
+    const taken = this.s.streams.filter((x) => !from.get(x.id)?.length).map((x) => x.color);
+    const color = new Map<string, string>();
+    for (const [id, list] of from) {
+      const c = pickArt(list, taken);
+      if (c) color.set(id, c), taken.push(c);
+    }
+    if (!color.size) return;
+    this.put({ streams: this.s.streams.map((x) => (color.has(x.id) ? { ...x, color: color.get(x.id)! } : x)) });
+    this.save();
   }
 
   /** Reads what listening found about a file that isn't on the stage yet. */

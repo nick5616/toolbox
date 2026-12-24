@@ -775,9 +775,14 @@ export interface SongGroup {
     "name": string;
 
     /**
-     * an ink ID: "pink", "teal", …
+     * an ink ID ("pink", "teal", …) or "#rrggbb"
      */
     "ink": string;
+
+    /**
+     * who chose it: "" nobody yet, "art" the album art, "hand"
+     */
+    "inkBy": string;
     "tracks": Track[] | null;
     "grid": arrange$0.Grid;
     "key": string;

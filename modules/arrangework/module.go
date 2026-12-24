@@ -34,6 +34,9 @@ type Config struct {
 	ModelsDir string
 	Jobs      *core.Jobs
 	Emitter   core.Emitter
+	// Outputs and Lineage say what a file was made from (nil = unknown).
+	Outputs OutputFinder
+	Lineage core.LineageStore
 	// Saved finds a move saved from Jam (nil = none); set by the Jam wiring.
 	Saved func(ref string) (render.Saved, bool)
 }

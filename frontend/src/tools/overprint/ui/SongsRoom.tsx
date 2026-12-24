@@ -196,7 +196,8 @@ function SongCard({ group: g, session }: { group: Group; session: Session }) {
     >
       <header className={s.songHead}>
         <input className={s.songName} value={g.name} title={g.name} aria-label="Song name" onChange={(e) => session.editGroup(g.id, { name: e.target.value }, `name:${g.id}`)} />
-        <select value={g.ink} aria-label={`Ink for ${g.name}`} onChange={(e) => session.editGroup(g.id, { ink: e.target.value })}>
+        <select value={g.ink} aria-label={`Ink for ${g.name}`} onChange={(e) => session.editGroup(g.id, { ink: e.target.value, inkBy: "hand" })}>
+          {g.ink.startsWith("#") && <option value={g.ink}>{g.inkBy === "art" ? "Album art" : "Own colour"}</option>}
           {INK_IDS.map((i) => (
             <option key={i} value={i}>
               {inkName(i)}

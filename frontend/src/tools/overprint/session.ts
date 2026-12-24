@@ -21,7 +21,8 @@ import { hush, onHear } from "./hear";
 import { diffPlans, isRough, type Span } from "./known";
 import { nudgeVoice, swapSeat, toggleSeat, type Seat } from "./sections";
 import { Previews, type Take } from "./wall/preview";
-import { barMs, baseName, beatsBetween, lay, moveBlock, normalize, PLAIN_MIX, removeBlock, resizeBlock, setMuted, toggleKeepsake, trackIndex, type Doc, type Fragment, type Grid, type Print, type Sound, type Study } from "./model";
+import { pickArt, songArt } from "@/lib/songArt";
+import { barMs, baseName, beatsBetween, inkHex, lay, moveBlock, normalize, PLAIN_MIX, removeBlock, resizeBlock, setMuted, toggleKeepsake, trackIndex, type Doc, type Fragment, type Grid, type Print, type Sound, type Study } from "./model";
 
 export type Room = "songs" | "register" | "press" | "wall" | "match";
 
@@ -220,6 +221,7 @@ export class Session {
   private warpQueue: string[] = [];
   private warpingWall: string[] = [];
   /** A print should be pulled as soon as the songs are heard. */
+  private painted = "";
   private pullWhenHeard = false;
 
   private get s(): OverprintState {
@@ -413,6 +415,24 @@ export class Session {
     }
   }
 
+  /** Songs nobody chose a colour for take one from their album art. */
+  private async paint(): Promise<void> {
+    const plain = this.doc.groups.filter((g) => !g.inkBy);
+    const key = plain.map((g) => g.id).join();
+    if (!plain.length || key === this.painted) return;
+    this.painted = key;
+    const art = await songArt(plain.map((g) => g.tracks.map((t) => t.path)));
+    const inks = new Map<string, string>();
+    const taken = this.doc.groups.filter((g) => g.inkBy).map((g) => inkHex(g.ink));
+    for (const [i, g] of plain.entries()) {
+      const ink = pickArt(art[i] ?? [], taken);
+      if (!ink) continue;
+      taken.push(ink);
+      inks.set(g.id, ink);
+    }
+    if (inks.size) this.settle({ ...this.doc, groups: this.doc.groups.map((g) => (inks.has(g.id) && !g.inkBy ? { ...g, ink: inks.get(g.id)!, inkBy: "art" } : g)) });
+  }
+
   /** Queues listening to songs (only what's new is heard; the rest is cached). */
   async listen(groups: string[]): Promise<void> {
     try {
@@ -443,6 +463,7 @@ export class Session {
       });
       this.put({ studies: new Map((sheet.tracks ?? []).map((t) => [t.id, toStudy(t)])), unheard: sheet.unheard ?? [], missing: sheet.missing ?? [] });
       if (touched) this.settle({ ...this.doc, groups });
+      void this.paint();
     } catch (e) {
       say(e, "Couldn't read the songs");
     }
@@ -488,7 +509,7 @@ export class Session {
     let groups = this.doc.groups.map((g) => (g.id === from.id ? { ...g, tracks: g.tracks.filter((t) => t.id !== id) } : g));
     if (to === "new") {
       const free = ["pink", "teal", "blue", "red", "sun", "green", "orange", "violet"].find((i) => !groups.some((g) => g.ink === i)) ?? "pink";
-      groups = [...groups, { ...from, id: `g${Date.now().toString(36)}`, name: baseName(track.path).replace(/\.[^.]+$/, ""), ink: free, tracks: [track], grid: { ...from.grid, confirmed: false }, gridFrom: "" }];
+      groups = [...groups, { ...from, id: `g${Date.now().toString(36)}`, name: baseName(track.path).replace(/\.[^.]+$/, ""), ink: free, inkBy: "", tracks: [track], grid: { ...from.grid, confirmed: false }, gridFrom: "" }];
     } else groups = groups.map((g) => (g.id === to ? { ...g, tracks: [...g.tracks, track] } : g));
     this.commit({ ...this.doc, groups: groups.filter((g) => g.tracks.length) });
     void this.listen([to === "new" ? groups[groups.length - 1]!.id : to]);

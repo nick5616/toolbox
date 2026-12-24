@@ -85,6 +85,15 @@ export function Prepare(files: $models.PrepareFile[] | null, opts: $models.Prepa
 }
 
 /**
+ * SongArt gives the telling colours of each song's album art, strongest first,
+ * as "#rrggbb" (a song is its files). A song without art, or whose art is black
+ * and white, has none.
+ */
+export function SongArt(songs: (string[] | null)[] | null): $CancellablePromise<(string[] | null)[] | null> {
+    return $Call.ByID(1795139017, songs);
+}
+
+/**
  * SoundFile gets a sound ready for the window to read in pieces: raw 48 kHz
  * 16-bit PCM in the cache. Quick when it was done before; cancellable.
  */
