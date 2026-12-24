@@ -130,6 +130,7 @@ useJam.subscribe((j, was) => {
   if (j.projectId !== was.projectId && was.projectId) {
     sent.clear();
     put({ ...empty, queue: st().queue, strict: st().strict });
+    useHands.setState({ riser: "", held: [], stopped: [] });
   }
   if (j.channels !== was.channels) adopt();
 });
@@ -318,7 +319,7 @@ export function sectionsFor(path: string, bars: number): ReturnType<typeof secti
   const key = `${path}:${bars}`;
   const had = sectionCache.get(key);
   if (had) return had;
-  const t = inside().tracks.get(path);
+  const t = inside().tracks?.get(path);
   if (!t || !bars) return [];
   const made = sectionsOf(t, bars);
   sectionCache.set(key, made);
@@ -328,14 +329,15 @@ export function sectionsFor(path: string, bars: number): ReturnType<typeof secti
 // ---------- the door ----------
 
 /** What the hands did that the board's state doesn't say: who rose last, and what she holds. */
-export const useHands = create<{ riser: string; held: string[] }>(() => ({ riser: "", held: [] }));
+export const useHands = create<{ riser: string; held: string[]; stopped: string[] }>(() => ({ riser: "", held: [], stopped: [] }));
 
 function note(name: keyof MixBoard, args: unknown[]): void {
   const h = useHands.getState();
   if (name === "setFader") {
     const was = mixState().streams.find((x) => x.id === args[0]);
     if (was && (args[1] as number) > was.fader + 0.001 && h.riser !== args[0]) useHands.setState({ riser: args[0] as string });
-  } else if (name === "hold") useHands.setState({ held: [...new Set([...h.held, args[0] as string])] });
+  } else if (name === "playStream") useHands.setState({ stopped: args[1] ? h.stopped.filter((x) => x !== args[0]) : [...new Set([...h.stopped, args[0] as string])] });
+  else if (name === "hold") useHands.setState({ held: [...new Set([...h.held, args[0] as string])] });
   else if (name === "release") useHands.setState({ held: h.held.filter((x) => x !== args[0]) });
 }
 
@@ -369,4 +371,4 @@ export function setStemLevel(channel: string, v: number): void {
 }
 
 export const useHeld = (target: string): boolean => useHands((s) => s.held.includes(target));
-export const useStopped = (stream: string): boolean => useStand((s) => s.off.includes(stream));
+export const useStopped = (stream: string): boolean => useHands((s) => s.stopped.includes(stream));

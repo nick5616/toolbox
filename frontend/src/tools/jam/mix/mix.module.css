@@ -46,15 +46,18 @@
 .ms button[aria-pressed="true"] { background: var(--hue); color: #06050d; }
 button[data-fx] { color: var(--jam-ink); border-color: var(--hue); box-shadow: 0 0 8px color-mix(in srgb, var(--hue) 70%, transparent); }
 
-.stems { flex: 1; min-width: 0; display: flex; gap: 2px; padding-top: 6px; }
+.stems { flex: 1; min-width: 0; display: flex; gap: 2px; }
 .stem { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+/* its fader stands level with its stream's */
+.stem .grip { flex: none; box-sizing: border-box; height: calc(clamp(34px, 11cqh, 84px) + 30px); justify-content: flex-end; }
+.stem .ms { height: 70px; align-items: flex-end; }
 .stem[data-muted] .stemFader { opacity: 0.35; }
 .grip { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 4px 0; border: 0; border-radius: 8px; background: rgba(255, 255, 255, 0.05); color: var(--jam-ink); font-size: 10px; cursor: grab; touch-action: none; overflow: hidden; }
 .grip span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ms { gap: 2px; }
 .ms button { min-width: 18px; padding: 0 3px; height: 22px; font-size: 10px; }
 
-.well { flex: 0 0 110px; display: flex; align-items: center; justify-content: center; border: 2px dashed #5a5285; border-radius: 30px; color: var(--jam-ink-dim); font: italic 14px ui-serif, Georgia, serif; }
+.well { position: sticky; right: 0; z-index: 3; background: rgba(10, 8, 22, 0.9); flex: 0 0 110px; display: flex; align-items: center; justify-content: center; border: 2px dashed #5a5285; border-radius: 30px; color: var(--jam-ink-dim); font: italic 14px ui-serif, Georgia, serif; }
 .well[data-lit] { border-color: #fff; color: #fff; background: rgba(150, 130, 255, 0.22); }
 .mixer[data-over] .column[data-drop] { transition: background 0.1s; }
 .floating { position: fixed; left: 0; top: 0; z-index: 30; pointer-events: none; padding: 4px 10px; border-radius: 999px; background: var(--hue); color: #06050d; font-size: 12px; font-weight: 600; box-shadow: 0 0 18px var(--hue); }

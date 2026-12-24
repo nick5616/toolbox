@@ -120,6 +120,7 @@ function Stem({ c, stream, changed, onDrag, onChain }: { c: Channel; stream: Str
         {...hand}
         ref={ref}
         className={s.stemFader}
+        data-tip-off=""
       >
         <Ghost target={c.id} value={value} heard={heard} why={pull?.why ?? ""} name={c.name} onTake={() => mix.hold(c.id)} />
       </div>
@@ -267,6 +268,7 @@ export function Column({ stream, channels, number, chosen, open, onChoose, onOpe
           {...hand}
           ref={ref}
           className={s.fader}
+          data-tip-off=""
         >
           <Ghost target={stream.id} value={stream.fader} heard={heard} why={why} name={stream.name} onTake={() => mix.hold(stream.id)} />
           {!channels.length && <p className={s.hollow}>Drag a stem here</p>}

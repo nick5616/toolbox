@@ -129,7 +129,15 @@ export function Mixer({ dropId, record }: { dropId: string; record: React.ReactN
       <div className={s.body}>
         <div className={s.pool}>
           <canvas ref={canvas} className={s.water} aria-hidden="true" />
-          <div ref={row} className={s.row} onScroll={changed}>
+          <div
+            ref={row}
+            className={s.row}
+            onScroll={changed}
+            onWheel={(e) => {
+              // a plain wheel walks along the streams, except over a fader, which it moves
+              if (!(e.target as HTMLElement).closest("[role=slider]")) e.currentTarget.scrollLeft += e.deltaY;
+            }}
+          >
             {streams.map((x, i) => (
               <Column
                 key={x.id}
