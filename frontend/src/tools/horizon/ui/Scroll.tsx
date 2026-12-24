@@ -12,6 +12,7 @@ import { cx } from "@/components/cx";
 import { Plots, Stones } from "../crossings";
 import { Tracing } from "../ghosts";
 import { openForks } from "../forks/open";
+import { useArt, useSongArt } from "../art";
 import { activePath, blockLocked, copyBlock, editBlock, gathering, moveBlock, snap, songBars, stretchBlock, type Block } from "../model";
 import { knock, preview, stopPreview } from "../preview";
 import { bodiesByPath, tone } from "../pictures";
@@ -63,7 +64,8 @@ export function Scroll({ session, children, onZoomIn }: { session: Session; chil
   const [title, setTitle] = useState("");
   const state = useHorizon();
 
-  const current = useRef({ scene: null as unknown as HorizonState["doc"], bodies: null as unknown as HorizonState["bodies"], solo: null as unknown as string[] });
+  const current = useRef({ scene: null as unknown as HorizonState["doc"], bodies: null as unknown as HorizonState["bodies"], solo: null as unknown as string[], art: null as unknown });
+  useSongArt(state.doc.parts);
 
   const redraw = useCallback(() => {
     dirty.current = true;
@@ -145,11 +147,12 @@ export function Scroll({ session, children, onZoomIn }: { session: Session; chil
       const growing = st.grewAt === null || reducedMotion() ? undefined : (now - st.grewAt) / GROW_MS;
       if (growing !== undefined && growing >= 1) st.set({ grewAt: null });
 
-      const stale = current.current.scene !== st.doc || current.current.bodies !== st.bodies || current.current.solo !== st.solo || weight || growing !== undefined || !scene.current;
+      const stale = current.current.scene !== st.doc || current.current.bodies !== st.bodies || current.current.solo !== st.solo || current.current.art !== useArt.getState().by || weight || growing !== undefined || !scene.current;
       if (stale) {
-        current.current = { scene: st.doc, bodies: st.bodies, solo: st.solo };
+        current.current = { scene: st.doc, bodies: st.bodies, solo: st.solo, art: useArt.getState().by };
         scene.current = inkScene(st.doc, bodiesByPath(st.bodies), {
           solo: st.solo,
+          art: useArt.getState().by,
           ...(growing !== undefined && growing < 1 ? { growing, growingFrom: st.grewFrom } : {}),
           held: held.current,
         });

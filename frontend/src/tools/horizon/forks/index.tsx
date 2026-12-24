@@ -8,6 +8,7 @@ import { renderInkStill, type InkScene } from "@/blocks/looks/ink";
 import { Button } from "@/components";
 import { cx } from "@/components/cx";
 import { useElementSize } from "@/lib/useElementSize";
+import { useArt } from "../art";
 import { blocksOf, trialDoc } from "../model";
 import { bodiesByPath, tone } from "../pictures";
 import { inkScene } from "../scene";
@@ -68,6 +69,7 @@ function Split({ session }: { session: Session }) {
   const [focus, setFocus] = useState<number | null>(null);
   const buttons = useRef<Array<HTMLButtonElement | null>>([]);
   const byPath = useMemo(() => bodiesByPath(bodies), [bodies]);
+  const art = useArt((x) => x.by);
   const { atBar, branches, kind } = forking;
 
   const w = size.width || 800;
@@ -78,17 +80,17 @@ function Split({ session }: { session: Session }) {
 
   // the song so far, up to the split
   const back = Math.min(atBar, 20);
-  const soFar = useMemo(() => inkScene(trialDoc(doc, blocksOf(doc).filter((b) => b.bar < atBar).map((b) => ({ ...b, bars: Math.min(b.bars, atBar - b.bar) })), atBar), byPath), [doc, byPath, atBar]);
+  const soFar = useMemo(() => inkScene(trialDoc(doc, blocksOf(doc).filter((b) => b.bar < atBar).map((b) => ({ ...b, bars: Math.min(b.bars, atBar - b.bar) })), atBar), byPath, { art }), [doc, byPath, atBar, art]);
   const scenes = useMemo(
     () =>
       branches?.map((b) => {
-        const scene = inkScene(trialDoc(doc, branchSong(doc, b), b.path.bars), byPath);
+        const scene = inkScene(trialDoc(doc, branchSong(doc, b), b.path.bars), byPath, { art });
         delete scene.pin;
         delete scene.plots;
         delete scene.paths;
         return scene;
       }) ?? null,
-    [branches, doc, byPath],
+    [branches, doc, byPath, art],
   );
 
   useEffect(() => {

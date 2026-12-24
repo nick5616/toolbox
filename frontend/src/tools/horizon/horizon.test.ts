@@ -24,6 +24,7 @@ import {
   type Doc,
   type Part,
 } from "./model";
+import { songsOf } from "./art";
 import { pinned } from "./pin";
 import { inkBlocks, inkScene, partOfInk } from "./scene";
 import { scoreOf } from "./score";
@@ -146,6 +147,18 @@ describe("what plays and what is painted", () => {
     expect(scene.parts.filter((p) => partOfInk(p.id) === idOf(d, "chords"))).toHaveLength(2);
     const resting2 = setResting(d, idOf(d, "bass"), true);
     expect(inkScene(resting2, {}).parts.some((p) => p.id === idOf(d, "bass"))).toBe(false);
+  });
+
+  it("paints each part from its own song's cover, and leaves the rest alone", () => {
+    const d = three();
+    const cover = { key: "a", image: {} as HTMLCanvasElement };
+    const scene = inkScene(d, {}, { art: { "/a/chords.wav": cover } });
+    for (const p of scene.parts) expect(p.cover).toBe(partOfInk(p.id) === idOf(d, "chords") ? cover : undefined);
+    expect(inkScene(d, {}).parts.every((p) => p.cover === undefined)).toBe(true);
+  });
+
+  it("asks for one cover per song, by all its stems", () => {
+    expect(songsOf(["/s/One/One - Bass.flac", "/s/Two/Two - Bass.flac", "/s/One/One - Drums.flac"])).toEqual([["/s/One/One - Bass.flac", "/s/One/One - Drums.flac"], ["/s/Two/Two - Bass.flac"]]);
   });
 });
 

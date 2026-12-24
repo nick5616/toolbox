@@ -1,6 +1,7 @@
 /** The pictures a piece leaves behind: the long print, the square cover, the slow loop. */
 import { inkLoopView, renderInkStill, type InkScene, type InkTone } from "@/blocks/looks/ink";
 import { HorizonService } from "@/lib/api";
+import { loadArt } from "./art";
 import { songBars, type Doc } from "./model";
 import { inkScene, type Bodies } from "./scene";
 import type { SoundBody } from "@bindings/modules/arrangework/models";
@@ -22,10 +23,10 @@ const jpegOf = (c: HTMLCanvasElement, quality: number): string => c.toDataURL("i
 const pngBytes = (c: HTMLCanvasElement): Promise<Uint8Array> =>
   new Promise((resolve, reject) => c.toBlob((b) => (b ? b.arrayBuffer().then((a) => resolve(new Uint8Array(a)), reject) : reject(new Error("The picture didn't come out"))), "image/png"));
 
-const sceneFor = (doc: Doc, bodies: Record<string, SoundBody | undefined>): InkScene => inkScene(doc, bodiesByPath(bodies));
+const sceneFor = async (doc: Doc, bodies: Record<string, SoundBody | undefined>): Promise<InkScene> => inkScene(doc, bodiesByPath(bodies), { art: await loadArt(doc.parts.map((p) => p.path)) });
 
 export async function saveThumb(projectId: string, doc: Doc, bodies: Record<string, SoundBody | undefined>): Promise<void> {
-  const canvas = renderInkStill(sceneFor(doc, bodies), { width: 560, height: 200, view: { from: 0, to: songBars(doc) }, tone: "day" });
+  const canvas = renderInkStill(await sceneFor(doc, bodies), { width: 560, height: 200, view: { from: 0, to: songBars(doc) }, tone: "day" });
   await HorizonService.SaveThumb(projectId, jpegOf(canvas, 0.85));
 }
 
@@ -48,7 +49,7 @@ export const printWidth = (bars: number): number => Math.round(Math.min(8192, Ma
 
 export async function printScroll(projectId: string, doc: Doc, bodies: Record<string, SoundBody | undefined>) {
   const bars = songBars(doc);
-  const canvas = renderInkStill(sceneFor(doc, bodies), { width: printWidth(bars), height: 1440, view: { from: -0.5, to: bars + 0.5 }, mount: true, tone: tone() });
+  const canvas = renderInkStill(await sceneFor(doc, bodies), { width: printWidth(bars), height: 1440, view: { from: -0.5, to: bars + 0.5 }, mount: true, tone: tone() });
   return upload(canvas, projectId, "scroll");
 }
 
@@ -62,7 +63,7 @@ export function coverView(doc: Doc): { from: number; to: number } {
 }
 
 export async function printCover(projectId: string, doc: Doc, bodies: Record<string, SoundBody | undefined>) {
-  const canvas = renderInkStill(sceneFor(doc, bodies), { width: 2400, height: 2400, view: coverView(doc), mount: true, tone: tone() });
+  const canvas = renderInkStill(await sceneFor(doc, bodies), { width: 2400, height: 2400, view: coverView(doc), mount: true, tone: tone() });
   return upload(canvas, projectId, "cover");
 }
 
@@ -125,7 +126,7 @@ export async function makeLoop(projectId: string, doc: Doc, bodies: Record<strin
   canvas.height = h;
   const g = canvas.getContext("2d");
   if (!g) throw new Error("The picture didn't come out");
-  const scene = sceneFor(doc, bodies);
+  const scene = await sceneFor(doc, bodies);
   const first = inkLoopView(0, LOOP_SECONDS, scene.bars, w / h).view;
   const span = first.to - first.from;
   const perBar = stripScale(scene.bars, span, w);

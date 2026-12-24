@@ -2,7 +2,7 @@
  * The piece as the ink renderer wants it. Everything painted comes from the
  * sounds' bodies and what the blocks do with them: nothing is decoration.
  */
-import type { InkBlock, InkGhost, InkPart, InkPath, InkRole, InkScene, InkStage } from "@/blocks/looks/ink";
+import type { InkBlock, InkCover, InkGhost, InkPart, InkPath, InkRole, InkScene, InkStage } from "@/blocks/looks/ink";
 import type { Arrange } from "@/lib/api";
 import { activePath, blocksOf, DIAL_BLOOM, DIAL_STAGES, gathering, songBars, valueAt, type Block, type Doc, type Part } from "./model";
 
@@ -10,6 +10,8 @@ export const PER_BAR = 4;
 export type Bodies = Record<string, Arrange.Body | undefined>;
 
 export interface SceneOptions {
+  /** File path -> its song's cover (see art.ts). */
+  art?: Readonly<Record<string, InkCover>>;
   /** 0..1 while the land is rising; undefined = dry. */
   growing?: number;
   /** Only what starts at or after this bar is wet; the rest has dried. */
@@ -146,7 +148,8 @@ export function inkScene(d: Doc, bodies: Bodies, o: SceneOptions = {}): InkScene
     const role = inkRole(p.role);
     const c = curves(p, bodies[p.path], own, n);
     const hits = role === "birds" || role === "stones" ? own.flatMap((b) => (p.bars > 0 ? Array.from({ length: Math.ceil(b.bars / Math.max(1, p.bars)) }, (_, i) => ({ bar: b.bar + i * p.bars, strength: 0.8 })) : [{ bar: b.bar, strength: 0.9 }])) : undefined;
-    const part: InkPart = { id: p.id, name: p.name, role, pigment: p.color, perBar: PER_BAR, ...c, ...(hits ? { hits } : {}) };
+    const cover = o.art?.[p.path];
+    const part: InkPart = { id: p.id, name: p.name, role, pigment: p.color, perBar: PER_BAR, ...c, ...(hits ? { hits } : {}), ...(cover ? { cover } : {}) };
     const layers: InkPart[] = [part];
     // A lone bed is painted twice: how bright it is (far) and how loud (near).
     if (p === bed && ranges < 3) {
