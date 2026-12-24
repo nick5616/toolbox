@@ -101,7 +101,9 @@ func parts(root *node) (liveSet *node, p proto, err error) {
 	if tracks == nil || liveSet.child("NextPointeeId") == nil || mainTrack(liveSet) == nil {
 		return nil, p, refuse("That set is laid out in a way the writer doesn't know")
 	}
-	usable := func(c *node) bool { return c != nil && c.find("SampleRef").child("FileRef") != nil && c.child("Loop") != nil }
+	usable := func(c *node) bool {
+		return c != nil && c.find("SampleRef").child("FileRef") != nil && c.child("Loop") != nil
+	}
 	// An arrangement clip first; one in a session slot is laid out the same.
 	for _, session := range []bool{false, true} {
 		for _, t := range tracks.kids {
@@ -604,4 +606,3 @@ func setLocators(ls *node, marks []Locator) {
 		inner.kids = append(inner.kids, l)
 	}
 }
-
