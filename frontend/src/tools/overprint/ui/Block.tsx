@@ -7,6 +7,25 @@ import type { SungLine } from "../words";
 import { FineWave } from "./FineWave";
 import s from "./Bed.module.css";
 
+/** Lines need this much room each; closer in, the clip carries them as one label. */
+const ROOM = 64;
+
+/** What a clip sings: each line where it starts, or all of it as one label while the clip is small. */
+export function labels(b: Data, words: readonly SungLine[], px: number): { text: string; from: number; left: number; room: number }[] {
+  const speed = b.speed || 1;
+  // a line the clip's start cuts into still counts while most of it is heard
+  const all = words.map((l) => ({ text: l.text, from: (l.from - b.offset) / speed, to: (l.to - b.offset) / speed })).filter((l) => l.from < b.bars - 0.05 && l.to > 0 && l.to > -l.from);
+  if (!all.length) return [];
+  const width = b.bars * px;
+  const placed = all.map((l, i) => {
+    const left = Math.max(0, l.from) * px;
+    return { text: l.text, from: l.from, left, room: Math.min(width, (all[i + 1]?.from ?? Infinity) * px) - left - 3 };
+  });
+  const roomy = placed.filter((l) => l.room >= ROOM).length;
+  if (roomy * 2 >= placed.length) return placed.filter((l) => l.room > 24);
+  return width < 30 ? [] : [{ text: all.map((l) => l.text).join(" / "), from: all[0]!.from, left: 2, room: width - 5 }];
+}
+
 export function Block({ b, f, name, ink, locked, broken, lines, words, kind, gain, home = b.bar }: { b: Data; f: number; name: string; ink: string; locked: boolean; broken: boolean; lines: Lines; words: readonly SungLine[]; kind: PressLaneKind; gain(bar: number): number; home?: number | undefined }) {
   const bed = useBed();
   const width = b.bars * bed.px;
@@ -15,8 +34,7 @@ export function Block({ b, f, name, ink, locked, broken, lines, words, kind, gai
   const selected = bed.selected.has(b.id);
   const barAt = (e: { clientX: number; currentTarget: Element }) => b.bar + (e.clientX - e.currentTarget.getBoundingClientRect().left) / bed.px;
   const flags = b.reverse || b.loop ? [] : lines.map(([a, z]) => [(a - b.offset) / speed, (z - b.offset) / speed] as const).filter(([a, z]) => z > 0 && a < b.bars);
-  // a line cut into by the clip's start still says so, if most of it is heard
-  const said = words.map((l) => ({ text: l.text, from: (l.from - b.offset) / speed, to: (l.to - b.offset) / speed })).filter((l) => l.from < b.bars && l.to > 0 && l.to > -l.from);
+  const said = b.reverse || b.loop ? [] : labels(b, words, bed.px);
   return (
     <div
       role="button"
@@ -43,19 +61,11 @@ export function Block({ b, f, name, ink, locked, broken, lines, words, kind, gai
       {flags.map(([a, z]) => (
         <span key={a} className={s.line} data-open={a >= -1e-6} style={{ left: Math.max(0, a) * bed.px, width: Math.max(2, (Math.min(b.bars, z) - Math.max(0, a)) * bed.px) }} />
       ))}
-      {!b.reverse &&
-        !b.loop &&
-        said.map((l, i) => {
-          const a = Math.max(0, l.from) * bed.px;
-          const room = Math.min(width, (said[i + 1]?.from ?? Infinity) * bed.px) - a;
-          return (
-            room > 24 && (
-              <span key={l.from} className={s.sung} title={l.text} style={{ left: a, maxWidth: room - 3 }}>
-                {l.text}
-              </span>
-            )
-          );
-        })}
+      {said.map((l) => (
+        <span key={l.from} className={s.sung} title={l.text} style={{ left: l.left, maxWidth: l.room }}>
+          {l.text}
+        </span>
+      ))}
       {(b.fadeIn > 0 || b.fadeOut > 0) && width > 6 && (
         <svg className={s.fades} viewBox={`0 0 ${b.bars} 1`} preserveAspectRatio="none" aria-hidden>
           {b.fadeIn > 0 && <path d={`M0 0H${b.fadeIn}L0 1Z`} />}

@@ -2,6 +2,7 @@ package arrangework
 
 import (
 	"context"
+	"path/filepath"
 	"strings"
 	"sync"
 
@@ -50,6 +51,33 @@ func (s *Service) SongArt(songs [][]string) ([][]string, error) {
 		}
 		out[i] = append(out[i], found...)
 	}
+	return out, nil
+}
+
+// SongCovers gives each song's album art as a square picture on disk ("" =
+// none).
+func (s *Service) SongCovers(songs [][]string) ([]string, error) {
+	ctx := context.Background()
+	out := make([]string, len(songs))
+	if s.m.Cfg.Resolve == nil {
+		return out, nil
+	}
+	ffmpeg, err := s.m.Cfg.Resolve(ctx, "ffmpeg")
+	if err != nil {
+		return out, nil //nolint:nilerr // pictures are an extra
+	}
+	sem := make(chan struct{}, 4)
+	var wg sync.WaitGroup
+	for i, files := range songs {
+		wg.Add(1)
+		sem <- struct{}{}
+		go func() {
+			defer wg.Done()
+			defer func() { <-sem }()
+			out[i] = art.Cover(ctx, ffmpeg, art.Places(files, s.m.madeFrom(ctx)), filepath.Join(s.m.Cfg.CacheDir, "covers"))
+		}()
+	}
+	wg.Wait()
 	return out, nil
 }
 

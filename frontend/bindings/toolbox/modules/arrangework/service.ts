@@ -105,6 +105,14 @@ export function SongArt(songs: (string[] | null)[] | null): $CancellablePromise<
 }
 
 /**
+ * SongCovers gives each song's album art as a square picture on disk ("" =
+ * none).
+ */
+export function SongCovers(songs: (string[] | null)[] | null): $CancellablePromise<string[] | null> {
+    return $Call.ByID(3940298724, songs);
+}
+
+/**
  * SongFolders are the folders known to hold one song's stems.
  */
 export function SongFolders(): $CancellablePromise<string[] | null> {

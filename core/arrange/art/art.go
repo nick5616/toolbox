@@ -5,6 +5,8 @@ package art
 
 import (
 	"context"
+	"crypto/sha1"
+	"encoding/hex"
 	"fmt"
 	"math"
 	"os"
@@ -81,12 +83,7 @@ func Colors(ctx context.Context, ffmpeg string, places []string) []string {
 func pixels(ctx context.Context, ffmpeg, path string) []byte {
 	ctx, cancel := context.WithTimeout(ctx, 20*time.Second)
 	defer cancel()
-	args := []string{"-nostdin", "-hide_banner", "-v", "error", "-i", path}
-	switch strings.ToLower(filepath.Ext(path)) {
-	case ".jpg", ".jpeg", ".png":
-	default:
-		args = append(args, "-map", "0:v", "-map", "-0:V") // attached pictures only, never a video's frames
-	}
+	args := attached(path)
 	dir, err := os.MkdirTemp("", "art")
 	if err != nil {
 		return nil
@@ -155,4 +152,59 @@ func Telling(rgb []byte) []string {
 		}
 	}
 	return out
+}
+
+// CoverSide is how wide and high a kept cover is, in pixels.
+const CoverSide = 640
+
+// Cover keeps a square copy of the first art found in places as a JPEG in dir
+// and returns its path ("" = none). The copy is found again by what it was made
+// from.
+func Cover(ctx context.Context, ffmpeg string, places []string, dir string) string {
+	for _, p := range places {
+		st, err := os.Stat(p)
+		if err != nil {
+			continue
+		}
+		sum := sha1.Sum(fmt.Appendf(nil, "%s|%d|%d|%d", p, st.Size(), st.ModTime().UnixNano(), CoverSide))
+		out := filepath.Join(dir, hex.EncodeToString(sum[:10])+".jpg")
+		if st, err := os.Stat(out); err == nil {
+			if st.Size() > 0 {
+				return out
+			}
+			continue // looked before: nothing in it
+		}
+		if err := os.MkdirAll(dir, 0o755); err != nil {
+			return ""
+		}
+		tmp := out + ".tmp.jpg"
+		run, cancel := context.WithTimeout(ctx, 20*time.Second)
+		vf := fmt.Sprintf("scale=%d:%d:force_original_aspect_ratio=increase:flags=lanczos,crop=%d:%d", CoverSide, CoverSide, CoverSide, CoverSide)
+		_, err = proc.Run(run, proc.Spec{Path: ffmpeg, Args: append(attached(p), "-frames:v", "1", "-vf", vf, "-q:v", "3", "-y", tmp)})
+		cancel()
+		if ctx.Err() != nil {
+			_ = os.Remove(tmp)
+			return ""
+		}
+		if err != nil {
+			_ = os.Remove(tmp)
+			_ = os.WriteFile(out, nil, 0o644)
+			continue
+		}
+		if os.Rename(tmp, out) == nil {
+			return out
+		}
+	}
+	return ""
+}
+
+// attached reads the picture in a file: a picture itself, or the one attached to
+// a song, never a video's frames.
+func attached(path string) []string {
+	args := []string{"-nostdin", "-hide_banner", "-v", "error", "-i", path}
+	switch strings.ToLower(filepath.Ext(path)) {
+	case ".jpg", ".jpeg", ".png":
+		return args
+	}
+	return append(args, "-map", "0:v", "-map", "-0:V")
 }
