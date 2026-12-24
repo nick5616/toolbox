@@ -16,7 +16,9 @@ import { followExports } from "./follow";
 import { isAudioPath } from "./files";
 import { activePath, addParts, branchForStroke, emptyDoc, gathering, normDoc, normPart, firstSong, normPath, regrown, sameMusic, songBars, type Doc, type Point } from "./model";
 import { knock, stopPreview } from "./preview";
-import { scoreOf } from "./score";
+import { ride } from "./level";
+import { forks as waysFrom } from "./forks/source";
+import { scoreOf, WHOLE_BARS } from "./score";
 import { saveThumb } from "./pictures";
 import { useHorizon, type HorizonState } from "./store";
 
@@ -63,6 +65,7 @@ export class Session {
   private trial: { doc: Doc; from: number; to: number } | null = null;
   private back: { bar: number; playing: boolean } | null = null;
   private joinTimer = 0;
+  private aheadTimer = 0;
   /** Sounds on their way to a plot: path → plot. */
   private forPlot = new Map<string, string>();
   private landing: { als: string; files: string[]; partOf: Record<number, string>; notes: string[] } | null = null;
@@ -203,6 +206,8 @@ export class Session {
 
   /** Files dropped on the window, or on a plot of it. */
   async drop(paths: string[], plot = ""): Promise<void> {
+    const jam = paths.find(isJamFile);
+    if (jam) return this.openJam(jam);
     const sound = paths.find(isAudioPath);
     if (!plot || !sound || paths.some((p) => /\.als$/i.test(p))) return this.add(paths);
     // a crossing's plot is only offered until something lands on it
@@ -349,8 +354,27 @@ export class Session {
     }
   }
 
+  /** A jam opens as a new piece, playing; the one on the table stays on the wall. */
+  async openJam(path: string): Promise<void> {
+    try {
+      const jam = await HorizonService.FromJam(path);
+      await this.newPiece();
+      const doc = normDoc(jam.doc);
+      this.s.open("", jam.name, doc);
+      this.put({ ready: true, view: { from: -0.5, to: songBars(doc) + 0.5 }, notes: jam.note ? [jam.note] : [], bar: 0 });
+      this.pendingPlay = true;
+      await this.save();
+      await this.hearBodies();
+      this.schedulePlan();
+    } catch (e) {
+      say(e, "Couldn't open the jam");
+    }
+  }
+
   /** Files dropped, picked or handed over. */
   async add(paths: string[], o: { quiet?: boolean; bpm?: number } = {}): Promise<void> {
+    const jam = paths.find(isJamFile);
+    if (jam) return this.openJam(jam);
     const als = paths.find((p) => /\.als$/i.test(p));
     if (als) return this.readSet(als, paths.filter((p) => p !== als));
     const have = new Set([...this.s.doc.parts.map((p) => p.path), ...this.s.arriving.map((a) => a.path)]);
@@ -428,6 +452,8 @@ export class Session {
       const bodies = await ArrangeService.Bodies(paths);
       if (piece !== this.piece) return;
       this.put({ bodies: { ...this.s.bodies, ...(bodies as HorizonState["bodies"]) }, arriving: this.s.arriving.filter((a) => !paths.includes(a.path)) });
+      // now that they are heard, the level is known
+      this.schedulePlan();
       const parts = heard.filter((h) => h.prepared).map((h) => normPart(h.part));
       const bad = heard.filter((h) => h.problem);
       if (bad.length) this.put({ notes: bad.map((h) => `${h.part.name}: ${PROBLEMS[h.problem] ?? h.problem}`) });
@@ -450,7 +476,9 @@ export class Session {
         if (!this.s.arriving.some((a) => this.landing?.files.includes(a.path))) await this.landSet();
         return;
       }
+      const songs = before.parts.length === 0 && this.s.doc.parts.some((x) => x.bars >= WHOLE_BARS);
       if (sketch) await this.grow(this.s.doc.horizon);
+      else if (songs && gathering(this.s.doc)) await this.startSong();
       else if (!gathering(before) && this.s.doc.parts.length > before.parts.length) {
         this.put({ notes: ["New sounds wait in the tray. Grow again to bring them in."] });
       }
@@ -458,6 +486,15 @@ export class Session {
       say(e, "Couldn't take those in");
       this.put({ arriving: this.s.arriving.filter((a) => !paths.includes(a.path)) });
     }
+  }
+
+  /** Whole songs don't loop on the table: sixteen good bars, then where to next. */
+  private async startSong(): Promise<void> {
+    const doc = normDoc(await HorizonService.Start(this.s.doc));
+    this.s.edit(() => doc);
+    this.put({ view: { from: -0.5, to: songBars(doc) + 0.5 }, bar: 0, grewAt: performance.now(), grewFrom: 0 });
+    this.pendingPlay = true;
+    this.schedulePlan();
   }
 
   async choose(): Promise<void> {
@@ -570,13 +607,15 @@ export class Session {
       return;
     }
     try {
-      const res = await ArrangeService.Plan(score, false);
+      const [res, level] = await Promise.all([ArrangeService.Plan(score, false), HorizonService.Level({ ...doc, activeId: doc.activeId })]);
       if (seq !== this.planSeq || this.gone) return;
       const plan = res.plan as unknown as SoundPlan;
       plan.lanes ??= [];
       for (const l of plan.lanes) l.duck ??= [];
       soften(plan);
+      ride(plan, level ?? [], 240 / (score.tempoBpm || 120));
       this.plan = plan;
+      if (!trial) this.prepareWays();
       void this.growStages(res.missing ?? []);
       void this.stretch(score);
       const engine = await this.ensureEngine();
@@ -652,6 +691,20 @@ export class Session {
     } catch (e) {
       refused(toAppError(e).message);
     }
+  }
+
+  /** The ways on are made before anybody asks. */
+  private prepareWays(): void {
+    window.clearTimeout(this.aheadTimer);
+    this.aheadTimer = window.setTimeout(() => {
+      const d = this.s.doc;
+      if (!gathering(d) && d.parts.length) void waysFrom(d, songBars(d), d.seed + 1).catch(() => {});
+    }, 900);
+  }
+
+  /** The piece as it is being heard (a way on being tried, or the piece itself). */
+  get heardDoc(): Doc {
+    return this.trial?.doc ?? this.s.doc;
   }
 
   private barSec(): number {
@@ -771,11 +824,14 @@ export class Session {
       return;
     }
     const end = songBars(this.s.doc);
-    if (!gathering(this.s.doc) && bar >= end + 1) {
-      this.stop();
-      this.put({ bar: 0 });
+    // at the end it goes round its last bars until a way on is chosen
+    if (!gathering(this.s.doc) && bar >= end - 0.06) {
+      const to = Math.max(0, end - 8);
+      e.seek(to * this.barSec());
+      this.put({ bar: to, looping: true });
       return;
     }
+    if (this.s.looping && bar < end - 8.5) this.put({ looping: false });
     this.put({ bar });
   }
 
@@ -814,6 +870,8 @@ export function soften(plan: SoundPlan): void {
     }
   }
 }
+
+const isJamFile = (p: string): boolean => /(\.path| path( \(\d+\)| \d+)?)\.json$/i.test(p);
 
 const AUDIO_DOTS = ["wav", "mp3", "flac", "m4a", "aac", "ogg", "opus", "aif", "aiff", "wma", "mp4", "mov", "mkv", "webm"].map((x) => `.${x}`);
 

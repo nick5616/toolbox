@@ -199,3 +199,13 @@
   color: var(--hz-silk-ink);
   background: var(--hz-paper);
 }
+
+.paneLive {
+  outline: 3px solid var(--accent);
+  outline-offset: -3px;
+  border-radius: 10px;
+}
+.paneLive strong {
+  color: var(--accent);
+  font-size: 1.15rem;
+}

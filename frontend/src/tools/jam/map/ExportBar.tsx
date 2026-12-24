@@ -7,6 +7,7 @@ import { Button, Select, toast } from "@/components";
 import { LastExport } from "@/editor/export/LastExport";
 import { JamService, type Jam } from "@/lib/api";
 import { toAppError } from "@/lib/errors";
+import { labelOf } from "@/lib/trackLabels";
 import { useUI } from "@/state/ui";
 import type { JamPalette } from "../ui/palette";
 import { printPicture } from "./picture";
@@ -62,8 +63,9 @@ export function ExportBar({ session, version, describe, tempo, palette, onKept }
       let last: Jam.File | null = null;
       // one at a time, so eight long parts don't sit in memory together
       for (const [i, lane] of plan.lanes.entries()) {
-        setBusy(`Stem ${i + 1} of ${plan.lanes.length}: ${lane.name}`);
-        last = await exportAudio(spec(`${label} ${lane.name}`.trim(), true), await renderStem(r, lane.id, frames));
+        const name = labelOf(plan.buffers.find((b) => b.id === lane.id)?.path ?? "", lane.name);
+        setBusy(`Stem ${i + 1} of ${plan.lanes.length}: ${name}`);
+        last = await exportAudio(spec(`${label} ${name}`.trim(), true), await renderStem(r, lane.id, frames));
       }
       if (!last) throw new Error("There are no parts to write");
       return { ...last, label: `${plan.lanes.length} stems` };
@@ -97,11 +99,18 @@ export function ExportBar({ session, version, describe, tempo, palette, onKept }
       return { ...(await JamService.ExportPicture(token, session.id)), label: "Drawing" };
     });
 
-  const horizon = () =>
-    run("Laying the path", async () => {
+  // one press: the jam is open in Horizon and playing
+  const horizon = async () => {
+    setBusy("Opening it in Horizon");
+    try {
       const file = await JamService.SendToHorizon(session.id, v);
-      return { ...file, label: "Path for Horizon" };
-    });
+      useUI.getState().handOff({ moduleId: "horizon", inputs: [file.path], action: "jam-path" });
+    } catch (e) {
+      toast({ title: toAppError(e).message, tone: "danger" });
+    } finally {
+      setBusy("");
+    }
+  };
 
   const keep = () =>
     run("Keeping it", async () => {
@@ -137,8 +146,8 @@ export function ExportBar({ session, version, describe, tempo, palette, onKept }
         <Button size="sm" variant="secondary" disabled={!!busy} onClick={drawing} data-tip="The performance as one long exposure, 6000 × 4000 PNG">
           Drawing
         </Button>
-        <Button size="sm" variant="secondary" disabled={!!busy} onClick={horizon} data-tip="The jumps, loops and mutes become blocks Horizon can open">
-          Send to Horizon
+        <Button size="sm" variant="secondary" disabled={!!busy} onClick={() => void horizon()} data-tip="Your jam opens in Horizon as a new piece, playing">
+          Open in Horizon
         </Button>
         <span className={s.busy} role="status">
           {busy}
@@ -155,13 +164,6 @@ export function ExportBar({ session, version, describe, tempo, palette, onKept }
           outputId={done.outputId}
           moduleId="jam"
           label={done.label}
-          extra={
-            done.label === "Path for Horizon" ? (
-              <Button size="sm" variant="ghost" onClick={() => useUI.getState().handOff({ moduleId: "horizon", inputs: [done.path], action: "jam-path" })}>
-                Open Horizon
-              </Button>
-            ) : undefined
-          }
           onDismiss={() => setDone(null)}
         />
       )}

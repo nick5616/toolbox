@@ -1,4 +1,7 @@
+import { useState } from "react";
 /** One channel: three EQ bands with their kills, the one-knob filter, mute, solo, the fader and its level. */
+import { TrackName } from "@/blocks/track-name";
+import { useLabel } from "@/lib/trackLabels";
 import { jamBoard, useJam, type Channel } from "../store";
 import { colorVar } from "../ui/palette";
 import { Fader, GAIN_TICKS, Meter } from "./Fader";
@@ -49,36 +52,47 @@ export function Toggle({ target, id, label, letter }: { target: string; id: "mut
 export function Strip({ c, n }: { c: Channel; n: number }) {
   const color = colorVar(c.role);
   const bpm = useJam((j) => j.tempoBpm);
+  const name = useLabel(c.path, c.name);
+  const [naming, setNaming] = useState(false);
   return (
-    <div className={s.strip} role="group" aria-label={c.name} style={{ "--hue": color } as React.CSSProperties} data-missing={c.missing || undefined}>
+    <div className={s.strip} role="group" aria-label={name} style={{ "--hue": color } as React.CSSProperties} data-missing={c.missing || undefined}>
       <header className={s.stripHead} data-tip={`${c.path}${c.bpm > 0 ? ` · ${Math.round(c.bpm * 10) / 10} BPM, played at ${bpm}` : ""}`}>
         <span className={s.num}>{n}</span>
-        <span className={s.stripName}>{c.missing ? `${c.name} (missing)` : c.name}</span>
+        <span
+          className={s.stripName}
+          onContextMenu={(e) => {
+            e.preventDefault();
+            setNaming(true);
+          }}
+        >
+          <TrackName path={c.path} own={c.name} editing={naming} onDone={() => setNaming(false)} />
+          {c.missing ? " (missing)" : ""}
+        </span>
       </header>
       <div className={s.eq}>
         {BANDS.map(([id, name, word]) => (
           <span key={id} className={s.band}>
-            <Knob target={c.id} id={id} label={`${c.name} ${word}`} name={name} color={color} />
-            <Kill target={c.id} id={id} label={`${c.name} ${word}`} />
+            <Knob target={c.id} id={id} label={`${name} ${word}`} name={name} color={color} />
+            <Kill target={c.id} id={id} label={`${name} ${word}`} />
           </span>
         ))}
         <span className={s.cfx}>
-          <Knob target={c.id} id="filter" label={`${c.name} filter`} name="FILTER" color={color} />
+          <Knob target={c.id} id="filter" label={`${name} filter`} name="FILTER" color={color} />
         </span>
       </div>
       <div className={s.ms}>
-        <Toggle target={c.id} id="mute" label={c.name} letter="M" />
-        <Toggle target={c.id} id="solo" label={c.name} letter="S" />
+        <Toggle target={c.id} id="mute" label={name} letter="M" />
+        <Toggle target={c.id} id="solo" label={name} letter="S" />
       </div>
       <div className={s.volume}>
-        <Fader target={c.id} id="gain" label={`${c.name} volume`} color={color} ticks={GAIN_TICKS} />
-        <Meter target={c.id} label={c.name} />
+        <Fader target={c.id} id="gain" label={`${name} volume`} color={color} ticks={GAIN_TICKS} />
+        <Meter target={c.id} label={name} />
       </div>
       <div className={s.volumeFlat}>
-        <Fader target={c.id} id="gain" label={`${c.name} volume`} color={color} axis="x" />
-        <Meter target={c.id} label={c.name} axis="x" />
+        <Fader target={c.id} id="gain" label={`${name} volume`} color={color} axis="x" />
+        <Meter target={c.id} label={name} axis="x" />
       </div>
-      <Value target={c.id} id="gain" label={`${c.name} volume`} />
+      <Value target={c.id} id="gain" label={`${name} volume`} />
     </div>
   );
 }

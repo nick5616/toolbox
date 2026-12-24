@@ -3,6 +3,7 @@
  * push one in and it joins, push it out and it rests. After, they sit on the
  * table under the painting.
  */
+import { TrackName } from "@/blocks/track-name";
 import { useEffect, useState } from "react";
 import { SoundBody } from "@/blocks/bodies";
 import { pickFromLibrary } from "@/blocks/library-picker";
@@ -69,7 +70,7 @@ export function Body({ session, part, size, stage }: { session: Session; part: P
           }
         }}
       />
-      <span className={s.soundName}>{part.name}</span>
+      <TrackName path={part.path} own={part.name} className={s.soundName} />
       <span className={s.soundMarks} aria-label={[rest ? "resting" : "", soloed ? "solo" : "", lock ? "locked" : ""].filter(Boolean).join(", ") || undefined}>
         {rest && <em>resting</em>}
         {soloed && <em>solo</em>}

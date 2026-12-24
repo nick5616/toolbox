@@ -1,3 +1,5 @@
+import { TrackName } from "@/blocks/track-name";
+import { useLabel } from "@/lib/trackLabels";
 /** A plain strip for each channel: enough to play, until the trays arrive. */
 import { Icon, IconButton } from "@/components";
 import { control, format, toNorm, toReal } from "../controls";
@@ -50,13 +52,14 @@ function Toggle({ target, id, label, letter }: { target: string; id: "mute" | "s
 
 function Strip({ c }: { c: Channel }) {
   const color = colorVar(c.role);
+  const name = useLabel(c.path, c.name);
   return (
-    <div className={s.strip} role="group" aria-label={c.name} style={{ "--strip": color } as React.CSSProperties} data-missing={c.missing || undefined}>
+    <div className={s.strip} role="group" aria-label={name} style={{ "--strip": color } as React.CSSProperties} data-missing={c.missing || undefined}>
       <div className={s.stripHead}>
         <span className={s.stripName} data-tip={c.path}>
-          {c.name}
+          <TrackName path={c.path} own={c.name} />
         </span>
-        <IconButton icon="x" size="sm" variant="ghost" label={`Take ${c.name} off the stage`} onClick={() => void jamBoard().removeChannel(c.id)} />
+        <IconButton icon="x" size="sm" variant="ghost" label={`Take ${name} off the stage`} onClick={() => void jamBoard().removeChannel(c.id)} />
       </div>
       {c.missing && (
         <p className={s.missing}>
@@ -69,13 +72,13 @@ function Strip({ c }: { c: Channel }) {
         ))}
       </div>
       <div className={s.stripFoot}>
-        <Toggle target={c.id} id="mute" label={c.name} letter="M" />
-        <Toggle target={c.id} id="solo" label={c.name} letter="S" />
-        <button type="button" className={s.side} aria-label={`${c.name} is on side ${c.side.toUpperCase()}. Move it to the other`} data-tip="Which side of the crossfader (ends the take)" onClick={() => void jamBoard().setSide(c.id, c.side === "a" ? "b" : "a")}>
+        <Toggle target={c.id} id="mute" label={name} letter="M" />
+        <Toggle target={c.id} id="solo" label={name} letter="S" />
+        <button type="button" className={s.side} aria-label={`${name} is on side ${c.side.toUpperCase()}. Move it to the other`} data-tip="Which side of the crossfader (ends the take)" onClick={() => void jamBoard().setSide(c.id, c.side === "a" ? "b" : "a")}>
           {c.side.toUpperCase()}
         </button>
       </div>
-      <Fader target={c.id} label={c.name} color={color} />
+      <Fader target={c.id} label={name} color={color} />
     </div>
   );
 }

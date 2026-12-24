@@ -1,4 +1,5 @@
 /** One side of the desk: hot cues, loop, beat jump, sync, named as on the DDJ-FLX4. */
+import { useLabels } from "@/lib/trackLabels";
 import { useRef, useState } from "react";
 import { useFrame } from "./hooks";
 import { jamBoard, useJam, type Side } from "../store";
@@ -28,7 +29,8 @@ function Position({ side }: { side: Side }) {
 }
 
 export function Deck({ side }: { side: Side }) {
-  const names = useJam((j) => j.channels.filter((c) => c.side === side).map((c) => c.name).join(", "));
+  const by = useLabels((l) => l.by);
+  const names = useJam((j) => j.channels.filter((c) => c.side === side).map((c) => by[c.path] || c.name).join(", "));
   const cues = useJam((j) => j.hotCues[side]);
   const bpm = useJam((j) => j.tempoBpm);
   const loop = useJam((j) => j.pending[`${side}/loop`] ?? j.values[`${side}/loop`] ?? 0);

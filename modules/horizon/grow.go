@@ -584,7 +584,7 @@ func (g *grower) runs(k int) []segment {
 			}
 		}
 		// With one or two sounds, change has to come from the sounds themselves.
-		if few && !g.banded && !pinned && i > 0 && i < g.n-1 && (v.kind == kBed || v.kind == kTexture || v.kind == kLead) &&
+		if few && !g.banded && !pinned && v.part.Bars < longPart && i > 0 && i < g.n-1 && (v.kind == kBed || v.kind == kTexture || v.kind == kLead) &&
 			(i%3 == 2 || g.rnd("odd", v.part.ID, i) < 0.15) {
 			stages := []arrange.Stage{arrange.StagePressed, arrange.StageRoots, arrange.StageGoneToSeed}
 			s := stages[(i/3+int(g.rnd("stage", v.part.ID)*3))%3]
@@ -652,6 +652,10 @@ func (g *grower) curves(v voice, points []arrange.Point, b *arrange.Block) {
 			x = math.Min(x, 3) // nothing overgrows before the moment it's for
 		}
 		db := g.gainAt(points, bar)
+		if v.part.Bars >= longPart {
+			x = arrange.DialBloom
+			db = bandGain(h)
+		}
 		if g.banded {
 			// Level follows the stroke; Bloom stays near the sound as made.
 			x = clamp(x, 2.4, 3.5)
@@ -680,7 +684,7 @@ func (g *grower) curves(v voice, points []arrange.Point, b *arrange.Block) {
 		bloom = append(bloom, arrange.CurvePoint{At: a, V: x})
 		gain = append(gain, arrange.CurvePoint{At: a, V: db})
 	}
-	if !flatB && b.Stage == "" && !v.part.LeaveAs {
+	if !flatB && b.Stage == "" && !v.part.LeaveAs && v.part.Bars < longPart {
 		b.Bloom = bloom
 	}
 	if !flatG {

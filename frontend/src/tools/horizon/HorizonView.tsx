@@ -29,6 +29,7 @@ import { Plan } from "./ui/Plan";
 import { Table } from "./ui/Bodies";
 import { Stage } from "./ui/Stage";
 import { Dial } from "./ui/Dial";
+import { NowPlaying } from "./ui/NowPlaying";
 import { EffectDrawer } from "./ui/Effect";
 import { ExportSheet } from "./ui/Export";
 import { sceneView } from "./ui/geometry";
@@ -149,9 +150,6 @@ function SongTools({ session }: { session: Session }) {
           </Button>
           <Button size="sm" variant="ghost" icon="sparkles" loading={growing} onClick={() => void session.grow(doc.horizon)} data-tip="Same horizon, different land">
             Again
-          </Button>
-          <Button size="sm" variant="ghost" icon="workflow" onClick={() => openForks(session, null)} data-tip="Three ways onwards from the end (F). Three endings: E">
-            Fork
           </Button>
         </>
       )}
@@ -286,6 +284,8 @@ function Transport({ session }: { session: Session }) {
   const playing = useHorizon((x) => x.playing);
   const bar = useHorizon((x) => x.bar);
   const bpm = useHorizon((x) => x.doc.tempoBpm);
+  const doc = useHorizon((x) => x.doc);
+  const forking = useHorizon((x) => x.forking);
   return (
     <div className={s.transport}>
       <button type="button" className={s.play} aria-label={playing ? "Stop" : "Play"} data-tip={playing ? "Stop (Space)" : "Walk (Space)"} onClick={() => session.toggle()}>
@@ -294,6 +294,11 @@ function Transport({ session }: { session: Session }) {
       <span className={s.where}>
         bar {Math.floor(bar) + 1} · {time((bar * 240) / (bpm || 120))}
       </span>
+      {!gathering(doc) && doc.parts.length > 0 && !forking && (
+        <Button variant="primary" icon="workflow" onClick={() => openForks(session, null)} data-tip="Three ways to go on from the end (F)">
+          Where to next?
+        </Button>
+      )}
     </div>
   );
 }
@@ -352,6 +357,7 @@ export default function HorizonView(_: ToolViewProps) {
         <>
           <Header session={session} />
           <DepsGate moduleId="horizon" />
+          <NowPlaying session={session} />
           <div className={s.main}>
             <Scroll session={session}>
               {(g) => (

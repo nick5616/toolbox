@@ -14,7 +14,6 @@ package jam
 // downbeat. A source shorter than a block loops (Block.Loop).
 
 import (
-	"context"
 	"fmt"
 	"math"
 	"path/filepath"
@@ -32,6 +31,8 @@ type PathFile struct {
 	TempoBPM float64          `json:"tempoBpm"`
 	Sources  []arrange.Source `json:"sources"`
 	Blocks   []arrange.Block  `json:"blocks"`
+	// Left is what was played that a path can't hold.
+	Left []string `json:"left"`
 }
 
 // path walks a version's events and writes down what each channel played.
@@ -70,19 +71,35 @@ func performancePath(plan arrange.SoundPlan, name string, lengthMs float64) Path
 		if c.LoopSec > 0 {
 			src.Bars = math.Round(c.LoopSec/rate/barSec*1000) / 1000
 		}
-		src.Grid = arrange.Grid{BPM: bpm * rate, FirstMs: c.InSec * 1000, Steady: true}
+		src.Grid = arrange.Grid{BPM: bpm / rate, FirstMs: c.InSec * 1000, Steady: true}
 		out.Sources = append(out.Sources, src)
 		chans = append(chans, &channel{lane: l, source: src, current: -1})
 	}
 	tr := newTransport()
 	strips := map[string]map[string]bool{"mute": {}, "solo": {}}
+	// levels: each strip's fader in dB, and the crossfader
+	level, xfade := map[string]float64{}, 0.0
+	for _, c := range chans {
+		level[c.lane.ID] = c.lane.GainDB
+	}
+	levelOf := func(c *channel) float64 {
+		db := level[c.lane.ID] + level["master"] + level[c.lane.Side]
+		cross := 1.0
+		if c.lane.Side == "a" && xfade > 0 || c.lane.Side == "b" && xfade < 0 {
+			cross = math.Cos(math.Abs(xfade) * math.Pi / 2)
+		}
+		if cross < 1e-3 {
+			return -60
+		}
+		return math.Round(math.Max(-60, math.Min(12, db+20*math.Log10(cross)))*10) / 10
+	}
 	soundAt := func() {
 		anySolo := false
 		for _, on := range strips["solo"] {
 			anySolo = anySolo || on
 		}
 		for _, c := range chans {
-			c.on = tr.playing && !strips["mute"][c.lane.ID] && !strips["mute"][c.lane.Side] && !strips["mute"]["master"] &&
+			c.on = tr.playing && levelOf(c) > -48 && !strips["mute"][c.lane.ID] && !strips["mute"][c.lane.Side] && !strips["mute"]["master"] &&
 				(!anySolo || strips["solo"][c.lane.ID] || strips["solo"][c.lane.Side])
 		}
 	}
@@ -149,6 +166,36 @@ func performancePath(plan arrange.SoundPlan, name string, lengthMs float64) Path
 			}
 		}
 	}
+	// ride writes a moved level into the running blocks: it holds, then steps.
+	ride := func() {
+		for _, c := range chans {
+			if c.current < 0 {
+				continue
+			}
+			b := &out.Blocks[c.current]
+			db, x := levelOf(c), snap16(at-b.Bar)
+			if len(b.Gain) == 0 {
+				if x <= 0 || b.GainDB == db {
+					b.GainDB = db
+					continue
+				}
+				b.Gain = []arrange.CurvePoint{{At: 0, V: 0}}
+			}
+			last := b.Gain[len(b.Gain)-1]
+			v := math.Round((db-b.GainDB)*10) / 10
+			switch {
+			case math.Abs(v-last.V) < 0.5:
+			case x <= last.At:
+				b.Gain[len(b.Gain)-1].V = v
+			default:
+				if x-1.0/16 > last.At {
+					b.Gain = append(b.Gain, arrange.CurvePoint{At: x - 1.0/16, V: last.V})
+				}
+				b.Gain = append(b.Gain, arrange.CurvePoint{At: x, V: v})
+			}
+		}
+	}
+	left := map[string]bool{}
 	apply := func(e arrange.SoundEvent) {
 		switch e.Control {
 		case "mute", "solo":
@@ -160,6 +207,18 @@ func performancePath(plan arrange.SoundPlan, name string, lengthMs float64) Path
 				}
 			}
 		}
+		switch e.Control {
+		case "gain":
+			level[e.Target] = e.Value
+		case "xfade":
+			xfade = e.Value
+		case "mute", "solo", "jump", "loop", "tempo", "play", "pan":
+		default:
+			// only what was touched while it played
+			if e.Sec > 0 {
+				left[leftWord(e.Control)] = true
+			}
+		}
 		tr.apply(e.Target, e.Control, e.Value)
 	}
 	i := 0
@@ -168,6 +227,7 @@ func performancePath(plan arrange.SoundPlan, name string, lengthMs float64) Path
 	}
 	soundAt()
 	open()
+	ride()
 	end := lengthMs / 1000
 	for t := 0.0; t < end; {
 		next := end
@@ -179,6 +239,7 @@ func performancePath(plan arrange.SoundPlan, name string, lengthMs float64) Path
 			stepTo(t)
 			grow()
 			open() // after a loop wrap
+			ride()
 		}
 		for ; i < len(plan.Events) && plan.Events[i].Sec <= t; i++ {
 			apply(plan.Events[i])
@@ -190,6 +251,7 @@ func performancePath(plan arrange.SoundPlan, name string, lengthMs float64) Path
 			}
 		}
 		open()
+		ride()
 		if next >= end {
 			break
 		}
@@ -203,12 +265,35 @@ func performancePath(plan arrange.SoundPlan, name string, lengthMs float64) Path
 		}
 	}
 	out.Blocks = kept
+	out.Left = []string{}
+	for _, w := range []string{"EQ", "filters", "effects", "Deep End", "bends"} {
+		if left[w] {
+			out.Left = append(out.Left, w)
+		}
+	}
 	return out
+}
+
+// leftWord names a control a path can't carry.
+func leftWord(control string) string {
+	c := strings.ToLower(control)
+	switch {
+	case strings.Contains(c, "eq"):
+		return "EQ"
+	case strings.Contains(c, "filter"):
+		return "filters"
+	case strings.Contains(c, "bend"):
+		return "bends"
+	case strings.Contains(c, "geode") || strings.Contains(c, "deep") || strings.Contains(c, "density") || strings.Contains(c, "trade"):
+		return "Deep End"
+	}
+	return "effects"
 }
 
 func snap16(v float64) float64 { return math.Round(v*16) / 16 }
 
-// SendToHorizon writes a version's path into the Library.
+// SendToHorizon writes a version's path beside its take; the window hands it
+// straight to Horizon.
 func (s *Service) SendToHorizon(id string, v Version) (File, error) {
 	r, f, err := s.m.rendering(id, &v)
 	if err != nil {
@@ -216,20 +301,20 @@ func (s *Service) SendToHorizon(id string, v Version) (File, error) {
 	}
 	p := performancePath(r.Plan, f.Session.Name, r.LengthMs)
 	if len(p.Blocks) == 0 {
-		return File{}, core.Errorf(core.CodeValidation, "Nothing played long enough to make a path")
+		return File{}, core.Errorf(core.CodeValidation, "Nothing played long enough to send")
 	}
 	for i := range p.Sources {
 		if p.Sources[i].Name == "" {
 			p.Sources[i].Name = strings.TrimSuffix(filepath.Base(p.Sources[i].Path), filepath.Ext(p.Sources[i].Path))
 		}
 	}
-	dir, err := s.m.exportDir(f.Session.Name)
+	_, dir, err := s.m.load(id)
 	if err != nil {
 		return File{}, err
 	}
-	dest := core.UniquePath(dir, cleanName(f.Session.Name)+" path", ".json")
+	dest := filepath.Join(dir, "horizon.path.json")
 	if err := writeJSON(dest, p); err != nil {
-		return File{}, internal(err, "Couldn't write the path")
+		return File{}, internal(err, "Couldn't send it to Horizon")
 	}
-	return s.m.register(context.Background(), dest)
+	return File{Path: dest}, nil
 }

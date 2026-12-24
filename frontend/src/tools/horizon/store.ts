@@ -70,6 +70,8 @@ export interface HorizonState {
   bloomPen: boolean;
   soundOff: boolean;
   playing: boolean;
+  /** At the end, going round the last bars. */
+  looping: boolean;
   /** The bar being heard (≈ 10 times a second; the picture reads the engine itself). */
   bar: number;
   needsTouch: boolean;
@@ -136,6 +138,7 @@ export function firstState() {
     bloomPen: false,
     soundOff: readSoundOff(),
     playing: false,
+    looping: false,
     bar: 0,
     needsTouch: false,
     bodies: {},
@@ -193,7 +196,7 @@ export const useHorizon = create<HorizonState>((set, get) => ({
     if (next) set({ doc: next, past: push(past, doc), future: future.slice(1) });
   },
   open(projectId, name, doc) {
-    set({ projectId, name, doc, past: [], future: [], base: null, sel: null, solo: [], redraw: false, bloomPen: false, grewAt: null, growing: false, notes: [], problem: "", results: [], bar: 0, ready: true, forking: null, dare: null, joins: [], crossingAt: null, ghostsOpen: false, askOpen: false, lingerOffer: false, moment: "", grewFrom: 0 });
+    set({ projectId, name, doc, past: [], future: [], base: null, sel: null, solo: [], redraw: false, bloomPen: false, grewAt: null, growing: false, notes: [], problem: "", results: [], bar: 0, looping: false, ready: true, forking: null, dare: null, joins: [], crossingAt: null, ghostsOpen: false, askOpen: false, lingerOffer: false, moment: "", grewFrom: 0 });
   },
   select(sel) {
     set({ sel, ...(sel ? {} : { bloomPen: false }) });
