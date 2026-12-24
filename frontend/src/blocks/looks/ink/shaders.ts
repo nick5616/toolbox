@@ -15,6 +15,14 @@ float vn(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.-2.*f);
 float fbm(vec2 p){ return vn(p)*.5+vn(p*2.03+7.1)*.3+vn(p*4.11+3.7)*.2; }
 vec2 screenPos(){ vec2 f=gl_FragCoord.xy/uDpr; return vec2(f.x, uRes.y-f.y); }
 float weave(vec2 q){ float a=vn(vec2(q.x*.75, q.y*.06))-.5, b=vn(vec2(q.x*.06, q.y*.75))-.5; return a+b; }
+uniform sampler2D uArt; // the song's cover, mipmapped, mirrored at its edges
+uniform float uArtOn;
+// the cover's colour ground as a mineral: every hue kept, nothing pure black or white, sitting in the silk
+vec3 mineral(vec3 s){
+  float L=dot(s,vec3(.299,.587,.114));
+  vec3 c=clamp(vec3(.15+pow(L,.92)*.68)+(s-L)*1.14, 0., 1.);
+  return mix(c, c*uSilk*1.22, .34);
+}
 `;
 
 export const PAPER_FS = `${COMMON}
@@ -33,6 +41,16 @@ void main(){
   // the sky deepens a little at the top
   c *= 1. - smoothstep(.35,0.,p.y/uRes.y)*.055;
   c *= 1. - pow(abs(p.y/uRes.y-.5)*2.,6.)*.07;
+  if(uArtOn>.5){ // one song: its cover, very faint, soaked into the far sky
+    float side=uRes.y*.92;
+    vec2 g=(p-vec2(uRes.x*.5, uRes.y*.36))/side;
+    vec2 w=vec2(fbm(q/47.)-.5, fbm(q/47.+23.)-.5);
+    float m=1.-smoothstep(.2,.56, length(g*vec2(.82,1.))+(fbm(q/70.+5.)-.5)*.34);
+    if(m>0.){
+      vec3 art=mineral(textureLod(uArt, g+.5+w*.035, max(0., log2(384./(side*uDpr))+1.2)).rgb);
+      c=mix(c, c*art*1.42, m*.25*(1.+weave(q*1.4)*.5));
+    }
+  }
   if(uDisc.w>.5){
     vec2 d=p-uDisc.xy; float r=uDisc.z*(1.+(vn(d/uU/5.+3.)-.5)*.045);
     float inside=1.-smoothstep(r-1., r+.6, length(d));
@@ -52,8 +70,19 @@ void main(){
 
 export const RANGE_FS = `${COMMON}
 uniform highp sampler2D uData; // row0: crest0..2, mask ; row1: pale, lush, flat, wet
-uniform float uBase, uAmp, uSeed, uKind, uCols, uFar;
+uniform float uBase, uAmp, uSeed, uKind, uCols, uFar, uBarPx;
 uniform vec3 uTop, uMid, uFoot;
+// The cover across one range. It is pinned to the bars (so it travels with the
+// land), at whichever power of two keeps it about a mountain wide, cross-fading
+// from one to the next while zooming.
+vec3 cover(float x, float y, float wide){
+  float lv=log2(wide/uBarPx), i=floor(lv), f=smoothstep(.3,.7,lv-i);
+  float a=exp2(i), b=a*2.;
+  float lod=log2(384./(a*uBarPx*uDpr));
+  vec3 one=textureLod(uArt, vec2(x/a, y), max(0.,lod)).rgb;
+  if(f>0.) one=mix(one, textureLod(uArt, vec2(x/b, y), max(0.,lod-1.)).rgb, f);
+  return one;
+}
 vec4 data(float col,int row){ float c=clamp(col,0.,uCols-1.001); int i=int(floor(c)); return mix(texelFetch(uData,ivec2(i,row),0), texelFetch(uData,ivec2(min(i+1,int(uCols)-1),row),0), fract(c)); }
 void main(){
   vec2 p=screenPos(); vec2 q=vec2(p.x+uPan, p.y)/uU;
@@ -78,6 +107,23 @@ void main(){
     float t=d/depth;
     vec3 c=mix(uTop, uMid, smoothstep(.02,.34,t+(fbm(q2/34.)-.5)*.22));
     c=mix(c, uFoot, smoothstep(.36,.92,t+(fbm(q2/57.+4.)-.5)*.35));
+    vec3 pool=uTop*.62;
+    float soaked=0.;
+    if(uArtOn>.5){
+      // the pigment is dragged down the slope by the brush and bleeds in the wet
+      float drag=vn(vec2((q2.x - d*slope*.75)/3.1, q2.y/27.))-.5;
+      vec2 bleed=vec2(fbm(q2/29.)-.5, fbm(q2/29.+19.)-.5);
+      float high=max(uAmp/uU*1.12, 230.);
+      // hung partly from the crest, so the picture bends with the ridge
+      float vy=(p.y-mix(uBase-uAmp, cy, .4))/uU/high + .02 + bleed.y*.1 + drag*.024;
+      float wide=max(high*1.9, 560.)*uU;
+      float x=(p.x+uPan + (bleed.x*30. - d*slope*.3 + drag*4.)*uU)/uBarPx + (uSeed*.29+float(k)*.21)*wide/uBarPx;
+      vec3 art=mineral(cover(x, vy, wide));
+      art*=mix(.6, 1., smoothstep(0.,.24,t+(fbm(q2/22.)-.5)*.12)); // darker up at the ridge
+      c=mix(art, mix(uSilk, art, .6), smoothstep(.55,.98,t+(fbm(q2/57.+4.)-.5)*.35));
+      pool=c*.34;
+      soaked=1.;
+    }
     float body=smoothstep(-.7,.9,d);
     float fade=1.-smoothstep(k==0?.5:.3, k==0?1.04:.82, t+(fbm(vec2(q2.x/46.,q2.y/90.))-.5)*.34-lush*.2);
     float a=body*fade*(k==0?.95:.9);
@@ -88,16 +134,16 @@ void main(){
     // hemp-fibre strokes down the slope
     float hemp=vn(vec2((q2.x - d*slope*.75 + vn(q2/21.)*7.)/2.1, q2.y/17.+float(k)*3.));
     float stroke=smoothstep(.6,.83,hemp)*smoothstep(1.5,9.,d)*(1.-smoothstep(.12,.62,t))*(1.-pale)*(1.-flatn);
-    c=mix(c, ink, stroke*.42);
+    c=mix(c, ink, stroke*(.42-.06*soaked));
     // contour strokes that follow the ridge
     float cont=vn(vec2(q2.x/26., (d+vn(q2/19.)*8.)/2.6+float(k)*11.));
-    c=mix(c, ink, smoothstep(.68,.88,cont)*smoothstep(3.,8.,d)*(1.-smoothstep(.16,.5,t))*.3*(1.-pale));
+    c=mix(c, ink, smoothstep(.68,.88,cont)*smoothstep(3.,8.,d)*(1.-smoothstep(.16,.5,t))*(.3+.08*soaked)*(1.-pale));
     // granulation: heavy pigment settles in the silk's valleys
     c*=1.+(grain-.5)*.3+wv*.09;
     a*=1.-smoothstep(.5,.92,grain)*.24*smoothstep(.12,.8,t);
     c+=step(.992,h21(floor(q2*1.1)))*(1.-smoothstep(0.,.45,t))*.22*(1.-pale);
     // wet edge: pigment pooled just under the crest
-    c=mix(c, uTop*.62, (1.-smoothstep(1.,5.5+wet*9.,d))*.55);
+    c=mix(c, pool, (1.-smoothstep(1.,5.5+soaked*2.5+wet*9.,d))*(.55+.2*soaked));
     if(lush>0.){
       float moss=smoothstep(.56,.7,vn(q2/4.2+float(k)*9.))*(1.-smoothstep(12.,80., d+vn(q2/23.)*50.-25.));
       c=mix(c, mix(vec3(.04,.15,.10), vec3(.30,.40,.12), step(.6,vn(q2/11.))), moss*lush*.92);
@@ -116,10 +162,10 @@ void main(){
     float press=vn(vec2(q2.x/27., float(k)*5.+uSeed));
     float lw=(k==0?.6+3.1*press*press:.4+1.5*press*press)*(1.-uFar*.45)*(flatn>0.?.55:1.);
     float line=(1.-smoothstep(lw*.55, lw*1.15, abs(d-lw*.35)))*smoothstep(.12,.45,vn(q2*vec2(.11,.9))+press*.5);
-    float la=line*(k==0?.82:.5)*(1.-pale*.6);
+    float la=line*(k==0?.82+.1*soaked:.5+.14*soaked)*(1.-pale*.6);
     c=mix(c, ink, la); a=max(a, la);
     if(uKind>.5){ // cloud-soft texture parts
-      float band=.55+.45*sin((d/7.+fbm(q2/60.)*5.)); c=mix(mix(uSilk,uMid,.55), uTop, line*.6); a=body*(1.-smoothstep(.15,.75,t))*(.3+.3*band)+line*.3;
+      float band=.55+.45*sin((d/7.+fbm(q2/60.)*5.)); c=mix(mix(uSilk, soaked>0.?c:uMid, .55+.2*soaked), soaked>0.?pool:uTop, line*.6); a=body*(1.-smoothstep(.15,.75,t))*(.3+.3*band)+line*.3;
     }
     // far ranges sit back in the air
     c=mix(c, uSilk, uFar*.16);

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { blockAt, hitInk, layoutInk, ridge, stageShape, summits, topAt, xOf } from "./layout";
-import { inkLoopView } from "./renderer";
+import { inkLoopView, soleCover } from "./renderer";
 import type { InkPart, InkScene } from "./types";
 
 const flat = (n: number, v: number) => Array.from({ length: n }, () => v);
@@ -83,5 +83,18 @@ describe("the looping video", () => {
     expect(b.view.from).toBeCloseTo(a.view.from);
     expect(b.playhead).toBeCloseTo(a.playhead);
     expect(inkLoopView(30, 60, 96, 16 / 9).playhead).toBeCloseTo(96);
+  });
+});
+
+describe("the cover in the sky", () => {
+  const cover = (key: string) => ({ key, image: {} as HTMLCanvasElement });
+  const painted = (...keys: (string | null)[]) => scene({ parts: keys.map((k, i) => ({ ...part(`p${i}`, "range"), ...(k ? { cover: cover(k) } : {}) })) });
+
+  it("is there only when the whole piece is one song's", () => {
+    expect(soleCover(painted("a", "a"))?.key).toBe("a");
+    expect(soleCover(painted("a", "b"))).toBeUndefined();
+    expect(soleCover(painted("a", null))).toBeUndefined();
+    expect(soleCover(painted(null, null))).toBeUndefined();
+    expect(soleCover(scene({ parts: [] }))).toBeUndefined();
   });
 });

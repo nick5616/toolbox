@@ -7,6 +7,12 @@ export type InkRole = "range" | "reeds" | "thread" | "mist" | "birds" | "stones"
 /** The same words as core/arrange's Stage. */
 export type InkStage = "seed" | "sprout" | "bud" | "bloom" | "overgrown" | "gone-to-seed" | "pressed" | "roots";
 
+/** A song's album cover, decoded: its ranges are painted out of it. `key` names the picture. */
+export interface InkCover {
+  key: string;
+  image: ImageBitmap | HTMLCanvasElement;
+}
+
 export interface InkPart {
   id: string;
   name?: string;
@@ -22,6 +28,8 @@ export interface InkPart {
   /** Single hits (birds, stones). */
   hits?: { bar: number; strength: number }[];
   muted?: boolean;
+  /** Absent = painted from its pigment alone. */
+  cover?: InkCover;
 }
 
 export interface InkBlock {

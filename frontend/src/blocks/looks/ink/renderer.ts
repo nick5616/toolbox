@@ -20,13 +20,22 @@ import { barAt, colAt, hitInk, layoutInk, topAt, xOf, type InkLayout, type Range
 import { pigmentOf, SILK } from "./pigments";
 import { MIST_FS, PAPER_FS, RANGE_FS, VS } from "./shaders";
 import * as draw from "./strokes";
-import type { InkFrame, InkHit, InkScene, InkTone, InkView } from "./types";
+import type { InkCover, InkFrame, InkHit, InkScene, InkTone, InkView } from "./types";
 
 export interface InkOptions {
   tone?: InkTone;
   reducedMotion?: boolean;
   /** Force the Canvas2D washes (tests of the reduced path). */
   flat?: boolean;
+}
+
+/** A cover's side as a texture. The shaders' mip levels are worked out from this. */
+const ART_PX = 384;
+
+/** The cover to ghost in the sky: only when the whole piece is one song's. */
+export function soleCover(scene: InkScene): InkCover | undefined {
+  const first = scene.parts[0]?.cover;
+  return first && scene.parts.every((p) => p.cover?.key === first.key) ? first : undefined;
 }
 
 /** Columns the washes are laid out in; also the widest one GL tile. */
@@ -52,6 +61,33 @@ function glWashes(): Washes | null {
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+  // Each cover is uploaded once, small, and let go when its song leaves the picture.
+  const covers = new Map<string, WebGLTexture>();
+  const upload = (cover: InkCover): WebGLTexture => {
+    let t = covers.get(cover.key);
+    if (t) return t;
+    const small = canvas2d(ART_PX, ART_PX);
+    small.g.imageSmoothingQuality = "high";
+    small.g.drawImage(cover.image, 0, 0, ART_PX, ART_PX);
+    t = gl.createTexture()!;
+    gl.activeTexture(gl.TEXTURE1);
+    gl.bindTexture(gl.TEXTURE_2D, t);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, small.canvas);
+    gl.generateMipmap(gl.TEXTURE_2D);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.MIRRORED_REPEAT);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.MIRRORED_REPEAT);
+    covers.set(cover.key, t);
+    return t;
+  };
+  const art = (p: Program, cover: InkCover | undefined) => {
+    p.i1("uArt", 1).f1("uArtOn", cover ? 1 : 0);
+    if (!cover) return;
+    const t = upload(cover);
+    gl.activeTexture(gl.TEXTURE1);
+    gl.bindTexture(gl.TEXTURE_2D, t);
+  };
   return {
     canvas,
     paint(l, scene, tone, dpr, time, pan) {
@@ -64,8 +100,15 @@ function glWashes(): Washes | null {
       gl.viewport(0, 0, W, H);
       const silk = SILK[tone];
       const common = (p: Program) => p.use().f2("uRes", l.w, l.h).f1("uDpr", dpr).f1("uU", l.u).f1("uPan", pan).f1("uTime", time).f3("uSilk", silk);
+      const used = new Set(scene.parts.map((p) => p.cover?.key));
+      for (const [key, t] of covers)
+        if (!used.has(key)) {
+          gl.deleteTexture(t);
+          covers.delete(key);
+        }
       gl.disable(gl.BLEND);
-      common(paper).f4("uDisc", l.pin?.x ?? 0, l.pin?.y ?? 0, l.pin?.r ?? 0, l.pin ? 1 : 0);
+      art(common(paper), soleCover(scene));
+      paper.f4("uDisc", l.pin?.x ?? 0, l.pin?.y ?? 0, l.pin?.r ?? 0, l.pin ? 1 : 0);
       quad.draw();
       gl.enable(gl.BLEND);
       gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
@@ -99,7 +142,9 @@ function glWashes(): Washes | null {
           .f1("uFar", far * (n > 2 ? 1 : 0.4))
           .f3("uTop", pig.top)
           .f3("uMid", pig.mid)
-          .f3("uFoot", pig.foot);
+          .f3("uFoot", pig.foot)
+          .f1("uBarPx", l.pxPerBar);
+        art(range, r.part.cover);
         quad.draw();
         common(mist)
           .f1("uBase", r.base)
@@ -114,6 +159,8 @@ function glWashes(): Washes | null {
       range.dispose();
       mist.dispose();
       gl.deleteTexture(tex);
+      for (const t of covers.values()) gl.deleteTexture(t);
+      covers.clear();
       quad.dispose();
       gl.getExtension("WEBGL_lose_context")?.loseContext();
     },
