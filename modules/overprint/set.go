@@ -205,8 +205,8 @@ func newSetter(doc Document, look Lookup, p Print, songs []*setSong, id string, 
 }
 
 // keyed gives every song on a print a shift that sits with the print's key.
-func keyed(p *Print, songs []*setSong) {
-	d := &desk{p: Print{Key: p.Key}}
+func keyed(doc Document, p *Print, songs []*setSong) {
+	d := &desk{doc: doc, p: Print{Key: p.Key}}
 	for _, x := range songs {
 		if !slices.ContainsFunc(p.Shifts, func(y Shift) bool { return y.Group == x.g.ID }) {
 			d.shift(x.g)
@@ -253,10 +253,13 @@ func makeSet(doc Document, look Lookup, req mash.Request, lead int) (mash.Record
 	}
 	order := walk(songs, bpm, lead-1)
 	p := Print{BPM: bpm, Seed: req.Seed, Key: order[0].g.Key, Shifts: []Shift{}}
+	if host, ok := hostOf(doc, p); ok && host.ID == doc.HostID {
+		p.Key = host.Key
+	}
 	for id, v := range req.Shifts {
 		p.Shifts = append(p.Shifts, Shift{Group: id, Semitones: v})
 	}
-	keyed(&p, order)
+	keyed(doc, &p, order)
 	s := newSetter(doc, look, p, songs, req.ID, req.Seed)
 	rec := mash.Record{BPM: bpm, Form: "set", Shifts: map[string]float64{}, Blocks: []arrange.Block{}, Sections: []arrange.Section{}, Notes: []string{}}
 	for _, x := range p.Shifts {
@@ -281,7 +284,7 @@ func makeSet(doc Document, look Lookup, req mash.Request, lead int) (mash.Record
 // more appends to (or opens inside) a print: chapters for order from bar at.
 func more(doc Document, look Lookup, p Print, order []*setSong, songs []*setSong, at float64, total int, ending bool, r Recipe, seed int64) mash.Record {
 	id := fmt.Sprintf("%s-%d", p.ID, len(p.Blocks)+int(at))
-	keyed(&p, order)
+	keyed(doc, &p, order)
 	s := newSetter(doc, look, p, songs, id, seed)
 	s.prime(p.Blocks)
 	rec := mash.Record{Blocks: []arrange.Block{}, Sections: []arrange.Section{}}
@@ -342,7 +345,7 @@ func extend(doc Document, id string, minutes float64, seed int64, look Lookup) (
 			x.FadeOut = 0.05
 		}
 	}
-	keyed(&p, order)
+	keyed(doc, &p, order)
 	p.Blocks = append(p.Blocks, rec.Blocks...)
 	p.Sections = append(p.Sections, rec.Sections...)
 	p.Bars = end + float64(total)
@@ -388,7 +391,7 @@ func moreOf(doc Document, id, group string, seed int64, look Lookup) (Idea, erro
 	}
 	s.levels(mashRequest(doc, look), p.BPM, &rec)
 	openGap(&p, at, bars)
-	keyed(&p, order)
+	keyed(doc, &p, order)
 	p.Blocks = append(p.Blocks, rec.Blocks...)
 	p.Sections = append(p.Sections, rec.Sections...)
 	slices.SortStableFunc(p.Sections, func(x, y arrange.Section) int { return int(math.Copysign(1, x.Bar-y.Bar)) })

@@ -163,6 +163,12 @@ type Source struct {
 	Grid  Grid    `json:"grid"` // its own beat grid (one-shots: zero)
 	Key   string  `json:"key"`  // "D minor", "" = unpitched or unknown
 	Shift float64 `json:"shift"`
+	// Voice says what a shift does to the sound's formants (its body, what makes
+	// a voice small or big): "keep" them where they were, "follow" the pitch, or
+	// "" for the usual: voices keep, everything else follows.
+	Voice string `json:"voice"`
+	// Tone moves the formants by themselves, in semitones on top of that.
+	Tone float64 `json:"tone"`
 	// LeaveAs allows only fades and level.
 	LeaveAs bool `json:"leaveAs"`
 	// Swing makes every other eighth or sixteenth late: 0..1 (1 = triplet

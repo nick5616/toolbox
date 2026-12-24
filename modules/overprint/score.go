@@ -107,6 +107,7 @@ func BuildScore(doc Document, p Print, look Lookup) Built {
 			if t.Role != arrange.RoleDrums {
 				src.Shift = shiftFor(p, g.ID)
 			}
+			tuned(&src, laneMix(p, t.ID))
 			src.Swing, src.SwingGrid = swingOn(p, t.ID, t.Role)
 			s.Sources = append(s.Sources, src)
 			have[t.ID] = true
@@ -125,6 +126,7 @@ func BuildScore(doc Document, p Print, look Lookup) Built {
 			grid, factor := warp.Fold(snd.Grid, p.BPM)
 			src.Grid, src.Bars = grid, snd.Bars*factor
 			src.Swing, src.SwingGrid = swingOn(p, snd.ID, src.Role)
+			tuned(&src, laneMix(p, snd.ID))
 			if tr != nil {
 				out.Tracks[snd.ID] = warp.Refold(tr, grid, factor)
 			}

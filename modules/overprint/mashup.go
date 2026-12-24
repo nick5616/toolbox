@@ -112,6 +112,9 @@ func pullMash(doc Document, look Lookup, o PrintOptions, form string, lead int) 
 	m.musts(doc)
 	m.excuse(doc, look)
 	m.p.Key = printKey(doc, m.p)
+	if doc.KeyMatch != "" && len(o.Frozen) == 0 {
+		rekey(doc, &m.p)
+	}
 	if len(req.Songs) > 1 {
 		m.p.Name = recordName(doc, m.p, r.Form)
 	}

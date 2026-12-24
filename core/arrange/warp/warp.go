@@ -35,6 +35,8 @@ type Spec struct {
 	Shift float64 `json:"shift"`
 	// Formant keeps a voice sounding like itself when it is shifted.
 	Formant bool `json:"formant"`
+	// Tone moves the formants by themselves, in semitones on top of that.
+	Tone float64 `json:"tone,omitempty"`
 	// From and To are the bars of Grid (folded to Tempo) worth stretching, so a
 	// long song with a little in use is quick. Both zero = the whole file.
 	From float64 `json:"from,omitempty"`
@@ -54,7 +56,7 @@ func Needed(s Spec) bool {
 	if s.Grid.BPM <= 0 || s.Tempo <= 0 {
 		return false
 	}
-	if math.Abs(s.Shift) > 1e-6 {
+	if math.Abs(s.Shift) > 1e-6 || math.Abs(s.Tone) > 1e-6 {
 		return true
 	}
 	if !s.Grid.Steady && len(s.Grid.BarsMs) > 1 {
@@ -68,6 +70,9 @@ func Name(s Spec) string {
 	g, _ := Fold(s.Grid, s.Tempo)
 	h := sha1.New()
 	fmt.Fprintf(h, "%d|%.4f|%.3f|%t|%t|%.4f|%.3f", version, s.Tempo, s.Shift, s.Formant && s.Shift != 0, g.Steady, g.BPM, g.FirstMs)
+	if s.Tone != 0 {
+		fmt.Fprintf(h, "|tone %.3f", s.Tone)
+	}
 	if !g.Steady {
 		for _, b := range g.BarsMs {
 			fmt.Fprintf(h, "|%.2f", b)
@@ -227,11 +232,25 @@ func Run(ctx context.Context, t Tools, cacheDir, key string, s Spec, progress fu
 			return Result{}, err
 		}
 	}
+	pitch, speed := s.Shift, 1.0
+	keep := s.Formant
+	if math.Abs(s.Tone) > 1e-6 {
+		// Rubber Band can hold formants but not move them. So the copy is made
+		// longer and lower with its formants held, then read faster: that lifts
+		// both, and only the formants end up away from where the pitch was asked.
+		formants := s.Tone
+		if !s.Formant {
+			formants += s.Shift
+		}
+		// a whole number of Hz, so that the length comes out to the sample
+		speed = math.Round(sampleRate*math.Pow(2, formants/12)) / sampleRate
+		pitch, keep = s.Shift-12*math.Log2(speed), true
+	}
 	var m strings.Builder
 	for _, a := range p.Anchors {
-		fmt.Fprintf(&m, "%d %d\n", a.Src, a.Out)
+		fmt.Fprintf(&m, "%d %d\n", a.Src, int64(math.Round(float64(a.Out)*speed)))
 	}
-	args := []string{"-3", "--ignore-clipping", "-t", strconv.FormatFloat(p.Ratio, 'f', 12, 64)}
+	args := []string{"-3", "--ignore-clipping", "-t", strconv.FormatFloat(p.Ratio*speed, 'f', 12, 64)}
 	if len(p.Anchors) > 0 {
 		mp := filepath.Join(work, "map.txt")
 		if err := os.WriteFile(mp, []byte(m.String()), 0o644); err != nil {
@@ -239,9 +258,9 @@ func Run(ctx context.Context, t Tools, cacheDir, key string, s Spec, progress fu
 		}
 		args = append(args, "-M", mp)
 	}
-	if math.Abs(s.Shift) > 1e-6 {
-		args = append(args, "-p", strconv.FormatFloat(s.Shift, 'f', 4, 64))
-		if s.Formant {
+	if math.Abs(pitch) > 1e-6 {
+		args = append(args, "-p", strconv.FormatFloat(pitch, 'f', 5, 64))
+		if keep {
 			args = append(args, "-F")
 		}
 	}
@@ -271,7 +290,7 @@ func Run(ctx context.Context, t Tools, cacheDir, key string, s Spec, progress fu
 	res := Result{
 		Path: filepath.Join(dir, Name(s)+".flac"),
 		Grid: arrange.Grid{BPM: s.Tempo, FirstMs: float64(p.Lead) * 1000 / float64(rate), Steady: true, Confirmed: true, Confidence: 1},
-		Sec:  float64(got) / float64(rate),
+		Sec:  float64(got) / float64(rate) / speed,
 	}
 	if s.To > s.From {
 		// Bar 0 of the song lies before this file starts.
@@ -284,7 +303,12 @@ func Run(ctx context.Context, t Tools, cacheDir, key string, s Spec, progress fu
 	// FLAC at the mixer's own 16 bits: nothing it would have used is lost, and
 	// eight stretched stems load as 200 MB instead of 800.
 	packed := filepath.Join(work, "out.flac")
-	if err := run(ctx, t.FFmpeg, []string{"-nostdin", "-hide_banner", "-v", "error", "-y", "-i", out, "-c:a", "flac", "-sample_fmt", "s16", "-compression_level", "3", packed}, func(string) {}); err != nil {
+	pack := []string{"-nostdin", "-hide_banner", "-v", "error", "-y", "-i", out}
+	if speed != 1 {
+		pack = append(pack, "-af", fmt.Sprintf("asetrate=%d,aresample=%d:filter_size=64", int(math.Round(float64(rate)*speed)), rate))
+	}
+	pack = append(pack, "-c:a", "flac", "-sample_fmt", "s16", "-compression_level", "3", packed)
+	if err := run(ctx, t.FFmpeg, pack, func(string) {}); err != nil {
 		if ctx.Err() != nil {
 			return Result{}, core.Errorf(core.CodeCancelled, "Cancelled").WithCause(ctx.Err())
 		}

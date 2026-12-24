@@ -17,7 +17,7 @@ type Document struct {
 	Angle      string            `json:"angle"`
 	Finish     string            `json:"finish"`   // clean | club | hyperpop
 	Mutation   int               `json:"mutation"` // 0..100
-	HostID     string            `json:"hostId"`   // a group that lends its structure ("" = none)
+	HostID     string            `json:"hostId"`   // the song that lends its structure and its key ("" = none)
 	Prints     []Print           `json:"prints"`
 	OpenID     string            `json:"openId"` // the print being edited ("" = the wall)
 	Handshakes []Handshake       `json:"handshakes"`
@@ -26,6 +26,10 @@ type Document struct {
 	Seed       int64             `json:"seed"`
 	// Recipe is what new prints are made to (nil = Plain).
 	Recipe *Recipe `json:"recipe"`
+	// KeyMatch is how songs follow the host's key: "" moves each up to three
+	// semitones to where it fits, "exact" moves it all the way, "off" leaves
+	// every song as it was recorded.
+	KeyMatch string `json:"keyMatch"`
 }
 
 // SongGroup is one song with whatever parts of it exist.
@@ -128,6 +132,13 @@ type LaneMix struct {
 	Presence *float64 `json:"presence"`
 	// Effects are this track's own chain, in order.
 	Effects []LaneEffect `json:"effects"`
+	// Key is how it is tuned: "" with its song, "own" as recorded, "hand" at
+	// Semitones.
+	Key       string  `json:"key"`
+	Semitones float64 `json:"semitones"`
+	// Voice and Tone are what that does to its formants (arrange.Source).
+	Voice string  `json:"voice"`
+	Tone  float64 `json:"tone"`
 	// Rested are blocks presence or density has taken off the print, waiting to
 	// come back; their bars count from their section.
 	Rested []arrange.Block `json:"rested,omitempty"`

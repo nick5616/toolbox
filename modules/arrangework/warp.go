@@ -106,15 +106,10 @@ func window(s arrange.Source, tempo float64, use [2]float64) (from, to float64) 
 	return from, to
 }
 
-// shiftOf is the shift render.Build will ask for: drums are never shifted.
+// shiftOf is the shift render.Build will ask for: a block's own shift changes
+// notes, so drums and unpitched sounds only take their source's.
 func shiftOf(s arrange.Source, b arrange.Block) float64 {
-	if s.Role == arrange.RoleDrums {
-		return 0
-	}
-	if s.Key == "" {
-		return s.Shift
-	}
-	if s.LeaveAs {
+	if s.Role == arrange.RoleDrums || s.Key == "" || s.LeaveAs {
 		return s.Shift
 	}
 	return s.Shift + b.Shift
@@ -123,7 +118,8 @@ func shiftOf(s arrange.Source, b arrange.Block) float64 {
 func warpSpec(s arrange.Source, shift, tempo float64) warp.Spec {
 	return warp.Spec{
 		Path: s.Path, Grid: s.Grid, Tempo: tempo, Shift: math.Round(shift*1000) / 1000,
-		Formant: s.Role == arrange.RoleLeadVocal || s.Role == arrange.RoleBackingVocal,
+		Formant: s.Voice == "keep" || s.Voice != "follow" && (s.Role == arrange.RoleLeadVocal || s.Role == arrange.RoleBackingVocal),
+		Tone:    math.Round(math.Max(-12, math.Min(12, s.Tone))*100) / 100,
 	}
 }
 
@@ -298,7 +294,7 @@ func init() {
 				return core.ValidationError("Nothing to stretch", nil)
 			}
 			for i, s := range d.Items {
-				if s.Path != inputs[i] || s.Tempo < 20 || s.Tempo > 400 || math.Abs(s.Shift) > 24 || s.Grid.BPM <= 0 {
+				if s.Path != inputs[i] || s.Tempo < 20 || s.Tempo > 400 || math.Abs(s.Shift) > 24 || math.Abs(s.Tone) > 12 || s.Grid.BPM <= 0 {
 					return core.ValidationError("Invalid options", nil)
 				}
 			}

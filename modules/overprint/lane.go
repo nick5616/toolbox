@@ -431,23 +431,18 @@ func (b *desk) shift(g SongGroup) {
 	if g.ID == "" || slices.ContainsFunc(b.p.Blocks, func(x arrange.Block) bool { return g.has(x.Source) }) {
 		return
 	}
-	want, ok := tonic(b.p.Key)
-	have, ok2 := tonic(g.Key)
-	if !ok || !ok2 {
+	if _, ok := tonic(b.p.Key); !ok || g.Key == "" {
 		return
 	}
-	best, low := 0, 99.0
-	for s := -3; s <= 3; s++ {
-		// how far apart on the circle of fifths
-		d := ((have+s-want)%12 + 12) % 12
-		f := (d * 7) % 12
-		c := float64(min(f, 12-f)) + 0.2*math.Abs(float64(s))
-		if c < low {
-			best, low = s, c
-		}
+	best := sitsBest(b.p.Key, g.Key)
+	switch b.doc.KeyMatch {
+	case "exact":
+		best, _ = matched(b.p.Key, g.Key)
+	case "off":
+		best = 0
 	}
 	b.p.Shifts = slices.DeleteFunc(b.p.Shifts, func(x Shift) bool { return x.Group == g.ID })
-	b.p.Shifts = append(b.p.Shifts, Shift{Group: g.ID, Semitones: float64(best)})
+	b.p.Shifts = append(b.p.Shifts, Shift{Group: g.ID, Semitones: best})
 }
 
 // level is the gain a new block of a lane takes: as its lane already has, else

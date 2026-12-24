@@ -56,10 +56,7 @@ func (r reading) inSec(srcBar float64) float64 {
 func (b *builder) reading(bl *arrange.Block, src *arrange.Source) reading {
 	shift := src.Shift + bl.Shift
 	if src.Role == arrange.RoleDrums || src.Key == "" {
-		shift = src.Shift // drums are never shifted to match a key
-		if src.Role == arrange.RoleDrums {
-			shift = 0
-		}
+		shift = src.Shift // a block's own shift is a change of notes: not for drums
 	}
 	audio, ok := Audio{}, false
 	if b.in.Audio != nil {

@@ -162,6 +162,9 @@ func (m *maker) agree(doc Document) {
 	}
 	m.p.Shifts[at].Semitones = want
 	m.p.Key = printKey(doc, m.p)
+	if doc.KeyMatch != "" {
+		rekey(doc, &m.p)
+	}
 }
 
 // View is a print as the planner compares and weighs it: which sounds play in
