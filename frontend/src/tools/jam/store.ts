@@ -130,6 +130,7 @@ const initial: JamState = {
   keyHost: "",
   tunes: {},
   tuning: [],
+  leaving: [],
   scenes: [null, null, null, null],
   bindings: [],
   deep: [],
@@ -234,6 +235,8 @@ function waitForJobs(ids: string[]): Promise<void> {
   });
 }
 
+/** Before a key, in place of a host stream. */
+const KEY = "key:";
 const PLAIN_TUNE: Tune = { key: "", semitones: 0, voice: "", tone: 0 };
 
 export class JamBoard implements MixBoard {
@@ -278,7 +281,7 @@ export class JamBoard implements MixBoard {
   private heldSet = new Set<string>();
   private loaded = false;
   private blendBars = "";
-  private ramps = new Map<string, { from: number; sec: number }>();
+  private ramps = new Map<string, { from: number; sec: number; leave: boolean; start?: number }>();
   private nextId = 1;
   /** Learn: takes a touch on screen instead of acting on it. */
   tap: ((target: string, id: string, value: number) => boolean) | null = null;
@@ -448,6 +451,12 @@ export class JamBoard implements MixBoard {
 
   /** Live while dragging; the others make room unless strict. */
   setFader(stream: string, value: number): void {
+    // Her hand on it ends its ride, in or out.
+    if (this.ramps.delete(stream)) this.leaves();
+    this.fade(stream, value);
+  }
+
+  private fade(stream: string, value: number): void {
     if (!this.s.streams.some((x) => x.id === stream)) return;
     const v = Math.max(0, Math.min(1, value));
     this.set(stream, "gain", faderDb(v), { at: null });
@@ -463,6 +472,7 @@ export class JamBoard implements MixBoard {
   }
 
   hold(target: string): void {
+    if (this.ramps.delete(target)) this.leaves();
     this.heldSet.add(target);
     this.reblend();
   }
@@ -519,7 +529,9 @@ export class JamBoard implements MixBoard {
 
   removeStream(id: string): void {
     const gone = this.s.channels.filter((c) => c.side === id);
-    this.ramps.delete(id);
+    // The host may go; the songs that follow it stay in its key.
+    if (this.s.keyMatch && this.hostStream() === id && this.streamKey(id)) this.put({ keyHost: `${KEY}${this.streamKey(id)}` });
+    if (this.ramps.delete(id)) this.leaves();
     this.letOut(gone);
     this.put({ streams: this.s.streams.filter((x) => x.id !== id), channels: this.s.channels.filter((c) => c.side !== id), pending: {} });
     this.map();
@@ -706,12 +718,17 @@ export class JamBoard implements MixBoard {
   /** The stream the others follow: the one she chose, else the first that has a key. */
   hostStream(): string {
     const s = this.s.streams;
+    if (this.s.keyHost.startsWith(KEY)) return "";
     return (s.find((x) => x.id === this.s.keyHost) ?? s.find((x) => this.streamKey(x.id)))?.id ?? "";
+  }
+  /** The key everything follows; a host that has left still says it. */
+  hostKey(): string {
+    return this.s.keyHost.startsWith(KEY) ? this.s.keyHost.slice(KEY.length) : this.streamKey(this.hostStream());
   }
   /** How far a song in this key moves to follow the host. */
   private towards(key: string): number {
     const how = this.s.keyMatch;
-    const host = how && key ? this.streamKey(this.hostStream()) : "";
+    const host = how && key ? this.hostKey() : "";
     return !host ? 0 : how === "exact" ? matched(host, key) : sitsBest(host, key);
   }
   semisOf(c: Channel): number {
@@ -724,7 +741,7 @@ export class JamBoard implements MixBoard {
   }
 
   setKeys(host: string, match: KeyMatch): void {
-    this.put({ keyHost: host, keyMatch: match });
+    this.put({ keyHost: host || (this.s.keyHost.startsWith(KEY) ? this.s.keyHost : ""), keyMatch: match });
     this.retune();
   }
   setStreamKey(id: string, key: string): void {
@@ -862,29 +879,49 @@ export class JamBoard implements MixBoard {
   }
 
   /** Brings a queued song in: it starts at its top on the next bar and its fader rises over so many bars. */
-  async bringIn(id: string, bars: number): Promise<void> {
+  async bringIn(id: string, bars: number, swap: boolean): Promise<void> {
     const q = this.s.queue.find((x) => x.id === id);
     if (!q) return;
     this.put({ queue: this.s.queue.filter((x) => x.id !== id) });
     const [stream] = await this.join(q.paths, 0);
     if (!stream) return;
     const from = this.s.playing ? (this.boundary("bar") ?? this.corePos()) : this.corePos();
-    this.ramps.set(stream, { from, sec: (Math.max(0, bars) * 240) / this.s.tempoBpm });
+    const sec = (Math.max(0, bars) * 240) / this.s.tempoBpm;
+    const out = swap ? this.longest(stream) : "";
+    this.ramps.set(stream, { from, sec, leave: false });
+    if (out) this.ramps.set(out, { from, sec, leave: true });
+    this.leaves();
     if (!this.s.playing) await this.play();
   }
 
+  /** The song that has been heard longest: streams stand in the order they came. Songs with their fader down are waiting, not playing. */
+  longest(but = ""): string {
+    return this.s.streams.find((x) => x.id !== but && x.fader > 0 && !x.muted && !this.ramps.has(x.id) && this.s.channels.some((c) => c.side === x.id))?.id ?? "";
+  }
+
+  private leaves(): void {
+    this.put({ leaving: [...this.ramps].filter(([, r]) => r.leave).map(([id]) => id) });
+  }
+
+  /** Songs coming in and going out, at equal power, so the room never dips between them. */
   private ramp(): void {
     const now = this.corePos();
-    for (const [stream, r] of this.ramps) {
+    for (const [stream, r] of [...this.ramps]) {
       if (now < r.from) continue;
-      const v = r.sec > 0 ? Math.min(1, (now - r.from) / r.sec) : 1;
       const has = this.s.streams.find((x) => x.id === stream);
-      // Her hand on it ends the ride.
-      if (!has || this.heldSet.has(stream)) this.ramps.delete(stream);
-      else if (v >= 1 || v - has.fader >= 0.012) {
-        this.setFader(stream, v);
-        if (v >= 1) this.ramps.delete(stream);
+      if (!has) {
+        this.ramps.delete(stream);
+        continue;
       }
+      r.start ??= has.fader;
+      const p = r.sec > 0 ? Math.min(1, (now - r.from) / r.sec) : 1;
+      // a fader's gain is its square
+      const v = p >= 1 ? (r.leave ? 0 : 1) : r.leave ? r.start * Math.sqrt(Math.cos((p * Math.PI) / 2)) : Math.max(r.start, Math.sqrt(Math.sin((p * Math.PI) / 2)));
+      if (p >= 1 || Math.abs(v - has.fader) >= 0.012) this.fade(stream, v);
+      if (p < 1) continue;
+      this.ramps.delete(stream);
+      this.leaves();
+      if (r.leave) this.removeStream(stream);
     }
   }
 
@@ -956,7 +993,7 @@ export class JamBoard implements MixBoard {
       const params = Object.fromEntries(Object.entries(f.params ?? {}).filter((e): e is [string, number] => typeof e[1] === "number"));
       return { id: f.id, device: f.device, off: f.off, params, base: { id: f.id, device: f.device, off: f.off, params } };
     });
-    this.put({ deep, bindings, projectId: id, name: info ? info.name : "Jam", channels, streams, strict: !!doc.strict, keyMatch: (doc.keyMatch ?? "") as KeyMatch, keyHost: doc.keyHost ?? "", tunes: Object.fromEntries((doc.channels ?? []).flatMap((c) => (c.tune && (c.tune.key || c.tune.voice || c.tune.tone) ? [[c.id, c.tune]] : []))), tuning: [], pulls: {}, heard: {}, queue: [], chains: {}, tempoBpm: doc.tempoBpm || 120, snap: (doc.snap || "beat") as Snap, values, pending: {}, hotCues, scenes, sections: { a: [], b: [] }, songKey: doc.key ?? "" });
+    this.put({ deep, bindings, projectId: id, name: info ? info.name : "Jam", channels, streams, strict: !!doc.strict, keyMatch: (doc.keyMatch ?? "") as KeyMatch, keyHost: doc.keyHost ?? "", tunes: Object.fromEntries((doc.channels ?? []).flatMap((c) => (c.tune && (c.tune.key || c.tune.voice || c.tune.tone) ? [[c.id, c.tune]] : []))), tuning: [], leaving: [], pulls: {}, heard: {}, queue: [], chains: {}, tempoBpm: doc.tempoBpm || 120, snap: (doc.snap || "beat") as Snap, values, pending: {}, hotCues, scenes, sections: { a: [], b: [] }, songKey: doc.key ?? "" });
     this.chainState();
     const queue = (doc.queue ?? []).map((q): Queued => ({ id: `q${this.nextId++}`, name: q.name, paths: q.paths ?? [], ready: false }));
     if (queue.length) {
@@ -986,7 +1023,7 @@ export class JamBoard implements MixBoard {
     this.doc = null;
     this.chords = [];
     this.forget();
-    this.put({ streams: [], pulls: {}, heard: {}, queue: [], chains: {}, strict: false, keyMatch: "", keyHost: "", tunes: {}, tuning: [], projectId: "", name: "Jam", channels: [], values: {}, pending: {}, hotCues: { a: [], b: [] }, scenes: [null, null, null, null], sections: { a: [], b: [] }, songKey: "", tempoBpm: 120, problem: "", bindings: await defaultBindings(), deep: [] });
+    this.put({ streams: [], pulls: {}, heard: {}, queue: [], chains: {}, strict: false, keyMatch: "", keyHost: "", tunes: {}, tuning: [], leaving: [], projectId: "", name: "Jam", channels: [], values: {}, pending: {}, hotCues: { a: [], b: [] }, scenes: [null, null, null, null], sections: { a: [], b: [] }, songKey: "", tempoBpm: 120, problem: "", bindings: await defaultBindings(), deep: [] });
     await this.reload();
   }
 

@@ -34,7 +34,7 @@ export function KeysButton({ open, onClick }: { open: boolean; onClick(): void }
   return (
     <button type="button" className={s.button} aria-expanded={open} data-on={!!match || undefined} data-tip="Tune the songs to one host" onClick={onClick}>
       <b>Keys</b>
-      <span>{waiting ? `making ${waiting}…` : match && name ? `follow ${name.replace(/^.+ [–-] /, "")}` : "each its own"}</span>
+      <span>{waiting ? `making ${waiting}…` : match && (name || jamBoard().hostKey()) ? `follow ${name ? name.replace(/^.+ [–-] /, "") : jamBoard().hostKey()}` : "each its own"}</span>
     </button>
   );
 }

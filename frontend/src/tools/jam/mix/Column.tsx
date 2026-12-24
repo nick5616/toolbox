@@ -231,6 +231,7 @@ export function Column({ stream, channels, number, chosen, open, onChoose, onOpe
     return worst?.why ?? "";
   });
   const fx = useMix((m) => m.chains[stream.id] ?? NONE);
+  const leaving = useMix((m) => m.leaving.includes(stream.id));
   const [naming, setNaming] = useState(false);
   const face = useVessel(`face:${stream.id}`, { kind: "face", stream: stream.id, color: stream.color }, changed);
   const box = useVessel(`stream:${stream.id}`, { kind: "stream", stream: stream.id, color: stream.color }, changed);
@@ -244,7 +245,7 @@ export function Column({ stream, channels, number, chosen, open, onChoose, onOpe
     if (name.trim() && name.trim() !== stream.name) mix.renameStream(stream.id, name.trim());
   };
   return (
-    <section className={s.column} data-open={open || undefined} data-chosen={chosen || undefined} data-drop={stream.id} style={{ "--hue": stream.color, "--stems": open ? channels.length : 0 } as React.CSSProperties} aria-label={stream.name} onPointerDown={onChoose}>
+    <section className={s.column} data-open={open || undefined} data-chosen={chosen || undefined} data-leaving={leaving || undefined} data-drop={stream.id} style={{ "--hue": stream.color, "--stems": open ? channels.length : 0 } as React.CSSProperties} aria-label={stream.name} onPointerDown={onChoose}>
       <div className={s.main}>
         <header className={s.head}>
           <div ref={face} className={s.face}>
@@ -276,7 +277,13 @@ export function Column({ stream, channels, number, chosen, open, onChoose, onOpe
           className={s.fader}
           data-tip-off=""
         >
-          <Ghost target={stream.id} value={stream.fader} heard={heard} why={why} name={stream.name} onTake={() => mix.hold(stream.id)} />
+          {leaving ? (
+            <span className={s.why} style={{ bottom: at(Math.max(0.05, heard)) }} title="It goes when it is silent. Move its fader to keep it">
+              leaving
+            </span>
+          ) : (
+            <Ghost target={stream.id} value={stream.fader} heard={heard} why={why} name={stream.name} onTake={() => mix.hold(stream.id)} />
+          )}
           {!channels.length && <p className={s.hollow}>Drag a stem here</p>}
         </div>
         {channels.length > 0 ? (

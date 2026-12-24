@@ -42,12 +42,14 @@ export interface MixState {
   /** By stream or channel id. */
   chains: Record<string, Fx[]>;
   keyMatch: KeyMatch;
-  /** The stream whose key the others follow ("" = the first). */
+  /** The stream whose key the others follow ("" = the first), or "key:G major" once that song has left: the set stays in its key. */
   keyHost: string;
   /** By channel id; missing = with its song. */
   tunes: Record<string, Tune>;
   /** Channels whose copy in the new key is still being made: they play as before until then. */
   tuning: string[];
+  /** Streams on their way out: they go when they are silent, unless she takes hold of them. */
+  leaving: string[];
 }
 
 export interface Queued {
@@ -108,7 +110,7 @@ export interface MixBoard {
   setStreamKey(id: string, key: string): void;
   setTune(channel: string, p: Partial<Tune>): void;
   queueSongs(paths: string[]): void;
-  /** Brings the next song in over so many bars (0 = on the next bar line). */
-  bringIn(id: string, bars: number): void;
+  /** Brings the next song in over so many bars (0 = on the next bar line); with `swap` the one there longest fades out as it rises, and goes. */
+  bringIn(id: string, bars: number, swap: boolean): void;
   unqueue(id: string): void;
 }

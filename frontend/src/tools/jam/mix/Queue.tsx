@@ -3,13 +3,20 @@ import { FromLibraryButton } from "@/blocks/library-picker";
 import { Button, IconButton, SegmentedControl } from "@/components";
 import { FilesService } from "@/lib/api";
 import { useState } from "react";
-import { AUDIO_EXTS } from "../store";
+import { AUDIO_EXTS, jamBoard, useJam } from "../store";
 import { mix, useMix } from "./board";
 import s from "./mix.module.css";
+
+const SWAP_KEY = "jam.swap";
 
 export function Queue({ dropId }: { dropId: string }) {
   const queue = useMix((m) => m.queue);
   const [bars, setBars] = useState("8");
+  const [swap, setSwap] = useState(() => window.localStorage.getItem(SWAP_KEY) !== "off");
+  const streams = useMix((m) => m.streams);
+  useMix((m) => m.leaving);
+  useJam((j) => j.channels);
+  const out = streams.find((x) => x.id === jamBoard().longest())?.name ?? "";
   const choose = async () => {
     try {
       const paths = (await FilesService.PickWith("Choose songs or stems", AUDIO_EXTS.map((x) => `.${x}`), true)) ?? [];
@@ -27,7 +34,7 @@ export function Queue({ dropId }: { dropId: string }) {
             <span title={q.name}>{q.name}</span>
             <IconButton icon="x" size="sm" variant="ghost" label={`Take ${q.name} out of the queue`} onClick={() => mix.unqueue(q.id)} />
             {q.ready ? (
-              <button type="button" onClick={() => mix.bringIn(q.id, Number(bars))}>
+              <button type="button" onClick={() => mix.bringIn(q.id, Number(bars), swap)}>
                 {bars === "0" ? "Drop in" : `Bring in over ${bars} bars`}
               </button>
             ) : (
@@ -48,6 +55,20 @@ export function Queue({ dropId }: { dropId: string }) {
           { value: "16", label: "16" },
         ]}
       />
+      <label className={s.swap} title="The song that has been playing longest fades out as the new one rises, then leaves. Grab its fader to keep it">
+        <input
+          type="checkbox"
+          checked={swap}
+          onChange={(e) => {
+            setSwap(e.target.checked);
+            window.localStorage.setItem(SWAP_KEY, e.target.checked ? "on" : "off");
+          }}
+        />
+        <span>
+          Longest one leaves
+          {swap && out && <em>{out}</em>}
+        </span>
+      </label>
       <div className={s.queueAdd}>
         <Button size="sm" variant="ghost" icon="plus" onClick={() => void choose()}>
           Add songs

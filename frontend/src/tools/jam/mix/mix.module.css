@@ -72,6 +72,11 @@ button[data-fx] { color: var(--jam-ink); border-color: var(--hue); box-shadow: 0
 .queue li > em { color: var(--jam-ink-dim); font: italic 11px ui-serif, Georgia, serif; animation: breathe 1.6s ease-in-out infinite; }
 .queue li > button:last-child { border: 0; border-radius: 999px; padding: 6px 8px; font-size: 11.5px; font-weight: 600; background: linear-gradient(90deg, #52dfc0, #6fe3ff); color: #06151a; cursor: pointer; }
 .queue li.none { display: flex; flex: 1; align-items: center; justify-content: center; border-style: dashed; color: var(--jam-ink-dim); font: italic 13px ui-serif, Georgia, serif; }
+.column[data-leaving] h3, .column[data-leaving] .foot { opacity: 0.55; }
+.swap { display: flex; align-items: flex-start; gap: 6px; padding: 2px 4px; font-size: 11.5px; cursor: pointer; }
+.swap input { margin: 1px 0 0; accent-color: #52dfc0; }
+.swap span { min-width: 0; }
+.swap em { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--jam-ink-dim); font: italic 11px ui-serif, Georgia, serif; }
 .queueAdd { display: flex; flex-wrap: wrap; gap: 4px; }
 .queue button { color: var(--jam-ink-dim); }
 @keyframes breathe { 50% { opacity: 0.4; } }
