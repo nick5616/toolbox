@@ -383,7 +383,6 @@ export default function HorizonView(_: ToolViewProps) {
             <Forks session={session} />
             <DareCard session={session} />
             {overlay === "pieces" && <Wall session={session} />}
-            <WhichSong session={session} />
             {overlay === "export" && <ExportSheet session={session} />}
           </div>
           <Table session={session}>
@@ -391,6 +390,7 @@ export default function HorizonView(_: ToolViewProps) {
             <Deck session={session} />
             <SongTools session={session} />
           </Table>
+          <WhichSong session={session} />
         </>
       )}
     </div>

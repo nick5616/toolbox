@@ -11,7 +11,6 @@ import { toast } from "@/components";
 import { cx } from "@/components/cx";
 import { Plots, Stones } from "../crossings";
 import { Tracing } from "../ghosts";
-import { openForks } from "../forks/open";
 import { useArt, useSongArt } from "../art";
 import { activePath, blockLocked, copyBlock, editBlock, gathering, moveBlock, snap, songBars, stretchBlock, type Block } from "../model";
 import { knock, preview, stopPreview } from "../preview";
@@ -514,19 +513,6 @@ export function Scroll({ session, children, onZoomIn }: { session: Session; chil
         })}
 
       {zoomed && <Ruler g={g} bars={bars} />}
-
-      {!gathering(doc) && !state.redraw && !sel && !state.dare && blocks.length > 0 && g.x(bars) < geo.w + 2 && g.x(bars) > geo.w * 0.3 && (
-        <button
-          type="button"
-          className={s.whereNext}
-          style={{ left: Math.min(geo.w - 112, g.x(bars) - 56), top: geo.h * 0.62 }}
-          onPointerDown={(e) => e.stopPropagation()}
-          onClick={() => openForks(session, null)}
-          data-tip="The path splits into three next stretches (F)"
-        >
-          <span aria-hidden="true">⑃</span> Where next?
-        </button>
-      )}
 
       {/* the chosen part's stretches, as brass rods with weights */}
       {sel && !state.redraw && (
