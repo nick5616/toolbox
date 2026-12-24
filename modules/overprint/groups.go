@@ -19,10 +19,19 @@ import (
 )
 
 // Inks by ID, in the order groups take them.
-var Inks = []string{"pink", "teal", "blue", "red", "sun", "green", "orange", "violet"}
+// The first eight are the spot inks; after them their deep and then their pale
+// shades, so any number of songs stay apart.
+var Inks = shades("pink", "teal", "blue", "red", "sun", "green", "orange", "violet")
 
-// MaxGroups is how many songs fit on a sheet's worth of inks.
-const MaxGroups = 8
+func shades(base ...string) []string {
+	out := slices.Clone(base)
+	for _, s := range []string{"-deep", "-pale"} {
+		for _, b := range base {
+			out = append(out, b+s)
+		}
+	}
+	return out
+}
 
 func newID(prefix string) string {
 	var b [6]byte
@@ -148,10 +157,6 @@ func AddFiles(doc Document, paths []string, origin Origin) (Document, []string, 
 			}
 		}
 		if gi < 0 {
-			if len(doc.Groups) >= MaxGroups {
-				notes = append(notes, "Eight songs is a full sheet. "+filepath.Base(path)+" wasn't added.")
-				continue
-			}
 			title, _ := SongName(path)
 			doc.Groups = append(doc.Groups, SongGroup{ID: newID("g"), Name: freeName(doc, title), Ink: nextInk(doc), Tracks: []Track{}})
 			gi = len(doc.Groups) - 1

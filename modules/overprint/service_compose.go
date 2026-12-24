@@ -253,28 +253,32 @@ type MixAsk struct {
 
 // MixIn plays a track in a stretch, on the terms she chose.
 func (s *Service) MixIn(doc Document, id string, ask MixAsk) (Idea, error) {
-	return Idea{Doc: doc}, errSoon
+	return mixIn(doc, id, ask, s.m.look)
 }
 
 // WhoIsThere are the tracks a source would share a stretch with, the likeliest first.
 func (s *Service) WhoIsThere(doc Document, id, source string, from, bars float64) []string {
-	return []string{}
+	b, _, err := openDesk(doc, id, s.m.look, 1)
+	if err != nil {
+		return []string{}
+	}
+	return b.isThere(source, math.Max(0, from), bars)
 }
 
 // TakeOut empties a stretch of one track (bars 0 = all of it).
 func (s *Service) TakeOut(doc Document, id, source string, from, bars float64) (Idea, error) {
-	return Idea{Doc: doc}, errSoon
+	return takeOut(doc, id, source, from, bars, s.m.look)
 }
 
 // SetPresence is how much of the print a track is in, 0..1. The same value
 // always gives the same places.
 func (s *Service) SetPresence(doc Document, id, source string, amount float64) (Idea, error) {
-	return Idea{Doc: doc}, errSoon
+	return presenceIdea(doc, id, source, amount, s.m.look)
 }
 
 // SetDensity is how full the whole print is, 0..1.
 func (s *Service) SetDensity(doc Document, id string, amount float64) (Idea, error) {
-	return Idea{Doc: doc}, errSoon
+	return densityIdea(doc, id, amount, s.m.look)
 }
 
 // Extend makes a print as long as asked, using more of every song.

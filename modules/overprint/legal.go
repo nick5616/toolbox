@@ -66,7 +66,6 @@ func (b *bench) blocks() []arrange.Block {
 		x.GainDB += b.gain[x.Source]
 		out = append(out, x)
 	}
-	muteDoubles(out, b.role, b.group)
 	return out
 }
 
@@ -197,6 +196,15 @@ func (m *maker) legalise(doc Document, look Lookup) []string {
 	}
 	b := m.bench(doc, look)
 	b.shifts()
+	// nothing she put there is ever taken out or moved
+	for _, x := range m.p.Blocks {
+		if byHand(m.p.ID, x.ID) {
+			if m.frozen == nil {
+				m.frozen = map[string]bool{}
+			}
+			m.frozen[x.ID] = true
+		}
+	}
 	find := func(id string) int {
 		return slices.IndexFunc(m.p.Blocks, func(x arrange.Block) bool { return x.ID == id })
 	}

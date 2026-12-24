@@ -395,7 +395,12 @@ func (b *desk) clear(from, to float64, match func(arrange.Block) bool) {
 			if speed <= 0 {
 				speed = 1
 			}
-			r.ID, r.Bar, r.Bars = newID("b"), to, end-to
+			if byHand(b.p.ID, x.ID) {
+				r.ID = newID("b")
+			} else {
+				r.ID = x.ID + "~r"
+			}
+			r.Bar, r.Bars = to, end-to
 			if x.Loop && x.LoopBars > 0 {
 				r.Offset = x.Offset + math.Mod((to-x.Bar)*speed, x.LoopBars)
 			} else {
@@ -662,25 +667,18 @@ func (b *desk) fill(l *lane, from, bars float64) (made, error) {
 			}
 		}
 	}
-	if total < want { // take turns: it has every other section the others had
+	if total < want { // on top of the others, every other section of theirs
 		for i, s := range busy {
 			if total >= want || i%2 == 0 && len(busy) > 1 || b.covered(s.Bar, s.Bar+s.Bars, mine) > 0 {
 				continue
 			}
-			var gone []string
-			b.clear(s.Bar, s.Bar+s.Bars, func(x arrange.Block) bool {
-				if others(x) && !slices.Contains(gone, x.Source) {
-					gone = append(gone, x.Source)
-				}
-				return others(x)
-			})
+			start := len(b.p.Blocks)
 			if x, n := b.lay(l, s.Bar, s.Bar+s.Bars); n > 0 {
 				add(s.Bar, s.Bars, x)
-				how = ", taking turns with what was there"
-				for _, id := range gone {
-					if !slices.Contains(out.touched, id) {
-						out.touched = append(out.touched, id)
-					}
+				how = ", turned down a little, on top of what was there"
+				for k := start; k < len(b.p.Blocks); k++ {
+					b.p.Blocks[k].GainDB -= 3
+					b.p.Blocks[k].OnPurpose = append(b.p.Blocks[k].OnPurpose, arrange.PromiseLowEnd)
 				}
 			}
 		}
@@ -855,6 +853,7 @@ func (b *desk) bring(group string, parts []string) (made, error) {
 		}
 	}
 	out := made{}
+	var under []string
 	total := 0.0
 	cursor := map[string]map[int]int{}
 	for _, k := range order {
@@ -873,10 +872,20 @@ func (b *desk) bring(group string, parts []string) (made, error) {
 			}
 			if !heard[part] {
 				heard[part] = true
-				b.clear(s.Bar, s.Bar+s.Bars, func(x arrange.Block) bool {
+				// whoever has that part there stays, and sits back
+				var others []string
+				for _, x := range b.p.Blocks {
 					r := b.info[x.Source]
-					return partOfRole(r) == part || part != "voice" && (r == arrange.RoleFullMix || r == arrange.RoleInstrumental)
-				})
+					if !g.has(x.Source) && shared(x, s.Bar, s.Bar+s.Bars) > 0.25 && (partOfRole(r) == part || part != "voice" && (r == arrange.RoleFullMix || r == arrange.RoleInstrumental)) && !slices.Contains(others, x.Source) {
+						others = append(others, x.Source)
+					}
+				}
+				for _, o := range others {
+					if b.carve(o, s.Bar, s.Bar+s.Bars, func(y *arrange.Block) bool { y.GainDB -= 7; return true }) > 0 && !slices.Contains(under, b.nameOf(o)) {
+						under = append(under, b.nameOf(o))
+						out.touched = append(out.touched, o)
+					}
+				}
 			}
 			if cursor[l.id] == nil {
 				cursor[l.id] = map[int]int{}
@@ -911,5 +920,8 @@ func (b *desk) bring(group string, parts []string) (made, error) {
 		words = append(words, map[string]string{"voice": "voice", "drums": "drums", "band": "band"}[w])
 	}
 	out.said = fmt.Sprintf("Brought in the %s of “%s”: %.0f of %.0f bars", strings.Join(words, " and "), nicknames(b.doc)[group], total, b.p.Bars)
+	if len(under) > 0 {
+		out.said += ". Turned down under it: the " + strings.Join(under, ", the ")
+	}
 	return out, nil
 }

@@ -238,12 +238,13 @@ func (s *Service) press(doc Document, p Print) (Press, error) {
 	in := s.m.cfg.Work.RenderInput(built.Score)
 	in.Tracks = built.Tracks
 	in.Mix = true
-	res, err := render.Build(in)
+	res, err := render.Build(withChains(in, p))
 	if err != nil {
 		return Press{}, err
 	}
 	out := Press{Plan: res.Plan, Lanes: res.Lanes, Missing: built.Missing, Waiting: len(s.m.cfg.Work.WarpMissing(built.Score)), Marks: built.Marks}
-	out.Quiet = quiet(p, built, res.Plan, res.Lanes)
+	out.Loud = loud(p, res.Plan, res.Lanes)
+	out.Quiet = quietFrom(p, built, out.Loud)
 	out.Plan.Master = masterFor(built.Score.Finish, p.Seed)
 	out.Notes = append(append([]string{}, built.Notes...), res.Notes...)
 	if out.Waiting > 0 { // the "no copy yet" notes are only true until the warps finish

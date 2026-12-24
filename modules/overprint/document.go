@@ -124,6 +124,9 @@ type LaneMix struct {
 	Presence *float64 `json:"presence"`
 	// Effects are this track's own chain, in order.
 	Effects []LaneEffect `json:"effects"`
+	// Rested are blocks presence or density has taken off the print, waiting to
+	// come back; their bars count from their section.
+	Rested []arrange.Block `json:"rested,omitempty"`
 }
 
 // LaneEffect is one device in a track's chain.

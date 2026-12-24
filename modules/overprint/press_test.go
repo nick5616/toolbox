@@ -103,7 +103,7 @@ func TestStemsGroupByNameAndRole(t *testing.T) {
 	}
 }
 
-func TestAFullMixNeverPlaysOverItsStem(t *testing.T) {
+func TestADoubledPartPlaysAndIsOnlyNamed(t *testing.T) {
 	doc, look := sheet(t)
 	g := doc.Groups[0]
 	stem := g.Tracks[0]
@@ -129,7 +129,7 @@ func TestAFullMixNeverPlaysOverItsStem(t *testing.T) {
 			muted++
 		}
 	}
-	if muted != 1 || len(built.Notes) == 0 {
+	if muted != 0 || len(built.Notes) == 0 {
 		t.Errorf("muted %d, notes %v", muted, built.Notes)
 	}
 }

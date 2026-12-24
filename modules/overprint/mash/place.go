@@ -273,6 +273,9 @@ func (m *maker) backing(i, part, bar, n int, at, gain float64, sec string, speed
 		return
 	}
 	s := m.songs[i]
+	if part == partWhole && len(s.parts[partDrums])+len(s.parts[partBass])+len(s.parts[partMusic]) > 0 {
+		return // its stems are its band
+	}
 	for _, k := range s.parts[part] {
 		bars := math.Min(float64(n), s.length[k]-float64(bar))
 		if bars <= 0 {
