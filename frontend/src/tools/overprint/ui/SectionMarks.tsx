@@ -1,5 +1,7 @@
 /** The ruler: bar numbers, and each section with its menu and a "+" where something can be added. */
-import { openNext, renameSection, arrangeSection, useNext } from "../next";
+import { openNext, renameSection, useNext } from "../next";
+import { kindOfSection, tintOf } from "./loud";
+import { sectionItems } from "./sectionMenu";
 import type { Print, Section } from "../model";
 import type { Session } from "../session";
 import type { Item } from "./bed";
@@ -23,21 +25,7 @@ export function Ruler({ print, session, px, at, every, goTo, playFrom, barUnder,
   const sections = [...print.sections].sort((a, b) => a.bar - b.bar);
   const end = sections.reduce((v, x) => Math.max(v, x.bar + x.bars), 0) || print.bars;
 
-  const open = (where: { x: number; y: number }, sec: Section, i: number) =>
-    menu(
-      where,
-      () => [
-        { label: "Continue this section", run: () => openNext(session, sec.id, true) },
-        { label: "New section after this", run: () => openNext(session, sec.id) },
-        { label: "Play from here", run: () => playFrom(sec.bar) },
-        { label: "Duplicate", run: () => void arrangeSection(session, sec.id, "duplicate") },
-        { label: "Rename", run: () => rename(sec.id) },
-        { label: "Move earlier", disabled: i === 0, run: () => void arrangeSection(session, sec.id, "earlier") },
-        { label: "Move later", disabled: i === sections.length - 1, run: () => void arrangeSection(session, sec.id, "later") },
-        { label: "Delete", disabled: sections.length < 2, run: () => void arrangeSection(session, sec.id, "delete") },
-      ],
-      `${sec.name}, ${sec.bars} bars`,
-    );
+  const open = (where: { x: number; y: number }, sec: Section) => menu(where, () => sectionItems(session, print, sec, playFrom), `${sec.name}, ${sec.bars} bars`);
 
   return (
     <div className={`${s.row} ${s.ruler}`}>
@@ -61,14 +49,15 @@ export function Ruler({ print, session, px, at, every, goTo, playFrom, barUnder,
           goTo(at + d * (e.shiftKey ? 8 : 1));
         }}
       >
-        {sections.map((sec, i) => (
+        {sections.map((sec) => (
           <span
             key={sec.id}
             className={s.section}
-            style={{ left: sec.bar * px, width: sec.bars * px }}
+            data-kind={kindOfSection(sec.name)}
+            style={{ left: sec.bar * px, width: sec.bars * px, ["--tint" as string]: tintOf(sec.name) }}
             onContextMenu={(e) => {
               e.preventDefault();
-              open({ x: e.clientX, y: e.clientY }, sec, i);
+              open({ x: e.clientX, y: e.clientY }, sec);
             }}
           >
             {renaming === sec.id ? (
@@ -102,7 +91,7 @@ export function Ruler({ print, session, px, at, every, goTo, playFrom, barUnder,
                   e.stopPropagation();
                   rename(sec.id);
                 }}
-                onClick={(e) => open({ x: e.clientX, y: e.clientY }, sec, i)}
+                onClick={(e) => open({ x: e.clientX, y: e.clientY }, sec)}
               >
                 {sec.name}
                 <i aria-hidden>⋯</i>
