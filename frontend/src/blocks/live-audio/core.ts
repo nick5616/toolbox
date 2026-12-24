@@ -121,6 +121,8 @@ interface Lane {
   started: boolean;
   /** What is done to it from outside its own strip (auto.ts). */
   auto: AutoLane;
+  /** Another lane or device listens to it. */
+  fed: boolean;
 }
 
 /** One deck: its own playhead, fader and chain. */
@@ -357,6 +359,7 @@ export class BoardCore {
         gr: 1,
         started: false,
         auto: new AutoLane(this.sr),
+        fed: false,
       };
       // joining while it plays: held out until it is let in
       if (!was && !first && plan.events?.some((e) => e.sec <= 0 && e.target === l.id && e.control === "in" && e.value < 0.5)) lane.auto.gate.jump(0);
@@ -554,6 +557,8 @@ export class BoardCore {
     };
     for (const l of this.lanes) visit(l);
     this.order = out;
+    const heard = new Set([...this.lanes.flatMap((l) => [...l.inserts.flatMap((i) => i.aux), ...l.duck.map((d) => d.key)]), ...this.masterInserts.flatMap((i) => i.aux)]);
+    for (const l of this.lanes) l.fed = heard.has(l.id);
   }
 
   // ---------- transport and controls ----------
@@ -889,15 +894,6 @@ export class BoardCore {
       work.L.fill(0, 0, n);
       work.R.fill(0, 0, n);
       const deck = lane.side ? this.sides.get(lane.side)! : null;
-      if (playing) this.sources(lane, deck ? deck.t : this.master, n);
-      for (const ins of lane.inserts) {
-        for (let a = 0; a < ins.aux.length; a++) this.feedAux(ins.block.aux[a]!, ins.aux[a]!, lane, n);
-        this.context(ins, sec, beat, bpm, playing);
-        ins.process(work, n, sec, endSec, glide);
-      }
-      for (const d of lane.duck) this.duck(d, work, n);
-      lane.auto.lowCut(work, n);
-
       // Fader, crossfader, side and master.
       const s = deck ? deck.strip : null;
       const want = !anySolo || lane.strip.solo || s?.solo ? 1 : 0;
@@ -916,6 +912,21 @@ export class BoardCore {
       lane.gr = gr;
       const dl = (gl - gl0) / n;
       const dr = (gr - gr0) / n;
+      // Right down, with nothing listening and no device to keep going: it costs nothing.
+      const silent = gl0 === 0 && gr0 === 0 && gl === 0 && gr === 0 && !lane.fed && !lane.duck.length && lane.inserts.every((i) => i.gone && i.idleOff);
+      if (silent) {
+        lane.swap = lane.auto.move = 0;
+        lane.oldClips = [];
+      } else {
+        if (playing) this.sources(lane, deck ? deck.t : this.master, n);
+        for (const ins of lane.inserts) {
+          for (let a = 0; a < ins.aux.length; a++) this.feedAux(ins.block.aux[a]!, ins.aux[a]!, lane, n);
+          this.context(ins, sec, beat, bpm, playing);
+          ins.process(work, n, sec, endSec, glide);
+        }
+        for (const d of lane.duck) this.duck(d, work, n);
+        lane.auto.lowCut(work, n);
+      }
       for (let i = 0; i < n; i++) {
         lane.post.L[i] = work.L[i]! * (gl0 + dl * (i + 1));
         lane.post.R[i] = work.R[i]! * (gr0 + dr * (i + 1));

@@ -146,6 +146,11 @@ export class Insert {
     this.gain = 1;
   }
 
+  /** Switched off, so it need not be run at all. */
+  get idleOff(): boolean {
+    return this.liveOff ?? this.planOff;
+  }
+
   /** Faded right out (after `leaving`). */
   get gone(): boolean {
     return this.on.value === 0 && this.on.end === 0;
