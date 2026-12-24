@@ -44,6 +44,7 @@ export class Insert {
   private offGlide = 0;
   private on = new Ramp(1);
   private fresh = true;
+  private used = false;
   /** On its way out of a chain that changed while playing. */
   leaving = false;
   /** Joined a playing chain: fades in from dry. */
@@ -146,9 +147,9 @@ export class Insert {
     this.gain = 1;
   }
 
-  /** Off, faded out and already run once: nothing to do until something turns it on. */
+  /** Off and never yet heard: nothing to do until something turns it on. */
   get asleep(): boolean {
-    return !this.fresh && (this.liveOff ?? this.planOff) && this.gone;
+    return !this.fresh && !this.used && (this.liveOff ?? this.planOff) && this.gone;
   }
 
   /** Switched off, so it need not be run at all. */
@@ -184,6 +185,7 @@ export class Insert {
       if (this.fresh) this.on.jump(0);
       this.on.to(want, this.offGlide || cross);
     }
+    if (want) this.used = true;
     this.entering = false;
     this.offGlide = 0;
 
