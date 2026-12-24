@@ -308,6 +308,8 @@ func classify(x []float32, rate int) (string, float64, spectrum) {
 		return Clap, s.mid + s.pres, s
 	case s.sub < 0.5 && s.low+s.mid > 0.3 && s.pres+s.high > 0.12 && s.flat > 0.08 && decay >= 40 && decay < 700:
 		return Snare, math.Min(1, 0.4+s.flat+s.pres+s.high), s
+	case s.sub > 0.45:
+		return "", 0, s // a kick with something on top: two hits at once
 	}
 	return Perc, 0.4, s
 }
@@ -326,7 +328,7 @@ func (f *finder) drums() {
 		long := float64(to-from) / float64(f.rate)
 		want := map[string]float64{Kick: 0.35, Snare: 0.35, Clap: 0.3, Hat: 0.12, OpenHat: 0.45, Perc: 0.25}[kind]
 		iso := f.isolation(from, peak)
-		if iso < 3 {
+		if iso < 3 || kind == "" {
 			continue // it starts inside something else
 		}
 		room := math.Min(1, long/want)
@@ -683,9 +685,14 @@ func Pick(found []Cut, rate int, mix bool, have [][]float64, taken []float64) []
 			if slices.ContainsFunc(taken, func(t float64) bool { return math.Abs(t-sec) < 0.15 }) {
 				continue
 			}
+			// one drummer's kicks are alike: ask for more than "not the same"
 			near := Near
-			if k.ID == Loop {
+			if k.ID == Kick || k.ID == Snare || k.ID == Clap || k.ID == Loop {
 				near = 5.5
+			}
+			// percussion is what the named drums aren't
+			if k.ID == Perc && slices.ContainsFunc(out, func(o Cut) bool { return o.Kind != Perc && Distance(o.Print, c.Print) < 7 }) {
+				continue
 			}
 			same := func(p []float64) bool { return Distance(p, c.Print) < near }
 			if slices.ContainsFunc(have, same) || slices.ContainsFunc(out, func(o Cut) bool { return o.Kind == c.Kind && same(o.Print) }) {

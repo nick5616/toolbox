@@ -57,12 +57,23 @@ func (s *LooseService) Grab(files []LooseFile, more bool) ([]core.Job, error) {
 	}
 	var d looseData
 	d.More = more
+	// what is already waiting to be cut isn't queued twice
+	waiting := map[string]bool{}
+	queued, err := s.l.m.Cfg.Jobs.List(context.Background(), core.JobFilter{ModuleID: LooseModuleID, Statuses: []core.JobStatus{core.JobQueued, core.JobRunning}})
+	if err != nil {
+		return nil, fmt.Errorf("list loose sound jobs: %w", err)
+	}
+	for _, j := range queued {
+		for _, in := range j.Inputs {
+			waiting[in] = true
+		}
+	}
 	for _, f := range files {
 		if f.Role == "" {
 			f.Role = tracks.GuessRole(f.Path)
 		}
 		// a whole song is only cut when it has no stems
-		if s.l.inLoose(f.Path) || (f.Role == arrange.RoleFullMix && stems[f.Song] && f.Song != "") {
+		if s.l.inLoose(f.Path) || (!more && waiting[f.Path]) || (f.Role == arrange.RoleFullMix && stems[f.Song] && f.Song != "") {
 			continue
 		}
 		if _, err := os.Stat(f.Path); err != nil {
