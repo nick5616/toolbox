@@ -1,8 +1,8 @@
 /**
  * What a sheet is called until she calls it something: its songs' titles
  * crossed with each other, and when it was started. "Acid Marble" and "Neon
- * Dunes" make "Acid Dunes"; "Toxic" and "Royals" have letters in common, so
- * they melt into "Toyals".
+ * Dunes" make "Acid Dunes"; "Velvet" and "Meteor" have letters in common, so
+ * they melt into "Velveteor".
  */
 
 const LINKS = new Set(["of", "in", "the", "a", "an", "my", "your", "our", "to", "and", "&", "with", "for", "on", "at", "from", "by", "is", "are", "no", "like", "into"]);
@@ -28,7 +28,7 @@ export function titleOf(name: string): string {
 const nice = (w: string) => (/[A-Z]/.test(w) ? w : w.charAt(0).toUpperCase() + w.slice(1));
 const words = (t: string) => t.split(" ").filter(Boolean);
 
-/** Two single words as one, joined where they share letters: Toxic + Royals = Toyals. */
+/** Two single words as one, joined where they share letters: Velvet + Meteor = Velveteor. */
 export function melt(a: string, b: string): string {
   const x = a.toLowerCase();
   const y = b.toLowerCase();
