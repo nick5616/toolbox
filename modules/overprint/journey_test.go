@@ -106,3 +106,69 @@ func TestManySongsAllGetOn(t *testing.T) {
 		}
 	}
 }
+
+// How mashed up it gets: one song at a time, or everybody in one section
+// ("obviously not at the same time, that would sound terrible with 10 songs").
+func TestSongsASection(t *testing.T) {
+	doc, look := sheetOf(t, map[string]float64{"A": 128, "B": 122, "C": 126, "D": 120, "E": 134, "F": 131, "G": 138, "H": 125})
+	role, song := map[string]arrange.Role{}, map[string]string{}
+	for _, g := range doc.Groups {
+		for _, x := range g.Tracks {
+			role[x.ID], song[x.ID] = x.Role, g.ID
+		}
+	}
+	for _, r := range []Recipe{{4, 0.4, 0.5, 1, 1}, {4, 0.4, 0.5, 2, 2}, {4, 0.4, 0.5, 2, 4}, {4, 0.4, 0.5, 6, 8}, {4, 0.8, 0.5, 8, 8}, {3, 0, 0.5, 3, 5}} {
+		for seed := int64(1); seed <= 4; seed++ {
+			doc.Recipe = &r
+			p, err := Pull(doc, look, PrintOptions{Seed: seed})
+			if err != nil {
+				t.Fatal(err)
+			}
+			all, lo, hi, sum := map[string]bool{}, 99, 0, 0
+			for _, s := range p.Sections {
+				in := map[string]bool{}
+				for _, b := range p.Blocks {
+					if role[b.Source] != "" && b.Section == s.ID && len(b.ID) > 3 && b.ID[:3] != "in-" {
+						in[song[b.Source]], all[song[b.Source]] = true, true
+					}
+				}
+				lo, hi, sum = min(lo, len(in)), max(hi, len(in)), sum+len(in)
+			}
+			most, crowd := 0, 0
+			for bar := range int(p.Bars) {
+				at, bass, sing := map[string]bool{}, 0, 0
+				for _, b := range p.Blocks {
+					if b.Bar <= float64(bar)+0.5 && b.Bar+b.Bars > float64(bar)+0.5 && role[b.Source] != "" && !at[b.Source] {
+						at[b.Source] = true
+						switch role[b.Source] {
+						case arrange.RoleBass:
+							bass++
+						case arrange.RoleLeadVocal:
+							sing++
+						}
+					}
+				}
+				most = max(most, len(at))
+				if bass > 1 || sing > 2 {
+					crowd++
+				}
+				if len(at) == 0 {
+					t.Errorf("%+v seed %d: nothing in bar %d", r, seed, bar)
+				}
+			}
+			t.Logf("%d-%d at %d: %d songs, %d to %d a section, %.1f on average, %d tracks at most, %d crowded bars of %.0f", r.From, r.To, r.atOnce(), len(all), lo, hi, float64(sum)/float64(len(p.Sections)), most, crowd, p.Bars)
+			if hi > r.To {
+				t.Errorf("%+v seed %d: %d songs in a section", r, seed, hi)
+			}
+			if r.To >= 5 && hi < r.To-2 {
+				t.Errorf("%+v seed %d: never more than %d", r, seed, hi)
+			}
+			if r.To == 1 && len(all) < 6 {
+				t.Errorf("only %d songs had a turn", len(all))
+			}
+			if r.To > 1 && most > r.atOnce()+1 || crowd > 2 {
+				t.Errorf("%+v seed %d: %d at once, %d crowded bars", r, seed, most, crowd)
+			}
+		}
+	}
+}

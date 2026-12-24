@@ -110,6 +110,9 @@ func pullMash(doc Document, look Lookup, o PrintOptions, form string, lead int) 
 		m.drum(doc, look)
 	}
 	m.musts(doc)
+	if r0.alone() {
+		m.fadeSongs(doc, look)
+	}
 	m.excuse(doc, look)
 	m.p.Key = printKey(doc, m.p)
 	if doc.KeyMatch != "" && len(o.Frozen) == 0 {
@@ -146,6 +149,36 @@ func pullMash(doc Document, look Lookup, o PrintOptions, form string, lead int) 
 	}
 	m.p.Reason = s
 	return m.p, nil
+}
+
+// fadeSongs has each song slip in under the one before it, where one song at a
+// time was asked for.
+func (m *maker) fadeSongs(doc Document, look Lookup) {
+	b := workOn(doc, m.p, look, m.seed)
+	b.p = ready(b)
+	b.p.Blocks = slices.Clone(b.p.Blocks)
+	on := func(s arrange.Section) string {
+		if g := groupsIn(doc, b.p, s.Bar, s.Bar+s.Bars); len(g) > 0 {
+			return g[0]
+		}
+		return ""
+	}
+	who := make([]string, len(b.p.Sections))
+	for i, s := range b.p.Sections {
+		who[i] = on(s)
+	}
+	for k := 0; k+1 < len(who); k++ {
+		if who[k] != who[k+1] {
+			b.smooth(k, true)
+		}
+	}
+	for i := range b.p.Blocks {
+		if x := &b.p.Blocks[i]; strings.HasPrefix(x.ID, "in-") { // the same seed, the same print
+			x.ID = fmt.Sprintf("in-%s-%d", x.Section, i)
+			x.OnPurpose = []arrange.Promise{arrange.PromiseAll}
+		}
+	}
+	m.p.Blocks = b.p.Blocks
 }
 
 // musts lays any sound marked Must that has not found a place, on the

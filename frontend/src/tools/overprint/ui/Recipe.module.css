@@ -4,3 +4,20 @@
 .dials b { font-weight: 800; font-variant-numeric: tabular-nums; }
 .dials input { width: 100%; margin: 0; accent-color: #ff4394; }
 .dials[data-stacked="true"] { flex-direction: column; align-items: stretch; gap: 8px; }
+
+/* two thumbs on one track */
+.range { display: flex; flex-direction: column; gap: 3px; min-width: 132px; font: 600 11px/14px var(--op-type); }
+.range span { display: flex; justify-content: space-between; gap: 8px; opacity: 0.85; white-space: nowrap; }
+.two { position: relative; height: 16px; }
+.two::before { content: ""; position: absolute; left: 0; right: 0; top: 6px; height: 4px; border-radius: 4px; background: linear-gradient(90deg, #77717f var(--a), #ff4394 var(--a) var(--z), #77717f var(--z)); }
+.dials .two input { position: absolute; inset: 0; height: 16px; appearance: none; background: none; pointer-events: none; }
+.two input::-webkit-slider-runnable-track { height: 16px; background: none; }
+.two input::-webkit-slider-thumb { appearance: none; width: 11px; height: 16px; border: 0; border-radius: 6px; background: #ff4394; pointer-events: auto; cursor: ew-resize; }
+.two input:focus-visible { outline: none; }
+.two input:focus-visible::-webkit-slider-thumb { outline: 2px solid var(--op-focus); outline-offset: 1px; }
+.range[data-auto="true"] .two { opacity: 0.55; }
+@media (max-width: 1100px) {
+  .dials:not([data-stacked="true"]) { flex: 1 1 0; gap: 8px; min-width: 0; }
+  .dials:not([data-stacked="true"]) > * { flex: 1 1 0; min-width: 62px; }
+  .dials:not([data-stacked="true"]) span { flex-direction: column; gap: 0; }
+}

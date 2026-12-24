@@ -283,7 +283,12 @@ func makeSet(doc Document, look Lookup, req mash.Request, lead int) (mash.Record
 	nick := nicknames(doc)
 	rec.Name = nick[order[0].g.ID] + " and everybody"
 	rec.Story = fmt.Sprintf("%d songs, one band and one voice at a time", len(playing(songs, rec.Blocks)))
-	if r.atOnce() > 4 {
+	switch {
+	case r.alone():
+		rec.Story = fmt.Sprintf("%d songs, one after the other", len(playing(songs, rec.Blocks)))
+	case r.To > 2:
+		rec.Story = fmt.Sprintf("%d songs, up to %d in a section", len(playing(songs, rec.Blocks)), min(r.To, len(songs)))
+	case r.atOnce() > 4:
 		rec.Story = fmt.Sprintf("%d songs, up to %d tracks at once", len(playing(songs, rec.Blocks)), r.atOnce())
 	}
 	return rec, nil

@@ -28,7 +28,16 @@ type Recipe struct {
 	// Variety is how much changes, 0..1: two songs and one groove, up to
 	// another song every few sections.
 	Variety float64 `json:"variety"`
+	// From and To are how many songs a section has in it, calm ones the fewest
+	// and choruses the most (0 = as it comes). One and one is a song at a time,
+	// each fading into the next; many take turns inside the section, because
+	// Busy still says how much plays at once.
+	From int `json:"from,omitempty"`
+	To   int `json:"to,omitempty"`
 }
+
+// maxSongs is as many songs as a section can be asked to hold.
+const maxSongs = 12
 
 // Plain is a single's worth: one band, one voice, a few songs.
 var Plain = Recipe{Minutes: 3.5, Busy: 0.35, Variety: 0.5}
@@ -37,7 +46,28 @@ func (r *Recipe) or(d Recipe) Recipe {
 	if r == nil || r.Minutes <= 0 {
 		return d
 	}
-	return Recipe{Minutes: math.Max(1, math.Min(MaxMinutes, r.Minutes)), Busy: math.Max(0, math.Min(1, r.Busy)), Variety: math.Max(0, math.Min(1, r.Variety))}
+	out := Recipe{Minutes: math.Max(1, math.Min(MaxMinutes, r.Minutes)), Busy: math.Max(0, math.Min(1, r.Busy)), Variety: math.Max(0, math.Min(1, r.Variety))}
+	if r.From > 0 && r.To > 0 {
+		out.From, out.To = min(r.From, r.To, maxSongs), min(max(r.From, r.To), maxSongs)
+	}
+	return out
+}
+
+// alone is one song at a time.
+func (r Recipe) alone() bool { return r.To == 1 }
+
+// songsIn is how many songs a section of some energy has in it (0 = as it
+// comes).
+func (r Recipe) songsIn(energy, have int, rng *rand.Rand) int {
+	if r.To == 0 {
+		return 0
+	}
+	span := float64(r.To - r.From)
+	k := float64(r.From) + span*[]float64{0, 0.35, 0.65, 1}[energy]
+	if energy == 1 || energy == 2 {
+		k += span * 0.5 * (rng.Float64() - 0.5)
+	}
+	return max(1, min(have, int(math.Round(k))))
 }
 
 // atOnce is how many stems play together when a section is full; calmer ones
@@ -87,6 +117,9 @@ func (s *setter) journey(order []*setSong, first int, at float64, total int, ope
 	if total < 5*unit || total < (len(order)+2)*unit { // short, or many songs to get round
 		unit = 8
 	}
+	if r.To > 5 && total >= 5*16 { // room for everybody to have a go
+		unit = 16
+	}
 	left := total / unit // sections
 	if left < 1 {
 		s.play(sceneAt{scene: scenes["verse"], host: order[first%len(order)], singer: order[(first+1)%len(order)]}, at, float64(max(4, total)), r, rng, rec)
@@ -108,7 +141,16 @@ func (s *setter) journey(order []*setSong, first int, at float64, total int, ope
 	} else if r.Variety >= 0.3 { // of many, half get a band's turn; the rest sing or are laid on top
 		chapters = max(chapters, min((len(order)+1)/2, body/2))
 	}
+	if r.alone() { // everybody gets a turn, as long as there is room for turns
+		chapters = max(1, min(max(chapters, len(order)), body))
+	}
 	hosts, singers := cast(order, first, chapters, rng)
+	if r.alone() {
+		for c := range hosts {
+			hosts[c] = order[(first+c)%len(order)]
+			singers[c] = hosts[c]
+		}
+	}
 	last := -1
 	was := singers[0]
 	for c := range chapters {
@@ -137,7 +179,7 @@ func (s *setter) journey(order []*setSong, first int, at float64, total int, ope
 				k = slices.Index(list, "hook")
 			}
 			x := sceneAt{scene: scenes[list[k]], host: host, singer: singer, round: i / len(list)}
-			if i == 0 && c > 0 && n > 2 && slices.Contains(x.parts, "voice") {
+			if i == 0 && c > 0 && n > 2 && !r.alone() && slices.Contains(x.parts, "voice") {
 				x.singer = was // the last voice goes on over the new band
 			}
 			if i == n-1 && c == chapters-1 && ending {
@@ -197,6 +239,11 @@ type sceneAt struct {
 	late         bool // the voice waits for the second half
 	open, close  bool
 	breath       bool // the last bar's drums and bass fall away
+	slot         int  // which turn of the section this is
+	// most is how many songs the section may have in it (0 = as it comes), and
+	// here the ones it has.
+	most int
+	here map[*setSong]bool
 }
 
 // role of a part in the mix, dB.
@@ -212,6 +259,17 @@ func (s *setter) play(x sceneAt, at, bars float64, r Recipe, rng *rand.Rand, rec
 	parts := x.parts
 	if len(parts) > room {
 		parts = parts[:room]
+	}
+	x.here = map[*setSong]bool{}
+	x.most = r.songsIn(x.energy, len(s.songs), rng)
+	if x.most == 1 {
+		x.singer = x.host
+	}
+	if turns := s.turns(x, parts, bars, r); turns > 1 {
+		s.takeTurns(x, parts, turns, at, bars, r, sec, rng, rec)
+		s.mend(x, sec, rng, rec)
+		rec.Sections = append(rec.Sections, sec)
+		return
 	}
 	from, to := 0.0, bars
 	if x.late {
@@ -237,6 +295,7 @@ func (s *setter) play(x sceneAt, at, bars float64, r Recipe, rng *rand.Rand, rec
 		if part == "voice" {
 			a = from
 		}
+		x.here[song] = true
 		s.lay(song, part, kind, at+a, to-a, partGain[part], x, sec, rng, rec)
 	}
 	if !x.open && !x.close {
@@ -244,6 +303,105 @@ func (s *setter) play(x sceneAt, at, bars float64, r Recipe, rng *rand.Rand, rec
 	}
 	s.mend(x, sec, rng, rec)
 	rec.Sections = append(rec.Sections, sec)
+}
+
+// turns is how many times the singer and the tune change inside a section so
+// that as many songs as it was asked for get into it (1 = there is no need).
+func (s *setter) turns(x sceneAt, parts []string, bars float64, r Recipe) int {
+	if x.most < 3 || x.open || x.close {
+		return 1
+	}
+	each := 0 // songs a turn brings
+	for _, part := range []string{"voice", "music"} {
+		if slices.Contains(parts, part) {
+			each++
+		}
+	}
+	if each == 0 {
+		return 1
+	}
+	// what is laid on top may bring enough of them already
+	over := int(math.Round(float64(r.atOnce())*fullness[x.energy])) - 4
+	if bars >= 8 && r.Variety >= 0.3 {
+		over *= 2
+	}
+	if x.most-2 <= over {
+		return 1
+	}
+	n := (x.most - 1 + each - 1) / each
+	// nobody gets less than two bars
+	most := int(bars / 2)
+	for _, m := range []int{2, 4, 8} { // turns fall on the phrase
+		if m >= n || m*2 > most {
+			return min(m, most)
+		}
+	}
+	return min(8, most)
+}
+
+// takeTurns lays a section where one groove stays and the songs over it take
+// turns: a singer and a tune, then the next ones.
+func (s *setter) takeTurns(x sceneAt, parts []string, turns int, at, bars float64, r Recipe, sec arrange.Section, rng *rand.Rand, rec *mash.Record) {
+	kind := mash.Verse
+	if x.hook {
+		kind = mash.Chorus
+	}
+	x.here[x.host] = true
+	if slices.Contains(parts, "drums") {
+		s.lay(x.host, "drums", kind, at, bars, partGain["drums"], x, sec, rng, rec)
+	}
+	span := bars / float64(turns)
+	last := map[string]*setSong{}
+	// next is who has a part now: somebody new while there is room for them,
+	// never the one who just had it
+	next := func(part string, not *setSong) *setSong {
+		var best *setSong
+		low := math.Inf(1)
+		for _, y := range s.songs {
+			if len(y.lanes[part]) == 0 || y == last[part] && len(s.songs) > 1 || y == not && len(s.songs) > 2 {
+				continue
+			}
+			cost := s.heard[y.g.ID]/8 + s.apart(x.host, y, part) + 0.3*rng.Float64()
+			if x.here[y] {
+				cost += 100 // everybody first
+			} else if len(x.here) >= x.most {
+				cost += 1000
+			}
+			if cost < low {
+				best, low = y, cost
+			}
+		}
+		return best
+	}
+	for t := range turns {
+		x.slot = t
+		from := at + float64(t)*span
+		var tune *setSong
+		if slices.Contains(parts, "music") {
+			if tune = next("music", nil); t == 0 && len(x.host.lanes["music"]) > 0 {
+				tune = x.host
+			}
+			if tune != nil {
+				last["music"], x.here[tune] = tune, true
+				s.lay(tune, "music", kind, from, span, partGain["music"], x, sec, rng, rec)
+				if slices.Contains(parts, "bass") { // a tune brings its own bass
+					s.lay(tune, "bass", kind, from, span, partGain["bass"], x, sec, rng, rec)
+				}
+			}
+		} else if slices.Contains(parts, "bass") {
+			s.lay(x.host, "bass", kind, from, span, partGain["bass"], x, sec, rng, rec)
+		}
+		if slices.Contains(parts, "voice") {
+			who := next("voice", tune)
+			if t == 0 && len(x.singer.lanes["voice"]) > 0 {
+				who = x.singer
+			}
+			if who != nil {
+				last["voice"], x.here[who] = who, true
+				s.lay(who, "voice", kind, from, span, partGain["voice"], x, sec, rng, rec)
+			}
+		}
+	}
 }
 
 // mend finds something for any bar of a section where every stem chosen happens
@@ -341,6 +499,9 @@ func (s *setter) layers(x sceneAt, parts []string, kind string, at, bars float64
 				if len(y.lanes[part]) == 0 || on[layer{y, part}] || part != "voice" && y == x.host {
 					continue
 				}
+				if x.most > 0 && !x.here[y] && len(x.here) >= x.most {
+					continue
+				}
 				cost := s.heard[y.g.ID]/8 + s.apart(x.host, y, part) + 0.3*rng.Float64()
 				if cost < low {
 					best, low = y, cost
@@ -354,6 +515,7 @@ func (s *setter) layers(x sceneAt, parts []string, kind string, at, bars float64
 			on[layer{best, part}] = true
 			if len(rec.Blocks) > before {
 				m++
+				x.here[best] = true
 				if part == "music" {
 					deep += 2
 				}
@@ -397,6 +559,9 @@ func (s *setter) lay(song *setSong, part, kind string, at, bars, gain float64, x
 	for pos := 0; float64(pos) < bars-0.5; {
 		n := int(math.Round(bars)) - pos
 		where := fmt.Sprintf("%s%s%d", sec.ID, key, pos)
+		if x.slot > 0 {
+			where += fmt.Sprintf("/%d", x.slot)
+		}
 		spot, ok := s.now[where]
 		if !ok {
 			if spot, ok = s.next(lanes, key, n, kind, part == "voice", rng); !ok {
@@ -406,6 +571,7 @@ func (s *setter) lay(song *setSong, part, kind string, at, bars, gain float64, x
 			s.now[where] = spot
 			s.at[key] = spot.from + spot.bars
 		}
+		spot.bars = min(spot.bars, n) // it may have been found for a longer turn
 		s.put(lanes, spot, part, at+float64(pos), at+bars, gain, x, sec, rec)
 		s.heard[song.g.ID] += float64(max(1, spot.bars))
 		pos += max(1, spot.bars)

@@ -940,6 +940,15 @@ export interface Recipe {
      * another song every few sections.
      */
     "variety": number;
+
+    /**
+     * From and To are how many songs a section has in it, calm ones the fewest
+     * and choruses the most (0 = as it comes). One and one is a song at a time,
+     * each fading into the next; many take turns inside the section, because
+     * Busy still says how much plays at once.
+     */
+    "from"?: number;
+    "to"?: number;
 }
 
 /**
