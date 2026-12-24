@@ -1428,3 +1428,18 @@ Collected from the seven builders' commits and code comments, plus the integrati
 - **Covers:** the art inside the song (or a cover.jpg) is kept once as a 640 px square. Prints use it as a halftone in the song's ink: one song's cover is the ground, the others show inside their own shapes, each cropped by the print's seed. Waves are cut out of the cover; quieter parts fall back to plain ink, so loudness still reads.
 - **Music work runs beside everything** (`Descriptor.Beside`): stretching, listening, loose sounds and words neither wait for a job slot nor take one. Their own limits share out the processor.
 - **Exports:** silence isn't sent between window and engine; tracks already played for the stems aren't played again for the Ableton set; whole-length copies are only made for tracks Live plays itself; lanes are shared over up to four workers (bit for bit the same).
+- **Songs, keys and tempos in a print:** `Print.songs` marks where each song of a set starts; `Print.tunes` holds a section's own tempo, glide, host or key. Bars stay the unit everywhere; `legsOf` (Go) and `time.ts` (window) turn them into seconds by the same rules. A key is a shift laid on the blocks; a tempo cuts the score into stretches laid out by themselves (`render.Stretch`), so every copy is still made by Rubber Band at one tempo. A glide moves in steps of a bar, at most eight.
+- **Transitions:** what leaves loses its top or bottom and hands the bass over half way; what comes is read from before the bar it is heard at, or goes round its first four bars. One voice at a time. A transition between two tempos glides.
+- **An Ableton set of a print whose tempo changes** has one tempo: every track is a printed copy, so everything plays when it should, but bars only line up in sections at the set's tempo.
+
+### What was missing (a look from further away)
+
+The aim: jam out, make amazing music, move people, have a good time. The tools were strong at making and weak at the two ends: keeping a night going, and getting what was made to other people.
+
+- **Keep it going (Jam).** With a folder of songs in the list, nobody should have to be the DJ all evening. It picks the next song that fits, brings it in, and lets go the moment she touches something.
+- **Rewind (Jam).** The best thing a crowd can ask for.
+- **A clip to share (Overprint).** People meet music on a phone, with a picture and the words. A print has both already.
+- **A tracklist with every export.** Whose songs, and when.
+- **One idea, every tool.** What is on the bench in one tool can be taken to the stage, the scroll or the cabinet in one press.
+- **An effect chain for every track in Horizon**, as Overprint and Jam have.
+- **Not built, hers to decide:** recording her own voice or an instrument over a print or a jam. It is the biggest thing missing, but the app's rule is that only Flipbook and Inbox may use the microphone.
