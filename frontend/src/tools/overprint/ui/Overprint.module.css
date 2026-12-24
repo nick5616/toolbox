@@ -136,6 +136,7 @@
 .songs { display: grid; grid-template-columns: repeat(auto-fill, minmax(270px, 1fr)); gap: 16px; padding: 16px; align-content: start; }
 .song { display: flex; flex-direction: column; min-width: 0; }
 .songHead { display: flex; align-items: center; gap: 8px; padding: 8px 10px; background: var(--ink); color: #15121b; border-radius: 2px 2px 0 0; }
+.song[data-cover="true"] .songHead { min-height: 124px; align-items: flex-end; background: linear-gradient(transparent 25%, color-mix(in srgb, var(--ink) 55%, #15121b) 125%), var(--cover) center / cover; color: #fff; text-shadow: 0 1px 3px rgba(0, 0, 0, 0.9), 0 0 14px rgba(0, 0, 0, 0.6); }
 .songName { flex: 1; min-width: 0; border: 0; background: transparent; color: inherit; font: 900 18px/1.1 var(--op-type); text-transform: uppercase; padding: 0; }
 .songHead select { width: 82px; flex: none; font: 600 11px var(--op-type); border: 1.5px solid rgba(0, 0, 0, 0.4); border-radius: 2px; background: rgba(255, 255, 255, 0.55); color: #15121b; }
 .songMeta { display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; padding: 8px 10px; }

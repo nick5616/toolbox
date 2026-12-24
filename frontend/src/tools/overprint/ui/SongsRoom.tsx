@@ -7,6 +7,8 @@ import { TrackName } from "@/blocks/track-name";
 import { revealLabel } from "@/lib/platform";
 import { songName } from "@/lib/songName";
 import { AUDIO_EXTS } from "../files";
+import { useCovers } from "@/lib/covers";
+import { coverOf } from "./usePressPrint";
 import { firstPhrase } from "../known";
 import { barMs, baseName, INK_IDS, inkHex, inkName, ROLES, type Group, type Study } from "../model";
 import { useOverprint, type Session } from "../session";
@@ -175,6 +177,7 @@ function SongCard({ group: g, session }: { group: Group; session: Session }) {
   const studies = useOverprint((x) => x.studies);
   const splitting = useOverprint((x) => x.splitting.some((y) => y.group === g.id));
   const [over, setOver] = useState(false);
+  const cover = useCovers((x) => coverOf(g, x.by));
   const unreadable = useOverprint((x) => x.unreadable);
   const bad = g.tracks.filter((t) => unreadable.includes(t.path)).length;
   const heard = g.tracks.every((t) => studies.get(t.id)?.heard || studies.get(t.id)?.missing);
@@ -191,7 +194,8 @@ function SongCard({ group: g, session }: { group: Group; session: Session }) {
   return (
     <section
       className={`${s.paper} ${s.song} ${over ? s.dropping : ""}`}
-      style={{ "--ink": inkHex(g.ink) } as React.CSSProperties}
+      style={{ "--ink": inkHex(g.ink), ...(cover && { "--cover": `url("${cover}")` }) } as React.CSSProperties}
+      data-cover={!!cover}
       aria-label={g.name}
       onDragOver={(e) => {
         if (e.dataTransfer.types.includes(DRAG)) {

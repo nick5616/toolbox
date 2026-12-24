@@ -7,6 +7,8 @@ import { useBed, type Item } from "./bed";
 import { loudAt, type Heard } from "./loud";
 import { sectionItems } from "./sectionMenu";
 import { useMemo } from "react";
+import { useCovers } from "@/lib/covers";
+import { coverOf } from "./usePressPrint";
 import { Rack } from "./Rack";
 import { chorusIn } from "./choruses";
 import { Block } from "./Block";
@@ -46,6 +48,9 @@ export function Lane({ row, held, heard, choruses, from, to, rack, setRack, ask,
   const path = placed?.track.path ?? "";
   const name = useLabel(path, roleLabel(row.role));
   const colour = inkHex(row.ink);
+  // the clips of a song are windows on one picture, which runs on behind all its lanes
+  const cover = useCovers((x) => (placed ? coverOf(placed.group, x.by) : ""));
+  const nth = Math.max(0, placed?.group.tracks.findIndex((t) => t.id === row.trackId) ?? 0);
   const locked = print.locked.includes(row.trackId);
   const voice = row.role === "lead-vocal" || row.role === "backing-vocal";
   const groove = mix?.groove ?? "";
@@ -169,7 +174,7 @@ export function Lane({ row, held, heard, choruses, from, to, rack, setRack, ask,
         {row.blocks
           .filter((b) => seen(b.bar, b.bars))
           .map((b) => (
-            <Block key={b.id} b={b} f={f} ink={colour} kind={kindOf(row.role)} gain={gain} name={`${name}, ${row.group}`} locked={locked || print.locked.includes(b.id)} broken={press?.breaks.some((x) => x.blocks?.includes(b.id)) ?? false} lines={bed.lines(row.trackId)} words={bed.words(row.trackId)} home={bed.home(b.id)} />
+            <Block key={b.id} b={b} f={f} ink={colour} kind={kindOf(row.role)} gain={gain} name={`${name}, ${row.group}`} locked={locked || print.locked.includes(b.id)} broken={press?.breaks.some((x) => x.blocks?.includes(b.id)) ?? false} lines={bed.lines(row.trackId)} words={bed.words(row.trackId)} home={bed.home(b.id)} cover={cover} nth={nth} />
           ))}
         {choruses &&
           row.blocks

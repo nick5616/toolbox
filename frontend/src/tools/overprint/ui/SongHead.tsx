@@ -1,15 +1,19 @@
 import { inkHex, type Group } from "../model";
 import { seatOf, SEATS } from "../sections";
 import { useOverprint, type Session } from "../session";
+import { useCovers } from "@/lib/covers";
+import { coverOf } from "./usePressPrint";
 import s from "./Bed.module.css";
 
 /** The song over its lanes: bring its parts in, and pin what every new print must use. */
 export function SongHead({ group, session, folded, onFold }: { group: Group; session: Session; folded: boolean; onFold(): void }) {
   const thinking = useOverprint((x) => x.thinking === `song:${group.id}`);
   const parts = SEATS.filter((p) => group.tracks.some((t) => seatOf(t.role) === p.id));
+  const cover = useCovers((x) => coverOf(group, x.by));
   const pinned = parts.length > 0 && parts.every((p) => group.must.includes(p.id));
   return (
     <div className={s.songHead} style={{ ["--ink" as string]: inkHex(group.ink) }}>
+      {cover && <img src={cover} alt="" />}
       <button type="button" className={s.fold} aria-expanded={!folded} title={`${group.name}: ${folded ? "open" : "fold away"}`} onClick={onFold}>
         {folded ? "▸" : "▾"} <b>{group.name}</b>
       </button>

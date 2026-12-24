@@ -4,8 +4,9 @@ import type { Block as Data } from "../model";
 import { leadOf } from "../edit";
 import { barsText, position, useBed, type Lines } from "./bed";
 import type { SungLine } from "../words";
-import { FineWave } from "./FineWave";
+import { FineWave, LANE, PICTURE } from "./FineWave";
 import s from "./Bed.module.css";
+
 
 /** Lines need this much room each; closer in, the clip carries them as one label. */
 const ROOM = 64;
@@ -26,7 +27,7 @@ export function labels(b: Data, words: readonly SungLine[], px: number): { text:
   return width < 30 ? [] : [{ text: all.map((l) => l.text).join(" / "), from: all[0]!.from, left: 2, room: width - 5 }];
 }
 
-export function Block({ b, f, name, ink, locked, broken, lines, words, kind, gain, home = b.bar }: { b: Data; f: number; name: string; ink: string; locked: boolean; broken: boolean; lines: Lines; words: readonly SungLine[]; kind: PressLaneKind; gain(bar: number): number; home?: number | undefined }) {
+export function Block({ b, f, name, ink, locked, broken, lines, words, kind, gain, home = b.bar, cover, nth }: { b: Data; f: number; name: string; ink: string; locked: boolean; broken: boolean; lines: Lines; words: readonly SungLine[]; kind: PressLaneKind; gain(bar: number): number; home?: number | undefined; cover: string; nth: number }) {
   const bed = useBed();
   const width = b.bars * bed.px;
   const speed = b.speed || 1;
@@ -46,7 +47,8 @@ export function Block({ b, f, name, ink, locked, broken, lines, words, kind, gai
       data-broken={broken}
       data-locked={locked}
       data-blade={bed.blade}
-      style={{ left: b.bar * bed.px, width: Math.max(3, width - 1) }}
+      data-cover={!!cover}
+      style={{ left: b.bar * bed.px, width: Math.max(3, width - 1), ...(cover && { ["--cover" as string]: `url("${cover}")`, ["--cx" as string]: `${-((b.bar * bed.px) % PICTURE)}px`, ["--cy" as string]: `${-(nth % 4) * LANE}px` }) }}
       aria-label={`${name}: ${barsText(b.bar, b.bars)}${lead > 0.01 ? `, first word at ${position(b.bar + lead)}` : ""}${b.muted ? ", muted" : ""}${locked ? ", locked" : ""}${broken ? ", breaks a promise" : ""}`}
       aria-pressed={selected}
       onPointerDown={(e) => bed.grab(e, b, e.altKey ? "slip" : "move")}
@@ -57,7 +59,7 @@ export function Block({ b, f, name, ink, locked, broken, lines, words, kind, gai
         bed.blockMenu(e, b);
       }}
     >
-      <FineWave b={b} f={f} px={bed.px} ink={ink} kind={kind} gain={gain} home={home} />
+      <FineWave b={b} f={f} px={bed.px} ink={ink} kind={kind} gain={gain} home={home} cover={cover} nth={nth} />
       {flags.map(([a, z]) => (
         <span key={a} className={s.line} data-open={a >= -1e-6} style={{ left: Math.max(0, a) * bed.px, width: Math.max(2, (Math.min(b.bars, z) - Math.max(0, a)) * bed.px) }} />
       ))}

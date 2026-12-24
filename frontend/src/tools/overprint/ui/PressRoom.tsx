@@ -6,7 +6,8 @@
 import { frames, useSeen } from "@/desktop/window/frames";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useJobs } from "@/state/jobs";
-import { clock, factor, pressPrintOf, rowsOf, type Print } from "../model";
+import { usePressPrint } from "./usePressPrint";
+import { clock, factor, rowsOf, type Print } from "../model";
 import { openPrint, useOverprint, type Session } from "../session";
 import { Bed } from "./Bed";
 import { Blueprint } from "./Blueprint";
@@ -47,7 +48,7 @@ function Press({ print, session }: { print: Print; session: Session }) {
   const [at, setAt] = useState(0); // where the next stretch goes, in print bars
 
   const rows = useMemo(() => rowsOf(doc, print), [doc, print]);
-  const pp = useMemo(() => pressPrintOf(doc, print, studies), [doc, print, studies]);
+  const pp = usePressPrint(doc, print, studies);
   const barSec = 240 / (print.bpm || 120);
   const seconds = print.bars * barSec;
   const inking = warping.length ? Math.max(0.04, warping.reduce((a, id) => a + (jobs[id]?.progress ?? 0), 0) / warping.length) : undefined;

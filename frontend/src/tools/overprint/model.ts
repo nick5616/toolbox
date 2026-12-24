@@ -102,7 +102,7 @@ const apart = (a: string, b: string) => rgbOf(a).reduce((n, v, i) => n + (v - rg
  * may have its own), and that ink's lanes over the print's time. The press
  * holds four; the smallest beyond that join the nearest colour of their song.
  */
-export function pressPrintOf(doc: Doc, print: Print, studies: ReadonlyMap<string, Study>): PressPrint {
+export function pressPrintOf(doc: Doc, print: Print, studies: ReadonlyMap<string, Study>, art?: (group: Group) => Uint8Array | undefined): PressPrint {
   const tracks = trackIndex(doc);
   const quarters = Math.max(16, Math.ceil(print.bars * 4));
   interface Plate {
@@ -149,7 +149,7 @@ export function pressPrintOf(doc: Doc, print: Print, studies: ReadonlyMap<string
     id: print.id,
     seed: Number(print.seed) || 1,
     ...layoutFor(Number(print.seed) || 1),
-    groups: order.map((p) => ({ id: `${p.group.id}/${p.hex}`, name: p.group.name, ink: inkOf(p.hex), lanes: [...p.lanes].map(([kind, energy]) => ({ kind, energy })) })),
+    groups: order.map((p) => ({ id: `${p.group.id}/${p.hex}`, name: p.group.name, ink: inkOf(p.hex), cover: art?.(p.group), lanes: [...p.lanes].map(([kind, energy]) => ({ kind, energy })) })),
     // a song whose grid nobody has confirmed prints out of register
     registration: order.map((p, i): [number, number] => (p.group.grid.confirmed ? [0, 0] : [14 + i * 5, 6])),
   };

@@ -11,6 +11,7 @@ import { useAppWindow } from "@/desktop/window/context";
 import { useKeepAwake, useWindowDocument } from "@/desktop/window/hooks";
 import { LastExport } from "@/editor/export/LastExport";
 import { FilesService } from "@/lib/api";
+import { useSheetCovers } from "./ui/usePressPrint";
 import { chooseFolder, gather } from "@/lib/gather";
 import { registerDropTarget } from "@/lib/dropTargets";
 import { useToolHandoff } from "@/lib/embed";
@@ -94,6 +95,7 @@ export default function OverprintView(_: ToolViewProps) {
   useWindowDocument(state.name || null);
 
   const room = state.room;
+  useSheetCovers(doc);
   // files move while nobody is looking: look again on a new room or coming back
   const focused = useAppWindow()?.focused ?? true;
   useEffect(() => {

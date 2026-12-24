@@ -7,6 +7,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { OverprintService } from "@/lib/api";
 import type { PressLaneKind } from "@/blocks/looks/press";
+import { coverPicture } from "@/lib/covers";
 import { barMs, energyAt, ownBarAt, trackIndex, type Block } from "../model";
 import { useOverprint } from "../session";
 import { ramp, stepOf } from "./loud";
@@ -42,9 +43,16 @@ export interface WaveProps {
   gain(bar: number): number;
   /** The bar its start is heard at. */
   home: number;
+  /** The album cover the wave is cut out of ("" = ink), and which lane of its song this is. */
+  cover: string;
+  nth: number;
 }
 
-export function FineWave({ b, f, px, ink, kind, gain, home }: WaveProps) {
+/** A cover is as tall as four lanes, and repeats along the print, so a song's clips are windows on one picture. */
+export const LANE = 46;
+export const PICTURE = 4 * LANE;
+
+export function FineWave({ b, f, px, ink, kind, gain, home, cover, nth }: WaveProps) {
   const doc = useOverprint((x) => x.history.present);
   const place = useMemo(() => trackIndex(doc).get(b.source), [doc, b.source]);
   const study = useOverprint((x) => x.studies.get(b.source));
@@ -56,6 +64,13 @@ export function FineWave({ b, f, px, ink, kind, gain, home }: WaveProps) {
     if (path && fine) peaks(path).then((w) => on && setWave(w), () => undefined);
     return () => void (on = false);
   }, [path, fine]);
+  const [picture, setPicture] = useState<ImageBitmap | null>(null);
+  useEffect(() => {
+    let on = true;
+    setPicture(null);
+    if (cover) void coverPicture(cover).then((p) => on && setPicture(p));
+    return () => void (on = false);
+  }, [cover]);
   const width = b.bars * px;
   const length = study?.bars ?? 0;
   /** How tall (0..1) each of `n` columns from x is. */
@@ -77,7 +92,7 @@ export function FineWave({ b, f, px, ink, kind, gain, home }: WaveProps) {
   return (
     <span className={s.fine} aria-hidden>
       {Array.from({ length: Math.ceil(width / TILE) }, (_, i) => (
-        <Tile key={i} left={i * TILE} width={Math.max(1, Math.min(TILE, width - i * TILE))} tall={tall} gain={(x) => gain(home + x / px)} stamp={gain} ink={ink} kind={kind} />
+        <Tile key={i} left={i * TILE} width={Math.max(1, Math.min(TILE, width - i * TILE))} tall={tall} gain={(x) => gain(home + x / px)} stamp={gain} ink={ink} kind={kind} picture={picture} across={b.bar * px + i * TILE} down={(nth % 4) * LANE} />
       ))}
     </span>
   );
@@ -96,7 +111,7 @@ function watchFor(el: Element, tell: (seen: boolean) => void): () => void {
   };
 }
 
-function Tile({ left, width, tall, gain, stamp, ink, kind }: { left: number; width: number; tall(x: number, step: number): number; gain(x: number): number; stamp: unknown; ink: string; kind: PressLaneKind }) {
+function Tile({ left, width, tall, gain, stamp, ink, kind, picture, across, down }: { left: number; width: number; tall(x: number, step: number): number; gain(x: number): number; stamp: unknown; ink: string; kind: PressLaneKind; picture: ImageBitmap | null; across: number; down: number }) {
   const ref = useRef<HTMLCanvasElement>(null);
   const [seen, setSeen] = useState(false);
   useEffect(() => watchFor(ref.current!, setSeen), []);
@@ -134,8 +149,31 @@ function Tile({ left, width, tall, gain, stamp, ink, kind }: { left: number; wid
     // music is pinstriped, a voice has a spine
     if (kind === "music") for (let y = 2; y < H; y += Math.max(3, Math.round(4 * dpr))) g.clearRect(0, y, W, 1);
     if (kind === "vocals") g.clearRect(0, Math.floor(H / 2), W, Math.max(1, Math.round(dpr)));
+    // the ink becomes the cover: strongest where it is loud, plain ink again where it fades
+    if (picture) {
+      g.globalCompositeOperation = "source-atop";
+      const side = PICTURE * dpr;
+      const start = -((across % PICTURE) + PICTURE) % PICTURE;
+      const top = shades.length - 1;
+      for (let x = 0; x < W; ) {
+        const k = stepOf(gain(left + x / dpr + 0.01));
+        let to = x + 1;
+        while (to < W && stepOf(gain(left + to / dpr + 0.01)) === k) to++;
+        if (k) {
+          g.save();
+          g.beginPath();
+          g.rect(x, 0, to - x, H);
+          g.clip();
+          g.globalAlpha = 0.88 * Math.min(1, 0.25 + (0.75 * k) / top);
+          for (let at = start * dpr; at < to; at += side) if (at + side > x) g.drawImage(picture, at, -down * dpr, side, side);
+          g.restore();
+        }
+        x = to;
+      }
+      g.globalCompositeOperation = "source-over";
+    }
     // `stamp` and `tall` stand for everything the two functions depend on
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [seen, width, left, tall, stamp, ink, kind]);
+  }, [seen, width, left, tall, stamp, ink, kind, picture, across, down]);
   return <canvas ref={ref} style={{ left, width }} />;
 }

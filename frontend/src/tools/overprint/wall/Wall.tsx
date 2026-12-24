@@ -4,11 +4,12 @@
  * to breed them, keep or tear. Behind it: the breeding table, the family tree,
  * the drawer and what it thinks you like.
  */
+import { usePressPrint } from "../ui/usePressPrint";
 import { RecipeDials } from "../ui/RecipeDials";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from "react";
 import { Icon } from "@/components";
 import { useWindowKey } from "@/lib/shortcuts";
-import { pressPrintOf, type Print } from "../model";
+import { type Print } from "../model";
 import { useOverprint, type Session } from "../session";
 import { Brood } from "./Brood";
 import { Drawer } from "./Drawer";
@@ -37,7 +38,7 @@ export function useSheet(session: Session, print: Print) {
   const doc = useOverprint((x) => x.history.present);
   const studies = useOverprint((x) => x.studies);
   const inking = useOverprint((x) => x.inking);
-  const pp = useMemo(() => pressPrintOf(doc, print, studies), [doc, print, studies]);
+  const pp = usePressPrint(doc, print, studies);
   const turn = inking.indexOf(print.id);
   const barSec = 240 / (print.bpm || 120);
   return {

@@ -16,7 +16,11 @@ export interface PressGroup {
   /** Index into INKS (wraps), or any "#rrggbb". */
   ink: number | string;
   lanes: PressLane[];
+  /** A photograph printed in this ink: how much ink each point takes, 0..255, COVER x COVER. Absent = flat ink. */
+  cover?: Uint8Array | undefined;
 }
+
+export const COVER = 256;
 
 /** A stretch of one song's lane placed on the print's time. */
 export interface PressBlock {

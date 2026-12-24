@@ -17,7 +17,7 @@ import { canvas2d, fullscreen, Program, tryGL } from "../common/gl";
 import { hash, noise1, rgba, seedOf } from "../common/rand";
 import { fieldsOf, SHEET, type Field } from "./field";
 import { inkAt, PAPER } from "./inks";
-import type { PressPrint, PressState } from "./types";
+import { COVER, type PressPrint, type PressState } from "./types";
 
 /** Screen angle per ink slot, radians: far enough apart to make rosettes, not moiré. */
 export const SCREENS = [0.26, 1.31, 0.79, 0.02];
@@ -35,7 +35,9 @@ const FS = `#version 300 es
 precision highp float;
 precision highp int;
 out vec4 o;
-uniform sampler2D uField;
+uniform sampler2D uField, uCover;
+uniform float uHas[4];
+uniform vec4 uCrop[4];
 uniform vec2 uRes, uOff[4];
 uniform vec3 uInk[4], uPaper;
 uniform float uAng[4], uProgress, uSeed, uTorn, uCurl, uPlay, uPitch, uLinear;
@@ -63,6 +65,13 @@ void main(){
       vec2 cell=base+vec2(k&1, k>>1)+vec2(0.);
       vec2 c=R*(cell*pitch);
       float d=texture(uField, vec2(c.x, c.y/H))[i];
+      if(uHas[i]>=0.){
+        // the photograph: full strength where the song plays, a ghost of it on the rest of the sheet
+        vec2 v=(c-vec2(.5,H*.5))/H; float cs=cos(uCrop[i].w), sn=sin(uCrop[i].w);
+        float t=texture(uCover, vec2(cs*v.x+sn*v.y, cs*v.y-sn*v.x)*uCrop[i].z+uCrop[i].xy)[i];
+        float in4=smoothstep(.035,.06,c.x)*smoothstep(.035,.06,1.-c.x)*smoothstep(.035,.06,c.y)*smoothstep(.075,.1,H-c.y);
+        d=max(min(1., d*(.1+1.35*t)), uHas[i]*t*(.35+.65*t)*in4);
+      }
       if(d<=.02) continue;
       float rad=sqrt(d)*.74*pitch*(1.+(vn(cell*1.7+float(i)*31.)-.5)*.16);
       float dist=length(pi-c)+(vn(q*.55+float(i)*9.)-.5)*pitch*.16;
@@ -144,6 +153,21 @@ const offsetOf = (print: PressPrint, i: number): [number, number] => {
   return [(hash(i, 1, s) - 0.5) * 0.007, (hash(i, 2, s) - 0.5) * 0.007];
 };
 
+/** How strongly each song's photograph shows where it isn't playing: one song's is the ground, the others stay in their shapes. -1 = no photograph. */
+export function grounds(print: PressPrint): number[] {
+  const some = print.groups.slice(0, 4).flatMap((x, i) => (x.cover ? [i] : []));
+  const ground = some[Math.floor(hash(5, 11, seedOf(print.id, print.seed)) * some.length)];
+  return [0, 1, 2, 3].map((i) => (print.groups[i]?.cover ? (i === ground ? 0.5 : 0) : -1));
+}
+
+/** Which part of its cover a print uses: centre, size and turn. No two prints cut it the same way. */
+export function cropOf(print: PressPrint, i: number): [number, number, number, number] {
+  const s = seedOf(print.id, print.seed);
+  const size = 0.5 + 0.5 * hash(i, 21, s);
+  const slack = (1 - size) / 2;
+  return [0.5 + (hash(i, 22, s) * 2 - 1) * slack, 0.5 + (hash(i, 23, s) * 2 - 1) * slack, size, (hash(i, 24, s) - 0.5) * 0.5];
+}
+
 interface Back {
   draw(print: PressPrint, grid: Fields, W: number, H: number, state: PressState): CanvasImageSource | null;
   dispose(): void;
@@ -157,7 +181,28 @@ function glBack(): Back | null {
   const prog = new Program(gl, VS, FS);
   const tex = gl.createTexture();
   const max = gl.getParameter(gl.MAX_TEXTURE_SIZE) as number;
+  const covers = gl.createTexture();
   let held: Fields | null = null;
+  let hung: PressPrint | null = null;
+  /** The covers' tones, one ink a channel. */
+  const hang = (print: PressPrint) => {
+    gl.activeTexture(gl.TEXTURE1);
+    gl.bindTexture(gl.TEXTURE_2D, covers);
+    if (hung === print) return;
+    hung = print;
+    const some = print.groups.some((x) => x.cover);
+    const side = some ? COVER : 1;
+    const data = new Uint8Array(side * side * 4);
+    if (some)
+      print.groups.slice(0, 4).forEach((x, i) => {
+        if (x.cover) for (let k = 0; k < side * side; k++) data[k * 4 + i] = x.cover[k]!;
+      });
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, side, side, 0, gl.RGBA, gl.UNSIGNED_BYTE, data);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+  };
   return {
     draw(print, grid, W, H, state) {
       if (W > max || H > max || gl.isContextLost()) return null;
@@ -184,8 +229,12 @@ function glBack(): Back | null {
       gl.uniform3fv(prog.loc("uInk"), inks);
       gl.uniform2fv(prog.loc("uOff"), off);
       gl.uniform1fv(prog.loc("uAng"), SCREENS);
+      hang(print);
+      gl.uniform1fv(prog.loc("uHas"), grounds(print));
+      gl.uniform4fv(prog.loc("uCrop"), print.groups.slice(0, 4).flatMap((_, i) => cropOf(print, i)));
       prog
         .i1("uField", 0)
+        .i1("uCover", 1)
         .i1("uCount", Math.min(4, print.groups.length))
         .f2("uRes", W, H)
         .f3("uPaper", PAPER)
@@ -204,6 +253,7 @@ function glBack(): Back | null {
     dispose() {
       prog.dispose();
       gl.deleteTexture(tex);
+      gl.deleteTexture(covers);
       quad.dispose();
       gl.getExtension("WEBGL_lose_context")?.loseContext();
     },
@@ -244,7 +294,12 @@ export function flatPrint(print: PressPrint, grid: Fields, W: number, H: number,
         const x = (u * ca - v * sa) * pitch;
         const y = (u * sa + v * ca) * pitch;
         if (x < 0 || y < 0 || x >= W || y >= H) continue;
-        const d = grid.data[(Math.floor((y / H) * grid.h) * grid.w + Math.floor((x / W) * grid.w)) * 4 + i]! / 255;
+        let d = grid.data[(Math.floor((y / H) * grid.h) * grid.w + Math.floor((x / W) * grid.w)) * 4 + i]! / 255;
+        if (group.cover) {
+          const [cx, cy, size] = cropOf(print, i);
+          const at = (v: number, half: number, mid: number) => Math.max(0, Math.min(COVER - 1, Math.floor((((v - half) / H) * size + mid) * COVER)));
+          d = Math.min(1, d * (0.1 + (1.35 * group.cover[at(y, H / 2, cy) * COVER + at(x, W / 2, cx)]!) / 255));
+        }
         if (d <= 0.02) continue;
         const rad = Math.sqrt(d) * 0.72 * pitch;
         g.moveTo(x + ox * W + rad, y + oy * W);

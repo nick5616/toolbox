@@ -1,9 +1,9 @@
 /** What to write: the mix, stems, MIDI and the print itself as a picture. */
-import { useMemo, useState } from "react";
+import { useState } from "react";
 import { LiveSetChoice } from "@/blocks/live-set/LiveSetChoice";
 import { Modal } from "@/components";
+import { usePressPrint } from "./usePressPrint";
 import { PAPER, SHEET } from "./paper";
-import { pressPrintOf } from "../model";
 import { openPrint, useOverprint, type Session } from "../session";
 import { pullSheet } from "./press";
 import s from "./Overprint.module.css";
@@ -32,7 +32,7 @@ export function ExportSheet({ session, onClose }: { session: Session; onClose():
   const [on, setOn] = useState({ stems: true, sourceStems: false, dryStems: false, midi: true, picture: true });
   // null until she ticks or unticks it: on once there is a set to fill
   const [ableton, setAbleton] = useState<boolean | null>(null);
-  const pp = useMemo(() => (print ? pressPrintOf(doc, print, studies) : null), [doc, print, studies]);
+  const pp = usePressPrint(doc, print, studies);
   if (!print || !pp) return null;
 
   const tick = (label: string, checked: boolean, set: (v: boolean) => void) => (
