@@ -14,9 +14,11 @@ export interface SideClock {
   loopLen: number;
 }
 
-export type SideClocks = Record<"a" | "b", SideClock>;
+/** By stream id; "master" is kept too, for a stream made later. */
+export type SideClocks = Record<string, SideClock> & { a: SideClock; b: SideClock; master: SideClock };
 
-export const restClocks = (): SideClocks => ({ a: { offset: 0, loopStart: 0, loopLen: 0 }, b: { offset: 0, loopStart: 0, loopLen: 0 } });
+const still = (): SideClock => ({ offset: 0, loopStart: 0, loopLen: 0 });
+export const restClocks = (streams: readonly string[] = []): SideClocks => Object.fromEntries(["master", "a", "b", ...streams].map((id) => [id, still()])) as SideClocks;
 
 /** The side's timeline position when the master has travelled `master`. */
 export function sidePos(clock: SideClock, master: number): number {
@@ -31,10 +33,10 @@ export function sidePos(clock: SideClock, master: number): number {
 /** Takes one logged jump or loop; `master` is how far the master had travelled. */
 export function follow(clocks: SideClocks, target: string, control: string, value: number, master: number): SideClocks {
   if (control !== "jump" && control !== "loop") return clocks;
-  const sides: Array<"a" | "b"> = target === "a" || target === "b" ? [target] : target === "master" ? ["a", "b"] : [];
+  const hit = target === "master" ? Object.keys(clocks) : target in clocks ? [target] : [];
   const out = { ...clocks };
-  for (const side of sides) {
-    const c = clocks[side];
+  for (const side of hit) {
+    const c = clocks[side]!;
     if (control === "jump") {
       out[side] = { offset: value - master, loopStart: c.loopLen > 0 ? value : c.loopStart, loopLen: c.loopLen };
     } else {

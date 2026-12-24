@@ -97,7 +97,10 @@ export const control = (id: string): ControlDef | undefined => registry.get(id);
 export const controls = (): ControlDef[] => [...registry.values()];
 export const controlsOn = (place: Place): ControlDef[] => controls().filter((c) => c.on.includes(place));
 
-export const placeOf = (target: string): Place => (target === "master" ? "master" : target === "a" || target === "b" ? "side" : "channel");
+/** A stream's id: "a", "b", then "s3", "s4", … (a channel's is "c<n>"). */
+export const isStream = (target: string): boolean => /^(a|b|s\d+)$/.test(target);
+
+export const placeOf = (target: string): Place => (target === "master" ? "master" : isStream(target) ? "side" : "channel");
 
 /** What the mixer is told: (target, control). */
 export function engineControl(def: ControlDef, target: string): { target: string; control: string } {
@@ -170,6 +173,17 @@ registerControl({ ...base, id: "tempo", label: "tempo", on: ["master"], family: 
 registerControl({ ...base, id: "jump", label: "jump", on: ["side", "master"], kind: "jump", family: "time", min: 0, max: 3600, neutral: 0, unit: "s", snaps: true, tip: "Moves the playhead." });
 registerControl({ ...base, id: "loop", label: "loop", on: ["side", "master"], kind: "switch", family: "time", min: 0, max: 120, neutral: 0, unit: "s", snaps: true, tip: "Goes round the same stretch." });
 registerControl({ ...base, id: "play", label: "play", on: ["master"], kind: "step", family: "time", min: 0, max: 1, neutral: 1, unit: "onoff", tip: "Stop and go." });
+
+// ---------- what the mixer does for her: logged, not drawn (blocks/live-audio/auto.ts) ----------
+
+const own = { on: ["channel"] as readonly Place[], kind: "step" as const, family: "mix" as const, unit: "%" as const, hidden: true, morph: false, tip: "" };
+registerControl({ ...own, id: "auto.db", label: "making room", min: -60, max: 0, neutral: 0, unit: "dB" });
+registerControl({ ...own, id: "auto.low", label: "bass out of the way", min: 0, max: 1, neutral: 0 });
+registerControl({ ...own, id: "in", label: "on stage", min: 0, max: 1, neutral: 1, unit: "onoff" });
+registerControl({ ...own, id: "to", label: "moved", min: 0, max: 100000, neutral: 0 });
+registerControl({ ...own, id: "shift", label: "moved along", min: 0, max: 36000, neutral: 0, unit: "s" });
+registerControl({ ...own, id: "fit", label: "in tempo", min: 0, max: 1, neutral: 0, unit: "onoff" });
+registerControl({ ...own, on: ["side"], id: "deck", engine: "tempo", label: "stream play", min: 0, max: 1, neutral: 1, unit: "onoff" });
 
 // ---------- Bend ----------
 

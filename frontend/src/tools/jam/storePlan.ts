@@ -3,6 +3,8 @@
  * inserts, and whatever isn't at rest as events at time zero. Also the control
  * table a session is saved with.
  */
+import { deckNumber, FITTED } from "@/blocks/live-audio/auto";
+import { device } from "@/blocks/dsp/registry";
 import type { SoundClip, SoundInsert, SoundLane, SoundPlan, SoundEvent, SoundChord } from "@/blocks/live-audio/types";
 import { controls, controlsOn, engineControl, placeOf, type ControlDef } from "./controls";
 
@@ -32,6 +34,19 @@ export interface Board {
   values: Record<string, number>;
   chords: SoundChord[];
   seed: number;
+  /** The streams standing besides "a" and "b". */
+  streams?: string[];
+  /** Each stream's and channel's own effects, as the plan is to start with them. */
+  chains?: Record<string, PlanFx[]>;
+  /** Tempo-fitted copies made so far, by the original's path. */
+  fits?: ReadonlyMap<string, { file: string; firstMs: number }>;
+}
+
+export interface PlanFx {
+  id: string;
+  device: string;
+  off: boolean;
+  params: Record<string, number>;
 }
 
 export const keyOf = (target: string, id: string): string => `${target}/${id}`;
@@ -44,14 +59,17 @@ export function restOf(board: Board, target: string, def: ControlDef): number {
 
 export const valueOf = (board: Board, target: string, def: ControlDef): number => board.values[keyOf(target, def.id)] ?? restOf(board, target, def);
 
-export const targetsOf = (board: Board): string[] => [...board.channels.map((c) => c.id), ...SIDES, "master"];
+export const streamsOf = (board: Board): string[] => [...new Set([...SIDES, ...(board.streams ?? []), ...board.channels.map((c) => c.side)])];
+
+export const targetsOf = (board: Board): string[] => [...board.channels.map((c) => c.id), ...streamsOf(board), "master"];
 
 /** Speed that brings a channel to the session's tempo (varispeed until warping is in). */
 export function rateOf(channel: Pick<BoardChannel, "bpm">, tempoBpm: number): number {
   if (!(channel.bpm > 0) || !(tempoBpm > 0)) return 1;
+  // The same half and double time as the warp jobs (core/arrange/warp Factor).
   let r = tempoBpm / channel.bpm;
-  while (r > 1.5) r /= 2;
-  while (r < 0.67) r *= 2;
+  while (r > Math.SQRT2 + 1e-9) r /= 2;
+  while (r < Math.SQRT1_2 - 1e-9) r *= 2;
   return Math.abs(r - 1) < 0.001 ? 1 : r;
 }
 
@@ -88,6 +106,10 @@ function insertsFor(board: Board, target: string): SoundInsert[] {
   return [...out.values()].sort((a, b) => a.order - b.order).map((x) => x.insert);
 }
 
+function fxInserts(board: Board, target: string): SoundInsert[] {
+  return (board.chains?.[target] ?? []).map((f) => ({ id: `${target}/fx:${f.id}`, device: f.device, off: f.off, params: { ...f.params }, curves: {}, aux: [], fromSec: 0, toSec: 0, seed: 0 }));
+}
+
 /** Everything away from rest, as events at the start. */
 export function openingEvents(board: Board): SoundEvent[] {
   const events: SoundEvent[] = [];
@@ -105,14 +127,23 @@ export function openingEvents(board: Board): SoundEvent[] {
 }
 
 export function planOf(board: Board): SoundPlan {
+  const fitted = board.channels.filter((c) => c.durationMs > 0 && board.fits?.has(c.path));
+  const clipsOf = (c: BoardChannel): SoundClip[] => {
+    if (!(c.durationMs > 0)) return [];
+    const plain = clipOf(c, board.tempoBpm);
+    const fit = board.fits?.get(c.path);
+    if (!fit) return [plain];
+    // The same loop, in the same place in time, read from the copy made at this tempo.
+    return [plain, { ...plain, id: `${plain.id}${FITTED}`, buffer: `${c.id}${FITTED}`, inSec: fit.firstMs / 1000, loopSec: plain.loopSec / plain.rate, rate: 1 }];
+  };
   const lanes: SoundLane[] = board.channels.map((c) => ({
     id: c.id,
     name: c.name,
     side: c.side,
     gainDb: c.gainDb,
     pan: 0,
-    clips: c.durationMs > 0 ? [clipOf(c, board.tempoBpm)] : [],
-    inserts: insertsFor(board, c.id),
+    clips: clipsOf(c),
+    inserts: [...insertsFor(board, c.id), ...fxInserts(board, c.id)],
     duck: [],
   }));
   return {
@@ -121,7 +152,8 @@ export function planOf(board: Board): SoundPlan {
     seconds: TIMELINE_SEC,
     tempoBpm: board.tempoBpm,
     // A file that couldn't be read has no length: asking the mixer for it would silence the whole stage.
-    buffers: board.channels.filter((c) => c.durationMs > 0).map((c) => ({ id: c.id, path: c.path })),
+    buffers: [...board.channels.filter((c) => c.durationMs > 0).map((c) => ({ id: c.id, path: c.path })), ...fitted.map((c) => ({ id: `${c.id}${FITTED}`, path: board.fits!.get(c.path)!.file }))],
+    sides: streamsOf(board).filter((id) => board.chains?.[id]?.length).map((id) => ({ id, inserts: fxInserts(board, id) })),
     lanes,
     master: insertsFor(board, "master"),
     events: openingEvents(board),
@@ -133,9 +165,19 @@ export function planOf(board: Board): SoundPlan {
   };
 }
 
+/** The controls of the chains' devices: "fx:<id>.off" and "fx:<id>.<param>". */
+function fxControls(board: Board) {
+  return Object.entries(board.chains ?? {}).flatMap(([target, list]) =>
+    list.flatMap((f) => {
+      const one = (name: string, min: number, max: number, initial: number, kind: string) => ({ target, id: `fx:${f.id}.${name}`, engineTarget: target, engine: `${target}/fx:${f.id}.${name}`, min, max, neutral: initial, initial, kind, hidden: true });
+      return [one("off", 0, 1, f.off ? 1 : 0, "step"), ...(device(f.device)?.params ?? []).map((p) => one(p.id, p.min, p.max, f.params[p.id] ?? p.def, p.scale === "int" || p.scale === "toggle" || p.scale === "choice" ? "step" : "knob"))];
+    }),
+  );
+}
+
 /** How the session's controls map onto the mixer (modules/jam Control). */
 export function controlTable(board: Board) {
-  return targetsOf(board).flatMap((target) =>
+  const own = targetsOf(board).flatMap((target) =>
     controlsOn(placeOf(target)).map((def) => {
       const e = engineControl(def, target);
       return {
@@ -147,10 +189,11 @@ export function controlTable(board: Board) {
         max: def.max,
         neutral: restOf(board, target, def),
         // Playing starts stopped; a device that waits to be switched in starts off.
-        initial: def.id === "play" ? 0 : valueOf(board, target, def),
+        initial: def.id === "play" ? 0 : def.id === "to" ? deckNumber(board.channels.find((c) => c.id === target)?.side ?? "a") : valueOf(board, target, def),
         kind: def.kind as string,
         hidden: !!def.hidden,
       };
     }),
   );
+  return [...own, ...fxControls(board)];
 }

@@ -125,7 +125,7 @@ export function blend(input: BlendInput): Blend {
       for (const o of rivals) {
         if (o.kind !== "voice" && o.kind !== "full") continue;
         const theirs = o.kind === "full" ? o.f ** 3 * 0.8 : weight(o);
-        const d = 15 * o.s.now * smooth((theirs / (mine + theirs) - 0.4) / 0.35);
+        const d = 14 * o.s.now * smooth((theirs / (mine + theirs) - 0.4) / 0.35);
         if (d > me.duck) [me.duck, me.why] = [d, `makes room for ${who(o)}`];
       }
     } else if (me.kind === "bass" || me.kind === "drums") {

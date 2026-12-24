@@ -358,6 +358,8 @@ export class BoardCore {
         started: false,
         auto: new AutoLane(this.sr),
       };
+      // joining while it plays: held out until it is let in
+      if (!was && !first && plan.events?.some((e) => e.sec <= 0 && e.target === l.id && e.control === "in" && e.value < 0.5)) lane.auto.gate.jump(0);
       if (was && this.playing) {
         lane.oldClips = was.clips;
         lane.oldGroove = was.groove;
