@@ -34,6 +34,8 @@ type setter struct {
 	id    string
 	secs  int
 	must  map[string][]string // part → song IDs
+	// lifts are each made section's place in the set's shape, dB.
+	lifts []float64
 	// count is the sections made, for musts.
 	count int
 }
@@ -203,8 +205,29 @@ func (s *setter) take(lanes []*lane, n int, kind string, voice bool, rng *rand.R
 	return best, true
 }
 
+// hot thins a section in a quiet chapter and stacks it in a loud one.
+func hot(list []seat, kind string, heat int) []seat {
+	switch {
+	case heat == 0 && kind != "break" && kind != "open":
+		for i := len(list) - 1; i >= 0; i-- {
+			if list[i].part == "music" && len(list) > 3 {
+				return slices.Delete(list, i, i+1)
+			}
+		}
+	case heat == 2 && (kind == "verse" || kind == "chorus" || kind == "answer" || kind == "join"):
+		return append(list, seat{who: 3, part: "music", gain: -5})
+	}
+	return list
+}
+
+// lift is how far above or below the record's level a section sits.
+func lift(name string, heat int) float64 {
+	v := map[string]float64{"Intro": -4, "Outro": -4, "Breakdown": -4, "Blend": -1, "Verse": -1, "Chorus": 0.5, "Drop": 1.5, "Everybody": 1.5}[name]
+	return v + []float64{-2.5, 0, 1}[heat]
+}
+
 // section lays one section at a bar, with a ring of songs: host first.
-func (s *setter) section(kind string, ring []*setSong, at, bars float64, rec *mash.Record) {
+func (s *setter) section(kind string, heat int, ring []*setSong, at, bars float64, rec *mash.Record) {
 	s.secs++
 	s.count++
 	sec := arrange.Section{ID: fmt.Sprintf("%s-s%d", s.id, s.secs), Name: sectionLooks[kind][0], Color: sectionLooks[kind][1], Bar: at, Bars: bars}
@@ -212,7 +235,8 @@ func (s *setter) section(kind string, ring []*setSong, at, bars float64, rec *ma
 	// stems of one song play from one place
 	from := map[string]stretch{}
 	taken := map[string][][2]float64{}
-	for _, st := range seats(kind, bars) {
+	s.lifts = append(s.lifts, lift(sec.Name, heat))
+	for _, st := range hot(seats(kind, bars), kind, heat) {
 		who := ring
 		if ids := s.must[st.part]; len(ids) > 0 && s.count%2 == 0 {
 			id := ids[(s.count/2)%len(ids)]
@@ -308,10 +332,15 @@ func (s *setter) chapters(order []*setSong, first int, at float64, total int, op
 		}
 	}
 	body := end - tail - at
+	// at a quick tempo a phrase of eight is over before it's there
+	unit := 8.0
+	if s.b.p.BPM >= 140 && body >= 64*float64(len(order)) {
+		unit = 16
+	}
 	// every song hosts when there's room; none for less than two sections
-	c := max(1, int(math.Round(body/48)))
+	c := max(1, int(math.Round(body/(6*unit))))
 	if len(order) > c {
-		c = min(len(order), max(1, int(body/16)))
+		c = min(len(order), max(1, int(body/(2*unit))))
 	}
 	ring := func(k int) []*setSong {
 		n := len(order)
@@ -319,7 +348,7 @@ func (s *setter) chapters(order []*setSong, first int, at float64, total int, op
 		out := []*setSong{order[h], order[(h+1)%n], order[(h+n-1)%n], order[(h+max(2, n/2))%n]}
 		return out
 	}
-	left := int(body / 8)
+	left := int(body / unit)
 	for k := 0; k < c; k++ {
 		eights := left / (c - k)
 		left -= eights
@@ -337,22 +366,22 @@ func (s *setter) chapters(order []*setSong, first int, at float64, total int, op
 				kind = "join"
 			default:
 				kind = shapes[h][(i-1+len(shapes[h])+k/len(heat))%len(shapes[h])]
-				if (kind == "verse" || kind == "drop") && eights >= 3 {
+				if unit == 8 && (kind == "verse" || kind == "drop") && eights >= 3 {
 					n = 2
 				}
 			}
-			s.section(kind, r, at, float64(8*n), rec)
-			at, eights = at+float64(8*n), eights-n
+			s.section(kind, h, r, at, unit*float64(n), rec)
+			at, eights = at+unit*float64(n), eights-n
 		}
 	}
 	if ending {
 		// the one who opened takes it home
 		r := ring(0)
 		if tail > 8 {
-			s.section("everybody", r, at, tail-8, rec)
+			s.section("everybody", 2, r, at, tail-8, rec)
 			at += tail - 8
 		}
-		s.section("outro", r, at, 8, rec)
+		s.section("outro", 1, r, at, end-at, rec)
 	}
 }
 
@@ -360,6 +389,15 @@ func newSetter(doc Document, look Lookup, p Print, songs []*setSong, id string, 
 	b := workOn(doc, p, look, seed)
 	b.p.Blocks = []arrange.Block{}
 	s := &setter{b: b, songs: songs, used: map[string]map[int]int{}, seed: seed, id: id, must: map[string][]string{}}
+	// a track she set to never stays away
+	for _, x := range songs {
+		for part, list := range x.lanes {
+			x.lanes[part] = slices.DeleteFunc(list, func(l *lane) bool {
+				v := mixOf(&p, l.id).Presence
+				return v != nil && *v == 0
+			})
+		}
+	}
 	for _, x := range songs {
 		for _, w := range x.g.Must {
 			parts := []string{w}
@@ -387,13 +425,24 @@ func keyed(p *Print, songs []*setSong) {
 	}
 }
 
-// levels puts the voices on top and the sections level, as on a record.
-func levels(req mash.Request, bpm float64, rec *mash.Record) {
+// levels puts the voices on top and the sections level, as on a record, then
+// gives the set its shape back.
+func (s *setter) levels(req mash.Request, bpm float64, rec *mash.Record) {
 	full := make([]float64, len(rec.Sections))
 	for i, x := range rec.Sections {
 		full[i] = map[string]float64{"blue": -1.5, "pink": 0.5, "sun": -0.5}[x.Color]
 	}
 	mash.Level(req, bpm, rec.Blocks, rec.Sections, full)
+	of := map[string]float64{}
+	for i, x := range rec.Sections {
+		if i < len(s.lifts) {
+			of[x.ID] = s.lifts[i]
+		}
+	}
+	for i := range rec.Blocks {
+		b := &rec.Blocks[i]
+		b.GainDB = math.Round((b.GainDB+of[b.Section])*10) / 10
+	}
 }
 
 // newMinutes is how long a new print of so many songs runs.
@@ -435,7 +484,7 @@ func makeSet(doc Document, look Lookup, req mash.Request, lead int) (mash.Record
 			rec.Blocks[i].OnPurpose = []arrange.Promise{arrange.PromiseAll}
 		}
 	}
-	levels(req, bpm, &rec)
+	s.levels(req, bpm, &rec)
 	for _, x := range rec.Sections {
 		rec.Bars = math.Max(rec.Bars, x.Bar+x.Bars)
 		if x.Name == "Everybody" {
@@ -464,7 +513,7 @@ func more(doc Document, look Lookup, p Print, order []*setSong, songs []*setSong
 	for i := range rec.Blocks {
 		rec.Blocks[i].ID = fmt.Sprintf("%s-%d", p.ID, 100000+int(at)*100+i)
 	}
-	levels(mashRequest(doc, look), p.BPM, &rec)
+	s.levels(mashRequest(doc, look), p.BPM, &rec)
 	return rec
 }
 
@@ -550,13 +599,13 @@ func moreOf(doc Document, id, group string, seed int64, look Lookup) (Idea, erro
 	n := len(order)
 	ring := []*setSong{order[0], order[1%n], order[(n-1)%n], order[min(2, n-1)]}
 	s.id, s.secs = fmt.Sprintf("%s-more%d", p.ID, len(p.Sections)), 0
-	s.section("answer", ring, at, 16, &rec)
-	s.section("chorus", ring, at+16, 8, &rec)
-	s.section("chorus", ring, at+24, 8, &rec)
+	s.section("answer", 1, ring, at, 16, &rec)
+	s.section("chorus", 1, ring, at+16, 8, &rec)
+	s.section("chorus", 2, ring, at+24, 8, &rec)
 	for j := range rec.Blocks {
 		rec.Blocks[j].ID = fmt.Sprintf("%s-%d", p.ID, 200000+len(p.Blocks)+j)
 	}
-	levels(mashRequest(doc, look), p.BPM, &rec)
+	s.levels(mashRequest(doc, look), p.BPM, &rec)
 	openGap(&p, at, bars)
 	keyed(&p, order)
 	p.Blocks = append(p.Blocks, rec.Blocks...)

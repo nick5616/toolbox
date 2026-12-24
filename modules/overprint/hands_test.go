@@ -125,6 +125,16 @@ func TestEightAndMoreSongsMakeAFullLongSet(t *testing.T) {
 	if len(heard) != 48 {
 		t.Errorf("%d of 48 stems used", len(heard))
 	}
+	// a track set to never stays away from what is added
+	gone := doc.Groups[4].Tracks[1].ID
+	never, err := presenceIdea(doc, p.ID, gone, 0, look)
+	if err != nil {
+		t.Fatal(err)
+	}
+	long, err := extend(never.Doc, p.ID, 20, 1, look)
+	if err != nil || len(of(long.Doc.Prints[0], gone)) != 0 {
+		t.Errorf("a track at 0 came back: %v", err)
+	}
 	more, err := moreOf(got.Doc, p.ID, doc.Groups[4].ID, 2, look)
 	if err != nil {
 		t.Fatal(err)
