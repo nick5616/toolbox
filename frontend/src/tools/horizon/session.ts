@@ -288,6 +288,8 @@ export class Session {
     }
     if (!this.dirty()) return;
     const { doc, name, projectId } = this.s;
+    // the thumbnail is the painting, which a chain doesn't change
+    const samePicture = this.saved !== null && onlyChains(this.saved, doc);
     this.saving = (async () => {
       try {
         if (!projectId) {
@@ -300,7 +302,7 @@ export class Session {
           this.saved = doc;
           this.savedName = name;
         }
-        this.thumbSoon();
+        if (!samePicture) this.thumbSoon();
       } catch (e) {
         say(e, "Not saved");
       }

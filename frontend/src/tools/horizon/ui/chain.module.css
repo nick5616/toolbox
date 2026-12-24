@@ -33,6 +33,18 @@
 .rack > * {
   flex: none;
 }
+/* the app's quiet buttons are made for a dark ground: here they are ink on paper */
+.strip .rack [aria-haspopup="menu"],
+.strip .rack [aria-haspopup="menu"]:hover {
+  border: 1px solid var(--hz-line);
+  border-radius: 2px;
+  background: transparent;
+  color: var(--hz-ink);
+  font: 12px var(--hz-serif);
+}
+.strip .rack [aria-haspopup="menu"]:hover {
+  border-color: var(--hz-ink);
+}
 .note {
   max-width: 190px;
   font: italic 12px/1.3 var(--hz-serif);
@@ -121,7 +133,8 @@
 .knobs span + span {
   font-size: 10px;
 }
-.away {
+.strip .away {
+  color: var(--hz-ink);
   flex: none;
   align-self: flex-start;
   margin: 4px 4px 0 0;

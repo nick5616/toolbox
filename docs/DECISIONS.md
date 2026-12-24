@@ -1443,3 +1443,10 @@ The aim: jam out, make amazing music, move people, have a good time. The tools w
 - **One idea, every tool.** What is on the bench in one tool can be taken to the stage, the scroll or the cabinet in one press.
 - **An effect chain for every track in Horizon**, as Overprint and Jam have.
 - **Not built, hers to decide:** recording her own voice or an instrument over a print or a jam. It is the biggest thing missing, but the app's rule is that only Flipbook and Inbox may use the microphone.
+
+## 2026-12-24: a chain for every sound in Horizon
+
+- **The chain lives on the part** (`Part.effects`), so it is the same on every path and in every stretch, and pieces without one are written as before.
+- **The window hangs it on the plan itself** (`tools/horizon/chains.ts`; Go's twin `modules/horizon/chains.go` for exports). A chain edit never plans the piece again: knobs go straight to the mixer, and the plan takes their place once the hand rests.
+- **Leave as is still means only level and fades:** the chain is kept, off, and the rack says so.
+- **The rack is shared** (`blocks/rack`), dressed by each tool.
