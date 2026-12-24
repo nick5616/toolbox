@@ -153,9 +153,9 @@ for (const [band, label, tip] of [
   ["mid", "mid", "250 Hz to 3 kHz."],
   ["high", "high", "Above 3 kHz."],
 ] as const) {
-  registerControl({ ...base, id: `eq.${band}`, label, family: "tone", min: EQ_MIN, max: EQ_MAX, neutral: 0, unit: "dB", insert: { id: "eq", device: "eq3", param: band, params: {}, order: 20 }, tip });
+  registerControl({ ...base, id: `eq.${band}`, label, family: "tone", min: EQ_MIN, max: EQ_MAX, neutral: 0, unit: "dB", insert: { id: "eq", device: "eq3", param: band, params: {}, off: true, order: 20 }, tip });
 }
-registerControl({ ...base, id: "filter", label: "filter", on: ["channel", "master"], family: "filter", min: -1, max: 1, neutral: 0, insert: { id: "filter", device: "filter", param: "amount", params: {}, order: 30 }, tip: "Left removes the highs, right removes the lows." });
+registerControl({ ...base, id: "filter", label: "filter", on: ["channel", "master"], family: "filter", min: -1, max: 1, neutral: 0, insert: { id: "filter", device: "filter", param: "amount", params: {}, off: true, order: 30 }, tip: "Left removes the highs, right removes the lows." });
 registerControl({
   ...base,
   id: "echo",
@@ -190,7 +190,7 @@ registerControl({ ...own, on: ["side"], id: "deck", engine: "tempo", label: "str
 const master = { on: ["master"] as readonly Place[], kind: "knob" as const, unit: "%" as const };
 const onoff = { min: 0, max: 1, neutral: 0, unit: "onoff" as const, kind: "switch" as const };
 
-const trade = (param: string) => ({ id: "trade", device: "trade", param, params: {}, order: 40, fan: true });
+const trade = (param: string) => ({ id: "trade", device: "trade", param, params: {}, off: true, order: 40, fan: true });
 registerControl({ ...master, ...onoff, id: "trade", label: "trade", family: "mix", morph: true, snaps: true, insert: trade("on"), tip: "Swaps the two sides by frequency: one keeps the bottom, the other the top." });
 registerControl({ ...master, id: "trade.split", label: "trade split", family: "mix", min: 0, max: 1, neutral: 0.5, insert: trade("split"), format: (v) => hz(40 * Math.pow(400, v)), tip: "Where one side hands over to the other." });
 registerControl({ ...master, ...onoff, kind: "step", id: "trade.flip", label: "trade flip", family: "mix", morph: true, insert: trade("flip"), format: (v) => (v >= 0.5 ? "A on top" : "B on top"), tip: "Which side sits on top." });
@@ -209,7 +209,7 @@ const groove = (param: string) => ({ id: "groove", device: "groove-steal", param
 registerControl({ ...master, on: ["channel"], id: "groove", label: "groove", family: "time", min: 0, max: 1, neutral: 0, morph: true, insert: groove("amount"), tip: "Opens and closes to another part's rhythm." });
 registerControl({ ...master, on: ["channel"], kind: "step", id: "groove.from", label: "groove from", family: "time", min: 0, max: 7, neutral: 0, morph: true, insert: groove("from"), format: (v) => channelNames[Math.round(v)] ?? `part ${Math.round(v) + 1}`, tip: "Whose rhythm." });
 
-registerControl({ ...master, on: ["channel"], id: "density", label: "density", family: "time", min: -1, max: 1, neutral: 0, morph: true, insert: { id: "density", device: "density", param: "amount", params: {}, order: 12 }, format: (v) => (Math.abs(v) < 0.005 ? "as played" : v < 0 ? `${Math.round(-v * 100)}% fewer hits` : `${Math.round(v * 100)}% doubled`), tip: "Left drops the weakest hits, right doubles the strongest." });
+registerControl({ ...master, on: ["channel"], id: "density", label: "density", family: "time", min: -1, max: 1, neutral: 0, morph: true, insert: { id: "density", device: "density", param: "amount", params: {}, off: true, order: 12 }, format: (v) => (Math.abs(v) < 0.005 ? "as played" : v < 0 ? `${Math.round(-v * 100)}% fewer hits` : `${Math.round(v * 100)}% doubled`), tip: "Left drops the weakest hits, right doubles the strongest." });
 
 registerControl({ ...master, id: "memory", label: "memory", family: "space", min: 0, max: 1, neutral: 0, morph: true, insert: { id: "memory", device: "memory", param: "amount", params: {}, order: 90 }, tip: "Brings back what was played 8 bars ago, underneath." });
 

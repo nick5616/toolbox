@@ -695,7 +695,8 @@ export class JamBoard implements MixBoard {
         for (const f of r.ready ?? []) this.fits.set(f.path, { file: f.file, firstMs: f.firstMs });
         if (r.ready?.length) await this.changeOver(new Set(r.ready.map((f) => f.path)));
         jobs = (r.jobs ?? []).map((j) => j.id);
-      } catch {
+      } catch (e) {
+        console.warn("fit", toAppError(e).message);
         return; // varispeed it stays
       }
       if (!jobs.length) return;
