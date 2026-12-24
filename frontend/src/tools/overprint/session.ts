@@ -37,6 +37,8 @@ export interface PressInfo {
   marks: { source: string; bar: number; bars: number; twist: string }[];
   /** Where blocks are drawn but nothing plays, and the twist that does it ("" = something else). */
   quiet: { source: string; bar: number; bars: number; twist: string }[];
+  /** How loud each track comes out along the print (null until the engine says). */
+  loud?: { source: string; step: number; v: number[] }[] | null;
 }
 
 export interface Exported {
@@ -658,7 +660,7 @@ export class Session {
       const got = await OverprintService.Plan(wire(doc), print.id);
       if (seq !== this.planSeq || this.gone || this.clicking || this.audit) return;
       const lanes = (got.lanes ?? []).map((l) => ({ id: l.id, source: l.source }));
-      this.put({ press: { notes: got.notes ?? [], breaks: got.breaks ?? [], missing: got.missing ?? [], waiting: got.waiting, seconds: got.plan.seconds, lanes, marks: got.marks ?? [], quiet: got.quiet ?? [] } });
+      this.put({ press: { notes: got.notes ?? [], breaks: got.breaks ?? [], missing: got.missing ?? [], waiting: got.waiting, seconds: got.plan.seconds, lanes, marks: got.marks ?? [], quiet: got.quiet ?? [], loud: (got.loud ?? []).map((l) => ({ source: l.source, step: l.step, v: l.v ?? [] })) } });
       // stretching starts at once; until it's done the engine plays at tape speed
       const pitch = JSON.stringify([print.id, print.bpm, print.shifts]);
       if (this.s.warping.length && (!got.waiting || pitch !== this.warpingFor)) {

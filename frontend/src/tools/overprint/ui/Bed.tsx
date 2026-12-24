@@ -5,12 +5,19 @@
  */
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
 import { useWindowKey } from "@/lib/shortcuts";
-import { factor, rowsOf, trackIndex, type Block as Data, type Print, type Row } from "../model";
+import { factor, inkHex, roleLabel, rowsOf, trackIndex, type Block as Data, type Print, type Row } from "../model";
 import * as E from "../edit";
 import { useOverprint, type Session } from "../session";
 import { BedContext, HEAD, position, type BedApi, type Item, type Lines } from "./bed";
 import { dragged, near, type Gesture } from "./drag";
-import { Lane, type Offer } from "./Lane";
+import { Lane } from "./Lane";
+import { Legend } from "./Legend";
+import { useChoruses } from "./choruses";
+import type { Heard } from "./loud";
+import { washOf } from "./loud";
+import { MiniMap } from "./MiniMap";
+import { Pill, type PillAsk } from "./Pill";
+import { labelOf } from "@/lib/trackLabels";
 import { LaneMenu } from "./LaneMenu";
 import { PatternLanes } from "./PatternLanes";
 import { SectionStrip } from "./SectionStrip";
@@ -28,14 +35,24 @@ export function Bed({ print: base, session, at, goTo }: { print: Print; session:
   const doc = useOverprint((x) => x.history.present);
   const studies = useOverprint((x) => x.studies);
   const selection = useOverprint((x) => x.selection);
-  const [zoom, setZoom] = useState(0); // px per bar; 0 = fit
+  const [zoom, setZoom] = useState(() => Number(localStorage.getItem(`overprint.zoom.${base.id}`)) || 0); // px per bar; 0 = fit
+  useEffect(() => localStorage.setItem(`overprint.zoom.${base.id}`, String(zoom)), [zoom, base.id]);
+  const press = useOverprint((x) => x.press);
+  const solo = useOverprint((x) => x.solo);
+  const thinking = useOverprint((x) => x.thinking);
   const [width, setWidth] = useState(800);
   const [snap, setSnap] = useState<E.Snap>("words");
   const [blade, setBlade] = useState(false);
   const [sel, setSel] = useState<string[]>([]);
   const [gesture, setGesture] = useState<Gesture | null>(null);
   const [menu, setMenu] = useState<{ at: { x: number; y: number }; items: () => Item[]; title?: string } | null>(null);
-  const [offer, setOffer] = useState<Offer | null>(null);
+  const [pill, setPill] = useState<PillAsk | null>(null);
+  const [racks, setRacks] = useState<ReadonlySet<string>>(() => new Set());
+  const [folded, setFolded] = useState<ReadonlySet<string>>(() => new Set());
+  const [hideEmpty, setHideEmpty] = useState(false);
+  const [key, setKey] = useState(false);
+  /** Which screenfuls are in sight, counted in half screens: blocks outside aren't drawn. */
+  const [screen, setScreen] = useState(0);
   const [asking, setAsking] = useState("");
   const [justCut, setCutLines] = useState<string[]>([]);
   const scroll = useRef<HTMLDivElement>(null);
@@ -66,6 +83,11 @@ export function Bed({ print: base, session, at, goTo }: { print: Print; session:
 
   const print = useMemo(() => (gesture ? dragged(base, gesture, px, snap, lines, lengthOf) : base), [base, gesture, px, snap, lines, lengthOf]);
   const rows = useMemo(() => rowsOf(doc, print), [doc, print]);
+  const choruses = useChoruses(doc, base);
+  const heard = useMemo<Heard>(() => ({ print, loud: press?.loud, quiet: press?.quiet, solo }), [print, press, solo]);
+  const half = Math.max(200, width / 2);
+  const from = ((screen - 1) * half) / px;
+  const to = from + (width + 3 * half) / px;
   const held = selection?.trackId ?? "";
 
   const hold = (source: string) => {
@@ -97,6 +119,27 @@ export function Bed({ print: base, session, at, goTo }: { print: Print; session:
     if (a && scroll.current) scroll.current.scrollLeft = a.bar * px - (a.x - HEAD);
     anchor.current = null;
   }, [px]);
+
+  useEffect(() => {
+    const el = scroll.current!;
+    const seen = () => setScreen(Math.floor(el.scrollLeft / half));
+    seen();
+    el.addEventListener("scroll", seen, { passive: true });
+    return () => el.removeEventListener("scroll", seen);
+  }, [half, px]);
+
+  const offerAt = (source: string, start: number, bars: number, at: { clientX: number; clientY: number }) => {
+    const el = scroll.current!;
+    const r = el.getBoundingClientRect();
+    // asked from a menu or a key: put it by the lane itself
+    let { clientX, clientY } = at;
+    if (clientX < 0 || (!clientX && !clientY)) {
+      const lane = el.querySelector(`[data-lane="${CSS.escape(source)}"]`)?.getBoundingClientRect();
+      clientX = r.left + HEAD + 60;
+      clientY = lane ? lane.top + lane.height / 2 : r.top + 80;
+    }
+    setPill({ source, from: start, bars, x: clientX - r.left + el.scrollLeft, y: clientY - r.top + el.scrollTop });
+  };
 
   const zoomTo = useCallback(
     (next: number, atX?: number) => {
@@ -145,8 +188,11 @@ export function Bed({ print: base, session, at, goTo }: { print: Print; session:
       const el = scroll.current;
       if (head.current) {
         const x = Math.min(base.bars, bar) * px;
-        head.current.style.transform = `translateX(${HEAD + x}px)`;
-        head.current.hidden = !!el && x < el.scrollLeft - 1;
+        // written only when it moves: a write every frame repaints the whole bed
+        const move = `translateX(${HEAD + x}px)`;
+        if (head.current.style.transform !== move) head.current.style.transform = move;
+        const gone = !!el && x < el.scrollLeft - 1;
+        if (head.current.hidden !== gone) head.current.hidden = gone;
       }
       if (el && on && zoom && !live.current) {
         const x = bar * px - el.scrollLeft;
@@ -179,28 +225,29 @@ export function Bed({ print: base, session, at, goTo }: { print: Print; session:
       const a = Math.min(g.bar, barUnder(g.x2));
       const z = Math.max(g.bar, barUnder(g.x2));
       const step = E.stepOf(snap) >= 1 || snap === "words" ? 1 : E.stepOf(snap) || 1 / 16;
-      const from = Math.max(0, Math.floor(a / step) * step);
-      const bars = Math.min(base.bars, Math.ceil(z / step) * step) - from;
+      const start = Math.max(0, Math.floor(a / step) * step);
+      const bars = Math.min(base.bars, Math.ceil(z / step) * step) - start;
       if (!g.moved) {
         setSel([]);
-        setOffer(null);
         goTo(Math.floor(g.bar));
       } else if (asking === g.source && bars > 0) {
         setAsking("");
-        void ask(g.source, "shuffle", from, bars);
-      } else if (!g.ids.length && bars > 0) setOffer({ source: g.source, from, bars });
+        void ask(g.source, "shuffle", start, bars);
+      } else if (bars > 0 && places.has(g.source)) offerAt(g.source, start, bars, { clientX: g.x2, clientY: g.y2 });
       return;
     }
     if (!b) return;
     if (!g.moved) {
       if (g.add) setSel(selected.has(b.id) ? [...selected].filter((x) => x !== b.id) : [...selected, b.id]);
-      else setSel([b.id]);
+      else {
+        setSel([b.id]);
+        if (places.has(b.source)) offerAt(b.source, b.bar, b.bars, { clientX: g.x, clientY: g.y });
+      }
       return;
     }
     const next = dragged(base, g, px, snap, lines, lengthOf);
     if (next !== base) edit(() => next);
     setSel(g.copy && g.kind === "move" ? next.blocks.filter((x) => x.id.startsWith(g.stem)).map((x) => x.id) : g.ids);
-    setOffer(null);
   };
 
   useEffect(() => {
@@ -356,7 +403,7 @@ export function Bed({ print: base, session, at, goTo }: { print: Print; session:
     else if (k === "l") ids.forEach((id) => session.toggleLock(id));
     else if (k === "escape") {
       setSel([]);
-      setOffer(null);
+      setPill(null);
       setAsking("");
       setBlade(false);
     } else if (k === "arrowleft" || k === "arrowright") {
@@ -370,14 +417,9 @@ export function Bed({ print: base, session, at, goTo }: { print: Print; session:
 
   // ---------- asking the engine ----------
 
-  const ask = async (source: string, how: "fill" | "shuffle", from = 0, bars = 0) => {
-    const before = offer?.source === source && offer.before ? offer.before : base.blocks.filter((b) => b.source === source);
-    const got = await session.lane(source, how, from, bars);
-    if (got) setOffer({ source, from: bars ? from : got.from, bars: bars || got.bars || base.bars, before });
-  };
-  const takeOut = (x: Offer) => {
-    edit((p) => ({ ...p, blocks: [...p.blocks.filter((b) => b.source !== x.source), ...(x.before ?? [])] }));
-    setOffer(null);
+  const ask = async (source: string, how: "fill" | "shuffle", start = 0, bars = 0) => {
+    const got = await session.lane(source, how, start, bars);
+    if (got) void session.hearFrom(Math.floor(got.from));
   };
   const setInk = (trackId: string, ink: string, key?: string) => {
     const d = session.doc;
@@ -400,12 +442,13 @@ export function Bed({ print: base, session, at, goTo }: { print: Print; session:
     hover: (bar, block) => (hover.current = { bar, block }),
     sweep: (e, source) => {
       if (e.button !== 0) return;
-      setOffer(null);
+      setPill(null);
       start(e, { kind: "sweep", source, ids: [] });
     },
     grab: (e, b, how) => {
       if (e.button !== 0) return;
       e.stopPropagation();
+      setPill(null);
       hold(b.source);
       if (blade && (how === "move" || how === "slip")) return splitAt(barUnder(e.clientX), [b.id]);
       const ids = selected.has(b.id) ? [...selected] : [b.id];
@@ -422,8 +465,26 @@ export function Bed({ print: base, session, at, goTo }: { print: Print; session:
   const moving = gesture?.moved && gesture.block ? (print.blocks.find((b) => b.id === (gesture.copy ? `${gesture.stem}-0` : gesture.block!.id)) ?? print.blocks.find((b) => b.id.startsWith(gesture.stem))) : undefined;
   const readout = moving ? `${position(moving.bar)}${E.leadOf(moving, lines(moving.source)) > 0.01 ? ` · word at ${position(moving.bar + E.leadOf(moving, lines(moving.source)))}` : ""} · ${Math.round(moving.bars * 100) / 100} bars` : "";
 
-  const groups = doc.groups.map((g) => ({ g, rows: rows.filter((r) => r.groupId === g.id) })).filter((x) => x.rows.length);
-  const lane = (r: Row) => <Lane key={r.trackId} row={r} held={held === r.trackId} offer={offer} ask={(a, b, c, d) => void ask(a, b, c, d)} takeOut={takeOut} askSpan={setAsking} setInk={setInk} />;
+  const groups = doc.groups.map((g) => ({ g, rows: rows.filter((r) => r.groupId === g.id && (!hideEmpty || r.blocks.length > 0)) }));
+  const unused = rows.filter((r) => !r.blocks.length).length;
+  const flip = (set: ReadonlySet<string>, id: string, on = !set.has(id)) => {
+    const next = new Set(set);
+    if (on) next.add(id);
+    else next.delete(id);
+    return next;
+  };
+  const lane = (r: Row) => <Lane key={r.trackId} row={r} held={held === r.trackId} heard={heard} choruses={choruses.get(r.trackId)} from={from} to={to} rack={racks.has(r.trackId)} setRack={(on) => setRacks(flip(racks, r.trackId, on))} ask={(a, b, c, d) => void ask(a, b, c, d)} offer={offerAt} askSpan={setAsking} setInk={setInk} />;
+  const pillName = () => {
+    const p = places.get(pill!.source);
+    return p ? labelOf(p.track.path, roleLabel(p.track.role)) : "";
+  };
+  const minutes = Math.round((base.bars * barSec) / 6) / 10;
+  const longer = (e: { clientX: number; clientY: number }) =>
+    setMenu({
+      at: { x: e.clientX, y: e.clientY },
+      title: `Make it longer (now ${minutes} min)`,
+      items: () => [5, 10, 20, 30].map((m) => ({ label: `${m} minutes`, disabled: m <= minutes, run: () => void session.extend(m) })),
+    });
 
   return (
     <BedContext.Provider value={api}>
@@ -435,9 +496,15 @@ export function Bed({ print: base, session, at, goTo }: { print: Print; session:
           <button type="button" className={s.nextKey} aria-pressed={!!next} title="Ready-made ways to carry on, to hear before you choose" onClick={() => (next ? closeNext(session) : openNext(session))}>
             + What’s next
           </button>
+          <button type="button" className={s.tool} aria-haspopup="menu" disabled={thinking === "extend"} title="A longer set, using more of every song" onClick={longer}>
+            {thinking === "extend" ? "Planning…" : "Make it longer"}
+          </button>
+          <button type="button" className={s.tool} aria-pressed={hideEmpty} title="Hide the tracks this print doesn’t use" disabled={!hideEmpty && !unused} onClick={() => setHideEmpty(!hideEmpty)}>
+            Hide unused{unused ? ` (${unused})` : ""}
+          </button>
           <label className={s.snap} title="What blocks line up to. Hold Shift while dragging to place freely">
-            Snap
-            <select value={snap} onChange={(e) => setSnap(e.target.value as E.Snap)}>
+            <span className={s.snapWord}>Snap</span>
+            <select aria-label="Snap" value={snap} onChange={(e) => setSnap(e.target.value as E.Snap)}>
               {E.SNAPS.map((x) => (
                 <option key={x.id} value={x.id}>
                   {x.label}
@@ -480,9 +547,12 @@ export function Bed({ print: base, session, at, goTo }: { print: Print; session:
                 <span>or drag them one by one</span>
               </>
             ) : (
-              <span>Drag to move · edges trim · Alt-drag slides the sound · S splits</span>
+              <span title="Drag to move · edges trim · Alt-drag slides the sound · S splits">Click to take out or mix in · drag to move</span>
             )}
           </div>
+          <button type="button" className={s.tool} aria-pressed={key} title="What the colours mean" onClick={() => setKey(!key)}>
+            Key
+          </button>
           <div className={s.zoom} role="group" aria-label="Zoom">
             <button type="button" className={s.tool} aria-label="Zoom out" onClick={() => zoomTo(px / 1.6)}>
               −
@@ -495,22 +565,35 @@ export function Bed({ print: base, session, at, goTo }: { print: Print; session:
             </button>
           </div>
         </div>
-        <div ref={scroll} className={s.scroll}>
-          <div className={s.content} data-grid={gridKind} style={{ width: HEAD + print.bars * px + PLUS, ["--bar" as string]: `${px}px`, ["--head" as string]: `${HEAD}px` }}>
+        {key && <Legend />}
+        <MiniMap print={print} rows={rows} heard={heard} scroll={scroll} px={px} />
+        <div ref={scroll} className={s.scroll} id="overprint-bed" data-scroll>
+          <div className={s.content} data-grid={gridKind} style={{ width: HEAD + print.bars * px + PLUS, ["--bar" as string]: `${px}px`, ["--head" as string]: `${HEAD}px`, ["--wash" as string]: washOf(print.sections, px) }}>
             <div className={s.top}>
               <Ruler print={print} session={session} px={px} at={at} every={every} goTo={goTo} playFrom={playFrom} barUnder={barUnder} menu={(where, items, title) => setMenu({ at: where, items, title })} />
               <SectionStrip />
             </div>
-            {groups.map(({ g, rows: mine }) => (
-              <section key={g.id} aria-label={g.name}>
-                <SongHead group={g} session={session} />
-                {mine.map(lane)}
-              </section>
-            ))}
+            {groups.map(({ g, rows: mine }) =>
+              mine.length ? (
+                <section key={g.id} aria-label={g.name} className={s.song}>
+                  <SongHead group={g} session={session} folded={folded.has(g.id)} onFold={() => setFolded(flip(folded, g.id))} />
+                  {folded.has(g.id) ? (
+                    <button type="button" className={s.folded} aria-label={`Open ${g.name}`} style={{ ["--ink" as string]: inkHex(g.ink) }} onClick={() => setFolded(flip(folded, g.id))}>
+                      {mine.flatMap((r) => r.blocks).map((b) => (
+                        <i key={b.id} style={{ left: HEAD + b.bar * px, width: Math.max(1, b.bars * px - 1) }} />
+                      ))}
+                    </button>
+                  ) : (
+                    mine.map(lane)
+                  )}
+                </section>
+              ) : null,
+            )}
             <PatternLanes />
             <div ref={head} className={s.playhead} />
             {join !== undefined && <div className={s.join} style={{ left: HEAD + join * px }} aria-hidden />}
             {gesture?.kind === "sweep" && gesture.moved && <Marquee g={gesture} el={scroll.current!} />}
+            {pill && <Pill key={`${pill.source}/${pill.from}/${pill.x}`} ask={pill} print={base} session={session} name={pillName()} onClose={() => setPill(null)} />}
           </div>
         </div>
         {menu && root.current && <LaneMenu at={menu.at} items={menu.items()} title={menu.title} root={root.current.closest<HTMLElement>("[data-design]") ?? root.current} onClose={() => setMenu(null)} />}

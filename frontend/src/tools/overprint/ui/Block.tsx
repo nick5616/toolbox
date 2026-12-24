@@ -1,26 +1,14 @@
 /** One stretch of a sound on a lane: drag it, trim it, slip it, fade it. */
-import { memo, useMemo } from "react";
-import { energyAt, ownBarAt, type Block as Data, type Study } from "../model";
+import type { PressLaneKind } from "@/blocks/looks/press";
+import type { Block as Data } from "../model";
 import { leadOf } from "../edit";
 import { barsText, position, useBed, type Lines } from "./bed";
 import { FineWave } from "./FineWave";
-import { outline } from "./outline";
 import s from "./Bed.module.css";
 
-const Wave = memo(function Wave({ b, study, f }: { b: Data; study: Study | undefined; f: number }) {
-  const n = Math.max(1, Math.round(b.bars * 4));
-  const d = useMemo(() => outline((i) => 0.92 * energyAt(study, ownBarAt(b, b.bar + (i * b.bars) / n, f, study?.bars ?? 0)) ** 2, n), [study, b, f, n]);
-  return (
-    <svg className={s.wave} viewBox={`0 0 ${n} 1`} preserveAspectRatio="none" aria-hidden>
-      <path d={d} />
-    </svg>
-  );
-});
-
-export function Block({ b, f, name, ink, locked, broken, lines }: { b: Data; f: number; name: string; ink: string; locked: boolean; broken: boolean; lines: Lines }) {
+export function Block({ b, f, name, ink, locked, broken, lines, kind, gain }: { b: Data; f: number; name: string; ink: string; locked: boolean; broken: boolean; lines: Lines; kind: PressLaneKind; gain(bar: number): number }) {
   const bed = useBed();
   const width = b.bars * bed.px;
-  const fine = bed.px >= 24;
   const speed = b.speed || 1;
   const lead = leadOf(b, lines);
   const selected = bed.selected.has(b.id);
@@ -48,12 +36,11 @@ export function Block({ b, f, name, ink, locked, broken, lines }: { b: Data; f: 
         bed.blockMenu(e, b);
       }}
     >
-      {fine && <FineWave b={b} f={f} px={bed.px} ink={ink} />}
-      {!fine && <Wave b={b} study={bed.studies.get(b.source)} f={f} />}
+      <FineWave b={b} f={f} px={bed.px} ink={ink} kind={kind} gain={gain} />
       {flags.map(([a, z]) => (
         <span key={a} className={s.line} data-open={a >= -1e-6} style={{ left: Math.max(0, a) * bed.px, width: Math.max(2, (Math.min(b.bars, z) - Math.max(0, a)) * bed.px) }} />
       ))}
-      {(b.fadeIn > 0 || b.fadeOut > 0) && (
+      {(b.fadeIn > 0 || b.fadeOut > 0) && width > 6 && (
         <svg className={s.fades} viewBox={`0 0 ${b.bars} 1`} preserveAspectRatio="none" aria-hidden>
           {b.fadeIn > 0 && <path d={`M0 0H${b.fadeIn}L0 1Z`} />}
           {b.fadeOut > 0 && <path d={`M${b.bars} 0H${b.bars - b.fadeOut}L${b.bars} 1Z`} />}
@@ -61,7 +48,7 @@ export function Block({ b, f, name, ink, locked, broken, lines }: { b: Data; f: 
       )}
       {b.gainDb !== 0 && width > 34 && <span className={s.db}>{`${b.gainDb > 0 ? "+" : ""}${Math.round(b.gainDb * 10) / 10} dB`}</span>}
       {locked && <span className={s.lockMark} aria-hidden />}
-      {width > 18 && (
+      {width > 26 && (
         <>
           <span className={s.trimL} aria-hidden onPointerDown={(e) => bed.grab(e, b, "trimL")} />
           <span className={s.trimR} aria-hidden onPointerDown={(e) => bed.grab(e, b, "trimR")} />

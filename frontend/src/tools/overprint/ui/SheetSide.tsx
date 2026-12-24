@@ -3,6 +3,7 @@ import type { RefObject } from "react";
 import { useJobs } from "@/state/jobs";
 import { clock, type Print } from "../model";
 import { useOverprint, type Session } from "../session";
+import { HowFull } from "./HowFull";
 import { MessWith } from "./MessWith";
 import { PressControls } from "./PressControls";
 import { Twists } from "./Twists";
@@ -92,6 +93,7 @@ export function SheetSide({ print, session, from, time }: { print: Print; sessio
         {!previewing && heard.state === "replay" && <>You haven’t heard your change yet.</>}
       </div>
       <MessWith session={session} />
+      <HowFull print={print} session={session} />
       <Twists print={print} session={session} />
       <PressControls print={print} session={session} />
       <div className={k.again}>

@@ -3,10 +3,11 @@ import { inkHex, type Section } from "../model";
 import { SEATS, sitting, takers, type Seat } from "../sections";
 import { useBed } from "./bed";
 import { hear } from "./hear";
+import { sectionItems } from "./sectionMenu";
 import s from "./Bed.module.css";
 
 export function SectionStrip() {
-  const { doc, print, px, session, menu } = useBed();
+  const { doc, print, px, session, menu, playFrom } = useBed();
   const open = (at: { x: number; y: number }, sec: Section, seat: Seat, label: string) =>
     menu(
       at,
@@ -45,6 +46,10 @@ export function SectionStrip() {
                   data-empty={!who.length}
                   title={`${said}. Choose who`}
                   aria-label={`${said}. Choose`}
+                  onContextMenu={(e) => {
+                    e.preventDefault();
+                    menu({ x: e.clientX, y: e.clientY }, () => sectionItems(session, print, sec, playFrom), `${sec.name}, ${sec.bars} bars`);
+                  }}
                   onClick={(e) => open({ x: e.clientX, y: e.clientY }, sec, seat.id, seat.label)}
                 >
                   <span>{names || "–"}</span>

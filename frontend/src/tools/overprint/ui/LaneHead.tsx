@@ -16,6 +16,11 @@ export interface HeadProps {
   solo: boolean;
   held: boolean;
   canMute: boolean;
+  /** How much of the print it shows up in, 0..1 (left out: a loose sound). */
+  presence?: number;
+  onPresence?(v: number): void;
+  effects?: number;
+  onEffects?(): void;
   pickColour?: (ink: string, key?: string) => void;
   onHold(): void;
   onMute(): void;
@@ -27,6 +32,13 @@ export interface HeadProps {
 export function LaneHead(p: HeadProps) {
   const bed = useBed();
   const [renaming, setRenaming] = useState(false);
+  // one change when she lets go, not one for every notch
+  const [dragging, setDragging] = useState<number | null>(null);
+  const shows = Math.round((dragging ?? p.presence ?? 0) * 100);
+  const let_go = () => {
+    if (dragging !== null) p.onPresence?.(dragging);
+    setDragging(null);
+  };
   const items = (): Item[] => (p.path ? [{ label: "Rename", run: () => setRenaming(true) }, ...p.items()] : p.items());
   const at = (e: { currentTarget: Element }) => {
     const r = e.currentTarget.getBoundingClientRect();
@@ -54,6 +66,11 @@ export function LaneHead(p: HeadProps) {
             {p.name}
           </button>
         )}
+        {p.onEffects && (
+          <button type="button" className={s.fx} data-on={!!p.effects} aria-label={`Effects for ${p.name}, ${p.detail}`} title="This track’s own effects" onClick={p.onEffects}>
+            fx{p.effects ? p.effects : ""}
+          </button>
+        )}
         <button type="button" className={s.tog} aria-pressed={p.muted} aria-label={`Mute ${p.name}, ${p.detail}`} title="Mute" disabled={!p.canMute} onClick={p.onMute}>
           M
         </button>
@@ -64,10 +81,18 @@ export function LaneHead(p: HeadProps) {
           ⋯
         </button>
       </div>
-      <label className={s.level} data-level data-changed={p.db !== 0} title="Level. Double-click for 0 dB">
-        <input type="range" aria-label={`Level of ${p.name}, ${p.detail}`} min={-24} max={12} step={0.5} value={p.db} onChange={(e) => p.onLevel(Number(e.target.value))} onDoubleClick={() => p.onLevel(0)} />
-        <span>{p.db > 0 ? `+${p.db}` : p.db} dB</span>
-      </label>
+      <div className={s.faders}>
+        {p.onPresence && (
+          <label className={s.shows} title="How much it shows up in the print">
+            <input type="range" aria-label={`How much ${p.name}, ${p.detail} shows up`} min={0} max={100} step={5} value={shows} style={{ ["--v" as string]: `${shows}%` }} onChange={(e) => setDragging(Number(e.target.value) / 100)} onPointerUp={let_go} onKeyUp={let_go} onBlur={let_go} />
+            <span>{shows}%</span>
+          </label>
+        )}
+        <label className={s.level} data-level data-changed={p.db !== 0} title="Level. Double-click for 0 dB">
+          <input type="range" aria-label={`Level of ${p.name}, ${p.detail}`} min={-24} max={12} step={0.5} value={p.db} onChange={(e) => p.onLevel(Number(e.target.value))} onDoubleClick={() => p.onLevel(0)} />
+          <span>{p.db > 0 ? `+${p.db}` : p.db} dB</span>
+        </label>
+      </div>
     </div>
   );
 }
