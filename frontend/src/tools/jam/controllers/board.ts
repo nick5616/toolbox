@@ -34,6 +34,7 @@ export function act(action: string, target: string, panic: () => void): void {
   if (name === "play") board.toggleTransport();
   else if (name === "stop") board.stop();
   else if (name === "panic") panic();
+  else if (name === "rewind") board.rewind();
   else if (name === "echoOut") board.echoOut(board.held("master", "gain") > -59);
   else if (name === "loop") board.loop(all, n);
   else if (name === "jump") board.jump(all, n);
@@ -87,6 +88,7 @@ const ACTIONS: Record<string, (arg: string) => string> = {
   play: () => "play / stop",
   stop: () => "stop",
   panic: () => "panic",
+  rewind: () => "rewind",
   echoOut: () => "echo out",
   loop: (n) => `loop ${Number(n) < 1 ? `1/${Math.round(1 / Number(n))}` : n} bar`,
   jump: (n) => `jump ${Number(n) > 0 ? "+" : ""}${n} beats`,

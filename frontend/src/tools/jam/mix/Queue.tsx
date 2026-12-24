@@ -4,7 +4,8 @@ import { Button, IconButton, SegmentedControl } from "@/components";
 import { FilesService } from "@/lib/api";
 import { chooseFolder } from "@/lib/gather";
 import { useState } from "react";
-import { AUDIO_EXTS, jamBoard, useJam } from "../store";
+import { AUDIO_EXTS, BARS_KEY, jamBoard, useJam } from "../store";
+import { KeepGoing } from "./KeepGoing";
 import { mix, useMix } from "./board";
 import { forget, useEarlier } from "./earlier";
 import s from "./mix.module.css";
@@ -14,7 +15,7 @@ const SWAP_KEY = "jam.swap";
 
 export function Queue({ dropId }: { dropId: string }) {
   const queue = useMix((m) => m.queue);
-  const [bars, setBars] = useState("8");
+  const [bars, setBars] = useState(() => window.localStorage.getItem(BARS_KEY) ?? "8");
   const [swap, setSwap] = useState(() => window.localStorage.getItem(SWAP_KEY) !== "off");
   const streams = useMix((m) => m.streams);
   useMix((m) => m.leaving);
@@ -36,6 +37,7 @@ export function Queue({ dropId }: { dropId: string }) {
   return (
     <aside className={s.queue} aria-label="Next songs" id={dropId} data-file-drop-target="">
       <h3>Next</h3>
+      <KeepGoing />
       <ol>
         {queue.map((q) => (
           <li key={q.id} data-ready={q.ready || undefined}>
@@ -77,7 +79,10 @@ export function Queue({ dropId }: { dropId: string }) {
       <SegmentedControl
         aria-label="How slowly the next song comes in"
         value={bars}
-        onChange={setBars}
+        onChange={(v) => {
+          setBars(v);
+          window.localStorage.setItem(BARS_KEY, v);
+        }}
         options={[
           { value: "0", label: "Now" },
           { value: "4", label: "4" },

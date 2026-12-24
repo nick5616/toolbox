@@ -186,6 +186,12 @@ registerControl({ ...own, id: "fit", label: "in tempo", min: 0, max: 9999, neutr
 registerControl({ ...own, id: "semis", label: "tuned", min: -12, max: 12, neutral: 0 });
 registerControl({ ...own, on: ["side"], id: "deck", engine: "tempo", label: "stream play", min: 0, max: 1, neutral: 1, unit: "onoff" });
 
+// ---------- Rewind: the whole sound pulled back like a record (storeRewind.ts) ----------
+
+const brake = (param: string) => ({ id: "brake", device: "tape", param, params: { up: 0.02 }, off: true, order: 95 });
+registerControl({ on: ["master"], id: "brake", label: "rewind", kind: "step", family: "time", min: 0, max: 1, neutral: 0, unit: "onoff", morph: false, insert: brake("stop"), tip: "Pulls the record back to a halt." });
+registerControl({ on: ["master"], id: "brake.down", label: "rewind time", kind: "step", family: "time", min: 0.05, max: 4, neutral: 0.7, unit: "s", morph: false, hidden: true, insert: brake("down"), tip: "" });
+
 // ---------- Bend ----------
 
 const master = { on: ["master"] as readonly Place[], kind: "knob" as const, unit: "%" as const };
