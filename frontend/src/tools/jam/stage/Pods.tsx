@@ -9,6 +9,7 @@ import { useRef, useState } from "react";
 import { BodyCanvas, type BodyData } from "@/blocks/bodies";
 import { organWords, type Genome, type Palette, type RGB, type SystemKind } from "@/blocks/looks/body";
 import { IconButton } from "@/components";
+import { useCover } from "@/lib/covers";
 import { control, format } from "../controls";
 import { mix, streamOf, useMembers, useMix, useStopped } from "../mix/board";
 import type { Stream } from "../mix/types";
@@ -25,6 +26,12 @@ export const organColor = (g: Genome | null, id: string): string => {
   if (!g || !o) return "#aab4d8";
   const c = SYSTEM_COLOR[o.system](g.palette);
   return `rgb(${c.map((v) => Math.round(v * 255)).join(",")})`;
+};
+
+/** A song's cover as the value of a CSS `background-image`, or undefined while it has none. */
+const useArt = (stems: readonly Channel[]): string | undefined => {
+  const url = useCover(stems.map((c) => c.path));
+  return url ? `url(${JSON.stringify(url)})` : undefined;
 };
 
 function Pod({ c, genome, heard, index }: { c: Channel; genome: Genome | null; heard?: Heard; index: number }) {
@@ -131,8 +138,9 @@ function Pod({ c, genome, heard, index }: { c: Channel; genome: Genome | null; h
 /** With three songs or more, a pod is a whole stream, in the mixer's colour and name: click to stop or start it. */
 function StreamPod({ stream, stems, index }: { stream: Stream; stems: Channel[]; index: number }) {
   const stopped = useStopped(stream.id);
+  const art = useArt(stems);
   return (
-    <li className={s.pod} data-muted={stopped || undefined} style={{ "--organ": stream.color, "--level": stream.fader } as React.CSSProperties}>
+    <li className={s.pod} data-muted={stopped || undefined} data-cover={art ? "" : undefined} style={{ "--organ": stream.color, "--level": stream.fader, "--cover": art } as React.CSSProperties}>
       <button
         type="button"
         ref={(el) => {
@@ -182,18 +190,27 @@ export function Pods({ genome, heard }: { genome: Genome | null; heard: Readonly
   return (
     <>
       {(["a", "b"] as const).map((side) => (
-        <ul key={side} className={s.pods} data-side={side} aria-label={`Side ${side.toUpperCase()}`}>
-          <li className={s.sideName} aria-hidden="true">
-            {side.toUpperCase()}
-          </li>
-          {songOfSide(channels, side) && (
-            <li className={s.songName} data-tip={songOfSide(channels, side)}>
-              {songOfSide(channels, side)}
-            </li>
-          )}
-          {channels.map((c, i) => (c.side === side ? <Pod key={c.id} c={c} index={i} genome={genome} heard={heard.get(c.path)} /> : null))}
-        </ul>
+        <Side key={side} side={side} channels={channels} genome={genome} heard={heard} />
       ))}
     </>
+  );
+}
+
+/** One side of the crossfader: its song's cover and name, and its stems in front of the cover. */
+function Side({ side, channels, genome, heard }: { side: "a" | "b"; channels: Channel[]; genome: Genome | null; heard: ReadonlyMap<string, Heard> }) {
+  const art = useArt(channels.filter((c) => c.side === side));
+  return (
+    <ul className={s.pods} data-side={side} data-cover={art ? "" : undefined} style={{ "--cover": art } as React.CSSProperties} aria-label={`Side ${side.toUpperCase()}`}>
+      <li className={s.sideName} aria-hidden="true">
+        {side.toUpperCase()}
+      </li>
+      {art && <li className={s.sleeve} aria-hidden="true" />}
+      {songOfSide(channels, side) && (
+        <li className={s.songName} data-tip={songOfSide(channels, side)}>
+          {songOfSide(channels, side)}
+        </li>
+      )}
+      {channels.map((c, i) => (c.side === side ? <Pod key={c.id} c={c} index={i} genome={genome} heard={heard.get(c.path)} /> : null))}
+    </ul>
   );
 }
