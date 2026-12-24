@@ -35,6 +35,8 @@ func (m *Module) run(ctx context.Context, job *core.JobContext) error {
 		return m.runExport(ctx, job, o)
 	case "lanes":
 		return m.runLanes(ctx, job, o)
+	case "clip":
+		return m.runClip(ctx, job, o)
 	case "", "print":
 		return m.runPrint(ctx, job, o)
 	}

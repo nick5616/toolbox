@@ -2,7 +2,7 @@ package overprint
 
 // Options are the module's job options, also the "Pull a print" step's.
 type Options struct {
-	// Action is "print" (the pipeline step), "export" or "lanes" (the tool's own jobs).
+	// Action is "print" (the pipeline step), "export", "lanes" or "clip" (the tool's own jobs).
 	Action   string  `json:"action"`
 	Project  string  `json:"project"`
 	Angle    string  `json:"angle"`
@@ -21,6 +21,8 @@ type Options struct {
 	Doc    *Document      `json:"doc,omitempty"`
 	Print  string         `json:"print,omitempty"`
 	Export *ExportChoices `json:"export,omitempty"`
+	// Clip is what the "clip" action films.
+	Clip *ClipChoice `json:"clip,omitempty"`
 	// Lanes are the sources the "lanes" action writes to one file.
 	Lanes []string `json:"lanes,omitempty"`
 }

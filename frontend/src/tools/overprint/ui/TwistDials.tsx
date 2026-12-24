@@ -75,7 +75,7 @@ export function TwistDials({ print, twist, dials, onSet }: { print: Print; twist
 }
 
 /** Two ends on the print's own sections; the middle moves both. */
-function Between({ print, from, to, onSet }: { print: Print; from: number; to: number; onSet(from: number, to: number): void }) {
+export function Between({ print, from, to, onSet }: { print: Print; from: number; to: number; onSet(from: number, to: number): void }) {
   const track = useRef<HTMLDivElement>(null);
   const grip = useRef<{ what: "from" | "to" | "both"; at: number; from: number; to: number } | null>(null);
   const total = Math.max(1, print.bars);

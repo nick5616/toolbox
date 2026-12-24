@@ -250,7 +250,7 @@ func (b *RenderBroker) render(ctx context.Context, job *core.JobContext, plan Re
 	}()
 
 	job.Progress(0, "Starting the visual renderer…")
-	b.emitter.Emit(EventRender, RenderStart{Token: r.token, PlanURL: planURL, JobID: job.ID, Kind: plan.hostKind().eventKind()})
+	b.emitter.Emit(EventRender, RenderStart{Token: r.token, PlanURL: planURL, JobID: job.ID, Kind: plan.eventKind()})
 	cancelRenderer := func() { b.emitter.Emit(EventRenderCancel, RenderCancel{Token: r.token}) }
 
 	timer := time.NewTimer(startTimeout)

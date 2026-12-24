@@ -1450,6 +1450,21 @@ export class Session {
     }
   }
 
+  /** Queues a clip of the open print (blocks/press-clip); returns its job. */
+  async makeClip(spec: string, name: string, choice: { format: string; fps: number; from: number; frames: number }): Promise<string> {
+    const print = openPrint(this.doc);
+    if (!print) return "";
+    try {
+      const staged = await OverprintService.StageClip(spec);
+      const jobs = (await OverprintService.Clip(wire(this.doc), print.id, name, { ...choice, spec: staged })) ?? [];
+      this.put({ exporting: [...this.s.exporting, ...jobs.map((j) => j.id)] });
+      return jobs[0]?.id ?? "";
+    } catch (e) {
+      say(e, "Couldn't make the clip");
+      return "";
+    }
+  }
+
   // ---------- the angle, the pattern, the key ----------
 
   dial(p: Partial<Pick<Doc, "angle" | "finish" | "keep" | "hostId">>): void {

@@ -20,6 +20,8 @@ export interface LoopOptions {
   /** Overlay renders stack colour over alpha (double-height canvas). */
   overlay: boolean;
   forceJpeg: boolean;
+  /** Report progress every so many frames (15). Slow frames report each one, so Go knows the worker is alive. */
+  every?: number;
 }
 
 /**
@@ -69,7 +71,7 @@ export async function encodeFrames(canvas: OffscreenCanvas, o: LoopOptions, rend
         batcher.push(new Uint8Array(await blob.arrayBuffer()));
       }
       await flow.waitWindow();
-      if (i % 15 === 0) post({ type: "progress", frame: i, frames: o.frames });
+      if (i % (o.every ?? 15) === 0) post({ type: "progress", frame: i, frames: o.frames });
     }
     if (flow.cancelled) return void post({ type: "cancelled" });
     if (enc) {
