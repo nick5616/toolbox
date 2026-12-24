@@ -93,7 +93,7 @@ func TestRenderSoundWritesFloatWAVs(t *testing.T) {
 	}
 	for i := range 3 {
 		if i == 1 { // silence can be said instead of sent
-			h.send(st.Token, fmt.Sprintf("data|%d|1|z1600", seq))
+			h.send(st.Token, fmt.Sprintf("data|%d|1|~1600", seq))
 			seq, total = seq+1, total+1600
 			continue
 		}
@@ -138,7 +138,7 @@ func TestRenderSoundFailures(t *testing.T) {
 		"window error":   {[]string{soundStart, `error|{"message":"Couldn't read the sound in drums.wav"}`}, "Couldn't read the sound in drums.wav"},
 		"wrong setup":    {[]string{`start|{"encoder":"wav-f32","sampleRate":48000,"outputs":["mix"]}`}, "set up differently"},
 		"out of order":   {[]string{soundStart, "data|3|0|AAAA"}, "out of order"},
-		"odd silence":    {[]string{soundStart, "data|0|0|z7"}, "damaged"},
+		"odd silence":    {[]string{soundStart, "data|0|0|~7"}, "damaged"},
 		"bad output":     {[]string{soundStart, "data|0|9|AAAA"}, "out of order"},
 		"short":          {[]string{soundStart, `done|{"frames":10,"bytes":0}`}, "didn't arrive intact"},
 		"bytes mismatch": {[]string{soundStart, `done|{"frames":10,"bytes":80}`}, "didn't arrive intact"},

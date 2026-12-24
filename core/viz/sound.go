@@ -464,7 +464,7 @@ func (r *render) soundWriter(b *RenderBroker, files []*os.File, chunks chan soun
 	}
 }
 
-// soundData takes "<seq>|<output>|<base64>", or "z<bytes>" for silence.
+// soundData takes "<seq>|<output>|<base64>", or "~<bytes>" for silence.
 func (r *render) soundData(args string) {
 	seqStr, rest, ok := strings.Cut(args, "|")
 	outStr, payload, ok2 := strings.Cut(rest, "|")
@@ -482,7 +482,7 @@ func (r *render) soundData(args string) {
 	var raw []byte
 	var err error
 	hush := int64(0)
-	if z, silent := strings.CutPrefix(payload, "z"); silent {
+	if z, silent := strings.CutPrefix(payload, "~"); silent {
 		if hush, err = strconv.ParseInt(z, 10, 64); err == nil && (hush <= 0 || hush%frameBytes != 0) {
 			err = strconv.ErrRange
 		}

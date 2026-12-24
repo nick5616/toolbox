@@ -79,7 +79,7 @@ export async function answerSound(run: SoundRun, plan: SoundPlan, invoke: (msg: 
           const m = e.data;
           if (signal.aborted || feeds[share]!.handle(m)) return;
           if (m.t === "chunk") give(share, part.outputs[m.output] ?? m.output, m.data.byteLength, toBase64(new Uint8Array(m.data)));
-          else if (m.t === "rest") give(share, part.outputs[m.output] ?? m.output, m.bytes, `z${m.bytes}`);
+          else if (m.t === "rest") give(share, part.outputs[m.output] ?? m.output, m.bytes, `~${m.bytes}`);
           else if (m.t === "progress") {
             shares[share] = m.fraction;
             progress(shares.reduce((x, y) => x + y, 0) / shares.length);
@@ -92,7 +92,7 @@ export async function answerSound(run: SoundRun, plan: SoundPlan, invoke: (msg: 
               const short = frames * 8 - n;
               if (short > 0 && parts.length > 1) {
                 bytes += short;
-                send("data", seq++, output, `z${short}`);
+                send("data", seq++, output, `~${short}`);
               }
             });
             send("done", JSON.stringify({ frames, bytes, peak }));
