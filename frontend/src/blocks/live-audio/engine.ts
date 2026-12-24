@@ -1,10 +1,11 @@
 /** The main thread's side of live playing: streaming the sounds in, the worklet, meters, the log and capture. */
 import { speakers } from "@/lib/volume";
 import workletUrl from "./worklet.ts?worker&url";
+import { decodeBuiltin } from "./builtin";
 import { planPaths, throwIfAborted, type UrlFor } from "./decode";
 import { planWants } from "./plan";
 import { soundFile } from "./ready";
-import { Store, type Ready, type Wanted } from "./store";
+import { Store, isBuiltin, type Ready, type Wanted } from "./store";
 import { History, LEVEL_FIELDS, levelsFrom } from "./levels";
 import type { FromWorklet, ToWorklet } from "./messages";
 import type { CaptureSink, Levels, LiveEngine, LiveState, LoggedEvent, SoundPlan } from "./types";
@@ -66,6 +67,7 @@ function engine(opts: EngineOptions): Engine {
 
   const store = new Store({
     ready: opts.ready ?? soundFile,
+    builtin: (p) => decodeBuiltin(p, urls!),
     urlFor: (p) => (urls ? urls(p) : Promise.reject(new Error("Load the plan's sounds first"))),
     send: (m, t) => send(m, t),
     bad: (name) => {
@@ -117,7 +119,6 @@ function engine(opts: EngineOptions): Engine {
         break;
       }
       case "wants":
-        void store.want("plan", []);
         void store.want("live", m.list);
         break;
       case "log":
@@ -171,9 +172,13 @@ function engine(opts: EngineOptions): Engine {
   let presses = 0;
 
   /** What a plan reads just after `sec`, in the store's words. */
-  const soonAt = (plan: SoundPlan, sec: number): Promise<void> => {
+  let nth = 0;
+  const soonAt = async (plan: SoundPlan, sec: number): Promise<void> => {
     const list: Wanted[] = planWants(plan, sec, SOON_SEC * 2);
-    return store.want("plan", list, SOON_SEC);
+    const mine = ++nth;
+    await store.want("plan", list, SOON_SEC);
+    // from here the audio thread says what it needs
+    if (mine === nth) void store.want("plan", []);
   };
 
   /** Gets every file of a plan converted while it plays, a couple at a time. */
@@ -190,6 +195,7 @@ function engine(opts: EngineOptions): Engine {
     throwIfAborted(signal);
     for (const b of plan.buffers) if (b.file) store.files.set(b.path, b.file);
     if (planPaths(plan).length && !urls) throw new Error("Load the plan's sounds first");
+    await Promise.all(planPaths(plan).filter(isBuiltin).map((p) => store.open(p)));
     await soonAt(plan, !fresh && report.playing ? state().sec : (soon ?? (fresh ? 0 : report.sec)));
     throwIfAborted(signal);
     if (old?.()) return; // what was read is kept; the newer plan follows

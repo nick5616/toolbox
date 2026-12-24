@@ -11,34 +11,21 @@ const SR = 48000;
 const names = ["drums", "bass", "chords", "lead", "pad", "voice", "kick", "hat"];
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
-function wavUrl(b: PcmBuffer): string {
+const files = new Map<string, { url: string; frames: number }>();
+/** Keeps a sound as the raw PCM the engine streams, standing in for the Go service and media server. */
+function keep(b: PcmBuffer): void {
   const data = new Int16Array(b.frames * 2);
   for (let i = 0; i < b.frames; i++) {
     data[i * 2] = b.channels[0]![i]!;
     data[i * 2 + 1] = b.channels[1]![i]!;
   }
-  const head = new DataView(new ArrayBuffer(44));
-  const text = (at: number, s: string) => [...s].forEach((c, i) => head.setUint8(at + i, c.charCodeAt(0)));
-  text(0, "RIFF");
-  head.setUint32(4, 36 + data.byteLength, true);
-  text(8, "WAVEfmt ");
-  head.setUint32(16, 16, true);
-  head.setUint16(20, 1, true);
-  head.setUint16(22, 2, true);
-  head.setUint32(24, b.sampleRate, true);
-  head.setUint32(28, b.sampleRate * 4, true);
-  head.setUint16(32, 4, true);
-  head.setUint16(34, 16, true);
-  text(36, "data");
-  head.setUint32(40, data.byteLength, true);
-  return URL.createObjectURL(new Blob([head.buffer as ArrayBuffer, data.buffer as ArrayBuffer], { type: "audio/wav" }));
+  files.set(b.id, { url: URL.createObjectURL(new Blob([data.buffer as ArrayBuffer])), frames: b.frames });
 }
-
-const files = new Map<string, string>();
-const urlFor = (p: string) => Promise.resolve(files.get(p)!);
+const ready = (p: string) => Promise.resolve({ path: p, frames: files.get(p)!.frames, channels: 2 });
+const urlFor = (p: string) => Promise.resolve(files.get(p)!.url);
 
 function board(): SoundPlan {
-  names.forEach((n, i) => files.set(n, wavUrl(loopSound(n, 8, SR, i + 1, 110 * (1 + i / 3)))));
+  names.forEach((n, i) => keep(loopSound(n, 24, SR, i + 1, 110 * (1 + i / 3))));
   return plan(
     names.map((n, i) =>
       lane(n, [clip(n, 120, { loopSec: 8 })], {
@@ -52,7 +39,7 @@ function board(): SoundPlan {
 }
 
 async function compare() {
-  const engine = await createLiveEngine();
+  const engine = await createLiveEngine({ ready });
   const errors: string[] = [];
   engine.onError((m) => errors.push(m));
   await engine.load(board(), urlFor);
@@ -84,7 +71,7 @@ async function compare() {
   again.seconds = total / rate;
   again.events = log.map((e) => ({ sec: e.session, target: e.target, control: e.control, value: e.value, glide: e.glide }));
   const t = performance.now();
-  const r = await renderSound(again, urlFor, { safety: true });
+  const r = await renderSound(again, urlFor, { safety: true, ready });
   const renderMs = performance.now() - t;
   let worst = 0;
   let peak = 0;
@@ -127,8 +114,8 @@ async function delay() {
   await ctx.audioWorklet.addModule(URL.createObjectURL(new Blob([RECORDER], { type: "text/javascript" })));
   const probe = new AudioWorkletNode(ctx, "probe", { numberOfInputs: 1, numberOfOutputs: 1 });
   probe.connect(ctx.destination);
-  const engine = await createLiveEngine({ context: ctx, destination: probe });
-  files.set("dc", wavUrl({ id: "dc", sampleRate: SR, frames: SR, channels: [new Int16Array(SR).fill(16384), new Int16Array(SR).fill(16384)] }));
+  const engine = await createLiveEngine({ context: ctx, destination: probe, ready });
+  keep({ id: "dc", sampleRate: SR, frames: SR, channels: [new Int16Array(SR).fill(16384), new Int16Array(SR).fill(16384)] });
   await engine.load(plan([lane("dc", [clip("dc", 120, { loopSec: 1 })])], 120), urlFor);
   await engine.play();
   await sleep(300);

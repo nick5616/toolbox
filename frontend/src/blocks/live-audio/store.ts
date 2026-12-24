@@ -13,6 +13,9 @@ export type Ready = (file: string) => Promise<SoundFile>;
 /** A file's path in a plan, a piece of it, and how many seconds until it is heard. */
 export type Wanted = readonly [path: string, piece: number, urgency: number];
 
+/** Sounds a tool computes itself ("builtin:…"): no file behind them, decoded by the window. */
+export const isBuiltin = (path: string): boolean => path.startsWith("builtin:");
+
 export const BUDGET = 300 * 1024 * 1024;
 const AT_ONCE = 3;
 /** Files this short are one piece, held whole. */
@@ -21,6 +24,8 @@ const WHOLE_FRAMES = 20 * 48000;
 export interface StoreOptions {
   ready: Ready;
   urlFor: UrlFor;
+  /** A built-in sound as interleaved 48 kHz samples. */
+  builtin?(path: string): Promise<{ data: Int16Array; nch: number }>;
   send(m: ToShelf, transfer?: Transferable[]): void;
   /** A file that can't be read: once each. */
   bad(name: string, error: unknown): void;
@@ -43,6 +48,7 @@ export class Store {
   private readonly flying = new Set<string>();
   private waiting: Array<{ keys: string[]; done: () => void }> = [];
   private closed = false;
+  private readonly pinned = new Set<string>();
   private readonly asked = new Set<{ cancel?: () => unknown }>();
   /** Bytes of audio handed over and not taken back. */
   bytes = 0;
@@ -52,6 +58,27 @@ export class Store {
   /** Gets a file ready; null if it can't be read. */
   open(path: string): Promise<Meta | null> {
     let m = this.metas.get(path);
+    if (!m && isBuiltin(path) && this.opts.builtin) {
+      // held whole for good: they are tiny and can't be fetched in pieces
+      m = this.opts.builtin(path).then(
+        ({ data, nch }) => {
+          const frames = data.length / nch;
+          const meta: Meta = { pcm: "", frames, nch, hop: Math.max(1, frames) };
+          this.whole.add(path);
+          this.pinned.add(path);
+          if (!this.closed) {
+            this.opts.send({ t: "open", path, frames, nch, hop: meta.hop });
+            this.opts.send({ t: "piece", path, k: 0, data }, [data.buffer]);
+          }
+          return meta;
+        },
+        (e: unknown) => {
+          this.fail(path, e);
+          return null;
+        },
+      );
+      this.metas.set(path, m);
+    }
     if (!m) {
       const file = this.files.get(path) ?? path;
       const asked = this.opts.ready(file) as Promise<SoundFile> & { cancel?: () => unknown };
@@ -122,12 +149,13 @@ export class Store {
   private settled(key: string): boolean {
     const path = key.slice(0, key.indexOf("\u0000"));
     // a whole file is one piece, whatever number it was asked for by
-    return this.bad.has(path) || this.held.has(key) || (this.whole.has(path) && this.held.has(`${path}\u0000` + "0"));
+    return this.bad.has(path) || this.pinned.has(path) || this.held.has(key) || (this.whole.has(path) && this.held.has(`${path}\u0000` + "0"));
   }
 
   private check(): void {
     this.waiting = this.waiting.filter((w) => {
-      if (!this.closed && !w.keys.every((k) => this.settled(k))) return true;
+      // what nobody wants any more isn't waited for
+      if (!this.closed && !w.keys.every((k) => this.settled(k) || (!this.flying.has(k) && this.urgency(k) === Infinity))) return true;
       w.done();
       return false;
     });
@@ -169,7 +197,7 @@ export class Store {
     const from = Math.max(0, k * meta.hop - PIECE_MARGIN);
     const to = Math.min(meta.frames, (k + 1) * meta.hop + PIECE_MARGIN);
     const bytes = Math.max(0, to - from) * meta.nch * 2;
-    if (this.held.has(at)) return;
+    if (this.held.has(at) || this.pinned.has(path)) return;
     if (!bytes || !this.room(bytes, urgency)) {
       // nothing to read, or no room for something so far off: don't ask again
       for (const set of this.sets.values()) set.delete(key);

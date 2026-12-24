@@ -475,7 +475,7 @@ export class BoardCore {
     const hits = (side: string, target: string | undefined) => !target || target === "master" || target === side;
     const each = (side: string, t: Transport) => {
       let rate = Math.max(t.rate.value, t.rate.end, 1);
-      for (const e of this.timed) if (e.control === "tempo" && e.at < this.frame + ahead * this.sr) rate = Math.max(rate, rate * e.value);
+      for (const e of this.timed) if (e.control === "tempo" && e.at < this.frame + ahead * this.sr) rate = Math.max(rate, Math.min(4, e.value));
       const far = ahead * rate;
       if (t.loopLen > 0) {
         const end = t.loopStart + t.loopLen;
