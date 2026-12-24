@@ -89,6 +89,10 @@ type Result struct {
 	TrimDB float64         `json:"trimDb"`
 	Breaks []arrange.Break `json:"breaks"`
 	Notes  []string        `json:"notes"`
+	// Lanes are the lanes as they were played, one float WAV each by lane ID,
+	// before the finish. They live in the job's scratch folder, so only until it
+	// ends.
+	Lanes map[string]string `json:"-"`
 }
 
 var mixFormats = map[string]bool{"wav": true, "flac": true, "mp3": true}
@@ -350,6 +354,7 @@ func Run(ctx context.Context, job *core.JobContext, in render.Input, host arrang
 	if err != nil {
 		return res, err
 	}
+	res.Lanes = out.Stems
 	byPart := func(l render.Lane) string { return partName(l.Part) }
 	bySource := func(l render.Lane) string {
 		who := l.Name

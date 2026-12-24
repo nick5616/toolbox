@@ -62,7 +62,9 @@ type setWriter struct {
 const inProject = "Samples/Imported"
 
 // ableton writes "<name> Project" into out: the set and every sound it uses.
-func (m *Module) ableton(ctx context.Context, job *core.JobContext, doc Document, p Print, name, out string) (res abletonProject, err error) {
+// played are lanes the export has already rendered, by lane ID: the same score
+// through the same mixer, so they aren't played again.
+func (m *Module) ableton(ctx context.Context, job *core.JobContext, doc Document, p Print, name, out string, played map[string]string) (res abletonProject, err error) {
 	tmpl, err := als.FindTemplate(m.cfg.StateDir)
 	if err != nil {
 		return res, err
@@ -87,14 +89,38 @@ func (m *Module) ableton(ctx context.Context, job *core.JobContext, doc Document
 	if len(all.Blocks) == 0 {
 		return res, core.ValidationError("There's nothing on this print to put in a set", nil)
 	}
-	in, err := m.wholeInput(ctx, job, all)
+	// A track that is printed with its effects or swing needs no copy of its
+	// whole recording at this tempo; only the ones Live plays itself do.
+	first := m.cfg.Work.RenderInput(heard)
+	first.Tracks = built.Tracks
+	hp, err := render.Build(first)
+	if err != nil {
+		return res, err
+	}
+	plain := all
+	plain.Blocks, plain.Sources = nil, nil
+	for _, s := range all.Sources {
+		printed := false
+		for i, pl := range hp.Plan.Lanes {
+			printed = printed || hp.Lanes[i].Source == s.ID && needsRender(pl)
+		}
+		if printed && !slices.ContainsFunc(silent.Blocks, func(b arrange.Block) bool { return b.Source == s.ID }) {
+			continue
+		}
+		plain.Sources = append(plain.Sources, s)
+		for _, b := range all.Blocks {
+			if b.Source == s.ID {
+				plain.Blocks = append(plain.Blocks, b)
+			}
+		}
+	}
+	in, err := m.wholeInput(ctx, job, plain, all)
 	if err != nil {
 		return res, err
 	}
 	in.Tracks = built.Tracks
 	in.Score = heard
-	hp, err := render.Build(in)
-	if err != nil {
+	if hp, err = render.Build(in); err != nil {
 		return res, err
 	}
 	var mp render.Result
@@ -178,7 +204,7 @@ func (m *Module) ableton(ctx context.Context, job *core.JobContext, doc Document
 	}
 	w := &setWriter{ctx: ctx, m: m, dir: dir, samples: map[string]als.Sample{}, taken: map[string]bool{}}
 
-	stems, err := m.renderLanes(ctx, job, hp, order)
+	stems, err := m.renderLanes(ctx, job, hp, order, played)
 	if err != nil {
 		return res, err
 	}
@@ -199,10 +225,11 @@ func (m *Module) ableton(ctx context.Context, job *core.JobContext, doc Document
 }
 
 // wholeInput is a render input whose tempo-fitted copies are of whole files,
-// not only the stretch in use, so a clip's edges can be dragged open.
-func (m *Module) wholeInput(ctx context.Context, job *core.JobContext, score arrange.Score) (render.Input, error) {
+// not only the stretch in use, so a clip's edges can be dragged open. plain is the
+// part of the score Live plays itself; the rest keeps the copies it has.
+func (m *Module) wholeInput(ctx context.Context, job *core.JobContext, plain, score arrange.Score) (render.Input, error) {
 	work := m.cfg.Work
-	specs := arrangework.WarpSpecs(score)
+	specs := arrangework.WarpSpecs(plain)
 	whole := map[string]warp.Spec{}
 	var list []warp.Spec
 	for _, s := range specs {
@@ -265,7 +292,7 @@ func needsRender(l arrange.SoundLane) bool {
 
 // renderLanes plays the lanes Live can't show through the mixer, one file per
 // lane (effects and swing in, the finish out).
-func (m *Module) renderLanes(ctx context.Context, job *core.JobContext, hp render.Result, lanes []*setLane) (map[string]string, error) {
+func (m *Module) renderLanes(ctx context.Context, job *core.JobContext, hp render.Result, lanes []*setLane, played map[string]string) (map[string]string, error) {
 	want := map[string]bool{}
 	for _, l := range lanes {
 		if l.rendered {
@@ -276,6 +303,15 @@ func (m *Module) renderLanes(ctx context.Context, job *core.JobContext, hp rende
 	}
 	if len(want) == 0 {
 		return nil, nil
+	}
+	if len(played) > 0 {
+		have := true
+		for id := range want {
+			have = have && played[id] != ""
+		}
+		if have {
+			return played, nil
+		}
 	}
 	sub := hp.Plan
 	sub.Lanes, sub.Master, sub.Stems, sub.Mix = nil, []arrange.SoundInsert{}, true, false

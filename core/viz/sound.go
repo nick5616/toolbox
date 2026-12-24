@@ -53,6 +53,7 @@ type soundPlanFile struct {
 type soundChunk struct {
 	output int
 	data   []byte
+	rest   int64 // so many bytes of silence instead
 }
 
 // soundJob is the sound side of one in-flight render. render.mu guards it
@@ -442,13 +443,20 @@ func (r *render) soundWriter(b *RenderBroker, files []*os.File, chunks chan soun
 		if r.writeErr.Load() != nil {
 			continue // drain
 		}
-		if _, err := files[c.output].Write(c.data); err != nil {
+		var err error
+		if c.rest > 0 {
+			// left as a hole: it reads as zeros
+			_, err = files[c.output].Seek(c.rest, io.SeekCurrent)
+		} else {
+			_, err = files[c.output].Write(c.data)
+		}
+		if err != nil {
 			e := fmt.Errorf("write sound: %w", err)
 			r.writeErr.Store(&e)
 			go r.push(renderEvent{kind: evFail, err: e})
 			continue
 		}
-		n := r.written.Add(int64(len(c.data)))
+		n := r.written.Add(int64(len(c.data)) + c.rest)
 		if n-lastAck >= ackEvery {
 			lastAck = n
 			b.emitter.Emit(EventRenderAck, RenderAck{Token: r.token, Bytes: n})
@@ -456,7 +464,7 @@ func (r *render) soundWriter(b *RenderBroker, files []*os.File, chunks chan soun
 	}
 }
 
-// soundData takes "<seq>|<output>|<base64>".
+// soundData takes "<seq>|<output>|<base64>", or "z<bytes>" for silence.
 func (r *render) soundData(args string) {
 	seqStr, rest, ok := strings.Cut(args, "|")
 	outStr, payload, ok2 := strings.Cut(rest, "|")
@@ -471,12 +479,21 @@ func (r *render) soundData(args string) {
 		r.failLocked(core.Errorf(core.CodeInternal, "The renderer sent data out of order"))
 		return
 	}
-	raw, err := base64.StdEncoding.DecodeString(payload)
+	var raw []byte
+	var err error
+	hush := int64(0)
+	if z, silent := strings.CutPrefix(payload, "z"); silent {
+		if hush, err = strconv.ParseInt(z, 10, 64); err == nil && (hush <= 0 || hush%frameBytes != 0) {
+			err = strconv.ErrRange
+		}
+	} else {
+		raw, err = base64.StdEncoding.DecodeString(payload)
+	}
 	if err != nil {
 		r.failLocked(core.Errorf(core.CodeInternal, "The renderer sent damaged data"))
 		return
 	}
-	n := int64(len(raw))
+	n := int64(len(raw)) + hush
 	if r.received+n > maxBytes || r.sound.got[output]+n > maxWavBytes {
 		r.failLocked(core.Errorf(core.CodeInternal, "The rendered sound is too large").WithHint("Render a shorter piece, or without stems"))
 		return
@@ -484,5 +501,5 @@ func (r *render) soundData(args string) {
 	r.nextSeq++
 	r.received += n
 	r.sound.got[output] += n
-	r.sound.chunks <- soundChunk{output, raw}
+	r.sound.chunks <- soundChunk{output, raw, hush}
 }

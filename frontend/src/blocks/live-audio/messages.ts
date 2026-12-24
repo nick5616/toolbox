@@ -52,5 +52,7 @@ export type FromRender =
   | { t: "need"; list: Wanted[] }
   | { t: "done"; sampleRate: number; frames: number; mix?: [Float32Array, Float32Array]; stems: Record<string, [Float32Array, Float32Array]> }
   | { t: "chunk"; output: number; data: ArrayBuffer }
+  /** So many bytes of nothing: most lanes of a long piece rest most of the time. */
+  | { t: "rest"; output: number; bytes: number }
   | { t: "streamed"; frames: number; peak: number }
   | { t: "error"; message: string; detail: string };

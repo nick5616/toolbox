@@ -152,7 +152,7 @@ func TestAnAbletonProjectPlaysLikeThePrint(t *testing.T) {
 	host := &mixfake.Host{}
 	m := &Module{cfg: Config{Host: host, StateDir: state, Work: arrangework.New(arrangework.Config{CacheDir: cache})}}
 	job := core.NewJobContext(core.JobContext{OutputDir: filepath.Join(dir, "lib"), TempDir: dir}, core.JobHooks{})
-	got, err := m.ableton(context.Background(), job, doc, p, p.Name, job.OutputDir)
+	got, err := m.ableton(context.Background(), job, doc, p, p.Name, job.OutputDir, nil)
 	if err != nil {
 		t.Fatal(err)
 	}

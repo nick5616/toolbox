@@ -149,7 +149,7 @@ func (m *Module) write(ctx context.Context, job *core.JobContext, doc Document, 
 	}
 	if c.Ableton {
 		// The project is a bonus: the export is already written and stays written.
-		set, err := m.ableton(ctx, job.Scoped(0.9, 1), doc, p, name, job.OutputDir)
+		set, err := m.ableton(ctx, job.Scoped(0.9, 1), doc, p, name, job.OutputDir, res.Lanes)
 		if err != nil {
 			res.Notes = append(res.Notes, "No Ableton project: "+err.Error())
 		} else {
