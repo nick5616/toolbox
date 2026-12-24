@@ -9,6 +9,7 @@
  * while playing) and rescheduled on seek, rate change or a changed edit. A
  * negative rate (reverse) is picture only: the mixer stays silent.
  */
+import { speakers } from "@/lib/volume";
 import { wholeFileBuffer } from "@/lib/wholeFile";
 import { clipGainAt, gainCurve, segmentSourceMs, SILENT_RATE, SONG_ID, songPlan, trackLevel } from "./project";
 import type { AudioClipPlan, AudioSourceState, Mixer, ProjectAudio } from "./types";
@@ -65,7 +66,7 @@ export function createMixer(deps: MixerDeps): MixerImpl {
   const clearTimer = deps.clearTimer ?? ((h) => clearInterval(h as ReturnType<typeof setInterval>));
 
   const master = ctx.createGain();
-  master.connect(ctx.destination);
+  master.connect(speakers(ctx));
   const trackNodes = new Map<string, GainNode>();
   const clipNodes = new Map<string, GainNode>();
   const active = new Set<AudioBufferSourceNode>();

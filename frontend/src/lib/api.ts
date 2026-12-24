@@ -15,6 +15,7 @@ export {
   SettingsService,
 } from "@bindings/api";
 
+export * as LabelsService from "@bindings/core/arrange/labels/service";
 export * as DownloaderService from "@bindings/modules/downloader/service";
 export * as StemsService from "@bindings/modules/stems/service";
 export * as BpmKeyService from "@bindings/modules/bpmkey/service";

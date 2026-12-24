@@ -30,5 +30,15 @@ One button in Export, on by default beside stems: **"Ableton project"**, giving 
 - The set is filled from a template. Order: one she has chosen before; else ask once: "Pick any Live set of yours with a sound on an audio track". Remembered for good. Also fill from Live's own factory sets when one is found in the standard install folders and passes the same checks. Live 11 and 12.
 - Everything is checked by reading the written set back (core/arrange/als reader), and against public sample sets. It is still marked "new" until she has opened one.
 
+## R, names (everyone)
+Nicole: "i also wish i could rename all tracks like in all the tools so i could label them something short i know". A name belongs to the file: `core/arrange/labels` (Go: `labels.Shared(stateDir).Of(path, own)`), `lib/trackLabels.ts` (`useLabel`, `labelOf`, `rename`) and `blocks/track-name` (`TrackName`: double-click to rename) are laid. Every place in every music tool that shows a track, stem, part, channel or loose sound shows its label and lets her rename it there (double-click, and "Rename" in its menu); files, sentences and Live tracks use it too.
+
+## S, loose sounds and folders
+"also always be grabbing loose sounds from the tracks i put in. that is GOLD for a producer. and link the folder location always to these things in general too."
+- **Every song or stem she puts into Overprint, Jam or Horizon has its best loose sounds cut out by itself**, in the background, after listening, once per file: kicks, snares, hats, claps/percussion, bass notes, stabs or chords, short vocal words and shouts, textures and risers. A handful of each that are really good and really different (clean start, room to ring, no bleed, not near-duplicates), full quality, trimmed to the sample with a click-free tail, level sensible, named so a producer can use them: "Creep kick 1.wav", "Creep bass A1 2.wav", "Creep vox run 3.wav" (pitched ones carry the note, vocal ones the word when known).
+- They live as real files in her Library: `Loose sounds/<Song>/<Kind>/…`, are listed under the song in Overprint's Songs (grouped, play on click, drag out to a bed lane or to Explorer), and can be loaded in Jam, Horizon and Cabinet from there. This is her asking for it: round 2's "nothing is written to the Library by itself" now only means sounds she didn't bring.
+- They never play on a print by themselves. Drum patterns use them when she asks for a pattern. A switch turns the grabbing off; "Grab more" cuts another round; bad ones can be thrown out (and stay out).
+- **"Show in folder" everywhere**: every stem, loose sound, take, export, moment and result in every music tool can be shown in Explorer from its menu and from the toast or banner that announces it; the folder name is a link where there is room. One shared control.
+
 ## V, the app's volume (architect)
 A slider in the taskbar, 0 to 200 %, 100 % in the middle, for everything the app plays, with a safety limiter above 100 %; double-click = 100 %; mouse wheel; remembered; mute by clicking the speaker.

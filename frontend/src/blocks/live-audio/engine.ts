@@ -1,4 +1,5 @@
 /** The main thread's side of live playing: decoding, the worklet, meters, the log and capture. */
+import { speakers } from "@/lib/volume";
 import workletUrl from "./worklet.ts?worker&url";
 import { decodeFile, pcmBytes, planPaths, throwIfAborted, type UrlFor } from "./decode";
 import { History, LEVEL_FIELDS, levelsFrom } from "./levels";
@@ -136,7 +137,7 @@ function engine(opts: EngineOptions): Engine {
       node.onprocessorerror = () => {
         for (const cb of errors) cb("The audio engine stopped");
       };
-      node.connect(opts.destination ?? ctx.destination);
+      node.connect(opts.destination ?? speakers(ctx));
       const queued = waiting;
       waiting = [];
       for (const [m, t] of queued) send(m, t);

@@ -1,4 +1,5 @@
 /** The small sounds: a part's best second under the pointer, and the wooden knock when something settles. */
+import { speakers } from "@/lib/volume";
 import { MediaService } from "@/lib/api";
 import { useHorizon } from "./store";
 
@@ -48,7 +49,7 @@ export function knock(weight = 0.5): void {
     osc.frequency.exponentialRampToValueAtTime(70, t + 0.09);
     gain.gain.setValueAtTime(0.16, t);
     gain.gain.exponentialRampToValueAtTime(0.001, t + 0.13);
-    osc.connect(gain).connect(ctx.destination);
+    osc.connect(gain).connect(speakers(ctx));
     osc.start(t);
     osc.stop(t + 0.15);
   } catch {

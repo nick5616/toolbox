@@ -3,6 +3,7 @@ package main
 import (
 	"github.com/wailsapp/wails/v3/pkg/application"
 
+	"toolbox/core/arrange/labels"
 	"toolbox/core/arrange/taste"
 	"toolbox/modules/overprint"
 )
@@ -19,6 +20,7 @@ func init() {
 			return nil, err
 		}
 		return []application.Service{application.NewServiceWithOptions(overprint.NewService(m), d.Opts),
-			application.NewServiceWithOptions(taste.NewService(likes), d.Opts)}, nil
+			application.NewServiceWithOptions(taste.NewService(likes), d.Opts),
+			application.NewServiceWithOptions(labels.NewService(labels.Shared(d.stateDir())), d.Opts)}, nil
 	})
 }

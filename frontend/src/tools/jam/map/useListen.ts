@@ -3,6 +3,7 @@
  * goes) and then played from anywhere. Cuts, edits and punch-ins are all in the
  * sound, because it is the sound an export would write.
  */
+import { speakers } from "@/lib/volume";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "@/components";
 import { JamService, type Jam } from "@/lib/api";
@@ -81,7 +82,7 @@ export function useListen(session: string, version: Jam.Version | null): Listen 
       const c = ctx.current;
       const s = c.createBufferSource();
       s.buffer = cache.current.buffer;
-      s.connect(c.destination);
+      s.connect(speakers(c));
       const length = s.buffer.duration * 1000;
       const from = at.current >= length - 50 ? 0 : at.current;
       const t0 = c.currentTime;

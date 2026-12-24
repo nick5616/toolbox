@@ -9,6 +9,7 @@
  * UI's problem: the player only reports index changes, so the UI keeps showing
  * the previous picture until its own decode is ready.
  */
+import { speakers } from "@/lib/volume";
 import type { Player, SoundSource } from "./api";
 import { frameAtMs, frameStartsMs, totalMs } from "./timing";
 import { SOUND_LANES, type FlipCue, type FlipDoc } from "./types";
@@ -151,7 +152,7 @@ export function createPlayer(doc0: FlipDoc, sounds: SoundSource, opts: PlayerOpt
       const node = c.createGain();
       node.gain.value = musicGainValue();
       src.connect(node);
-      node.connect(c.destination);
+      node.connect(speakers(c));
       slot.source = src;
       slot.node = node;
       if (music) music.gain = node;
@@ -188,7 +189,7 @@ export function createPlayer(doc0: FlipDoc, sounds: SoundSource, opts: PlayerOpt
       const node = c.createGain();
       node.gain.value = dbToGain(cue.gain);
       src.connect(node);
-      node.connect(c.destination);
+      node.connect(speakers(c));
       slot.source = src;
       slot.node = node;
       src.start(at, offset);

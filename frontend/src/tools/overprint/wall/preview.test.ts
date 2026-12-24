@@ -4,7 +4,7 @@ import { Previews } from "./preview";
 describe("a hover is never silent for want of the newest take", () => {
   it("plays the older take of a print while the new one is mixed", async () => {
     const played: unknown[] = [];
-    const node = () => ({ connect() {}, disconnect() {}, stop() {}, start() {}, buffer: null as unknown, onended: null });
+    const node = () => ({ gain: { value: 1 }, connect() {}, disconnect() {}, stop() {}, start() {}, buffer: null as unknown, onended: null });
     class Ctx {
       state = "running";
       currentTime = 0;

@@ -3,6 +3,7 @@
  * engine, so anything on the sheet can be heard where it is listed. One thing
  * at a time, and it stops when anything else plays (`hush`).
  */
+import { speakers } from "@/lib/volume";
 import { create } from "zustand";
 import { MediaService } from "@/lib/api";
 import { toast } from "@/components";
@@ -84,7 +85,7 @@ export async function hear(key: string, path: string, from = 0, sec = 0): Promis
     const a = new Audio();
     a.preload = "auto";
     a.src = url;
-    ctx.createMediaElementSource(a).connect(ctx.destination);
+    ctx.createMediaElementSource(a).connect(speakers(ctx));
     player = a;
     a.onended = () => mine === asked && hush();
     if (from > 0) a.currentTime = from;

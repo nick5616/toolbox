@@ -20,6 +20,7 @@ import { Flyout } from "./Flyout";
 import { useToday } from "./flyouts";
 import { useRoving } from "./roving";
 import { needsTodayFlyout } from "./model";
+import { Volume } from "./Volume";
 import styles from "./Taskbar.module.css";
 
 /** Hovering the sliver this long while dragging files shows the desktop (§6.3). */
@@ -164,6 +165,7 @@ export function StatusArea() {
       <Receiving />
       <ClipboardDot />
       <Jobs />
+      <Volume />
       {todayNeeded && <Today />}
       {current && showWorkspace && <WorkspaceChip collapsed={false} inline placement="above" />}
       <ShowDesktop />

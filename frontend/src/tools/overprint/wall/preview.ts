@@ -3,6 +3,7 @@
  * into a small buffer, so a hover answers at once; holding on carries on past
  * the eight seconds. Decoded songs live in the worker only while the wall is up.
  */
+import { speakers } from "@/lib/volume";
 import { decodeFile, pcmBytes, planPaths, type UrlFor } from "@/blocks/live-audio/decode";
 import type { SoundPlan } from "@/blocks/live-audio/types";
 import type { FromPreview, ToPreview } from "./preview.worker";
@@ -344,7 +345,7 @@ export class Previews {
     const ctx = this.context();
     if (!this.gain) {
       this.gain = ctx.createGain();
-      this.gain.connect(ctx.destination);
+      this.gain.connect(speakers(ctx));
     }
     const s = ctx.createBufferSource();
     s.buffer = buffer;

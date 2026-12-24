@@ -3,6 +3,7 @@
  * bars. It makes its engine at the first play, keeps playing while the plan
  * changes, and only one player in a window sounds at a time.
  */
+import { speakers } from "@/lib/volume";
 import * as React from "react";
 import { useAppWindow } from "@/desktop/window/context";
 import { fetchAll } from "@/viz/analysis";
@@ -421,7 +422,7 @@ export class LanePlayer {
       gain.gain.linearRampToValueAtTime(level, t + 0.02);
       gain.gain.setValueAtTime(level, t + Math.max(0.02, length - 0.06));
       gain.gain.linearRampToValueAtTime(0, t + length);
-      source.connect(gain).connect(ctx.destination);
+      source.connect(gain).connect(speakers(ctx));
       source.start(t, from, length);
       this.voice = { source, gain };
     } catch (e) {
