@@ -13,6 +13,7 @@ import { useWindowKey } from "@/lib/shortcuts";
 import { DepsGate } from "@/tools/_kit";
 import type { ToolViewProps } from "../index";
 import { AskSlip } from "./AskSlip";
+import { ChainRack } from "./ui/ChainRack";
 import { CrossSlip, PLOT_DROP } from "./crossings";
 import { GhostSlip } from "./ghosts";
 import { linger } from "./ghosts/ghosts";
@@ -312,6 +313,7 @@ export default function HorizonView(_: ToolViewProps) {
   const pen = useHorizon((x) => x.bloomPen);
   const busy = useHorizon((x) => x.playing || x.jobs.length > 0);
   const growing = useHorizon((x) => x.growing);
+  const racked = useHorizon((x) => x.chainFor !== null);
 
   useEffect(() => {
     const next = new Session();
@@ -374,7 +376,7 @@ export default function HorizonView(_: ToolViewProps) {
             <Trails />
             <Banners session={session} />
             <Moment />
-            {!growing && !pen && <EffectDrawer session={session} />}
+            {!growing && !pen && !racked && <EffectDrawer session={session} />}
             <Slip session={session} />
             <CrossSlip session={session} />
             <GhostSlip session={session} />
@@ -385,6 +387,7 @@ export default function HorizonView(_: ToolViewProps) {
             {overlay === "pieces" && <Wall session={session} />}
             {overlay === "export" && <ExportSheet session={session} />}
           </div>
+          <ChainRack />
           <Table session={session}>
             <Transport session={session} />
             <Deck session={session} />

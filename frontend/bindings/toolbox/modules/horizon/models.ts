@@ -352,6 +352,32 @@ export interface Part {
      * pigment slot, assigned once
      */
     "color": number;
+
+    /**
+     * Effects are this sound's own chain, in order, on the whole way through.
+     */
+    "effects"?: PartEffect[] | null;
+}
+
+/**
+ * PartEffect is one device in a part's chain.
+ */
+export interface PartEffect {
+    /**
+     * unique in the piece; its sound carries over edits
+     */
+    "id": string;
+
+    /**
+     * a device in blocks/dsp
+     */
+    "device": string;
+    "off": boolean;
+
+    /**
+     * real values; missing = default
+     */
+    "params": { [_ in string]?: number } | null;
 }
 
 /**

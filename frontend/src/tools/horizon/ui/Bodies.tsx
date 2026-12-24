@@ -14,6 +14,7 @@ import { activePath, gathering, locked, resting, setResting as setRestingOf, typ
 import { preview, stopPreview, knock } from "../preview";
 import type { Session } from "../session";
 import { useHorizon } from "../store";
+import { ChainMark } from "./ChainRack";
 import s from "./horizon.module.css";
 
 /** Loudness of a playing part, sampled a few times a second for its breathing. */
@@ -75,6 +76,7 @@ export function Body({ session, part, size, stage }: { session: Session; part: P
         {rest && <em>resting</em>}
         {soloed && <em>solo</em>}
         {lock && <Icon name="lock" size={11} />}
+        <ChainMark part={part} />
       </span>
       {missing && (
         <Button size="sm" onClick={() => void session.relink(part.id)}>

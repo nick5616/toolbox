@@ -22,6 +22,7 @@ export type {
     Lingering,
     Options,
     Part,
+    PartEffect,
     Path,
     Pin,
     Plot,

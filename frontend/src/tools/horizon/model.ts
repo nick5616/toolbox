@@ -2,6 +2,7 @@
  * A Horizon piece in the window: the Go document with its lists never null,
  * and every edit as a pure function (old document in, new document out).
  */
+import type { Fx } from "@/blocks/rack/chain";
 import { Arrange, type Horizon } from "@/lib/api";
 
 export type Role = Arrange.Role;
@@ -20,9 +21,11 @@ export interface Block extends Omit<Arrange.Block, "gain" | "bloom" | "moves" | 
   effects: Effect[];
   onPurpose: Arrange.Promise[];
 }
-export interface Part extends Omit<Horizon.Part, "friends" | "grid"> {
+export interface Part extends Omit<Horizon.Part, "friends" | "grid" | "effects"> {
   friends: string[];
   grid: Arrange.Grid;
+  /** Its own chain, on the whole way through (chains.ts). Absent = none. */
+  effects?: Fx[];
 }
 export interface Path extends Omit<Horizon.Path, "blocks" | "sections" | "locked"> {
   blocks: Block[];
@@ -81,7 +84,11 @@ export function normBlock(b: Arrange.Block): Block {
 
 export const normPath = (p: Horizon.Path): Path => ({ ...p, blocks: list(p.blocks).map(normBlock), sections: list(p.sections), locked: list(p.locked) });
 
-export const normPart = (p: Horizon.Part): Part => ({ ...p, friends: list(p.friends) });
+export function normPart({ effects, ...p }: Horizon.Part): Part {
+  const part: Part = { ...p, friends: list(p.friends) };
+  if (effects?.length) part.effects = effects.map((e) => ({ ...e, params: Object.fromEntries(Object.entries(e.params ?? {}).map(([k, v]) => [k, v ?? 0])) }));
+  return part;
+}
 
 export function normDoc(d: Horizon.Document): Doc {
   const paths = list(d.paths).map(normPath);

@@ -52,6 +52,16 @@ type Part struct {
 	Friends []string     `json:"friends"`
 	GainDB  float64      `json:"gainDb"`
 	Color   int          `json:"color"` // pigment slot, assigned once
+	// Effects are this sound's own chain, in order, on the whole way through.
+	Effects []PartEffect `json:"effects,omitempty"`
+}
+
+// PartEffect is one device in a part's chain.
+type PartEffect struct {
+	ID     string             `json:"id"`     // unique in the piece; its sound carries over edits
+	Device string             `json:"device"` // a device in blocks/dsp
+	Off    bool               `json:"off"`
+	Params map[string]float64 `json:"params"` // real values; missing = default
 }
 
 // Path is one way the song can go. A child shares its parent's blocks before AtBar.

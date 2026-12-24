@@ -120,7 +120,7 @@ func (m *Module) export(ctx context.Context, job *core.JobContext, d Document, n
 		job.Log(core.StreamStderr, "Rubber Band is missing: "+err.Error())
 	}
 	rest := job.Scoped(0.4, 1)
-	res, err := export.Run(ctx, rest, m.cfg.Work.RenderInput(score), m.cfg.Host, ffmpeg, export.Options{
+	res, err := export.Run(ctx, rest, withChains(m.cfg.Work.RenderInput(score), &d), m.cfg.Host, ffmpeg, export.Options{
 		Dir: dir, Name: name, Mix: c.Mix, Stems: c.Stems || c.Ableton, SourceStems: c.SourceStems, DryStems: c.DryStems,
 		StemFormat: c.StemFormat, MIDI: c.MIDI, Sheet: c.Sheet, AskUsed: d.AskUsed,
 	})

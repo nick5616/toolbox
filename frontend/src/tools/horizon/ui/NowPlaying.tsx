@@ -1,10 +1,10 @@
 /** What is heard right now: each sound, how loud, which part of its song; mute and solo it here. */
 import { useEffect, useRef } from "react";
 import { Button } from "@/components";
-import { pigmentOf } from "@/blocks/looks/ink";
 import { TrackName } from "@/blocks/track-name";
 import { blocksOf, setResting, type Block, type Part } from "../model";
 import type { Session } from "../session";
+import { ChainMark, hueOf } from "./ChainRack";
 import { useHorizon } from "../store";
 import s from "./now.module.css";
 
@@ -52,13 +52,14 @@ export function NowPlaying({ session }: { session: Session }) {
         const on = !b.muted && (!solo.length || solo.includes(p.id));
         const inSong = p.bars > 0 ? (b.offset + bar - b.bar) % p.bars : 0;
         return (
-          <span key={p.id} className={s.chip} data-off={!on || undefined} style={{ "--hue": `rgb(${pigmentOf(p.color).mid.map((v) => Math.round(v <= 1 ? v * 255 : v)).join(" ")})` } as React.CSSProperties}>
+          <span key={p.id} className={s.chip} data-off={!on || undefined} style={{ "--hue": hueOf(p) } as React.CSSProperties}>
             <i className={s.dot} />
             <span className={s.words}>
               <TrackName path={p.path} own={p.name} className={s.name} />
               <small>{p.bars >= 17 ? `at ${time((inSong * 240) / heard.tempoBpm)} of the song` : "loop"}</small>
             </span>
             <Level session={session} id={p.id} />
+            <ChainMark part={p} />
             <button type="button" className={s.ms} aria-pressed={b.muted} aria-label={`Mute ${p.name}`} data-tip={b.muted ? "Unmute" : "Mute"} onClick={() => st().edit((d) => setResting(d, p.id, !b.muted))}>
               M
             </button>

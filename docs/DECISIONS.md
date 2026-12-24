@@ -1449,3 +1449,10 @@ The aim: jam out, make amazing music, move people, have a good time. The tools w
 - **Keep it going** (`tools/jam/autopilot.ts` chooses, `storeAutopilot.ts` acts). Off at every start; only the turn length is kept (about 16, 32 or 64 bars). Her queue first, then her songs: none played recently, closest by tempo (half and double counted) then key, with a seeded nudge. It brings songs in through the same path as a click ("longest one leaves"), and takes off songs that can't be heard, so the stage holds two at most while it changes over. Anything she does (fader, mute, queue, bring in, take off) gives her a whole turn. While it is on, the view no longer jumps between Stage and Mixer as songs come and go.
 - A song's copies in the session's tempo and key are waited for at most 15 s; after that it may come in as vinyl would, and changes over on a bar when they are ready.
 - **Rewind** (H) is the Tape stop device on the master, then every song goes back by the same amount on a beat, so they stay together: to the top of the leading song's part, or 8 bars. The master clock doesn't move, so bar lines and crossfades carry on. It is off while stopped and while playing over a version. The take logs it as ordinary control changes: a render of the take matched the recording to 24-bit.
+
+## 2026-12-24: a chain for every sound in Horizon
+
+- **The chain lives on the part** (`Part.effects`), so it is the same on every path and in every stretch, and pieces without one are written as before.
+- **The window hangs it on the plan itself** (`tools/horizon/chains.ts`; Go's twin `modules/horizon/chains.go` for exports). A chain edit never plans the piece again: knobs go straight to the mixer, and the plan takes their place once the hand rests.
+- **Leave as is still means only level and fades:** the chain is kept, off, and the rack says so.
+- **The rack is shared** (`blocks/rack`), dressed by each tool.

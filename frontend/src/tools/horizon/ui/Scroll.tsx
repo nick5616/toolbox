@@ -18,6 +18,7 @@ import { bodiesByPath, tone } from "../pictures";
 import { inkScene, partOfInk } from "../scene";
 import { GROW_MS, type Session } from "../session";
 import { useHorizon, type HorizonState, type View } from "../store";
+import { onlyChains } from "../chains";
 import { horizonFrom, type Sample } from "../stroke";
 import { barOfX, clampView, heightOfY, sceneView, xOfBar, zoomView } from "./geometry";
 import s from "./horizon.module.css";
@@ -146,7 +147,8 @@ export function Scroll({ session, children, onZoomIn }: { session: Session; chil
       const growing = st.grewAt === null || reducedMotion() ? undefined : (now - st.grewAt) / GROW_MS;
       if (growing !== undefined && growing >= 1) st.set({ grewAt: null });
 
-      const stale = current.current.scene !== st.doc || current.current.bodies !== st.bodies || current.current.solo !== st.solo || current.current.art !== useArt.getState().by || weight || growing !== undefined || !scene.current;
+      // a chain changes nothing that is painted
+      const stale = !current.current.scene || !onlyChains(current.current.scene, st.doc) || current.current.bodies !== st.bodies || current.current.solo !== st.solo || current.current.art !== useArt.getState().by || weight || growing !== undefined || !scene.current;
       if (stale) {
         current.current = { scene: st.doc, bodies: st.bodies, solo: st.solo, art: useArt.getState().by };
         scene.current = inkScene(st.doc, bodiesByPath(st.bodies), {
