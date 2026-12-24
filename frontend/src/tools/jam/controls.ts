@@ -97,7 +97,10 @@ export const control = (id: string): ControlDef | undefined => registry.get(id);
 export const controls = (): ControlDef[] => [...registry.values()];
 export const controlsOn = (place: Place): ControlDef[] => controls().filter((c) => c.on.includes(place));
 
-export const placeOf = (target: string): Place => (target === "master" ? "master" : target === "a" || target === "b" ? "side" : "channel");
+/** A stream's id: "a", "b", then "s3", "s4", … (a channel's is "c<n>"). */
+export const isStream = (target: string): boolean => /^(a|b|s\d+)$/.test(target);
+
+export const placeOf = (target: string): Place => (target === "master" ? "master" : isStream(target) ? "side" : "channel");
 
 /** What the mixer is told: (target, control). */
 export function engineControl(def: ControlDef, target: string): { target: string; control: string } {
@@ -150,9 +153,9 @@ for (const [band, label, tip] of [
   ["mid", "mid", "250 Hz to 3 kHz."],
   ["high", "high", "Above 3 kHz."],
 ] as const) {
-  registerControl({ ...base, id: `eq.${band}`, label, family: "tone", min: EQ_MIN, max: EQ_MAX, neutral: 0, unit: "dB", insert: { id: "eq", device: "eq3", param: band, params: {}, order: 20 }, tip });
+  registerControl({ ...base, id: `eq.${band}`, label, family: "tone", min: EQ_MIN, max: EQ_MAX, neutral: 0, unit: "dB", insert: { id: "eq", device: "eq3", param: band, params: {}, off: true, order: 20 }, tip });
 }
-registerControl({ ...base, id: "filter", label: "filter", on: ["channel", "master"], family: "filter", min: -1, max: 1, neutral: 0, insert: { id: "filter", device: "filter", param: "amount", params: {}, order: 30 }, tip: "Left removes the highs, right removes the lows." });
+registerControl({ ...base, id: "filter", label: "filter", on: ["channel", "master"], family: "filter", min: -1, max: 1, neutral: 0, insert: { id: "filter", device: "filter", param: "amount", params: {}, off: true, order: 30 }, tip: "Left removes the highs, right removes the lows." });
 registerControl({
   ...base,
   id: "echo",
@@ -171,12 +174,23 @@ registerControl({ ...base, id: "jump", label: "jump", on: ["side", "master"], ki
 registerControl({ ...base, id: "loop", label: "loop", on: ["side", "master"], kind: "switch", family: "time", min: 0, max: 120, neutral: 0, unit: "s", snaps: true, tip: "Goes round the same stretch." });
 registerControl({ ...base, id: "play", label: "play", on: ["master"], kind: "step", family: "time", min: 0, max: 1, neutral: 1, unit: "onoff", tip: "Stop and go." });
 
+// ---------- what the mixer does for her: logged, not drawn (blocks/live-audio/auto.ts) ----------
+
+const own = { on: ["channel"] as readonly Place[], kind: "step" as const, family: "mix" as const, unit: "%" as const, hidden: true, morph: false, tip: "" };
+registerControl({ ...own, id: "auto.db", label: "making room", min: -60, max: 0, neutral: 0, unit: "dB" });
+registerControl({ ...own, id: "auto.low", label: "bass out of the way", min: 0, max: 1, neutral: 0 });
+registerControl({ ...own, id: "in", label: "on stage", min: 0, max: 1, neutral: 1, unit: "onoff" });
+registerControl({ ...own, id: "to", label: "moved", min: 0, max: 100000, neutral: 0 });
+registerControl({ ...own, id: "shift", label: "moved along", min: 0, max: 36000, neutral: 0, unit: "s" });
+registerControl({ ...own, id: "fit", label: "in tempo", min: 0, max: 1, neutral: 0, unit: "onoff" });
+registerControl({ ...own, on: ["side"], id: "deck", engine: "tempo", label: "stream play", min: 0, max: 1, neutral: 1, unit: "onoff" });
+
 // ---------- Bend ----------
 
 const master = { on: ["master"] as readonly Place[], kind: "knob" as const, unit: "%" as const };
 const onoff = { min: 0, max: 1, neutral: 0, unit: "onoff" as const, kind: "switch" as const };
 
-const trade = (param: string) => ({ id: "trade", device: "trade", param, params: {}, order: 40, fan: true });
+const trade = (param: string) => ({ id: "trade", device: "trade", param, params: {}, off: true, order: 40, fan: true });
 registerControl({ ...master, ...onoff, id: "trade", label: "trade", family: "mix", morph: true, snaps: true, insert: trade("on"), tip: "Swaps the two sides by frequency: one keeps the bottom, the other the top." });
 registerControl({ ...master, id: "trade.split", label: "trade split", family: "mix", min: 0, max: 1, neutral: 0.5, insert: trade("split"), format: (v) => hz(40 * Math.pow(400, v)), tip: "Where one side hands over to the other." });
 registerControl({ ...master, ...onoff, kind: "step", id: "trade.flip", label: "trade flip", family: "mix", morph: true, insert: trade("flip"), format: (v) => (v >= 0.5 ? "A on top" : "B on top"), tip: "Which side sits on top." });
@@ -195,7 +209,7 @@ const groove = (param: string) => ({ id: "groove", device: "groove-steal", param
 registerControl({ ...master, on: ["channel"], id: "groove", label: "groove", family: "time", min: 0, max: 1, neutral: 0, morph: true, insert: groove("amount"), tip: "Opens and closes to another part's rhythm." });
 registerControl({ ...master, on: ["channel"], kind: "step", id: "groove.from", label: "groove from", family: "time", min: 0, max: 7, neutral: 0, morph: true, insert: groove("from"), format: (v) => channelNames[Math.round(v)] ?? `part ${Math.round(v) + 1}`, tip: "Whose rhythm." });
 
-registerControl({ ...master, on: ["channel"], id: "density", label: "density", family: "time", min: -1, max: 1, neutral: 0, morph: true, insert: { id: "density", device: "density", param: "amount", params: {}, order: 12 }, format: (v) => (Math.abs(v) < 0.005 ? "as played" : v < 0 ? `${Math.round(-v * 100)}% fewer hits` : `${Math.round(v * 100)}% doubled`), tip: "Left drops the weakest hits, right doubles the strongest." });
+registerControl({ ...master, on: ["channel"], id: "density", label: "density", family: "time", min: -1, max: 1, neutral: 0, morph: true, insert: { id: "density", device: "density", param: "amount", params: {}, off: true, order: 12 }, format: (v) => (Math.abs(v) < 0.005 ? "as played" : v < 0 ? `${Math.round(-v * 100)}% fewer hits` : `${Math.round(v * 100)}% doubled`), tip: "Left drops the weakest hits, right doubles the strongest." });
 
 registerControl({ ...master, id: "memory", label: "memory", family: "space", min: 0, max: 1, neutral: 0, morph: true, insert: { id: "memory", device: "memory", param: "amount", params: {}, order: 90 }, tip: "Brings back what was played 8 bars ago, underneath." });
 

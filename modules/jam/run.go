@@ -161,6 +161,8 @@ func replacing(plan arrange.SoundPlan, inputs []string) arrange.SoundPlan {
 			lanes[i].Clips = []arrange.SoundClip{}
 			continue
 		}
+		// only the sound itself: a fitted copy of the old one has no place here
+		lanes[i].Clips = lanes[i].Clips[:1]
 		id := lanes[i].Clips[0].Buffer
 		buffers = append(buffers, arrange.SoundBuffer{ID: id, Path: inputs[n]})
 		n++

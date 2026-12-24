@@ -56,6 +56,10 @@ func performancePath(plan arrange.SoundPlan, name string, lengthMs float64) Path
 		muted   bool
 		soloed  bool
 		current int // index into out.Blocks, -1 = none
+		side    string
+		shift   float64
+		out     bool    // not joined yet, or taken off
+		auto    float64 // the blend's own dB
 	}
 	var chans []*channel
 	for _, l := range plan.Lanes {
@@ -73,7 +77,7 @@ func performancePath(plan arrange.SoundPlan, name string, lengthMs float64) Path
 		}
 		src.Grid = arrange.Grid{BPM: bpm / rate, FirstMs: c.InSec * 1000, Steady: true}
 		out.Sources = append(out.Sources, src)
-		chans = append(chans, &channel{lane: l, source: src, current: -1})
+		chans = append(chans, &channel{lane: l, source: src, current: -1, side: l.Side})
 	}
 	tr := newTransport()
 	strips := map[string]map[string]bool{"mute": {}, "solo": {}}
@@ -83,9 +87,9 @@ func performancePath(plan arrange.SoundPlan, name string, lengthMs float64) Path
 		level[c.lane.ID] = c.lane.GainDB
 	}
 	levelOf := func(c *channel) float64 {
-		db := level[c.lane.ID] + level["master"] + level[c.lane.Side]
+		db := level[c.lane.ID] + level["master"] + level[c.side] + c.auto
 		cross := 1.0
-		if c.lane.Side == "a" && xfade > 0 || c.lane.Side == "b" && xfade < 0 {
+		if c.side == "a" && xfade > 0 || c.side == "b" && xfade < 0 {
 			cross = math.Cos(math.Abs(xfade) * math.Pi / 2)
 		}
 		if cross < 1e-3 {
@@ -99,19 +103,11 @@ func performancePath(plan arrange.SoundPlan, name string, lengthMs float64) Path
 			anySolo = anySolo || on
 		}
 		for _, c := range chans {
-			c.on = tr.playing && levelOf(c) > -48 && !strips["mute"][c.lane.ID] && !strips["mute"][c.lane.Side] && !strips["mute"]["master"] &&
-				(!anySolo || strips["solo"][c.lane.ID] || strips["solo"][c.lane.Side])
+			c.on = tr.playing && !c.out && levelOf(c) > -48 && !strips["mute"][c.lane.ID] && !strips["mute"][c.side] && !strips["mute"]["master"] &&
+				(!anySolo || strips["solo"][c.lane.ID] || strips["solo"][c.side])
 		}
 	}
-	posOf := func(c *channel) float64 {
-		switch c.lane.Side {
-		case "a":
-			return tr.decks[1].pos
-		case "b":
-			return tr.decks[2].pos
-		}
-		return tr.decks[0].pos
-	}
+	posOf := func(c *channel) float64 { return tr.deck(c.side).pos + c.shift }
 	// The new piece's clock runs with the song, not with the tempo fader.
 	at, clock := 0.0, 0.0
 	stepTo := func(sec float64) {
@@ -121,19 +117,16 @@ func performancePath(plan arrange.SoundPlan, name string, lengthMs float64) Path
 			if tr.playing {
 				rate = tr.master
 			}
-			before := [3]float64{tr.decks[0].pos, tr.decks[1].pos, tr.decks[2].pos}
+			before := map[string]float64{}
+			for id, d := range tr.decks {
+				before[id] = d.pos
+			}
 			tr.advance(n)
 			at += n * rate / barSec
 			clock += n
 			// A loop wrapping is a jump back.
 			for _, c := range chans {
-				i := 0
-				if c.lane.Side == "a" {
-					i = 1
-				} else if c.lane.Side == "b" {
-					i = 2
-				}
-				if tr.decks[i].pos < before[i]-1e-6 {
+				if was, ok := before[c.side]; ok && tr.deck(c.side).pos < was-1e-6 {
 					c.current = -1
 				}
 			}
@@ -202,8 +195,24 @@ func performancePath(plan arrange.SoundPlan, name string, lengthMs float64) Path
 			strips[e.Control][e.Target] = e.Value >= 0.5
 		case "jump":
 			for _, c := range chans {
-				if e.Target == "master" || e.Target == c.lane.Side {
+				if e.Target == "master" || e.Target == c.side {
 					c.current = -1
+				}
+			}
+		case "to", "shift", "in", "auto.db":
+			for _, c := range chans {
+				if e.Target != c.lane.ID {
+					continue
+				}
+				switch e.Control {
+				case "to":
+					c.side, c.current = deckID(e.Value), -1
+				case "shift":
+					c.shift, c.current = e.Value, -1
+				case "in":
+					c.out = e.Value < 0.5
+				case "auto.db":
+					c.auto = e.Value
 				}
 			}
 		}
@@ -212,7 +221,7 @@ func performancePath(plan arrange.SoundPlan, name string, lengthMs float64) Path
 			level[e.Target] = e.Value
 		case "xfade":
 			xfade = e.Value
-		case "mute", "solo", "jump", "loop", "tempo", "play", "pan":
+		case "mute", "solo", "jump", "loop", "tempo", "play", "pan", "to", "shift", "in", "auto.db", "auto.low", "fit":
 		default:
 			// only what was touched while it played
 			if e.Sec > 0 {

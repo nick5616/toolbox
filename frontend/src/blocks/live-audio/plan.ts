@@ -8,10 +8,12 @@ export function planWants(plan: SoundPlan, sec: number, ahead: number): Wanted[]
     plan.buffers.map((b) => [b.id, { id: b.path, sampleRate: 48000, frames: 1e12, channels: [], pieces: [], hop: PIECE_FRAMES, nch: 2 }]),
   );
   const out: Wanted[] = [];
+  const shifts = new Map((plan.events ?? []).filter((e) => e.control === "shift" && e.sec <= sec).map((e) => [e.target, e.value]));
   for (const l of plan.lanes)
     for (const c of l.clips ?? []) {
       const buf = bufs.get(c.buffer);
-      if (buf && c.sec > 0) wantClip(makeClip(c, buf, plan.seconds), sec, sec + ahead, 0, (b, k, u) => out.push([b.id, k, u]));
+      const at = shifts.get(l.id) ?? 0;
+      if (buf && c.sec > 0) wantClip(makeClip(c, buf, plan.seconds), sec + at, sec + at + ahead, 0, (b, k, u) => out.push([b.id, k, u]));
     }
   return out;
 }

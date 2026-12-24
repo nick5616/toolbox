@@ -5,8 +5,11 @@ package jam
 
 import (
 	"fmt"
+	"maps"
 	"math"
+	"slices"
 	"sort"
+	"strconv"
 	"strings"
 
 	"toolbox/core/arrange"
@@ -197,27 +200,45 @@ type deck struct {
 }
 
 type transport struct {
-	decks   [3]deck // master, a, b
+	// decks by stream; "" is the master's.
+	decks   map[string]*deck
 	playing bool
 	master  float64 // master tempo ratio
 }
 
 func newTransport() *transport {
-	t := &transport{playing: true, master: 1}
-	for i := range t.decks {
-		t.decks[i].tempo = 1
-	}
+	t := &transport{playing: true, master: 1, decks: map[string]*deck{}}
+	t.deck("")
+	t.deck("a")
+	t.deck("b")
 	return t
+}
+
+// deck is a stream's playhead, made where the master is if it is new.
+func (t *transport) deck(id string) *deck {
+	d := t.decks[id]
+	if d == nil {
+		d = &deck{tempo: 1}
+		if m := t.decks[""]; m != nil {
+			d.pos, d.loopStart, d.loopLen = m.pos, m.loopStart, m.loopLen
+		}
+		t.decks[id] = d
+	}
+	return d
+}
+
+// ids are the decks in a fixed order.
+func (t *transport) ids() []string {
+	return slices.Sorted(maps.Keys(t.decks))
 }
 
 func (t *transport) advance(sec float64) {
 	if !t.playing {
 		return
 	}
-	for i := range t.decks {
-		d := &t.decks[i]
+	for id, d := range t.decks {
 		rate := t.master
-		if i > 0 {
+		if id != "" {
 			rate *= d.tempo
 		}
 		d.pos += sec * rate
@@ -227,14 +248,41 @@ func (t *transport) advance(sec float64) {
 	}
 }
 
-func decksOf(target string) []int {
-	switch target {
-	case "a":
-		return []int{1}
-	case "b":
-		return []int{2}
+// decksOf are the playheads a control on target moves.
+func (t *transport) decksOf(target string) []*deck {
+	if isStream(target) {
+		return []*deck{t.deck(target)}
 	}
-	return []int{0, 1, 2}
+	out := []*deck{}
+	for _, id := range t.ids() {
+		out = append(out, t.decks[id])
+	}
+	return out
+}
+
+// isStream says whether a target names a stream: "a", "b" or "s<n>".
+func isStream(target string) bool {
+	if target == "a" || target == "b" {
+		return true
+	}
+	n, ok := strings.CutPrefix(target, "s")
+	if !ok || n == "" {
+		return false
+	}
+	_, err := strconv.Atoi(n)
+	return err == nil
+}
+
+// deckID is the stream a lane's "to" event names: 1 = "a", 2 = "b", n = "s<n>".
+func deckID(n float64) string {
+	switch v := int(math.Round(n)); v {
+	case 1:
+		return "a"
+	case 2:
+		return "b"
+	default:
+		return "s" + strconv.Itoa(v)
+	}
 }
 
 func (t *transport) apply(target, control string, v float64) {
@@ -242,25 +290,28 @@ func (t *transport) apply(target, control string, v float64) {
 	case "play":
 		t.playing = v >= 0.5
 	case "tempo":
-		if target == "a" || target == "b" {
-			t.decks[decksOf(target)[0]].tempo = v
+		if isStream(target) {
+			t.deck(target).tempo = v
 		} else {
 			t.master = v
 		}
 	case "jump":
-		for _, i := range decksOf(target) {
-			t.decks[i].pos = math.Max(0, v)
-			if t.decks[i].loopLen > 0 {
-				t.decks[i].loopStart = t.decks[i].pos
+		for _, d := range t.decksOf(target) {
+			d.pos = math.Max(0, v)
+			if d.loopLen > 0 {
+				d.loopStart = d.pos
 			}
 		}
 	case "loop":
-		for _, i := range decksOf(target) {
-			d := &t.decks[i]
+		for _, d := range t.decksOf(target) {
 			if d.loopLen == 0 {
 				d.loopStart = d.pos
 			}
 			d.loopLen = math.Max(0, v)
+		}
+	default:
+		if isStream(target) {
+			t.deck(target)
 		}
 	}
 }
@@ -313,9 +364,13 @@ func applyCuts(list []timed, cuts []Cut, opening []arrange.SoundEvent, controls 
 			e.ms = at
 			out = append(out, e)
 		}
-		for di, name := range []string{"master", "a", "b"} {
+		for _, id := range tr.ids() {
 			seq++
-			out = append(out, timed{ms: at, seq: seq, target: name, control: "jump", value: tr.decks[di].pos, glide: jumpGlide})
+			name := id
+			if name == "" {
+				name = "master"
+			}
+			out = append(out, timed{ms: at, seq: seq, target: name, control: "jump", value: tr.decks[id].pos, glide: jumpGlide})
 		}
 		gone += c.EndMs - c.StartMs
 	}
@@ -333,6 +388,7 @@ func applyCuts(list []timed, cuts []Cut, opening []arrange.SoundEvent, controls 
 func reach(events []arrange.SoundEvent, lengthMs float64) float64 {
 	tr := newTransport()
 	at, far := 0.0, 0.0
+	shift := 0.0 // the furthest ahead of its deck any moved stem reads
 	note := func(sec float64) {
 		tr.advance(math.Max(0, sec-at))
 		at = math.Max(at, sec)
@@ -349,6 +405,9 @@ func reach(events []arrange.SoundEvent, lengthMs float64) float64 {
 			note(at + 0.1)
 		}
 		note(e.Sec)
+		if e.Control == "shift" {
+			shift = math.Max(shift, e.Value)
+		}
 		tr.apply(e.Target, e.Control, e.Value)
 		note(e.Sec)
 	}
@@ -356,7 +415,7 @@ func reach(events []arrange.SoundEvent, lengthMs float64) float64 {
 		note(at + 0.1)
 	}
 	note(lengthMs / 1000)
-	return far
+	return far + shift
 }
 
 // TempoPoint is where the beat count stands from Ms on, at BPM (0 = stopped).

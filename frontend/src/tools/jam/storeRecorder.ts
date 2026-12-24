@@ -89,6 +89,15 @@ export class Recorder {
     this.onProblem(e);
   }
 
+  /** The mixer's plan grew (a song joined, a device went in): the take keeps it. */
+  replan(plan: Jam.BeginSpec["plan"], controls: Jam.BeginSpec["controls"]): Promise<void> {
+    this.sending = this.sending.then(async () => {
+      if (this.token) await JamService.UpdateSessionPlan(this.token, plan, controls);
+    });
+    this.sending = this.sending.catch((e: unknown) => this.fail(e));
+    return this.sending;
+  }
+
   /** Sends what has piled up, one call at a time and in order. */
   flush(): Promise<void> {
     this.sending = this.sending.then(async () => {

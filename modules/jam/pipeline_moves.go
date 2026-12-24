@@ -182,7 +182,6 @@ func (m *Module) runHouse(ctx context.Context, job *core.JobContext, o Options) 
 	if len(job.Inputs) == 0 {
 		return core.ValidationError("There are no sounds to play on", nil)
 	}
-	job.Inputs = fitStage(job, job.Inputs)
 	job.SetTitle("Playing " + houseLabels[o.Moves])
 	heard, err := m.prepared(ctx, job.Scoped(0, 0.2), job.Inputs)
 	if err != nil {
