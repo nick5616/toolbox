@@ -1443,3 +1443,9 @@ The aim: jam out, make amazing music, move people, have a good time. The tools w
 - **One idea, every tool.** What is on the bench in one tool can be taken to the stage, the scroll or the cabinet in one press.
 - **An effect chain for every track in Horizon**, as Overprint and Jam have.
 - **Not built, hers to decide:** recording her own voice or an instrument over a print or a jam. It is the biggest thing missing, but the app's rule is that only Flipbook and Inbox may use the microphone.
+
+### A clip to share
+
+- **What it is:** a 15 to 60 second MP4 of a stretch of the print, tall, square or wide, on paper or at night. The press is played: plates slip on the drum hits and snap back, a new song is squeegeed across in its ink, the sung words are set in wood type. It starts on the best moment (a sung chorus) and can be moved.
+- **A frame is a function of (spec, time):** the window works everything out from the sheet first (`clip.ts`), so no live analyser is involved and picture and sound agree to within a frame.
+- **Encoded twice:** the window streams H.264 or JPEG and Go encodes it again with the sound. Copying the stream as it came left FFmpeg 6.1 without frame times.

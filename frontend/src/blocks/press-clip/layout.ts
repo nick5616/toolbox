@@ -80,7 +80,10 @@ export function setLine(words: readonly string[], box: Box, most: number, measur
   let chars = Math.max(7, Math.min(13, Math.ceil(total / 3)));
   for (;;) {
     const rows = breakRows(words, chars);
-    let sized = rows.map((r) => Math.min(most, box.w / Math.max(0.01, measure(r.map((i) => words[i]!).join(" ")))));
+    // a wider space than the type's own: the inked bed of the sung word must not close it
+    const space = measure(" ") * GAP;
+    const across = (r: number[]) => r.reduce((a, i) => a + measure(words[i]!), space * (r.length - 1));
+    let sized = rows.map((r) => Math.min(most, box.w / Math.max(0.01, across(r))));
     const tall = sized.reduce((a, s) => a + s * LEADING, 0);
     // another try with longer rows before shrinking everything
     if (tall > box.h && rows.length > 1 && chars < total) {
@@ -95,10 +98,10 @@ export function setLine(words: readonly string[], box: Box, most: number, measur
       const set = r.map((i) => {
         const w = measure(words[i]!) * size;
         const word = { i, text: words[i]!, x, w };
-        x += w + measure(" ") * size;
+        x += w + space * size;
         return word;
       });
-      const w = x - measure(" ") * size;
+      const w = x - space * size;
       const row = { words: set, y, size, w };
       y += size * LEADING;
       return row;
@@ -107,3 +110,4 @@ export function setLine(words: readonly string[], box: Box, most: number, measur
 }
 
 export const LEADING = 1.08;
+const GAP = 1.45;

@@ -281,7 +281,7 @@ export function createPainter(spec: ClipSpec, at: Layout): Painter {
         const word = line.words[w.i]!;
         const now = w.i === current && t < word.end + 0.35;
         const age = t - word.at;
-        const pop = 1 + 0.2 * Math.exp(-Math.max(0, age) / 0.06);
+        const pop = 1 + 0.12 * Math.exp(-Math.max(0, age) / 0.06);
         g.save();
         g.translate(x0 + w.x + w.w / 2, 0);
         g.scale(pop, pop);
