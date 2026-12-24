@@ -506,7 +506,12 @@ func (n *nexter) options(ask NextAsk) []NextOption {
 
 	// switch the band under the voice, or move the whole song somewhere new
 	if other != "" {
-		sw := n.together(n.of(other, bandParts...), 8, func(t *nextTrack) (float64, bool) { return t.fresh(8, mash.Chorus) })
+		// a voice from the same song comes along in step with its own band
+		parts := bandParts
+		if voiceSong == other {
+			parts = []string{"voice", "drums", "bass", "music"}
+		}
+		sw := n.together(n.of(other, parts...), 8, func(t *nextTrack) (float64, bool) { return t.fresh(8, mash.Chorus) })
 		if len(sw) > 0 && voiceSong != other {
 			sw = append(sw, voiceNow(8)...)
 		}
