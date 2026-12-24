@@ -60,7 +60,7 @@ export class Session {
   /** Which piece is on the table: what was asked for one never lands on another. */
   private piece = 0;
   private booting: Promise<void> | null = null;
-  private pendingPlay = false;
+  pendingPlay = false;
   /** A song being heard without being taken: what to plan instead, and the stretch that goes round. */
   private trial: { doc: Doc; from: number; to: number } | null = null;
   private back: { bar: number; playing: boolean } | null = null;
@@ -360,9 +360,9 @@ export class Session {
       const jam = await HorizonService.FromJam(path);
       await this.newPiece();
       const doc = normDoc(jam.doc);
+      this.pendingPlay = true;
       this.s.open("", jam.name, doc);
       this.put({ ready: true, view: { from: -0.5, to: songBars(doc) + 0.5 }, notes: jam.note ? [jam.note] : [], bar: 0 });
-      this.pendingPlay = true;
       await this.save();
       await this.hearBodies();
       this.schedulePlan();

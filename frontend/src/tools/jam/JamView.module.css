@@ -20,6 +20,7 @@
 .wake { position: absolute; left: 50%; bottom: 16px; transform: translateX(-50%); display: inline-flex; align-items: center; gap: 6px; padding: 8px 18px; border-radius: 999px; border: 1px solid var(--jam-rule); background: var(--jam-scrim); color: var(--jam-ink); font-size: 13px; cursor: pointer; z-index: 2; }
 .wake:focus-visible { outline: 2px solid var(--jam-focus); }
 .last { position: absolute; left: 50%; top: 40px; transform: translateX(-50%); display: flex; align-items: center; gap: 10px; padding: 5px 8px 5px 14px; border-radius: 999px; background: var(--jam-scrim); color: var(--jam-ink); font-size: 12px; white-space: nowrap; z-index: 3; }
+.last[data-bar] { position: static; transform: none; padding: 0; background: none; color: inherit; }
 .drawer { position: absolute; left: 0; top: 40px; bottom: 0; width: 164px; display: flex; flex-direction: column; border-right: 1px solid var(--jam-rail-line); z-index: 4; }
 .drawer > * { flex: 1; }
 

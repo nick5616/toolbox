@@ -44,7 +44,11 @@ export const ROLE = (role: string): { color: string; word: string; path: string 
         ? { color: "#4ea1ff", word: "Bass", path: "M2 8c1.500-5 3-5 4.500 0s3 5 4.500 0 2-3.500 3-1" }
         : { color: "#ffc24e", word: "Music", path: "M6 12.500a2 1.600 0 1 1-4 0 2 1.600 0 0 1 4 0V3.500l8-1.500v9a2 1.600 0 1 1-4 0 2 1.600 0 0 1 4 0" };
 
-const short = (why: string) => (why.includes("Vocals") ? "for vocals" : why.startsWith("bass") ? "for bass" : why.includes("for drums") ? "for drums" : why.includes("for music") ? "for music" : "sits back");
+/** The few words on the water: whom it gives way to. The title has the whole sentence. */
+const short = (why: string) => {
+  const who = why.match(/· (.+?)(?:'s)?$/)?.[1] ?? why.match(/^makes room for (.+)$/)?.[1];
+  return who ? `for ${who.replace(/^.+ [–-] /, "")}` : "evens out";
+};
 
 /** The mark of where she left it, over water that has sunk below: touch it to take that one back. */
 function Ghost({ target, value, heard, why, name, onTake }: { target: string; value: number; heard: number; why: string; name: string; onTake(): void }) {
@@ -66,9 +70,11 @@ function Ghost({ target, value, heard, why, name, onTake }: { target: string; va
               if (e.detail === 0) onTake();
             }}
           />
-          <span className={s.why} style={{ bottom: at(heard) }} title={why}>
-            {short(why)}
-          </span>
+          {heard > 0.04 && (
+            <span className={s.why} style={{ bottom: at(heard) }} title={why}>
+              {short(why)}
+            </span>
+          )}
         </>
       )}
       {held && (

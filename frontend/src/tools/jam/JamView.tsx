@@ -9,9 +9,10 @@ import { useEffect, useRef, useState } from "react";
 import { FromLibraryButton } from "@/blocks/library-picker";
 import { describeGenome } from "@/blocks/looks/body";
 import { useReducedMotion } from "@/blocks/cabinet/SceneCanvas";
-import { Button, Icon, IconButton, SegmentedControl, ToolHeader } from "@/components";
+import { Button, Icon, IconButton, SegmentedControl, toast, ToolHeader } from "@/components";
 import { useFullscreen, useKeepAwake, useWindowDocument } from "@/desktop/window/hooks";
 import { FilesService, JamService } from "@/lib/api";
+import { toAppError } from "@/lib/errors";
 import { registerDropTarget } from "@/lib/dropTargets";
 import { useToolHandoff } from "@/lib/embed";
 import { useCommands } from "@/lib/commands";
@@ -20,6 +21,7 @@ import type { ToolViewProps } from "../index";
 import { Controllers } from "./controllers/Controllers";
 import { setLearning, useControllers } from "./controllers/store";
 import { KeyMap, useKeyMap } from "./KeyMap";
+import { openInHorizon } from "./map/horizon";
 import { MapView } from "./map/MapView";
 import { mix, useMix } from "./mix/board";
 import { Mixer } from "./mix/Mixer";
@@ -66,6 +68,38 @@ function Recording() {
         Finish take
       </Button>
     </span>
+  );
+}
+
+/** The take that just ended, and where it can go. */
+function LastTake({ onMap, inBar }: { onMap(id: string): void; inBar?: boolean }) {
+  const last = useJam((j) => j.last);
+  const hidden = useJam((j) => !!j.session || !!j.pass);
+  const [busy, setBusy] = useState(false);
+  if (!last || hidden) return null;
+  const horizon = async () => {
+    setBusy(true);
+    try {
+      await openInHorizon(last.id, null);
+    } catch (e) {
+      toast({ title: toAppError(e).message, tone: "danger" });
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <div className={s.last} data-bar={inBar || undefined}>
+      <span>
+        {last.name}, {clock(last.lengthMs)}
+      </span>
+      <Button size="sm" variant="primary" disabled={busy} onClick={() => void horizon()} data-tip="Opens there as a new piece, playing">
+        Open in Horizon
+      </Button>
+      <Button size="sm" variant="ghost" onClick={() => onMap(last.id)}>
+        Open its map
+      </Button>
+      <IconButton icon="x" size="sm" label="Dismiss" onClick={() => useJam.setState({ last: null })} />
+    </div>
   );
 }
 
@@ -122,7 +156,6 @@ export default function JamView(_: ToolViewProps) {
   const problem = useJam((j) => j.problem);
   const ready = useJam((j) => j.ready);
   const name = useJam((j) => j.name);
-  const last = useJam((j) => j.last);
   const snap = useJam((j) => j.snap);
   const session = useJam((j) => j.session);
   const sessions = useSessions();
@@ -306,7 +339,7 @@ export default function JamView(_: ToolViewProps) {
         </>
       ) : mode === "mix" ? (
         <main className={s.stage}>
-          <Mixer dropId={`${DROP}queue`} record={<Recording />} />
+          <Mixer dropId={`${DROP}queue`} record={<><Recording /><LastTake onMap={openMap} inBar /></>} />
         </main>
       ) : (
         <main className={s.stage} data-full={full && tray ? true : undefined}>
@@ -365,17 +398,7 @@ export default function JamView(_: ToolViewProps) {
                 <Icon name="play" size={14} /> Wake it
               </button>
             )}
-            {!session && !pass && last && (
-              <div className={s.last}>
-                <span>
-                  {last.name}, {clock(last.lengthMs)}
-                </span>
-                <Button size="sm" variant="primary" onClick={() => openMap(last.id)}>
-                  Open its map
-                </Button>
-                <IconButton icon="x" size="sm" label="Dismiss" onClick={() => useJam.setState({ last: null })} />
-              </div>
-            )}
+            <LastTake onMap={openMap} />
             {takes && (
               <div className={s.drawer}>
                 <SessionList sessions={sessions} onOpen={openMap} />

@@ -46,7 +46,7 @@ export function NowPlaying({ session }: { session: Session }) {
   const why = !here.length ? "Nothing is placed here." : !sounding.length ? "Everything here is muted." : "";
   return (
     <div className={s.now} role="group" aria-label="Now playing" onPointerDown={(e) => e.stopPropagation()}>
-      <strong className={s.title}>{forking && session.hearing ? "Trying" : !playing ? "Stopped" : looping ? "Going round the end" : "Now playing"}</strong>
+      <strong className={s.title}>{forking && session.hearing ? "Trying" : !playing ? (session.pendingPlay ? "Loading" : "Stopped") : looping ? "Going round the end" : "Now playing"}</strong>
       {why && <span className={s.why}>{why}</span>}
       {here.map(({ p, b }) => {
         const on = !b.muted && (!solo.length || solo.includes(p.id));

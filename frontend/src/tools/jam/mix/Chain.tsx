@@ -3,7 +3,7 @@ import { PlainKnob } from "@/blocks/cabinet/PlainKnob";
 import { formatParam, fromNorm, toNorm } from "@/blocks/cabinet/params";
 import { DEVICES, device } from "@/blocks/dsp/registry";
 import { IconButton } from "@/components";
-import { mix, merged, useMix } from "./board";
+import { mix, useMix } from "./board";
 import s from "./mix.module.css";
 
 export function Chain({ target, title, onClose }: { target: string; title: string; onClose(): void }) {
@@ -28,7 +28,6 @@ export function Chain({ target, title, onClose }: { target: string; title: strin
               </option>
             ))}
         </select>
-        {!merged() && chain.length > 0 && <em>Set up, not heard yet in this build</em>}
         <IconButton icon="x" size="sm" variant="ghost" label="Close the effects" onClick={onClose} />
       </header>
       <ol>

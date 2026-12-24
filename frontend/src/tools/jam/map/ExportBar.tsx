@@ -8,8 +8,8 @@ import { LastExport } from "@/editor/export/LastExport";
 import { JamService, type Jam } from "@/lib/api";
 import { toAppError } from "@/lib/errors";
 import { labelOf } from "@/lib/trackLabels";
-import { useUI } from "@/state/ui";
 import type { JamPalette } from "../ui/palette";
+import { openInHorizon } from "./horizon";
 import { printPicture } from "./picture";
 import { exportAudio, renderStem, renderVersion, upload } from "./render";
 import { masterOnly } from "./stems";
@@ -103,8 +103,7 @@ export function ExportBar({ session, version, describe, tempo, palette, onKept }
   const horizon = async () => {
     setBusy("Opening it in Horizon");
     try {
-      const file = await JamService.SendToHorizon(session.id, v);
-      useUI.getState().handOff({ moduleId: "horizon", inputs: [file.path], action: "jam-path" });
+      await openInHorizon(session.id, v);
     } catch (e) {
       toast({ title: toAppError(e).message, tone: "danger" });
     } finally {

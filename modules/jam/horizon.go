@@ -302,9 +302,9 @@ func leftWord(control string) string {
 func snap16(v float64) float64 { return math.Round(v*16) / 16 }
 
 // SendToHorizon writes a version's path beside its take; the window hands it
-// straight to Horizon.
-func (s *Service) SendToHorizon(id string, v Version) (File, error) {
-	r, f, err := s.m.rendering(id, &v)
+// straight to Horizon (nil = the performance as it was played).
+func (s *Service) SendToHorizon(id string, v *Version) (File, error) {
+	r, f, err := s.m.rendering(id, v)
 	if err != nil {
 		return File{}, err
 	}

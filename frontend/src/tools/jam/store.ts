@@ -258,7 +258,7 @@ export class JamBoard implements MixBoard {
   private travel = new Odometer();
   /** Changes sent and not yet heard back, by key: older echoes don't move a knob back. */
   private unheard = new Map<string, number>();
-  private tracks = new Map<string, TrackInfo>();
+  tracks = new Map<string, TrackInfo>();
   /** A take in progress keeps its first sound: what joins it is added, what leaves is only let out. */
   private take: { opening: SoundEvent[]; extra: SoundEvent[]; channels: Channel[]; born: Map<string, string>; streams: Set<string>; controls: Map<string, ReturnType<typeof controlTable>[number]> } | null = null;
   /** Effects by stream or channel; `base` is what a plan starts them at. */
