@@ -8,6 +8,7 @@ import { frames } from "@/desktop/window/frames";
 import { jamBoard, useJam } from "../store";
 import { dbOf } from "./rule";
 import { mixState, stemLevel, streamOf, useHands } from "./board";
+import { paintSleeve, sleeves, type Sleeve } from "./sleeves";
 
 export interface Vessel {
   el: HTMLElement;
@@ -103,6 +104,10 @@ export function startWater(canvas: HTMLCanvasElement, still: () => boolean, seen
   let dirty = true;
   let last = 0;
   let spawn = 0;
+  let worn: Sleeve[] = [];
+  let painted = "";
+  const marks = new WeakMap<ImageBitmap, number>();
+  let mark = 0;
 
   const background = () => {
     deep.width = canvas.width;
@@ -131,18 +136,39 @@ export function startWater(canvas: HTMLCanvasElement, still: () => boolean, seen
       g.lineTo(x + w * 0.2, H);
       g.fill();
     }
+    g.globalCompositeOperation = "source-over";
+    for (const s of worn) paintSleeve(g, s, dpr);
   };
 
   const measure = () => {
     dirty = false;
     const root = canvas.getBoundingClientRect();
     const d = Math.min(1.25, window.devicePixelRatio || 1);
-    if (Math.round(root.width) !== W || Math.round(root.height) !== H || d !== dpr) {
+    const resized = Math.round(root.width) !== W || Math.round(root.height) !== H || d !== dpr;
+    if (resized) {
       W = Math.round(root.width);
       H = Math.round(root.height);
       dpr = d;
       canvas.width = Math.max(1, Math.round(W * dpr));
       canvas.height = Math.max(1, Math.round(H * dpr));
+    }
+    // each column wears its song's cover, painted again only when one moved or arrived
+    let now = "";
+    worn = [];
+    for (const v of vessels.values()) {
+      const picture = v.kind === "face" ? sleeves.get(v.stream) : undefined;
+      const column = picture && v.el.closest("section");
+      if (!picture || !column) continue;
+      const r = column.getBoundingClientRect();
+      const face = v.el.getBoundingClientRect();
+      const s = { x: Math.round(r.left - root.left), y: Math.round(r.top - root.top), w: Math.round(r.width), h: Math.round(r.height), name: Math.round(face.bottom - r.top), picture };
+      if (s.x > W || s.x + s.w < 0) continue;
+      worn.push(s);
+      if (!marks.has(picture)) marks.set(picture, ++mark);
+      now += `${s.x},${s.y},${s.w},${s.h},${s.name},${marks.get(picture)};`;
+    }
+    if (resized || now !== painted) {
+      painted = now;
       background();
     }
     for (const key of [...boxes.keys()]) if (!vessels.has(key)) boxes.delete(key);
