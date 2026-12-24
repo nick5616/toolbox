@@ -78,6 +78,7 @@ export function handleKey(e: KeyboardEvent, session: Session): void {
       else if (st.bloomPen) st.set({ bloomPen: false });
       else if (st.redraw) st.set({ redraw: false });
       else if (st.blueprint) st.set({ blueprint: false });
+      else if (st.chainFor) st.set({ chainFor: null });
       else st.select(null);
       return;
     case "d":

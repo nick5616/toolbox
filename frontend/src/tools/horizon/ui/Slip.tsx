@@ -30,6 +30,9 @@ import {
 import { knock } from "../preview";
 import type { Session } from "../session";
 import { useHorizon } from "../store";
+import { device } from "@/blocks/dsp/registry";
+import { chainOf } from "../chains";
+import { toggleRack } from "./ChainRack";
 import { linger } from "../ghosts/ghosts";
 import s from "./horizon.module.css";
 
@@ -81,6 +84,7 @@ export function Slip({ session }: { session: Session }) {
   const doc = useHorizon((x) => x.doc);
   const sel = useHorizon((x) => x.sel);
   const solo = useHorizon((x) => x.solo);
+  const racked = useHorizon((x) => x.chainFor === x.sel?.part);
   const pen = useHorizon((x) => x.bloomPen);
   const bar = useHorizon((x) => Math.floor(x.bar));
   const part = sel ? doc.parts.find((p) => p.id === sel.part) : undefined;
@@ -189,6 +193,18 @@ export function Slip({ session }: { session: Session }) {
         <button type="button" className={s.tab} aria-pressed={part.leaveAs} data-tip="Only level and fades. No Bloom, moves or cuts." onClick={() => st().edit((d) => setLeaveAs(d, part.id, !part.leaveAs))}>
           Leave as is
         </button>
+      </div>
+
+      <h3>Its effects</h3>
+      <div className={s.row}>
+        <button type="button" className={s.tab} aria-pressed={racked} data-tip="A chain of its own, on the whole way through the song" onClick={() => toggleRack(part.id)}>
+          {racked ? "Put the rack away" : chainOf(part).length ? "Open its rack" : "Add an effect"}
+        </button>
+        <span className={s.line}>
+          {chainOf(part)
+            .map((x) => `${device(x.device)?.name ?? x.device}${x.off ? " (off)" : ""}`)
+            .join(", ")}
+        </span>
       </div>
 
       <h3>Bloom</h3>

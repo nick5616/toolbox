@@ -62,6 +62,8 @@ export interface HorizonState {
 
   ready: boolean;
   sel: Selection | null;
+  /** The part whose effect rack is open, or null. */
+  chainFor: string | null;
   solo: string[];
   view: View;
   blueprint: boolean;
@@ -133,6 +135,7 @@ export function firstState() {
     base: null,
     ready: false,
     sel: null,
+    chainFor: null as string | null,
     solo: [] as string[],
     view: { from: -0.5, to: 128.5 },
     blueprint: false,
@@ -199,7 +202,7 @@ export const useHorizon = create<HorizonState>((set, get) => ({
     if (next) set({ doc: next, past: push(past, doc), future: future.slice(1) });
   },
   open(projectId, name, doc) {
-    set({ projectId, name, doc, past: [], future: [], base: null, sel: null, solo: [], redraw: false, bloomPen: false, grewAt: null, growing: false, notes: [], problem: "", results: [], bar: 0, looping: false, ready: true, forking: null, dare: null, joins: [], crossingAt: null, ghostsOpen: false, askOpen: false, lingerOffer: false, moment: "", grewFrom: 0 });
+    set({ projectId, name, doc, past: [], future: [], base: null, sel: null, chainFor: null, solo: [], redraw: false, bloomPen: false, grewAt: null, growing: false, notes: [], problem: "", results: [], bar: 0, looping: false, ready: true, forking: null, dare: null, joins: [], crossingAt: null, ghostsOpen: false, askOpen: false, lingerOffer: false, moment: "", grewFrom: 0 });
   },
   select(sel) {
     set({ sel, ...(sel ? {} : { bloomPen: false }) });

@@ -15,6 +15,7 @@ import { songName } from "@/lib/songName";
 import { pickArt, songArt } from "@/lib/songArt";
 import { useJobs, type JobView } from "@/state/jobs";
 import { maybeOfferLinger } from "./ghosts/ghosts";
+import { chained, onlyChains, turns, type LaneOf } from "./chains";
 import { fillPlot, findJoins, keepPlot } from "./crossings/cross";
 import { followExports } from "./follow";
 import { isAudioPath } from "./files";
@@ -27,6 +28,8 @@ import { saveThumb } from "./pictures";
 import { useHorizon, type HorizonState } from "./store";
 
 export const PLAN_DELAY_MS = 70;
+/** A knob is heard at once; the plan takes its new place after the hand rests. */
+export const CHAIN_DELAY_MS = 200;
 export const SAVE_DELAY_MS = 800;
 export const THUMB_DELAY_MS = 2500;
 export const GROW_MS = 2600;
@@ -46,6 +49,9 @@ export class Session {
   private starting: Promise<Engine> | null = null;
   private loaded = false;
   private plan: SoundPlan | null = null;
+  /** The plan as Go laid it out, before the parts' chains go on. */
+  private laid: { plan: SoundPlan; lanes: LaneOf[] } | null = null;
+  private chainTimer = 0;
   private planTimer = 0;
   private planSeq = 0;
   private saveTimer = 0;
@@ -145,6 +151,7 @@ export class Session {
       this.stop();
       this.leave();
       this.plan = null;
+      this.laid = null;
       this.loaded = false;
       this.saved = doc;
       this.savedName = info?.name ?? "Untitled scroll";
@@ -166,6 +173,7 @@ export class Session {
     this.stop();
     this.leave();
     this.plan = null;
+    this.laid = null;
     this.loaded = false;
     this.saved = null;
     this.s.open("", "Untitled scroll", emptyDoc());
@@ -179,6 +187,7 @@ export class Session {
     window.clearTimeout(this.planTimer);
     window.clearTimeout(this.thumbTimer);
     window.clearTimeout(this.joinTimer);
+    window.clearTimeout(this.chainTimer);
     this.offs.forEach((f) => f());
     this.offs = [];
     stopPreview();
@@ -192,7 +201,8 @@ export class Session {
   private watch(s: HorizonState, p: HorizonState): void {
     if (s.doc.parts !== p.doc.parts) void this.paint();
     if (s.doc !== p.doc || s.solo !== p.solo) {
-      if (s.doc === p.doc || !sameMusic(s.doc, p.doc)) {
+      if (s.doc !== p.doc && !sameMusic(s.doc, p.doc) && onlyChains(p.doc, s.doc)) this.rechain(p.doc, s.doc);
+      else if (s.doc === p.doc || !sameMusic(s.doc, p.doc)) {
         this.schedulePlan();
         this.scheduleJoins();
       }
@@ -656,6 +666,7 @@ export class Session {
     if (!score.blocks?.length) {
       if (this.plan) this.stop();
       this.plan = null;
+      this.laid = null;
       this.loaded = false;
       return;
     }
@@ -667,7 +678,10 @@ export class Session {
       for (const l of plan.lanes) l.duck ??= [];
       soften(plan);
       ride(plan, level ?? [], 240 / (score.tempoBpm || 120));
-      this.plan = plan;
+      this.laid = { plan, lanes: res.lanes ?? [] };
+      // chains come from the piece as it is now: a knob may have moved meanwhile
+      this.plan = chained(plan, this.laid.lanes, (this.trial?.doc ?? this.s.doc).parts);
+      const heard = this.plan;
       if (!trial) this.prepareWays();
       void this.growStages(res.missing ?? []);
       void this.stretch(score);
@@ -675,8 +689,8 @@ export class Session {
       if (seq !== this.planSeq || this.gone) return;
       if (!this.loaded) {
         this.loaded = true;
-        await engine.load(plan, (p) => MediaService.URLFor(p) as Promise<string>);
-      } else await engine.update(plan);
+        await engine.load(heard, (p) => MediaService.URLFor(p) as Promise<string>);
+      } else await engine.update(heard);
       if (this.s.problem) this.put({ problem: "" });
       this.loop();
       if (trial && this.trial === trial) {
@@ -689,6 +703,21 @@ export class Session {
       this.loaded = false;
       this.put({ problem: toAppError(e).message });
     }
+  }
+
+  /** Only chains changed: what is playing takes them at once. */
+  private rechain(was: Doc, now: Doc): void {
+    if (this.trial) return;
+    const { turns: knobs, knobsOnly } = turns(was.parts, now.parts);
+    for (const k of knobs) for (const l of this.laid?.lanes ?? []) if (l.source === k.part) this.engine?.set(l.id, k.control, k.value);
+    window.clearTimeout(this.chainTimer);
+    const put = () => {
+      if (!this.laid) return;
+      this.plan = chained(this.laid.plan, this.laid.lanes, this.heardDoc.parts);
+      if (this.engine && this.loaded) void this.engine.update(this.plan).catch((e: unknown) => this.put({ problem: toAppError(e).message }));
+    };
+    if (knobsOnly) this.chainTimer = window.setTimeout(put, CHAIN_DELAY_MS);
+    else put();
   }
 
   /** Bloom stages the plan wants and doesn't have yet: grown once, then heard. */
