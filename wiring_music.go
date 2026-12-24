@@ -56,7 +56,14 @@ func wireMusic(d *musicDeps) ([]application.Service, error) {
 	if err := arrangework.Register(d.Reg, d.Work); err != nil {
 		return nil, err
 	}
-	out := []application.Service{application.NewServiceWithOptions(arrangework.NewService(d.Work), d.Opts)}
+	cuts := arrangework.NewLoose(d.Work, arrangework.LooseConfig{StateDir: d.stateDir(), Library: func() string { return d.Settings.Current().LibraryDir }})
+	if err := d.Reg.Register(cuts); err != nil {
+		return nil, err
+	}
+	out := []application.Service{
+		application.NewServiceWithOptions(arrangework.NewService(d.Work), d.Opts),
+		application.NewServiceWithOptions(arrangework.NewLooseService(cuts), d.Opts),
+	}
 	names := make([]string, 0, len(musicWirings))
 	for n := range musicWirings {
 		names = append(names, n)

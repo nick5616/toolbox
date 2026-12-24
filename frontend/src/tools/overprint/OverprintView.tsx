@@ -3,6 +3,7 @@
  * rooms of one print shop: the songs, putting them in register, the press bed
  * where a print is made by hand, and the wall it hangs on.
  */
+import { isLoose } from "@/blocks/loose-sounds";
 import { Fragment, useEffect, useRef, useState } from "react";
 import { OverprintAsk } from "@/blocks/ask/OverprintAsk";
 import { Button, Icon, MenuButton, toast, ToolHeader } from "@/components";
@@ -73,7 +74,7 @@ export default function OverprintView(_: ToolViewProps) {
       if (paths.length) toast({ title: "Overprint takes sound files (or video with sound)", tone: "warn" });
       return;
     }
-    if (loose) void held.current?.addSounds(sounds);
+    if (loose || sounds.every(isLoose)) void held.current?.addSounds(sounds);
     else void held.current?.addSongs(sounds);
     useOverprint.setState({ room: "songs" });
   };

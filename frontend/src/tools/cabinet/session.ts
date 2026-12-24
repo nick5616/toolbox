@@ -3,6 +3,7 @@
  * rack, the sound going in, note pads, the take being recorded and the jobs.
  * The window reads the store; everything that makes noise happens here.
  */
+import { grabLoose } from "@/blocks/loose-sounds";
 import { createEffectController, SILENT, type EffectController } from "@/blocks/cabinet/controller";
 import { effect } from "@/blocks/cabinet/registry";
 import { createLiveEngine, type Engine } from "@/blocks/live-audio";
@@ -394,6 +395,7 @@ export class Session {
       this.put({ source: { file, loop: null, recent }, busy: "", read: this.state.read + 1 });
       this.play(0);
       void this.listen(path);
+      void grabLoose([{ path }]);
     } catch (e) {
       if (mine !== this.opening) return;
       this.put({ busy: "" });

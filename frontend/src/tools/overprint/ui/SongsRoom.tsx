@@ -1,12 +1,17 @@
 /** The songs on the sheet: each one an ink, its files under it; loose sounds below. */
 import { useEffect, useState, type DragEvent } from "react";
 import { FromLibraryButton } from "@/blocks/library-picker";
+import { LooseSong } from "@/blocks/loose-sounds";
+import { ShowInFolder, showInFolder } from "@/blocks/show-in-folder";
+import { TrackName } from "@/blocks/track-name";
+import { revealLabel } from "@/lib/platform";
 import { songName } from "@/lib/songName";
 import { AUDIO_EXTS } from "../files";
 import { firstPhrase } from "../known";
 import { barMs, baseName, INK_IDS, inkHex, inkName, ROLES, type Group, type Study } from "../model";
 import { useOverprint, type Session } from "../session";
 import { OverprintService } from "@/lib/api";
+import { hear } from "../hear";
 import { HearButton } from "./HearButton";
 import { Mark } from "./Mark";
 import { Moments } from "./Moments";
@@ -110,7 +115,7 @@ export function SongsRoom({ session, onChoose, onFiles, dropId }: SongsRoomProps
       <Threads session={session} />
       <section className={`${s.paper} ${s.loose}`} id={dropId} data-file-drop-target="" aria-label="Loose sounds">
         <h3 className={s.wood}>
-          Loose sounds
+          Sounds on the sheet
           <button type="button" className={`${s.key} ${s.small}`} onClick={() => onChoose(true)}>
             Add…
           </button>
@@ -119,8 +124,9 @@ export function SongsRoom({ session, onChoose, onFiles, dropId }: SongsRoomProps
         {doc.sounds.map((x) => (
           <div key={x.id} className={s.sound}>
             <HearButton path={x.path} what={baseName(x.path)} />
-            <span className={s.fileName} title={x.path}>
-              {baseName(x.path)}
+            <span className={s.fileName}>
+              <TrackName path={x.path} own={baseName(x.path).replace(/\.[^.]+$/, "")} />
+              <ShowInFolder path={x.path} />
             </span>
             <select className={`${s.field} ${s.select}`} aria-label={`Kind of ${baseName(x.path)}`} value={x.kind} onChange={(e) => session.editSound(x.id, { kind: e.target.value })}>
               <option value="one-shot">One-shot</option>
@@ -222,8 +228,8 @@ function SongCard({ group: g, session }: { group: Group; session: Session }) {
             }}
           >
             <HearButton path={t.path} from={firstSoundSec(studies.get(t.id), g, t.offsetMs)} what={`${songName(t.path).part || "the whole song"}, ${g.name}`} />
-            <span className={s.fileName} title={t.path}>
-              {songName(t.path).part || "Whole song"}
+            <span className={s.fileName}>
+              <TrackName path={t.path} own={songName(t.path).part || "Whole song"} />
               {studies.get(t.id)?.missing ? " (missing)" : unreadable.includes(t.path) ? " (unreadable)" : ""}
             </span>
             <select className={`${s.field} ${s.select}`} aria-label={`Role of ${baseName(t.path)}`} value={t.role} onChange={(e) => session.editTrack(t.id, { role: e.target.value })}>
@@ -238,7 +244,7 @@ function SongCard({ group: g, session }: { group: Group; session: Session }) {
               style={{ width: 50 }}
               aria-label={`Move or remove ${baseName(t.path)}`}
               value=""
-              onChange={(e) => (e.target.value === "remove" ? session.removeTrack(t.id) : session.moveTrack(t.id, e.target.value))}
+              onChange={(e) => (e.target.value === "folder" ? showInFolder(t.path) : e.target.value === "remove" ? session.removeTrack(t.id) : session.moveTrack(t.id, e.target.value))}
             >
               <option value="">⋯</option>
               {doc.groups
@@ -249,11 +255,13 @@ function SongCard({ group: g, session }: { group: Group; session: Session }) {
                   </option>
                 ))}
               {g.tracks.length > 1 && doc.groups.length < 8 && <option value="new">Make it its own song</option>}
+              <option value="folder">{revealLabel}</option>
               <option value="remove">Take off the sheet</option>
             </select>
           </li>
         ))}
       </ul>
+      <LooseSong song={g.name} files={g.tracks.map((t) => ({ path: t.path, role: t.role }))} ready={heard && !bad} play={(p) => void hear(`loose:${p}`, p)} />
       <footer className={s.songFoot}>
         {canSplit && (
           <button type="button" className={s.key} disabled={splitting} onClick={() => void session.split(g.id)}>

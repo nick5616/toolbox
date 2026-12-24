@@ -4,6 +4,7 @@
  * the organ it feeds. Click mutes, drag up or down is its level, drag across to
  * the other edge changes sides.
  */
+import { ShowInFolder } from "@/blocks/show-in-folder";
 import { useRef, useState } from "react";
 import { BodyCanvas, type BodyData } from "@/blocks/bodies";
 import { organWords, type Genome, type Palette, type RGB, type SystemKind } from "@/blocks/looks/body";
@@ -116,7 +117,10 @@ function Pod({ c, genome, heard, index }: { c: Channel; genome: Genome | null; h
           Off the stage?
         </button>
       ) : (
-        <IconButton className={s.podRemove} icon="x" size="sm" variant="ghost" label={`Take ${c.name} off the stage (ends the take)`} onClick={() => setAsking(true)} />
+        <>
+          <span className={s.podFolder}><ShowInFolder path={c.path} /></span>
+          <IconButton className={s.podRemove} icon="x" size="sm" variant="ghost" label={`Take ${c.name} off the stage (ends the take)`} onClick={() => setAsking(true)} />
+        </>
       )}
     </li>
   );

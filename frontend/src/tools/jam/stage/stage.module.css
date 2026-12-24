@@ -32,6 +32,8 @@
 .podNum { margin-right: 3px; opacity: 0.55; }
 .podRemove { position: absolute; top: -4px; right: 0; opacity: 0; color: var(--jam-ink-dim); }
 .pod:hover .podRemove, .podRemove:focus-visible { opacity: 1; }
+.podFolder { position: absolute; top: -4px; left: 0; opacity: 0; color: var(--jam-ink-dim); }
+.pod:hover .podFolder, .podFolder:focus-within { opacity: 1; }
 .podConfirm { position: absolute; top: 14px; border: 1px solid var(--jam-voice); border-radius: 4px; background: var(--jam-scrim); color: var(--jam-voice); font-size: 10px; padding: 3px 5px; cursor: pointer; z-index: 2; }
 
 /* more than three a side: smaller, so eight channels still fit */

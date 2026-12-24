@@ -11,6 +11,7 @@
 import { create } from "zustand";
 import { createLiveEngine, type Engine } from "@/blocks/live-audio";
 import type { LoggedEvent, SoundChord, SoundEvent } from "@/blocks/live-audio/types";
+import { grabLoose } from "@/blocks/loose-sounds";
 import { toast } from "@/components";
 import { ArrangeService, JamService, JobStatus, MediaService } from "@/lib/api";
 import type { Jam } from "@/lib/api";
@@ -392,6 +393,7 @@ export class JamBoard {
     await this.reload();
     this.save();
     void this.listen(channels.filter((c) => fresh.includes(c.path)).map((c) => c.path), takeTempo);
+    void grabLoose(fresh.map((path) => ({ path })));
     // Playing at once; a song that was already going carries on where it was.
     await this.play({ auto: true, from: from ?? undefined });
   }

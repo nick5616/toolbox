@@ -1,0 +1,4 @@
+.link, .icon { border: 0; background: transparent; color: inherit; font: inherit; cursor: pointer; padding: 0; }
+.link { text-decoration: underline; text-underline-offset: 2px; }
+.icon { display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 24px; border-radius: 4px; flex: none; }
+.icon:hover { background: color-mix(in srgb, currentColor 14%, transparent); }

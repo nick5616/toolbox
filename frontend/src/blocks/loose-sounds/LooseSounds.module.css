@@ -1,0 +1,28 @@
+.song { display: flex; flex-direction: column; gap: 4px; padding: 6px 10px 8px; border-top: 1px dashed color-mix(in srgb, currentColor 30%, transparent); font-size: 12px; }
+.head { display: flex; align-items: center; gap: 8px; min-height: 24px; }
+.head b { text-transform: uppercase; letter-spacing: 0.04em; font-size: 11.5px; }
+.count { opacity: 0.7; font-variant-numeric: tabular-nums; }
+.grow { flex: 1; }
+.switch { display: inline-flex; align-items: center; gap: 4px; font-size: 11px; cursor: pointer; }
+.more { border: 1.5px solid currentColor; border-radius: 999px; background: transparent; color: inherit; font: inherit; font-size: 11px; font-weight: 700; padding: 2px 9px; cursor: pointer; }
+.more:hover { background: color-mix(in srgb, currentColor 14%, transparent); }
+.rows { display: flex; flex-direction: column; gap: 3px; max-height: 240px; overflow: auto; }
+.row { display: grid; grid-template-columns: 72px minmax(0, 1fr); gap: 6px; align-items: start; }
+.kind { font-size: 11px; opacity: 0.75; line-height: 22px; white-space: nowrap; }
+.pills { display: flex; flex-wrap: wrap; gap: 3px; }
+.pill { display: inline-flex; align-items: center; height: 22px; border: 1.5px solid color-mix(in srgb, currentColor 34%, transparent); border-radius: 999px; }
+.pill:hover { border-color: currentColor; }
+.hit, .out, .use { border: 0; background: transparent; color: inherit; font: inherit; cursor: pointer; display: inline-flex; align-items: center; height: 100%; }
+.hit { gap: 4px; padding: 0 3px 0 7px; font-weight: 700; font-size: 11.5px; font-variant-numeric: tabular-nums; }
+.hit:active { opacity: 0.55; }
+.use { padding: 0 3px; }
+.out { padding: 0 6px 0 2px; opacity: 0.25; }
+.pill:hover .out, .out:focus-visible { opacity: 1; }
+.menu { position: fixed; z-index: 60; display: flex; flex-direction: column; min-width: 164px; padding: 4px; background: #221e2a; color: #f6f2e7; border-radius: 6px; box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5); }
+.menu button { border: 0; background: transparent; color: inherit; font: inherit; text-align: left; padding: 6px 10px; border-radius: 4px; cursor: pointer; }
+.menu button:hover { background: rgba(255, 255, 255, 0.14); }
+.picker { position: relative; display: inline-flex; }
+.pop { position: absolute; z-index: 50; top: calc(100% + 6px); right: 0; display: flex; flex-direction: column; gap: 6px; width: min(380px, 80vw); max-height: min(60vh, 460px); overflow: auto; padding: 10px; background: var(--bg-raised, #221e2a); color: var(--text, #f6f2e7); border: 1px solid color-mix(in srgb, currentColor 22%, transparent); border-radius: 8px; box-shadow: 0 16px 40px rgba(0, 0, 0, 0.5); text-align: left; font-size: 12px; white-space: normal; }
+.pop .rows { max-height: none; }
+.block { display: flex; flex-direction: column; gap: 3px; }
+.title { font-weight: 700; }

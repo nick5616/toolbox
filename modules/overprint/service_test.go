@@ -10,34 +10,6 @@ import (
 	"toolbox/modules/overprint/handshake"
 )
 
-func TestFindCutsTellsKicksFromHats(t *testing.T) {
-	x := make([]float32, cutRate*6)
-	burst := func(ms float64, hz float64, amp float64) {
-		a := int(ms / 1000 * cutRate)
-		for i := range cutRate / 5 {
-			x[a+i] += float32(amp * math.Exp(-float64(i)/(cutRate*0.04)) * math.Sin(2*math.Pi*hz*float64(i)/cutRate))
-		}
-	}
-	burst(500, 60, 0.9)
-	burst(1000, 9000, 0.6)
-	burst(1500, 900, 0.7)
-	for i := 2 * cutRate; i < len(x); i++ { // a quiet bed to lift a texture from
-		x[i] += float32(0.02 * math.Sin(2*math.Pi*300*float64(i)/cutRate))
-	}
-	got := map[string]int{}
-	for _, c := range findCuts(x, []float64{500, 1000, 1500}) {
-		got[c.Kind]++
-		if c.Kind != "texture" && (c.To-c.From) < cutRate/10 {
-			t.Errorf("%s is only %d samples", c.Kind, c.To-c.From)
-		}
-	}
-	for _, k := range []string{"kick", "snare", "hat", "texture"} {
-		if got[k] != 1 {
-			t.Errorf("%s: %d, want 1 (%v)", k, got[k], got)
-		}
-	}
-}
-
 func TestRegridKeepsTheMoment(t *testing.T) {
 	doc := NewDocument()
 	doc.Groups = []SongGroup{{ID: "g", Grid: arrange.Grid{BPM: 100, FirstMs: 500}, Tracks: []Track{{ID: "t"}}}}

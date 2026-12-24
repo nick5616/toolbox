@@ -4,6 +4,7 @@
  * the three trays. It opens with sound, records from the first touch, and
  * every take can be opened as a map of its moves.
  */
+import { LoosePicker } from "@/blocks/loose-sounds";
 import { useEffect, useRef, useState } from "react";
 import { FromLibraryButton } from "@/blocks/library-picker";
 import { describeGenome } from "@/blocks/looks/body";
@@ -234,6 +235,7 @@ export default function JamView(_: ToolViewProps) {
         Add sounds
       </Button>
       <FromLibraryButton onPick={addFiles} exts={AUDIO_EXTS} multiple />
+      <LoosePicker onUse={(path) => addFiles([path])} />
     </>
   );
 

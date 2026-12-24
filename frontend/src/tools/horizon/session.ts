@@ -3,6 +3,7 @@
  * and grown, and the piece being saved. The window reads the store; everything
  * that makes noise or talks to Go happens here.
  */
+import { grabLoose } from "@/blocks/loose-sounds";
 import { createLiveEngine, type Engine } from "@/blocks/live-audio";
 import type { SoundPlan } from "@/blocks/live-audio/types";
 import { toast } from "@/components";
@@ -360,6 +361,7 @@ export class Session {
     // the first sounds start playing as soon as they're heard
     if (!this.s.doc.parts.length && gathering(this.s.doc)) this.pendingPlay = true;
     this.put({ ready: true });
+    void grabLoose(fresh.map((path) => ({ path })));
     await this.listen(fresh, o.bpm);
   }
 

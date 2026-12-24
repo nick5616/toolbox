@@ -1,4 +1,5 @@
 /** The slip of paper for the chosen part: what you can do to it, and to this stretch of it. */
+import { ShowInFolder } from "@/blocks/show-in-folder";
 import { EFFECTS } from "@/blocks/cabinet/registry";
 import { toNorm } from "@/blocks/cabinet/params";
 import { IconButton } from "@/components";
@@ -286,6 +287,7 @@ export function Slip({ session }: { session: Session }) {
       )}
 
       <div className={`${s.row} ${s.between}`}>
+        <ShowInFolder path={part.path} />
         <button type="button" className={s.tab} onClick={() => void session.relink(part.id)} data-tip="Point it at a different file">
           Relink…
         </button>

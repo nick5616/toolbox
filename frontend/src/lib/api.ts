@@ -340,6 +340,7 @@ export type { StepOptions as VaultStepOptions } from "@bindings/modules/vault/mo
 // --- Phase 29: the music tools. Types are namespaced (Horizon.Document, Arrange.Block). ---
 export * as Arrange from "@bindings/core/arrange/models";
 export * as ArrangeService from "@bindings/modules/arrangework/service";
+export * as LooseService from "@bindings/modules/arrangework/looseservice";
 export * as HorizonService from "@bindings/modules/horizon/service";
 export * as Horizon from "@bindings/modules/horizon/models";
 export * as OverprintService from "@bindings/modules/overprint/service";

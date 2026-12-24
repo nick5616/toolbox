@@ -1,4 +1,6 @@
 /** The bench under the cabinet: what goes in (your file, or the note pads), and what comes out (record, run the file through). */
+import { LoosePicker } from "@/blocks/loose-sounds";
+import { ShowInFolder } from "@/blocks/show-in-folder";
 import { useEffect, useRef, useState } from "react";
 import { FromLibraryButton } from "@/blocks/library-picker";
 import { Button, Icon } from "@/components";
@@ -66,6 +68,7 @@ export function SourceBar(p: SourceBarProps) {
               <Icon name="audio-lines" size={14} />
               <span className={s.fileName}>{file.name}</span>
               <span className={s.meta}>{file.bpm > 0 ? `${Math.round(file.bpm)} BPM${file.key ? ` · ${file.key}` : ""}` : "finding the beat…"}</span>
+              <ShowInFolder path={file.path} />
               <button type="button" aria-label="Take the file out" data-tip="Take it out" onClick={p.onNoFile}>
                 <Icon name="x" size={12} />
               </button>
@@ -77,6 +80,7 @@ export function SourceBar(p: SourceBarProps) {
             {file ? "Another…" : "Your file…"}
           </Button>
           <FromLibraryButton exts={AUDIO_EXTS} multiple={false} iconOnly onPick={(paths) => p.onFile(paths[0]!)} />
+          <LoosePicker onUse={p.onFile} />
           {earlier.length > 0 && (
             <select className={s.recent} aria-label="Files you used before" data-tip="Files you used before" value="" onChange={(e) => e.target.value && p.onFile(e.target.value)}>
               <option value="">Recent</option>

@@ -2,6 +2,7 @@
  * Horizon: your sounds as a landscape, a song you draw as one line across it.
  * The painting owns the window; slips and weights appear when they're needed.
  */
+import { LoosePicker } from "@/blocks/loose-sounds";
 import { useEffect, useRef, useState } from "react";
 import { Button, Icon, IconButton, SegmentedControl, ToolHeader } from "@/components";
 import { useKeepAwake } from "@/desktop/window/hooks";
@@ -120,6 +121,7 @@ function Header({ session }: { session: Session }) {
       </Button>
       <IconButton size="sm" icon={soundOff ? "bell" : "headphones"} label={soundOff ? "Sound is off. Turn it on" : "Turn the sound off"} aria-pressed={soundOff} data-tip={soundOff ? "Sound is off (it stays off)" : "Sound off"} onClick={() => st().set({ soundOff: !soundOff })} />
       {soundOff && <span className={s.meta}>sound off</span>}
+      <LoosePicker onUse={(path) => void session.add([path])} />
       <Button size="sm" className={s.fold} aria-label="Wall" variant="ghost" icon="images" onClick={() => st().set({ overlay: "pieces" })} data-tip="Your other pieces">
         Wall
       </Button>
