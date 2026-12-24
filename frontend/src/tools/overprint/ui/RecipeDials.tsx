@@ -25,7 +25,7 @@ export function RecipeDials({ session, stacked = false }: { session: Session; st
         </span>
         <input type="range" min={0} max={LENGTHS.length - 1} step={1} value={at} aria-valuetext={clock(r.minutes)} onChange={(e) => set({ minutes: LENGTHS[Number(e.target.value)]! })} />
       </label>
-      <label data-tip="The most tracks that play together">
+      <label data-tip="How many tracks play together when a section is full; calm ones have fewer">
         <span>
           At once <b>{most} tracks</b>
         </span>

@@ -46,3 +46,7 @@ Outranks SPEC.md and rounds 2 to 4 where they differ. The rules of round 3 hold.
 4. **Its own effect chain per stream and per stem** (Decks, Bend, Deep End and Cabinet effects can sit on any of them).
 5. **Long sets**: songs are walked through, not looped; next parts and cues ready; a queue of what comes in next, a set clock; recording and "Open in Overprint/Horizon" for a 30-minute take.
 6. The creature stays: it grows from everything on stage.
+
+## K. Keys, and "at once" (2026-12-24)
+- "if we dont already have it, we should have an option to formant shift each track within each song to match the key of the host": the Keys panel in Overprint (beside the sheet) and in Jam's mixer. Built.
+- "i have 8 songs and when i remake it, it only ever puts like 3 at a time even though i have it set to 6": her sheet had 3.5 tracks on average from 2 of the 8 songs. Built: about 5 on average (6 where it is full) from all 8.
