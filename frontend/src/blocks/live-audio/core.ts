@@ -920,6 +920,7 @@ export class BoardCore {
       } else {
         if (playing) this.sources(lane, deck ? deck.t : this.master, n);
         for (const ins of lane.inserts) {
+          if (ins.asleep) continue;
           for (let a = 0; a < ins.aux.length; a++) this.feedAux(ins.block.aux[a]!, ins.aux[a]!, lane, n);
           this.context(ins, sec, beat, bpm, playing);
           ins.process(work, n, sec, endSec, glide);
@@ -1177,7 +1178,7 @@ export class BoardCore {
       if (!h) this.histories.set(id, (h = new History()));
       h.push(d[i * LEVEL_FIELDS + 1]!);
     });
-    for (const ins of this.inserts) ins.dev.meter?.(ins.meter);
+    for (const ins of this.inserts) if (!ins.asleep) ins.dev.meter?.(ins.meter);
     this.ticks++;
   }
 
@@ -1193,7 +1194,7 @@ export class BoardCore {
 
   /** Every insert's id and meter array, for the worklet's reports. */
   meterList(): Array<{ id: string; data: Float32Array }> {
-    return this.inserts.map((i) => ({ id: i.blockId, data: i.meter }));
+    return this.inserts.filter((i) => !i.asleep).map((i) => ({ id: i.blockId, data: i.meter }));
   }
 
   history(id: string, seconds: number): Float32Array {

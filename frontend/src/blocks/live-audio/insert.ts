@@ -146,6 +146,11 @@ export class Insert {
     this.gain = 1;
   }
 
+  /** Off, faded out and already run once: nothing to do until something turns it on. */
+  get asleep(): boolean {
+    return !this.fresh && (this.liveOff ?? this.planOff) && this.gone;
+  }
+
   /** Switched off, so it need not be run at all. */
   get idleOff(): boolean {
     return this.liveOff ?? this.planOff;
