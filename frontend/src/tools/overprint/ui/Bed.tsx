@@ -501,8 +501,8 @@ export function Bed({ print: base, session, at, goTo }: { print: Print; session:
             Hide unused{unused ? ` (${unused})` : ""}
           </button>
           <label className={s.snap} title="What blocks line up to. Hold Shift while dragging to place freely">
-            Snap
-            <select value={snap} onChange={(e) => setSnap(e.target.value as E.Snap)}>
+            <span className={s.snapWord}>Snap</span>
+            <select aria-label="Snap" value={snap} onChange={(e) => setSnap(e.target.value as E.Snap)}>
               {E.SNAPS.map((x) => (
                 <option key={x.id} value={x.id}>
                   {x.label}
@@ -545,7 +545,7 @@ export function Bed({ print: base, session, at, goTo }: { print: Print; session:
                 <span>or drag them one by one</span>
               </>
             ) : (
-              <span>Drag to move · edges trim · Alt-drag slides the sound · S splits</span>
+              <span title="Drag to move · edges trim · Alt-drag slides the sound · S splits">Click to take out or mix in · drag to move</span>
             )}
           </div>
           <button type="button" className={s.tool} aria-pressed={key} title="What the colours mean" onClick={() => setKey(!key)}>

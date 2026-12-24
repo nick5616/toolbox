@@ -225,3 +225,8 @@
 
 /* many songs: rows out of sight cost nothing */
 .song .row[data-held] { content-visibility: auto; contain-intrinsic-height: auto 46px; }
+
+@container overprint (max-width: 1500px) {
+  .snapWord { display: none; }
+  .tools { gap: 5px; }
+}
