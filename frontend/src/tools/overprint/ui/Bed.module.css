@@ -174,7 +174,7 @@
 .pillKeys button[data-first] { background: #221e2a; color: #f6f2e7; }
 .pillSaid { max-width: 270px; white-space: normal; font: 700 11.5px/1.35 var(--op-type); }
 .pillHow { display: flex; flex-direction: column; gap: 3px; }
-.pillHow button { display: block; max-width: 286px; overflow: hidden; text-overflow: ellipsis; padding: 4px 9px; border: 1.5px solid rgba(34, 30, 42, 0.3); border-radius: 3px; background: transparent; color: inherit; font: 700 12px var(--op-type); text-align: left; white-space: nowrap; cursor: pointer; }
+.pillHow button { display: block; max-width: 286px; padding: 4px 9px; border: 1.5px solid rgba(34, 30, 42, 0.3); border-radius: 3px; background: transparent; color: inherit; font: 700 12px var(--op-type); text-align: left; white-space: normal; cursor: pointer; }
 .pillHow button:hover { border-color: #221e2a; background: #fff; }
 .pillHow button[data-first] { border-color: #221e2a; box-shadow: inset 4px 0 0 #ff4394; }
 .pillHow small { display: block; font-weight: 500; font-size: 10.5px; color: #5d5668; }
@@ -182,7 +182,7 @@
 /* a track's own effects, folded out under its lane */
 .rack { position: sticky; left: 0; z-index: 4; display: flex; align-items: center; gap: 8px; width: 100cqw; max-width: 100%; box-sizing: border-box; padding: 6px 10px; overflow-x: auto; background: var(--op-tooth), var(--op-paper-shade); box-shadow: inset 5px 0 0 var(--ink); border-top: 1px dashed var(--op-on-paper-dim); }
 .rack > b { flex: none; width: 90px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 900 11px var(--op-type); text-transform: uppercase; }
-.unit { flex: none; border: 1.5px solid var(--op-on-paper); border-radius: 4px; background: var(--op-paper); --accent: var(--ink); --fg: var(--op-on-paper); --fg-dim: var(--op-on-paper-dim); --text: var(--op-on-paper); --text-dim: var(--op-on-paper-dim); }
+.unit { flex: none; border: 1.5px solid var(--op-on-paper); border-radius: 4px; background: var(--op-paper); --fx-ink: var(--op-on-paper); --fx-acc: var(--ink); --fx-soft: var(--op-on-paper-dim); }
 .unit[data-off="true"] { opacity: 0.55; }
 .unitHead { display: flex; align-items: center; gap: 2px; padding: 2px 4px; border-bottom: 1.5px solid var(--op-pencil); }
 .unitHead button { border: 0; background: transparent; color: inherit; padding: 1px 4px; font: 800 11px var(--op-type); cursor: pointer; }
@@ -191,7 +191,10 @@
 .unitHead i { display: inline-block; width: 7px; height: 7px; margin-right: 3px; border-radius: 50%; border: 1.5px solid currentColor; }
 .unitHead button[aria-pressed="true"] i { background: var(--ink); border-color: var(--ink); }
 .knobs { display: flex; gap: 2px; padding: 3px 4px; }
-.knobs > div { min-width: 46px; }
+.knobs > div { min-width: 44px; gap: 0; padding: 1px 2px; }
+.knobs span:first-child { width: 24px; height: 24px; }
+.knobs span:first-child::after { height: 7px; top: 1px; left: calc(50% - 1.5px); width: 3px; }
+.knobs span + span { font-size: 9.5px; }
 
 /* the whole set on a strip */
 .mini { flex: none; display: flex; align-items: stretch; border-bottom: 1.5px solid var(--op-on-paper); }

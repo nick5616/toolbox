@@ -87,8 +87,8 @@ export function Pill({ ask, print, session, name, onClose }: { ask: PillAsk; pri
     const got = await session.takeOut(ask.source, ask.from, ask.bars);
     if (got) setDone({ said: got.said });
   };
-  const names = (who ?? []).slice(0, 2).map((id) => nameOf(doc, id));
-  const withWho = names.join(" and ") + ((who?.length ?? 0) > 2 ? ` +${who!.length - 2}` : "");
+  // the likeliest by name, the rest as a count, so it can be read at a glance
+  const withWho = who?.length ? nameOf(doc, who[0]!) + (who.length > 1 ? ` +${who.length - 1} more` : "") : "";
 
   return (
     <div ref={box} className={s.pill} style={pos} role="dialog" aria-label={`${name}, ${barsText(ask.from, ask.bars)}`} onPointerDown={(e) => e.stopPropagation()}>
