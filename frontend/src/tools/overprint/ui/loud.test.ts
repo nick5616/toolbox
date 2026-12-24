@@ -14,7 +14,7 @@ describe("how loud the bed says a track is", () => {
     expect(loudAt(sheet({ quiet: [{ source: "v", bar: 9, bars: 2 }] }), "v", 10)).toBe(0);
   });
   it("takes the engine's word when it has one", () => {
-    expect(loudAt(sheet({ loud: [{ source: "v", step: 4, v: [0, 0, 0.25] }] }), "v", 10)).toBe(0.25);
+    expect(loudAt(sheet({ loud: [{ source: "v", step: 4, v: [0.5, 0.5, 0.125] }] }), "v", 10)).toBe(0.25);
   });
   it("is full ink at full level, paler below, and nothing only when silent", () => {
     expect(stepOf(1)).toBe(STEPS);

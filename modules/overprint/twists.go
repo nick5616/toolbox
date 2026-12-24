@@ -130,7 +130,9 @@ func twist(doc Document, p Print, b *Built) []Mark {
 			continue
 		}
 		x := &twister{id: t.ID, amount: math.Max(0, math.Min(1, t.Amount)), rng: rand.New(rand.NewPCG(uint64(t.Seed), 0x7157)), b: b, src: src, secs: secs}
+		spared := x.spare()
 		x.run()
+		b.Score.Blocks = append(b.Score.Blocks, spared...)
 		marks = append(marks, x.marks...)
 	}
 	for _, s := range b.Score.Sources {
@@ -143,6 +145,19 @@ func twist(doc Document, p Print, b *Built) []Mark {
 		}
 	}
 	return marks
+}
+
+// spare takes the blocks she took this twist off out of its reach. They are put
+// back as they were once it is done.
+func (x *twister) spare() (out []arrange.Block) {
+	x.b.Score.Blocks = slices.DeleteFunc(x.b.Score.Blocks, func(b arrange.Block) bool {
+		if slices.Contains(b.Without, "*") || slices.Contains(b.Without, x.id) {
+			out = append(out, b)
+			return true
+		}
+		return false
+	})
+	return out
 }
 
 func (x *twister) mark(source string, from, to float64) {

@@ -77,6 +77,12 @@ export interface Block {
     "lane": string;
     "muted": boolean;
     "seed": number;
+
+    /**
+     * Without are the whole-piece changes (Overprint's twists) that leave this
+     * block alone, by ID; "*" = all of them.
+     */
+    "without"?: string[] | null;
 }
 
 /**

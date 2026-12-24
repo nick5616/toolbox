@@ -7,7 +7,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, typ
 import { useWindowKey } from "@/lib/shortcuts";
 import { factor, inkHex, roleLabel, rowsOf, trackIndex, type Block as Data, type Print, type Row } from "../model";
 import * as E from "../edit";
-import { useOverprint, type Session } from "../session";
+import { openPrint, useOverprint, type Session } from "../session";
 import { BedContext, HEAD, position, type BedApi, type Item, type Lines } from "./bed";
 import { dragged, near, type Gesture } from "./drag";
 import { Lane } from "./Lane";
@@ -351,6 +351,27 @@ export function Bed({ print: base, session, at, goTo }: { print: Print; session:
     void session.play(to * barSec);
   };
 
+  const kinds = useOverprint((x) => x.menu?.twists);
+  const twistsOn = base.twists.filter((t) => !t.off);
+  /** Ticked = the twist works on these clips. Read fresh: the menu stays open. */
+  const twistItems = (id: string, ids: string[]): Item[] => {
+    const now = () => openPrint(session.doc)?.blocks.find((b) => b.id === id)?.without ?? [];
+    const has = (t: string) => !now().includes("*") && !now().includes(t);
+    const set = (without: string[]) => edit((p) => E.patch(p, ids, { without }));
+    return [
+      { label: "No twists here", checked: twistsOn.every((t) => !has(t.id)), stay: true, run: () => set(twistsOn.every((t) => !has(t.id)) ? [] : ["*"]) },
+      ...twistsOn.map((t) => ({
+        label: kinds?.find((k) => k.id === t.id)?.name ?? t.id,
+        checked: has(t.id),
+        stay: true,
+        run: () => {
+          const off = twistsOn.map((x) => x.id).filter((x) => (x === t.id ? has(x) : !has(x)));
+          set(off.length === twistsOn.length ? ["*"] : off);
+        },
+      })),
+    ];
+  };
+
   const blockMenu = (e: { clientX: number; clientY: number }, b: Data) => {
     const ids = selected.has(b.id) ? [...selected] : [b.id];
     setSel(ids);
@@ -373,6 +394,7 @@ export function Bed({ print: base, session, at, goTo }: { print: Print; session:
         { label: "Copy (Ctrl+C)", run: () => copy(ids) },
         { label: b.muted ? "Unmute (M)" : "Mute (M)", run: () => mute(ids) },
         { label: "Level", sub: [-12, -6, -3, 0, 3, 6].map((db) => ({ label: `${db > 0 ? "+" : ""}${db} dB`, checked: b.gainDb === db, run: () => edit((p) => E.patch(p, ids, { gainDb: db })) })) },
+        ...(twistsOn.length ? [{ label: "Twists on this clip", sub: twistItems(b.id, ids) }] : []),
         { label: "Lock: reprinting keeps it", checked: base.locked.includes(b.id), run: () => session.toggleLock(b.id) },
         { label: "Delete", run: () => remove(ids) },
       ],

@@ -1390,3 +1390,13 @@ Collected from the seven builders' commits and code comments, plus the integrati
 - **The template.** Chosen one, else one of Live's own found where Live installs (only sets passing the same checks), else asked once. Live 11 and 12; the clip may be in the arrangement or a session slot. Its devices, clips, automation and master chain are not carried over. Songs are grouped only when the template has a group track to copy.
 - **Format knowledge** comes from public sets (Live 9 to 12.4) read on this machine, none committed. Clip fade lengths are in beats: no public set had a non-zero one, so this rests on how another open-source converter writes them.
 - **Name of the folder:** "<name> Project" beside the export's own folder, self-contained.
+
+## Phase 29 rounds 4 and 5 (2026-12-23)
+- **Audio is streamed** in pieces from raw PCM files Go writes once (`core/arrange/pcm`, 8 GB budget), so the number of songs isn't limited by memory. `docs/specs/phase-29-live-audio.md` has the contract and measurements.
+- **Overprint has no ceiling:** no song limit, and nothing she places is muted, thinned or refused. The craft floor only advises.
+- **The bed is drawn as it will sound:** saturation follows the engine's own loudness, measured against the print's full level; hatching means silence and names the twist that does it.
+- **Twists can be kept off a block** (`Block.without`): those blocks are out of the twist's reach and put back untouched.
+- **A track's name belongs to its file** (`core/arrange/labels`) and shows in every music tool.
+- **The app's volume** is applied at `speakers(ctx)`; exports and recordings never pass it. Above 100 % a limiter protects the output.
+- **Loose sounds** are cut by themselves from what she adds (she asked), into `Loose sounds/` in the Library; nothing plays them unasked.
+- **The Ableton project** copies the track and clip of a real Live set and changes only fields that are there. Not yet opened in Live.

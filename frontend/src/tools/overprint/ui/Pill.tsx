@@ -48,6 +48,9 @@ export function Pill({ ask, print, session, name, onClose }: { ask: PillAsk; pri
   const box = useRef<HTMLDivElement>(null);
   const [pos, setPos] = useState({ left: ask.x, top: ask.y + 14 });
   const has = covered(print, ask);
+  const mine = (b: Print["blocks"][number]) => b.source === ask.source && b.bar < ask.from + ask.bars - 0.01 && b.bar + b.bars > ask.from + 0.01;
+  const spared = print.blocks.some((b) => mine(b) && !!b.without?.length);
+  const twisted = useOverprint((x) => !!x.press?.marks.some((m) => m.twist !== "swing" && m.source === ask.source && m.bar < ask.from + ask.bars && m.bar + m.bars > ask.from));
   const room = has < ask.bars - 0.05;
 
   useLayoutEffect(() => {
@@ -151,6 +154,18 @@ export function Pill({ ask, print, session, name, onClose }: { ask: PillAsk; pri
           <button type="button" data-first onClick={() => void open()}>
             {room ? "Mix in" : "Mix in again"} ▸
           </button>
+          {has > 0.05 && (twisted || spared) && (
+            <button
+              type="button"
+              data-tip={spared ? "The print's twists work here again" : "Keeps every twist off this clip. Right-click it to choose which"}
+              onClick={() => {
+                session.editPrint((p) => ({ ...p, blocks: p.blocks.map((b) => (mine(b) ? { ...b, without: spared ? [] : ["*"] } : b)) }));
+                setDone({ said: spared ? "Twists are back here" : "No twists here now" });
+              }}
+            >
+              {spared ? "Twists back on" : "No twists here"}
+            </button>
+          )}
         </span>
       )}
     </div>

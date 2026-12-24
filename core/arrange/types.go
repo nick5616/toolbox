@@ -102,6 +102,9 @@ type Block struct {
 	Lane      string    `json:"lane"`    // lane override ("" = the source's lane)
 	Muted     bool      `json:"muted"`
 	Seed      int64     `json:"seed"`
+	// Without are the whole-piece changes (Overprint's twists) that leave this
+	// block alone, by ID; "*" = all of them.
+	Without []string `json:"without,omitempty"`
 }
 
 // MoveKind is a transformation inside a block (SPEC "Making versions").
