@@ -223,6 +223,8 @@ export class Store {
       const res = await (this.opts.fetch ?? fetch)(url, { headers: { Range: `bytes=${start + n}-${start + bytes - 1}` } });
       if (!res.ok) throw new Error(`Couldn't read the sound (${res.status})`);
       const part = new Uint8Array(await res.arrayBuffer());
+      // in one answer (the usual way): no second copy of it
+      if (n === 0 && res.status === 206 && part.length === bytes) return new Int16Array(part.buffer);
       // a server without ranges answers with all of it
       const got = res.status === 200 ? part.subarray(start + n) : part;
       if (!got.length) throw new Error("The sound stops short");

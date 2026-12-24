@@ -26,6 +26,8 @@ export function feedRender(worker: Worker, plan: SoundPlan, urlFor: UrlFor, fail
   const store = new Store({
     ready,
     urlFor,
+    // an export only ever needs the next few seconds
+    budget: 128 * 1024 * 1024,
     send: (m, transfer) => worker.postMessage(m, transfer ?? []),
     bad: (name, cause) => fail(new Error(`Couldn't read the sound in ${name}`, { cause })),
   });
