@@ -62,7 +62,7 @@ function script(seconds: number): Array<[number, Act]> {
       },
     ]);
     // Let go of what would silence or derail the rest, some on the beat.
-    if (["mute", "solo", "loop", "freeze.hold", "trade", "xfade", "gain"].includes(id)) out.push([frame + 2 * SR, (core) => send(core, id === "xfade" || id === "gain" ? 0 : 0, i % 2 ? Math.ceil(core.position * 2) / 2 : undefined)]);
+    if (["mute", "solo", "loop", "freeze.hold", "trade", "xfade", "gain", "brake"].includes(id)) out.push([frame + 2 * SR, (core) => send(core, id === "xfade" || id === "gain" ? 0 : 0, i % 2 ? Math.ceil(core.position * 2) / 2 : undefined)]);
     if (id === "tension") out.push([frame + SR, (core) => core.setAt(Math.ceil(core.position / 2) * 2, "master", engineControl(def, "master").control, 0)]);
     if (id === "tempo") out.push([frame + 2 * SR, (core) => send(core, 1)]);
   });
@@ -106,7 +106,7 @@ describe("the board", () => {
       }
     }
     expect(plan.lanes[0]!.inserts.map((i) => i.device)).toEqual(["groove-steal", "density", "eq3", "filter", "trade", "geode", "echo"]);
-    expect(plan.master.map((i) => i.device)).toEqual(["filter", "geode", "echo", "tension", "freeze", "memory"]);
+    expect(plan.master.map((i) => i.device)).toEqual(["filter", "geode", "echo", "tension", "freeze", "memory", "tape"]);
     expect(plan.master.find((i) => i.device === "tension")!.aux).toEqual(["c1"]);
     expect(plan.lanes[2]!.inserts.find((i) => i.device === "trade")!.params.side).toBe(1);
     expect(controlTable(board).every((c) => c.engine !== "")).toBe(true);
