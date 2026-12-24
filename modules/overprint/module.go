@@ -44,6 +44,8 @@ type Module struct {
 	// listening jobs the pipeline step has queued, by run cell.
 	listenMu  sync.Mutex
 	listening map[string][]string
+	// sung are the words of voices that have been read, by path.
+	sung sync.Map
 }
 
 // New builds the module.

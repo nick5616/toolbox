@@ -417,8 +417,8 @@ func (b *desk) otherSounds(amount float64, rng *rand.Rand) string {
 		said = append(said, c.said+" on the "+b.nameOf(on[i]))
 	}
 	b.p.Twists = slices.DeleteFunc(slices.Clone(b.p.Twists), func(Twist) bool { return rng.Float64() < amount*0.6 })
-	for _, i := range rng.Perm(len(TwistKinds))[:int(math.Round(amount*3))] {
-		k := TwistKinds[i]
+	for _, i := range rng.Perm(len(surprises))[:int(math.Round(amount*3))] {
+		k := surprises[i]
 		if !slices.ContainsFunc(b.p.Twists, func(t Twist) bool { return t.ID == k.ID }) {
 			b.p.Twists = append(b.p.Twists, Twist{ID: k.ID, Amount: 0.25 + 0.5*amount*rng.Float64(), Seed: 1 + rng.Int64N(1<<30)})
 			said = append(said, "“"+k.Name+"”")

@@ -49,6 +49,10 @@ type Options struct {
 	GroupNames map[string]string `json:"groupNames"`
 	// Drums are generated drum hits for the MIDI file, besides one-shot blocks.
 	Drums []DrumHit `json:"drums"`
+	// Songs are the songs of a set, for its track list; Hosts says who leads a
+	// section, by section ID.
+	Songs []SheetSong       `json:"songs"`
+	Hosts map[string]string `json:"hosts"`
 	// Now is the date in the folder's name (zero = today).
 	Now time.Time `json:"-"`
 }
@@ -469,7 +473,7 @@ func Run(ctx context.Context, job *core.JobContext, in render.Input, host arrang
 		w.add(p, KindMIDI, "", inputs)
 	}
 	if o.Sheet {
-		sh := sheet(score, o, res, plan.Lanes, w.files)
+		sh := sheet(score, o, res, plan, w.files)
 		b, err := json.MarshalIndent(sh, "", "  ")
 		if err != nil {
 			return res, fmt.Errorf("session sheet: %w", err)

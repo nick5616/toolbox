@@ -49,10 +49,30 @@ func (m *Module) look(path string) *arrange.Track {
 		return nil
 	}
 	t, err := m.cfg.Work.Tracks().Track(path)
-	if err != nil {
+	if err != nil || t == nil {
 		return nil
 	}
-	return t
+	return m.withWords(path, t)
+}
+
+// withWords puts a voice's words with it, once they have been read.
+func (m *Module) withWords(path string, t *arrange.Track) *arrange.Track {
+	if len(t.Phrases) == 0 {
+		return t
+	}
+	got, ok := m.sung.Load(path)
+	if !ok {
+		if w, read := m.cfg.Work.Sung(path); read {
+			got, ok = w, true
+			m.sung.Store(path, w)
+		}
+	}
+	if !ok {
+		return t
+	}
+	out := *t
+	out.Sung, _ = got.([]arrange.Word)
+	return &out
 }
 
 // batches are the listening jobs a sheet's groups need: one per song, its stems
@@ -140,10 +160,11 @@ func (m *Module) write(ctx context.Context, job *core.JobContext, doc Document, 
 	if c.Ableton {
 		end = 0.9
 	}
+	songs, hosts := trackList(doc, p)
 	res, err := export.Run(ctx, job.Scoped(0.6, end), in, m.cfg.Host, ffmpeg, export.Options{
 		Dir: job.OutputDir, Name: name, Mix: c.Mix, Stems: c.Stems, SourceStems: c.SourceStems, DryStems: c.DryStems,
 		StemFormat: c.StemFormat, MIDI: c.MIDI, Sheet: true, AskUsed: doc.AskUsed, GroupNames: names,
-		TargetLUFS: m.hostLoudness(doc),
+		TargetLUFS: m.hostLoudness(doc), Songs: songs, Hosts: hosts,
 	})
 	if err != nil {
 		return none, nil, err

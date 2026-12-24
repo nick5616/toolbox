@@ -23,6 +23,8 @@ type Track struct {
 	Notes   []Note    `json:"notes"`   // melody (pYIN), voices and leads only
 	Phrases []Phrase  `json:"phrases"` // vocal phrases
 	Words   []Word    `json:"words"`   // when a transcript exists
+	// Sung are words read since (Overprint puts them here); never saved.
+	Sung []Word `json:"-"`
 	// HitsMs are onsets at audio rate with strengths 0..1.
 	HitsMs  []float64 `json:"hitsMs"`
 	HitsAmt []float32 `json:"hitsAmt"`

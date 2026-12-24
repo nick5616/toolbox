@@ -230,6 +230,21 @@ export function Host(doc: $models.Document, id: string, ask: $models.HostAsk): $
 }
 
 /**
+ * Keep saves a setting under a name. With an ID it changes that one; a new one
+ * whose name is taken by another of its kind takes that one's place.
+ */
+export function Keep(k: $models.Kept): $CancellablePromise<$models.Kept[] | null> {
+    return $Call.ByID(3473205000, k);
+}
+
+/**
+ * Kept returns everything she has named, newest first.
+ */
+export function Kept(): $CancellablePromise<$models.Kept[] | null> {
+    return $Call.ByID(3370714905);
+}
+
+/**
  * Lane fills or shuffles one lane of a print.
  */
 export function Lane(doc: $models.Document, id: string, ask: $models.LaneAsk): $CancellablePromise<$models.Idea> {
@@ -544,6 +559,13 @@ export function SwapStems(doc: $models.Document, group: string, stems: string[] 
  */
 export function TakeOut(doc: $models.Document, id: string, source: string, $from: number, bars: number): $CancellablePromise<$models.Idea> {
     return $Call.ByID(2153882106, doc, id, source, $from, bars);
+}
+
+/**
+ * Unkeep takes one off the list.
+ */
+export function Unkeep(id: string): $CancellablePromise<$models.Kept[] | null> {
+    return $Call.ByID(3311696159, id);
 }
 
 /**

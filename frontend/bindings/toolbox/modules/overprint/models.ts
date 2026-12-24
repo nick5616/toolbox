@@ -326,6 +326,25 @@ export interface Idea {
 }
 
 /**
+ * Kept is a named setting.
+ */
+export interface Kept {
+    /**
+     * "" = new
+     */
+    "id": string;
+    "name": string;
+
+    /**
+     * Kind is "twists" (all of a print's), "twist" (one, with its dials) or
+     * "sauce".
+     */
+    "kind": string;
+    "twists"?: Twist[] | null;
+    "sauce"?: Sauce | null;
+}
+
+/**
  * LaneAsk is what a lane is asked for.
  */
 export interface LaneAsk {

@@ -46,6 +46,7 @@ export const ANGLES: Choice[] = [
   { value: "telephone", label: "Telephone voice", line: "The voice comes down a phone line." },
   { value: "strip-back", label: "Strip it back", line: "Loses a layer each time round, and all of it returns for the end." },
   { value: "tape-stop", label: "Tape stop endings", line: "The music slows to a stop before each chorus and at the end." },
+  { value: "joke-beat", label: "Joke beat", line: "Swears and shouts land on the beat, and a line can end right on one." },
 ];
 
 export const JAM_ACTIONS: Choice[] = [

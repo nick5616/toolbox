@@ -14,6 +14,7 @@ import (
 
 	"toolbox/core"
 	"toolbox/core/arrange"
+	"toolbox/core/arrange/export"
 	"toolbox/modules/overprint/mash"
 )
 
@@ -355,4 +356,30 @@ func (s *Service) ExportSongs(doc Document, id, name, song string, c ExportChoic
 		return nil, core.ValidationError("There's nothing on this print to export", nil)
 	}
 	return out, nil
+}
+
+// trackList is what an export's sheet says about a set: its songs, and who
+// leads each section.
+func trackList(doc Document, p Print) ([]export.SheetSong, map[string]string) {
+	name := func(id string) string {
+		if i := slices.IndexFunc(doc.Groups, func(g SongGroup) bool { return g.ID == id }); i >= 0 {
+			return doc.Groups[i].Name
+		}
+		return ""
+	}
+	songs := []export.SheetSong{}
+	for _, s := range songsOf(doc, p) {
+		var with []string
+		for _, id := range s.Groups {
+			with = append(with, name(id))
+		}
+		songs = append(songs, export.SheetSong{Name: s.Name, Bar: s.Bar, With: strings.Join(with, ", ")})
+	}
+	hosts := map[string]string{}
+	for _, t := range p.Tunes {
+		if t.Host != "" {
+			hosts[t.Section] = name(t.Host)
+		}
+	}
+	return songs, hosts
 }

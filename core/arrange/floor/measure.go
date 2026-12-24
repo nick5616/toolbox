@@ -350,9 +350,10 @@ func Measure(r Render) Report {
 		if off[p] || off[arrange.PromiseAll] {
 			return
 		}
-		rep.Breaks = append(rep.Breaks, arrange.Break{Promise: p, Bar: sec / bar, Blocks: []string{}, Message: fmt.Sprintf(format, args...)})
+		rep.Breaks = append(rep.Breaks, arrange.Break{Promise: p, Bar: r.Plan.BarAt(sec), Blocks: []string{}, Message: fmt.Sprintf(format, args...)})
 	}
-	if len(r.Stems) > 1 {
+	// where the tempo moves there is no one grid to hold the layers to
+	if len(r.Stems) > 1 && len(r.Plan.Tempos) < 2 {
 		var n int
 		rep.MedianMs, rep.P95Ms, n = Alignment(r.Stems, r.Plan.TempoBPM)
 		if n > 0 && (rep.MedianMs > MedianAlignMs || rep.P95Ms > P95AlignMs) {
@@ -374,7 +375,7 @@ func Measure(r Render) Report {
 	sort.Float64s(edges)
 	if c := Clicks(r.Mix, edges); len(c) > 0 {
 		rep.Clicks = c
-		add(arrange.PromiseClean, c[0], "There's a click at bar %d.", int(c[0]/bar)+1)
+		add(arrange.PromiseClean, c[0], "There's a click at bar %d.", int(r.Plan.BarAt(c[0]))+1)
 	}
 	for _, s := range Silences(r.Mix, SilenceBars*bar) {
 		// Silence is meant where nothing is placed; it's a fault where something is.
@@ -384,7 +385,7 @@ func Measure(r Render) Report {
 		}
 		if covered >= SilenceBars*bar {
 			rep.Silences = append(rep.Silences, s)
-			add(arrange.PromiseClean, s[0], "It goes silent for %.0f bars from bar %d.", (s[1]-s[0])/bar, int(s[0]/bar)+1)
+			add(arrange.PromiseClean, s[0], "It goes silent for %.0f bars from bar %d.", r.Plan.BarAt(s[1])-r.Plan.BarAt(s[0]), int(r.Plan.BarAt(s[0]))+1)
 		}
 	}
 	if r.Target < 0 && math.Abs(rep.LUFS-r.Target) > LoudnessSlack {

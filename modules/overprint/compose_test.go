@@ -97,7 +97,7 @@ func TestEveryOldAngleMapsToTwists(t *testing.T) {
 			}
 		}
 	}
-	if len(twistsFor("", 1)) != 0 || len(TwistKinds) < 10 || len(TwistKinds) > 12 {
+	if len(twistsFor("", 1)) != 0 || len(TwistKinds) < 10 || len(TwistKinds) > 14 {
 		t.Fatal("no angle means no twist, and there are ten to twelve")
 	}
 }

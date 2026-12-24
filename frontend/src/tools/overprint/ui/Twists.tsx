@@ -3,13 +3,17 @@ import { useState } from "react";
 import { Icon } from "@/components";
 import { clockOf } from "../time";
 import type { Print } from "../model";
+import { fitted, sameTwists } from "../kept";
 import { useOverprint, type Session } from "../session";
+import { KeptShelf } from "./KeptShelf";
 import s from "./Sheet.module.css";
 import { TwistDials } from "./TwistDials";
 
 export function Twists({ print, session }: { print: Print; session: Session }) {
   const kinds = useOverprint((x) => x.menu?.twists) ?? [];
   const marks = useOverprint((x) => x.press?.marks) ?? [];
+  const wordsOn = useOverprint((x) => x.wordsOn);
+  const reading = useOverprint((x) => x.wordJobs.length > 0);
   const [open, setOpen] = useState(false);
   const on = print.twists.filter((t) => !t.off);
   if (!kinds.length) return null;
@@ -55,6 +59,14 @@ export function Twists({ print, session }: { print: Print; session: Session }) {
               Done
             </button>
           </div>
+          <KeptShelf
+            kind="twists"
+            label="Your saved sets of twists"
+            save="Save these twists"
+            now={on.length ? { twists: on } : null}
+            isOn={(k) => on.length > 0 && sameTwists(on, fitted(k.twists ?? [], print.bars))}
+            use={(k) => session.setTwists(fitted(k.twists ?? [], print.bars))}
+          />
           <ul>
             {kinds.map((k) => {
               const t = on.find((x) => x.id === k.id);
@@ -72,10 +84,22 @@ export function Twists({ print, session }: { print: Print; session: Session }) {
                     <>
                       <TwistDials print={print} twist={t} dials={k.dials ?? []} onSet={(dials, key) => turn(k.id, dials, key)} />
                       <div className={s.amount}>
+                        <KeptShelf
+                          kind="twist"
+                          twist={k.id}
+                          label={`Your saved settings for ${k.name}`}
+                          save="Save these settings"
+                          now={{ twists: [t] }}
+                          isOn={(x) => sameTwists([t], fitted(x.twists ?? [], print.bars))}
+                          use={(x) => session.setTwists(print.twists.map((y) => (y.id === k.id ? (fitted(x.twists ?? [], print.bars)[0] ?? y) : y)))}
+                        />
+                      </div>
+                      <div className={s.amount}>
                         <button type="button" className={s.mini} disabled={!heard} onClick={() => void jump(k.id)}>
                           <Icon name="play" size={10} /> Hear it
                         </button>
                         {!heard && <small>Nothing for it to do in those bars</small>}
+                        {k.id === "joke-beat" && <small>{!wordsOn ? "Turn Words on and it can tell a swear from a shout" : reading ? "Still reading the words. Until then it goes by what sounds like a shout" : ""}</small>}
                       </div>
                     </>
                   )}

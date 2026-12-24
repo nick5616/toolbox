@@ -172,3 +172,29 @@ type AudioHost interface {
 type Scorer interface {
 	Score() (Score, error)
 }
+
+// BarAt is the bar (from 0) playing at a moment, through every change of tempo.
+func (p SoundPlan) BarAt(sec float64) float64 {
+	bar, from, bpm := 0.0, 0.0, p.TempoBPM
+	for i, t := range p.Tempos {
+		if i > 0 && t.Sec > sec+1e-9 {
+			break
+		}
+		bar += (t.Sec - from) * bpm / 240
+		from, bpm = t.Sec, t.BPM
+	}
+	return bar + (sec-from)*bpm/240
+}
+
+// SecAt is when a bar plays, through every change of tempo.
+func (p SoundPlan) SecAt(bar float64) float64 {
+	at, from, bpm := 0.0, 0.0, p.TempoBPM
+	for _, t := range p.Tempos {
+		next := at + (t.Sec-from)*bpm/240
+		if next > bar+1e-9 {
+			break
+		}
+		at, from, bpm = next, t.Sec, t.BPM
+	}
+	return from + (bar-at)*240/bpm
+}

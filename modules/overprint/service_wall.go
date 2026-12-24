@@ -269,8 +269,8 @@ func reprint(doc Document, look Lookup, was Print, o PrintOptions) (Print, error
 // someTwists are one or two twists, so a wall shows what they do.
 func someTwists(rng *rand.Rand) []Twist {
 	var out []Twist
-	for _, i := range rng.Perm(len(TwistKinds))[:1+rng.IntN(2)] {
-		out = append(out, Twist{ID: TwistKinds[i].ID, Amount: 0.5, Seed: 1 + rng.Int64N(1<<30)})
+	for _, i := range rng.Perm(len(surprises))[:1+rng.IntN(2)] {
+		out = append(out, Twist{ID: surprises[i].ID, Amount: 0.5, Seed: 1 + rng.Int64N(1<<30)})
 	}
 	return out
 }

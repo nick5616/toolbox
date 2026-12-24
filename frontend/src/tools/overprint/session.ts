@@ -1594,7 +1594,11 @@ export class Session {
       if (this.gone) return;
       const known = Object.fromEntries(got.filter((f) => f.heard).map((f) => [f.path, f.words ?? []]));
       const was = this.s.sungWords;
-      if (Object.keys(known).length !== Object.keys(was).length || Object.entries(known).some(([k, v]) => was[k]?.length !== v.length)) this.put({ sungWords: known });
+      if (Object.keys(known).length !== Object.keys(was).length || Object.entries(known).some(([k, v]) => was[k]?.length !== v.length)) {
+        this.put({ sungWords: known });
+        // its jokes are in the words
+        if (openPrint(this.doc)?.twists.some((t) => t.id === "joke-beat" && !t.off)) this.replan();
+      }
       if (!this.s.wordsOn || this.wordsFailed || this.s.listening.length) return;
       const used = new Set(openPrint(this.doc)?.blocks.map((b) => b.source));
       const rank = new Map(this.doc.groups.flatMap((g) => g.tracks.map((t) => [t.path, used.has(t.id) ? 0 : 1] as const)));

@@ -66,6 +66,7 @@ const (
 	TwistPhone    = "telephone"
 	TwistStrip    = "strip-back"
 	TwistTapeStop = "tape-stop"
+	TwistJoke     = "joke-beat"
 )
 
 // TwistKinds are the twists on offer.
@@ -82,7 +83,15 @@ var TwistKinds = []TwistKind{
 	{TwistPhone, "Telephone voice", "The voice comes down a phone line.", "In the verses", "All the way through", []TwistDial{{"thin", "How thin", "%", 0, 100, 5}, {"gain", "How loud", "%", 0, 100, 5}, {"chorus", "Choruses too", "switch", 0, 1, 1}}},
 	{TwistStrip, "Strip it back", "Loses a layer each time round, and all of it returns for the end.", "One layer", "Down to the voice", []TwistDial{{"most", "Layers it loses", "times", 1, 3, 1}, {"back", "Whole again for the last", "sections", 1, 6, 1}}},
 	{TwistTapeStop, "Tape stop endings", "The music slows to a stop before each chorus and at the end.", "Quick", "Slow", []TwistDial{{"length", "How slow", "beats", 1, 16, 1}, {"chorus", "Before each chorus", "switch", 0, 1, 1}, {"end", "At the end", "switch", 0, 1, 1}}},
+	{TwistJoke, "Joke beat", "Swears and shouts land on the beat, and a line can end right on one.", "A wink", "No shame", []TwistDial{
+		{"swears", "Swearing", "%", 0, 100, 5}, {"shouts", "Shouting", "%", 0, 100, 5}, {"every", "One every", "bars", 0.5, 16, 0.5}, {"beat", "Lands on", "beat", 1, 4.5, 0.5},
+		{"says", "S-s-stutters", "times", 1, 8, 1}, {"stop", "Everything stops for", "beats", 0, 8, 1}, {"cut", "The line ends right there", "switch", 0, 1, 1},
+		{"roll", "Ba-dum-tss from the drums", "switch", 0, 1, 1}, {"silly", "Silly voices", "switch", 0, 1, 1}, {"clean", "Radio edit: swears backwards", "switch", 0, 1, 1}}},
 }
+
+// surprises are the twists that may turn up without being asked for: all but
+// the jokes.
+var surprises = TwistKinds[:len(TwistKinds)-1]
 
 func twistByID(id string) (TwistKind, bool) {
 	i := slices.IndexFunc(TwistKinds, func(k TwistKind) bool { return k.ID == id })
@@ -572,6 +581,8 @@ func (x *twister) run() {
 				}
 			})
 		}
+	case TwistJoke:
+		x.joke()
 	case TwistTapeStop:
 		n := x.dial("length", 1+3*x.amount) / 4
 		var at []float64

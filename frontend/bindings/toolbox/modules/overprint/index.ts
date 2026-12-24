@@ -22,6 +22,7 @@ export type {
     Hit,
     HostAsk,
     Idea,
+    Kept,
     LaneAsk,
     LaneEffect,
     LaneLoud,

@@ -3,6 +3,7 @@ import { useState, type CSSProperties } from "react";
 import { create } from "zustand";
 import type { Print, Sauce as Poured } from "../model";
 import { useOverprint, type Session } from "../session";
+import { KeptShelf } from "./KeptShelf";
 import s from "./Sauce.module.css";
 
 const useShelf = create<{ open: boolean }>(() => ({ open: false }));
@@ -115,6 +116,20 @@ export function Sauce({ print, session }: { print: Print; session: Session }) {
               Secret sauce
             </button>
           </div>
+
+          <KeptShelf
+            kind="sauce"
+            label="Your own sauces"
+            save="Bottle this one"
+            now={on && inks.length ? { sauce: on } : null}
+            isOn={(k) => !!on && !!k.sauce && k.sauce.amount === on.amount && same(k.sauce.set)}
+            use={(k) => {
+              if (!k.sauce) return;
+              pour(k.sauce);
+              setSqueeze(true);
+              window.setTimeout(() => setSqueeze(false), 650);
+            }}
+          />
 
           <ul>
             {kinds.map((k) => {

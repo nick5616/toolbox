@@ -24,6 +24,10 @@ export function said(d: Pick<Dial, "unit">, v: number): string {
       return v === 0.5 ? "half a bar" : plural(v, "bar");
     case "beats":
       return v >= 4 && v % 4 === 0 ? plural(v / 4, "bar") : plural(Math.round(v * 10) / 10, "beat");
+    case "beat":
+      return v % 1 ? `the & of ${Math.floor(v)}` : `beat ${v}`;
+    case "times":
+      return v === 1 ? "once" : `${v} times`;
     case "%":
       return `${Math.round(v)}%`;
     case "nth":

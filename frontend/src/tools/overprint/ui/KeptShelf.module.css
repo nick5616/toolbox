@@ -1,0 +1,15 @@
+.shelf { display: flex; flex: none; flex-wrap: wrap; align-items: center; gap: 5px; }
+.chip { display: inline-flex; overflow: hidden; border: 1.5px solid var(--op-ink); border-radius: 999px; font: 800 11.5px/1 var(--op-type); }
+.chip button { max-width: 170px; padding: 5px 3px 5px 10px; border: 0; overflow: hidden; background: transparent; color: inherit; font: inherit; text-overflow: ellipsis; white-space: nowrap; cursor: pointer; }
+.chip button + button { padding: 5px 9px 5px 5px; }
+.chip:hover { background: color-mix(in srgb, var(--op-ink) 14%, transparent); }
+.chip[data-on="true"] { background: var(--op-ink); color: var(--op-bench); }
+.save, .more button, .naming button { min-height: 25px; padding: 2px 9px; border: 1.5px dashed var(--op-line); border-radius: 999px; background: transparent; color: var(--op-ink); font: 700 11.5px/1 var(--op-type); white-space: nowrap; cursor: pointer; }
+.save { display: inline-flex; align-items: center; gap: 5px; }
+.save:hover:not(:disabled), .more button:hover:not(:disabled) { border-color: var(--op-ink); }
+.save:disabled, .more button:disabled, .naming button:disabled { opacity: 0.45; cursor: default; }
+.more { display: flex; flex-basis: 100%; flex-wrap: wrap; gap: 5px; }
+.more button { border-style: solid; }
+.naming { display: inline-flex; gap: 4px; }
+.naming input { width: 130px; height: 25px; padding: 0 9px; border: 1.5px solid var(--op-ink); border-radius: 999px; background: var(--op-paper); color: var(--op-on-paper); font: 700 12px var(--op-type); }
+.naming button { border-style: solid; }
