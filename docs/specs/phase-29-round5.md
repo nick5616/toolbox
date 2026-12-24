@@ -51,3 +51,5 @@ Outranks SPEC.md and rounds 2 to 4 where they differ. The rules of round 3 hold.
 - "if we dont already have it, we should have an option to formant shift each track within each song to match the key of the host": the Keys panel in Overprint (beside the sheet) and in Jam's mixer. Built.
 - "i have 8 songs and when i remake it, it only ever puts like 3 at a time even though i have it set to 6": her sheet had 3.5 tracks on average from 2 of the 8 songs. Built: about 5 on average (6 where it is full) from all 8.
 - "use the album art metadata as the color encoding if available": Overprint, Jam and Horizon. Built.
+- "in jam, when you queue up and a song is added and it scales up, scale down the one that has been there the longest and get rid of it too". Built.
+- "take a pass at improving performance across everything". Done; numbers in docs/DECISIONS.md and the handover.

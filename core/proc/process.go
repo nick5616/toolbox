@@ -32,6 +32,9 @@ func Start(ctx context.Context, s Spec) (*Process, error) {
 	cmd.Dir = s.Dir
 	cmd.Env = s.environ()
 	configure(cmd)
+	if s.Background {
+		background(cmd)
+	}
 	cmd.Cancel = func() error { return killTree(cmd) }
 	cmd.WaitDelay = waitDelay
 
@@ -52,6 +55,9 @@ func Start(ctx context.Context, s Spec) (*Process, error) {
 	p.stdin = stdin
 	if err := cmd.Start(); err != nil {
 		return nil, fmt.Errorf("start %s: %w", s.Path, err)
+	}
+	if s.Background {
+		giveWay(cmd)
 	}
 	go p.wait()
 	return p, nil

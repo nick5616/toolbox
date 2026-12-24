@@ -87,6 +87,9 @@ export function SceneCanvas({ controller, className, label, onCaption, onTouch }
     let raf = 0;
     let last = 0;
     let onScreen = true;
+    // a picture this computer can't keep up with is drawn with fewer dots, not fewer frames
+    let sharp = 1;
+    let slow = 0;
     let said = "";
     const past = pastOf(controller);
     const ring = past.ring;
@@ -95,12 +98,18 @@ export function SceneCanvas({ controller, className, label, onCaption, onTouch }
     const size = () => {
       const r = box.getBoundingClientRect();
       if (!scene || r.width < 2 || r.height < 2) return;
-      scene.resize(Math.round(r.width), Math.round(r.height), Math.min(2, window.devicePixelRatio || 1));
+      scene.resize(Math.round(r.width), Math.round(r.height), Math.min(2, window.devicePixelRatio || 1) * sharp);
     };
 
     const draw = (now: number) => {
       raf = 0;
       if (gone || !scene) return;
+      if (last && now - last < 200) slow = now - last > 24 ? slow + 1 : Math.max(0, slow - 2);
+      if (slow > 40 && sharp > 0.55) {
+        sharp *= 0.8;
+        slow = 0;
+        size();
+      }
       const dt = last ? Math.min(0.05, (now - last) / 1000) : 1 / HZ;
       last = now;
       const clock = controller.clock();

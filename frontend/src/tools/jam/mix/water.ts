@@ -421,11 +421,17 @@ export function startWater(canvas: HTMLCanvasElement, still: () => boolean, seen
     perf.work.push(performance.now() - t0);
     if (perf.work.length > 600) perf.work.shift();
   };
-  const stop = frames(frame, seen);
+  let touched = 0;
+  const touch = () => void (touched = performance.now());
+  window.addEventListener("pointermove", touch, { passive: true });
+  const stop = frames(frame, seen, () => !useJam.getState().playing && performance.now() - touched > 1500);
   return {
     measure: () => {
       dirty = true;
     },
-    stop,
+    stop: () => {
+      stop();
+      window.removeEventListener("pointermove", touch);
+    },
   };
 }

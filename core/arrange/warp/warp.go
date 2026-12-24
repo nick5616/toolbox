@@ -357,7 +357,7 @@ func run(ctx context.Context, path string, args []string, onLine func(string)) e
 			tail = tail[1:]
 		}
 	}
-	res, err := proc.Run(ctx, proc.Spec{Path: path, Args: args, OnStderr: collect})
+	res, err := proc.Run(ctx, proc.Spec{Path: path, Args: args, OnStderr: collect, Background: true})
 	_ = res
 	if err != nil {
 		return errors.Join(err, errors.New(strings.Join(tail, " / ")))

@@ -26,3 +26,12 @@ func killTree(cmd *exec.Cmd) error {
 	}
 	return err
 }
+
+func background(*exec.Cmd) {}
+
+// giveWay lowers a running process's priority (best effort).
+func giveWay(cmd *exec.Cmd) {
+	if cmd.Process != nil {
+		_ = syscall.Setpriority(syscall.PRIO_PGRP, cmd.Process.Pid, 5)
+	}
+}

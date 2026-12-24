@@ -69,6 +69,10 @@ def _new_separator(fmt: str, out_dir: str) -> Any:
         output_dir=out_dir,
         output_format=fmt.upper(),
         log_level=logging.WARNING,
+        # audio-separator goes over every song twice, moved a little, and averages
+        # (shifts=2). Demucs's own default is once: half the time, for a little
+        # less averaging (its authors measured about 0.2 dB for ten shifts).
+        demucs_params={"segment_size": "Default", "shifts": 1, "overlap": 0.25, "segments_enabled": True},
     )
 
 

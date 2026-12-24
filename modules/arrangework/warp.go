@@ -193,9 +193,10 @@ func (m *Module) warpTools(ctx context.Context) (warp.Tools, error) {
 	return t, err
 }
 
-// warpWorkers is how many copies are stretched at once: Rubber Band uses about
-// one core, and the window has to stay quick.
-func warpWorkers() int { return max(1, min(4, runtime.NumCPU()/2)) }
+// warpSlots is how many copies are stretched at once, whoever asks: Rubber Band
+// uses one core and a few MB. They run in the background, so the window and the
+// sound stay quick; a few cores are left for the engine all the same.
+var warpSlots = make(chan struct{}, max(1, min(12, runtime.NumCPU()*5/8)))
 
 // Warp makes every copy that isn't cached, a few at a time, reporting progress
 // over the whole lot. It is used by the warp job and by exports.
@@ -228,7 +229,6 @@ func (m *Module) Warp(ctx context.Context, job *core.JobContext, items []warp.Sp
 		wg    sync.WaitGroup
 		first error
 		done  = make([]float64, len(list))
-		slots = make(chan struct{}, warpWorkers())
 	)
 	report := func(i int, p float64, msg string) {
 		mu.Lock()
@@ -241,15 +241,22 @@ func (m *Module) Warp(ctx context.Context, job *core.JobContext, items []warp.Sp
 		job.Progress(sum/float64(len(done)), msg)
 	}
 	for i, t := range list {
-		slots <- struct{}{}
+		held := false
+		select {
+		case warpSlots <- struct{}{}:
+			held = true
+		case <-ctx.Done():
+		}
 		if ctx.Err() != nil {
-			<-slots
+			if held {
+				<-warpSlots
+			}
 			break
 		}
 		wg.Add(1)
 		go func() {
 			defer wg.Done()
-			defer func() { <-slots }()
+			defer func() { <-warpSlots }()
 			err := func() error {
 				unlock, err := m.state().locks.lock(ctx, []string{"warp:" + t.key + warp.Name(t.spec)})
 				if err != nil {

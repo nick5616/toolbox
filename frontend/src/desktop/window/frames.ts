@@ -22,8 +22,9 @@ export function useSeen(): RefObject<boolean> {
 /** How often a hidden picture looks whether it is seen again, ms. */
 const LOOK_MS = 250;
 
-/** Calls `draw` every frame while seen; hidden, it costs next to nothing. Returns its end. */
-export function frames(draw: (now: number) => void, seen: { readonly current: boolean }): () => void {
+/** Calls `draw` every frame while seen, every other while `resting` (nothing plays, nobody touches it); hidden, it costs next to nothing. Returns its end. */
+export function frames(draw: (now: number) => void, seen: { readonly current: boolean }, resting?: () => boolean): () => void {
+  let odd = false;
   let raf = 0;
   let timer = 0;
   let gone = false;
@@ -34,6 +35,8 @@ export function frames(draw: (now: number) => void, seen: { readonly current: bo
   };
   const step = (now: number) => {
     next();
+    odd = !odd;
+    if (odd && resting?.()) return;
     draw(now);
   };
   next();

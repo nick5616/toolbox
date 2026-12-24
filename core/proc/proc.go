@@ -27,6 +27,9 @@ type Spec struct {
 	// ReplaceEnv makes Env the child's complete environment instead of
 	// appending to the parent's. Unset keeps the usual behaviour.
 	ReplaceEnv bool
+	// Background gives way to everything else on the computer: long work takes
+	// all the processor nobody is using and never makes sound or pictures stutter.
+	Background bool
 	// OnStdout/OnStderr are called once per line (split on \n, \r\n or a bare
 	// \r), with the terminator removed. Empty lines are skipped. The two
 	// callbacks may run concurrently with each other, never with themselves.
@@ -66,6 +69,9 @@ func Run(ctx context.Context, s Spec) (Result, error) {
 	cmd.Dir = s.Dir
 	cmd.Env = s.environ()
 	configure(cmd)
+	if s.Background {
+		background(cmd)
+	}
 	cmd.Cancel = func() error { return killTree(cmd) }
 	cmd.WaitDelay = waitDelay
 
@@ -82,6 +88,9 @@ func Run(ctx context.Context, s Spec) (Result, error) {
 
 	if err := cmd.Start(); err != nil {
 		return Result{ExitCode: -1}, fmt.Errorf("start %s: %w", s.Path, err)
+	}
+	if s.Background {
+		giveWay(cmd)
 	}
 	err := cmd.Wait()
 	stdout.Flush()

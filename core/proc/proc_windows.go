@@ -11,6 +11,14 @@ import (
 // createNoWindow is CREATE_NO_WINDOW (not exported by package syscall).
 const createNoWindow = 0x08000000
 
+// belowNormal is BELOW_NORMAL_PRIORITY_CLASS; what the process starts inherits it.
+const belowNormal = 0x00004000
+
+func background(cmd *exec.Cmd) { cmd.SysProcAttr.CreationFlags |= belowNormal }
+
+// giveWay does nothing here: the priority is set as the process is made.
+func giveWay(*exec.Cmd) {}
+
 func hidden() *syscall.SysProcAttr {
 	return &syscall.SysProcAttr{
 		HideWindow:    true,

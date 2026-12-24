@@ -293,7 +293,10 @@ export function Creature({ genome, still }: { genome: Genome | null; still: bool
         }
       }
     };
-    const stop = frames(draw, seen);
+    let touched = 0;
+    const touch = () => void (touched = performance.now());
+    window.addEventListener("pointermove", touch, { passive: true });
+    const stop = frames(draw, seen, () => !useJam.getState().playing && !stage.hands.holding && performance.now() - touched > 1500);
     const release = () => {
       stage.hands.reset();
       drops.cancel();
@@ -302,6 +305,7 @@ export function Creature({ genome, still }: { genome: Genome | null; still: bool
     return () => {
       window.removeEventListener("blur", release);
       stop();
+      window.removeEventListener("pointermove", touch);
       observer.disconnect();
       release();
       stage.focus = "";

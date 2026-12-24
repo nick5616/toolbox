@@ -640,7 +640,7 @@ func (m *Manager) startLocked() (*instance, error) {
 		calls: map[string]*call{}, startedAt: m.now(),
 	}
 	p, err := proc.Start(ctx, proc.Spec{
-		Path: path, Args: args, Dir: m.paths.SidecarDir, Env: m.env(),
+		Path: path, Args: args, Dir: m.paths.SidecarDir, Env: m.env(), Background: true,
 		OnStdout: inst.onLine,
 		OnStderr: func(line string) {
 			slog.Info(line, "component", "sidecar")
