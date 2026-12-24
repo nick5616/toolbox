@@ -95,3 +95,16 @@ export function kindOfSection(name: string): SectionKind {
   return "other";
 }
 export const tintOf = (name: string): string => KINDS.find((k) => k.id === kindOfSection(name))!.tint;
+
+/** Every section's colour down the whole bed as one painting; a chorus is stronger. */
+export function washOf(sections: readonly { name: string; bar: number; bars: number }[], px: number): string {
+  const stops = [...sections]
+    .sort((a, b) => a.bar - b.bar)
+    .map((s) => {
+      const c = `${tintOf(s.name)}${kindOfSection(s.name) === "chorus" ? "30" : "17"}`;
+      const [a, z] = [s.bar * px, (s.bar + s.bars) * px];
+      return `transparent ${a}px, ${tintOf(s.name)}b0 ${a}px ${a + 1.5}px, ${c} ${a + 1.5}px ${z}px, transparent ${z}px`;
+    });
+  // it starts where the lanes do, past the heads
+  return stops.length ? `linear-gradient(90deg, ${stops.join(", ")}) var(--head) 0 / ${Math.ceil(Math.max(...sections.map((s) => s.bar + s.bars)) * px)}px 100% no-repeat` : "none";
+}

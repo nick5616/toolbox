@@ -80,7 +80,8 @@ function Press({ print, session }: { print: Print; session: Session }) {
           printOn(c, pp, width, { playhead, progress: inking });
         }
       }
-      if (time.current) time.current.textContent = `${clock(sec)} / ${clock(seconds)}`;
+      const said = `${clock(sec)} / ${clock(seconds)}`;
+      if (time.current && time.current.textContent !== said) time.current.textContent = said;
       frame = requestAnimationFrame(tick);
     };
     tick();

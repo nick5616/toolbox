@@ -81,14 +81,23 @@ export function FineWave({ b, f, px, ink, kind, gain }: WaveProps) {
   );
 }
 
+/** One watcher for every tile: hundreds of their own would each cost. */
+const watched = new Map<Element, (seen: boolean) => void>();
+let watcher: IntersectionObserver | null = null;
+function watchFor(el: Element, tell: (seen: boolean) => void): () => void {
+  watcher ??= new IntersectionObserver((list) => list.forEach((e) => watched.get(e.target)?.(e.isIntersecting)), { rootMargin: "200px" });
+  watched.set(el, tell);
+  watcher.observe(el);
+  return () => {
+    watched.delete(el);
+    watcher!.unobserve(el);
+  };
+}
+
 function Tile({ left, width, tall, gain, stamp, ink, kind }: { left: number; width: number; tall(x: number, step: number): number; gain(x: number): number; stamp: unknown; ink: string; kind: PressLaneKind }) {
   const ref = useRef<HTMLCanvasElement>(null);
   const [seen, setSeen] = useState(false);
-  useEffect(() => {
-    const watch = new IntersectionObserver((e) => setSeen(e.some((x) => x.isIntersecting)), { rootMargin: "200px" });
-    watch.observe(ref.current!);
-    return () => watch.disconnect();
-  }, []);
+  useEffect(() => watchFor(ref.current!, setSeen), []);
   useEffect(() => {
     const c = ref.current;
     if (!seen || !c) return;

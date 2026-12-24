@@ -13,7 +13,7 @@ import { dragged, near, type Gesture } from "./drag";
 import { Lane } from "./Lane";
 import { Legend } from "./Legend";
 import type { Heard } from "./loud";
-import { kindOfSection, tintOf } from "./loud";
+import { washOf } from "./loud";
 import { MiniMap } from "./MiniMap";
 import { Pill, type PillAsk } from "./Pill";
 import { labelOf } from "@/lib/trackLabels";
@@ -186,8 +186,11 @@ export function Bed({ print: base, session, at, goTo }: { print: Print; session:
       const el = scroll.current;
       if (head.current) {
         const x = Math.min(base.bars, bar) * px;
-        head.current.style.transform = `translateX(${HEAD + x}px)`;
-        head.current.hidden = !!el && x < el.scrollLeft - 1;
+        // written only when it moves: a write every frame repaints the whole bed
+        const move = `translateX(${HEAD + x}px)`;
+        if (head.current.style.transform !== move) head.current.style.transform = move;
+        const gone = !!el && x < el.scrollLeft - 1;
+        if (head.current.hidden !== gone) head.current.hidden = gone;
       }
       if (el && on && zoom && !live.current) {
         const x = bar * px - el.scrollLeft;
@@ -563,10 +566,7 @@ export function Bed({ print: base, session, at, goTo }: { print: Print; session:
         {key && <Legend />}
         <MiniMap print={print} rows={rows} heard={heard} scroll={scroll} px={px} />
         <div ref={scroll} className={s.scroll} id="overprint-bed" data-scroll>
-          <div className={s.content} data-grid={gridKind} style={{ width: HEAD + print.bars * px + PLUS, ["--bar" as string]: `${px}px`, ["--head" as string]: `${HEAD}px` }}>
-            {print.sections.map((sec) => (
-              <div key={sec.id} className={s.wash} data-kind={kindOfSection(sec.name)} aria-hidden style={{ left: HEAD + sec.bar * px, width: sec.bars * px, ["--tint" as string]: tintOf(sec.name) }} />
-            ))}
+          <div className={s.content} data-grid={gridKind} style={{ width: HEAD + print.bars * px + PLUS, ["--bar" as string]: `${px}px`, ["--head" as string]: `${HEAD}px`, ["--wash" as string]: washOf(print.sections, px) }}>
             <div className={s.top}>
               <Ruler print={print} session={session} px={px} at={at} every={every} goTo={goTo} playFrom={playFrom} barUnder={barUnder} menu={(where, items, title) => setMenu({ at: where, items, title })} />
               <SectionStrip />

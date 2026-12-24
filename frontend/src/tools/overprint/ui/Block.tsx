@@ -40,7 +40,7 @@ export function Block({ b, f, name, ink, locked, broken, lines, kind, gain }: { 
       {flags.map(([a, z]) => (
         <span key={a} className={s.line} data-open={a >= -1e-6} style={{ left: Math.max(0, a) * bed.px, width: Math.max(2, (Math.min(b.bars, z) - Math.max(0, a)) * bed.px) }} />
       ))}
-      {(b.fadeIn > 0 || b.fadeOut > 0) && (
+      {(b.fadeIn > 0 || b.fadeOut > 0) && width > 6 && (
         <svg className={s.fades} viewBox={`0 0 ${b.bars} 1`} preserveAspectRatio="none" aria-hidden>
           {b.fadeIn > 0 && <path d={`M0 0H${b.fadeIn}L0 1Z`} />}
           {b.fadeOut > 0 && <path d={`M${b.bars} 0H${b.bars - b.fadeOut}L${b.bars} 1Z`} />}
@@ -48,7 +48,7 @@ export function Block({ b, f, name, ink, locked, broken, lines, kind, gain }: { 
       )}
       {b.gainDb !== 0 && width > 34 && <span className={s.db}>{`${b.gainDb > 0 ? "+" : ""}${Math.round(b.gainDb * 10) / 10} dB`}</span>}
       {locked && <span className={s.lockMark} aria-hidden />}
-      {width > 18 && (
+      {width > 26 && (
         <>
           <span className={s.trimL} aria-hidden onPointerDown={(e) => bed.grab(e, b, "trimL")} />
           <span className={s.trimR} aria-hidden onPointerDown={(e) => bed.grab(e, b, "trimR")} />
