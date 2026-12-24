@@ -5,6 +5,7 @@ import { FilesService } from "@/lib/api";
 import { useState } from "react";
 import { AUDIO_EXTS, jamBoard, useJam } from "../store";
 import { mix, useMix } from "./board";
+import { forget, useEarlier } from "./earlier";
 import s from "./mix.module.css";
 
 const SWAP_KEY = "jam.swap";
@@ -15,7 +16,12 @@ export function Queue({ dropId }: { dropId: string }) {
   const [swap, setSwap] = useState(() => window.localStorage.getItem(SWAP_KEY) !== "off");
   const streams = useMix((m) => m.streams);
   useMix((m) => m.leaving);
-  useJam((j) => j.channels);
+  const silent = streams.filter((x) => x.muted).length ? jamBoard().stopped() : [];
+  const channels = useJam((j) => j.channels);
+  const all = useEarlier((x) => x.list);
+  const [find, setFind] = useState("");
+  const here = new Set([...channels.map((c) => c.path), ...queue.flatMap((q) => q.paths)]);
+  const earlier = all.filter((x) => !x.paths.some((p) => here.has(p)) && x.name.toLowerCase().includes(find.trim().toLowerCase()));
   const out = streams.find((x) => x.id === jamBoard().longest())?.name ?? "";
   const choose = async () => {
     try {
@@ -44,6 +50,24 @@ export function Queue({ dropId }: { dropId: string }) {
         ))}
         {!queue.length && <li className={s.none}>Drop songs here</li>}
       </ol>
+      {(earlier.length > 0 || find) && (
+        <section className={s.earlier} aria-label="Songs from earlier">
+          <h4>Earlier</h4>
+          {(all.length > 8 || find) && <input type="search" value={find} placeholder="Find" aria-label="Find an earlier song" onChange={(e) => setFind(e.target.value)} onKeyDown={(e) => e.stopPropagation()} />}
+          <ul>
+            {earlier.map((x) => (
+              <li key={x.paths[0]}>
+                <button type="button" title={`Queue ${x.name} again`} onClick={() => mix.queueSongs(x.paths)}>
+                  <i aria-hidden="true">+</i>
+                  <span>{x.name}</span>
+                </button>
+                <IconButton icon="x" size="sm" variant="ghost" label={`Forget ${x.name}`} onClick={() => forget(x)} />
+              </li>
+            ))}
+            {!earlier.length && <li className={s.nothing}>No song like that</li>}
+          </ul>
+        </section>
+      )}
       <SegmentedControl
         aria-label="How slowly the next song comes in"
         value={bars}
@@ -69,6 +93,11 @@ export function Queue({ dropId }: { dropId: string }) {
           {swap && out && <em>{out}</em>}
         </span>
       </label>
+      {silent.length > 0 && (
+        <button type="button" className={s.clear} title="Takes the songs you stopped off the stage. They can be put back" onClick={() => mix.clearStreams(silent)}>
+          Clear {silent.length} stopped
+        </button>
+      )}
       <div className={s.queueAdd}>
         <Button size="sm" variant="ghost" icon="plus" onClick={() => void choose()}>
           Add songs

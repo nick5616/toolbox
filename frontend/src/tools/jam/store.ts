@@ -28,6 +28,7 @@ import { songName } from "@/lib/songName";
 import { follow, Odometer, Replay, restClocks, sidePos, type SideClocks } from "./storeTransport";
 import { controlTable, keyOf, openingEvents, planOf, rateOf, restOf, SAMPLE_RATE, SIDES, targetsOf, valueOf, type Board, type BoardChannel, type Copy, type PlanFx } from "./storePlan";
 import { colorOf, loopOf, mod, soundingAt } from "./storeMix";
+import { remember } from "./mix/earlier";
 import { blend, faderAt, faderDb, type BlendInput } from "./mix/blend";
 import type { Fx, KeyMatch, MixBoard, MixState, Queued, Stream, Tune } from "./mix/types";
 import { Recorder } from "./storeRecorder";
@@ -237,6 +238,8 @@ function waitForJobs(ids: string[]): Promise<void> {
 
 /** Before a key, in place of a host stream. */
 const KEY = "key:";
+/** Set while the last thing she chose was an empty stage: the app opens to one. */
+const FRESH_KEY = "jam.fresh";
 const PLAIN_TUNE: Tune = { key: "", semitones: 0, voice: "", tone: 0 };
 
 export class JamBoard implements MixBoard {
@@ -265,6 +268,8 @@ export class JamBoard implements MixBoard {
   /** A grid that arrived during a take waits here for it to end. */
   private regrid: (() => Promise<void>) | null = null;
   private listenGen = 0;
+  /** Goes up with every new stage: songs still on their way to the old one stop there. */
+  private era = 0;
   private aligning: Promise<void> = Promise.resolve();
   private clocks: SideClocks = restClocks();
   private travel = new Odometer();
@@ -538,6 +543,24 @@ export class JamBoard implements MixBoard {
     this.reblend();
     if (!this.recorder) void this.reload();
     this.save();
+  }
+
+  /** Takes songs off the stage, all their stems with them, and offers them back. */
+  clearStreams(ids: string[]): void {
+    const gone = this.s.streams.filter((x) => ids.includes(x.id)).map((x) => ({ ...x, paths: this.s.channels.filter((c) => c.side === x.id).map((c) => c.path) }));
+    if (!gone.length) return;
+    for (const x of gone) this.removeStream(x.id);
+    const songs = gone.filter((x) => x.paths.length);
+    if (!songs.length) return;
+    toast({
+      title: songs.length === 1 ? `Took ${songs[0]!.name} off` : `Took ${songs.length} songs off`,
+      action: { label: "Put back", onClick: () => void (async () => { for (const x of songs) await this.join(x.paths, x.muted ? 0 : x.fader); })() },
+    });
+  }
+
+  /** Songs that are stopped: loaded, and never heard. */
+  stopped(): string[] {
+    return this.s.streams.filter((x) => x.muted && !this.ramps.has(x.id) && this.s.channels.some((c) => c.side === x.id)).map((x) => x.id);
   }
 
   /** Channels leaving the stage: a take only lets them out, so it still plays as it did. */
@@ -851,6 +874,7 @@ export class JamBoard implements MixBoard {
     const songs = new Map<string, string[]>();
     for (const p of paths.filter(isAudioPath)) if (!this.s.channels.some((c) => c.path === p)) songs.set(songOf(p), [...(songs.get(songOf(p)) ?? []), p]);
     if (!songs.size) return;
+    remember([...songs].map(([song, files]) => ({ name: song || songName(files[0]!).title, paths: files })));
     const added = [...songs].map(([song, files]): Queued => ({ id: `q${this.nextId++}`, name: song || songName(files[0]!).title, paths: files, ready: false }));
     this.put({ queue: [...this.s.queue, ...added] });
     this.save();
@@ -888,6 +912,8 @@ export class JamBoard implements MixBoard {
     const from = this.s.playing ? (this.boundary("bar") ?? this.corePos()) : this.corePos();
     const sec = (Math.max(0, bars) * 240) / this.s.tempoBpm;
     const out = swap ? this.longest(stream) : "";
+    // what she stopped is done with: it goes as well, and can be put back
+    if (swap) this.clearStreams(this.stopped());
     this.ramps.set(stream, { from, sec, leave: false });
     if (out) this.ramps.set(out, { from, sec, leave: true });
     this.leaves();
@@ -943,7 +969,7 @@ export class JamBoard implements MixBoard {
     await JamService.Sessions("");
     const list = (await JamService.List()) ?? [];
     const latest = list[0];
-    if (latest) await this.openProject(latest.id);
+    if (latest && !window.localStorage.getItem(FRESH_KEY)) await this.openProject(latest.id);
     else this.put({ bindings: await defaultBindings() });
     this.put({ ready: true, stamp: this.s.stamp + 1 });
   }
@@ -1004,6 +1030,7 @@ export class JamBoard implements MixBoard {
     await this.reload();
     this.reblend();
     void this.fit(channels.map((c) => c.id));
+    remember(streams.map((x) => ({ name: x.name, paths: channels.filter((c) => c.side === x.id).map((c) => c.path) })).reverse());
   }
 
   private forget(): void {
@@ -1015,16 +1042,30 @@ export class JamBoard implements MixBoard {
     this.blendBars = "";
   }
 
+  /** An empty stage: nothing of the last one plays, waits or comes back by itself. */
   async newProject(): Promise<void> {
-    await this.endSession();
+    this.era++;
+    const was = this.s.channels.length ? this.s.projectId : "";
+    // the last stage and its take are put away while the new one is already there
+    await this.saveNow();
+    this.engine?.stop();
+    const ending = this.endSession(true);
+    window.localStorage.setItem(FRESH_KEY, "1");
     this.listenGen++;
     this.regrid = null;
     this.put({ listening: false });
     this.doc = null;
     this.chords = [];
     this.forget();
-    this.put({ streams: [], pulls: {}, heard: {}, queue: [], chains: {}, strict: false, keyMatch: "", keyHost: "", tunes: {}, tuning: [], leaving: [], projectId: "", name: "Jam", channels: [], values: {}, pending: {}, hotCues: { a: [], b: [] }, scenes: [null, null, null, null], sections: { a: [], b: [] }, songKey: "", tempoBpm: 120, problem: "", bindings: await defaultBindings(), deep: [] });
+    this.put({ streams: [], pulls: {}, heard: {}, queue: [], chains: {}, strict: false, keyMatch: "", keyHost: "", tunes: {}, tuning: [], leaving: [], projectId: "", name: "Jam", channels: [], values: {}, pending: {}, hotCues: { a: [], b: [] }, scenes: [null, null, null, null], sections: { a: [], b: [] }, songKey: "", tempoBpm: 120, problem: "", deep: [] });
+    await ending;
+    this.put({ bindings: await defaultBindings() });
     await this.reload();
+    if (was)
+      toast({
+        title: "New stage",
+        action: { label: "Back to the last one", onClick: () => (window.localStorage.removeItem(FRESH_KEY), this.era++, void this.openProject(was)) },
+      });
   }
 
   /**
@@ -1045,6 +1086,8 @@ export class JamBoard implements MixBoard {
 
   /** Adds songs, each to its stream, without a stop. `fader` says where new streams' faders start. */
   private async join(paths: string[], fader?: number): Promise<string[]> {
+    const era = this.era;
+    const over = () => era !== this.era;
     const was = this.s.channels;
     const songs = new Map<string, string[]>();
     for (const p of paths) if (!was.some((c) => c.path === p)) songs.set(songOf(p), [...(songs.get(songOf(p)) ?? []), p]);
@@ -1060,6 +1103,7 @@ export class JamBoard implements MixBoard {
       this.put({ busy: "Opening them" });
       await this.engine?.preload([...songs.values()].flat(), urlFor).catch(() => {});
       this.put({ busy: "" });
+      if (over()) return [];
     }
     let n = [...(this.take?.channels ?? []), ...this.s.channels].reduce((m, c) => Math.max(m, Number(c.id.slice(1)) || 0), 0);
     const takeTempo = !was.length;
@@ -1086,6 +1130,7 @@ export class JamBoard implements MixBoard {
         stream = id;
       }
       into.push(stream);
+      remember([{ name: song || songName(files[0]!).title, paths: files }]);
       const added = files.map((path): Channel => ({ id: `c${++n}`, name: channelName(path), path, role: roleFromName(channelName(path)), side: stream!, gainDb: 0, bpm: 0, firstMs: 0, durationMs: 0 }));
       this.put({ channels: [...this.s.channels, ...added] });
       fresh.push(...added);
@@ -1095,6 +1140,8 @@ export class JamBoard implements MixBoard {
     // What is already known applies at once; the rest plays as it is, now.
     await this.measure(added, takeTempo);
     this.put({ busy: "" });
+    if (over()) return [];
+    window.localStorage.removeItem(FRESH_KEY);
     await this.enter(fresh);
     this.save();
     void this.listen(added, takeTempo).then(() => this.fit(fresh.map((c) => c.id)));
@@ -1350,7 +1397,8 @@ export class JamBoard implements MixBoard {
       this.unheard.clear();
       this.put({ pending: {} });
       try {
-        if (board.channels.length) await engine.load(planOf(board), urlFor);
+        // an empty stage too: the mixer would go on holding the last songs, and play them
+        if (board.channels.length || this.loaded) await engine.load(planOf(board), urlFor);
         this.loaded = board.channels.length > 0;
         this.put({ problem: "" });
       } catch (e) {
@@ -1393,7 +1441,8 @@ export class JamBoard implements MixBoard {
   }
 
   /** Stops and files the session. */
-  async endSession(): Promise<void> {
+  /** `leaving`: the stage is about to change, so it isn't put back into the mixer. */
+  async endSession(leaving = false): Promise<void> {
     if (this.s.pass) await this.stopPass();
     const recorder = this.recorder;
     window.clearTimeout(this.idle);
@@ -1416,6 +1465,7 @@ export class JamBoard implements MixBoard {
       this.put({ session: null, playing: false, stamp: this.s.stamp + 1 });
       say(e, "Couldn't finish the session");
     }
+    if (leaving) return;
     if (this.regrid) await this.regrid();
     else await this.reload();
   }

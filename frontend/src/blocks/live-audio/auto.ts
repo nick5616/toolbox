@@ -38,6 +38,8 @@ export class AutoLane {
   fromShift = 0;
   planSide = "";
   fit = 0;
+  /** Let out for good: a lane that has left never plays again, so none of its sound is kept. */
+  left = false;
   plain: Clip[] = [];
   copies = new Map<number, Clip[]>();
   /** Takes a plan's clips: the sound itself and its copies. */

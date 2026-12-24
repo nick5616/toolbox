@@ -14,6 +14,8 @@
 .head { display: flex; flex-direction: column; align-items: center; min-width: 0; }
 .face { position: relative; width: 100%; height: clamp(34px, 11cqh, 84px); }
 .num { position: absolute; left: 4px; top: 2px; font: 600 11px/1 ui-serif, Georgia, serif; color: var(--jam-ink-dim); }
+.off { position: absolute; right: 2px; top: 0; z-index: 2; display: grid; place-items: center; width: 22px; height: 22px; padding: 0; border: 1px solid transparent; border-radius: 50%; background: transparent; color: var(--jam-ink-dim); cursor: pointer; }
+.off:hover, .off:focus-visible { border-color: var(--hue); background: #06050d; color: var(--jam-ink); outline: none; }
 .head h3 { margin: 0; width: 100%; height: 30px; overflow: hidden; text-align: center; font: italic 13px/15px ui-serif, Georgia, "Times New Roman", serif; color: var(--jam-ink); overflow-wrap: anywhere; cursor: text; }
 .rename { width: 100%; height: 30px; font: 13px/1.2 ui-serif, Georgia, serif; text-align: center; background: #14111c; color: var(--jam-ink); border: 1px solid var(--hue); border-radius: 6px; user-select: text; }
 
@@ -63,20 +65,34 @@ button[data-fx] { color: var(--jam-ink); border-color: var(--hue); box-shadow: 0
 .floating { position: fixed; left: 0; top: 0; z-index: 30; pointer-events: none; padding: 4px 10px; border-radius: 999px; background: var(--hue); color: #06050d; font-size: 12px; font-weight: 600; box-shadow: 0 0 18px var(--hue); }
 .empty { margin: auto; font: italic 18px ui-serif, Georgia, serif; color: var(--jam-ink-dim); }
 
-.queue { flex: 0 0 172px; min-height: 0; display: flex; flex-direction: column; gap: 6px; padding: 8px; border-left: 1px solid #1d1932; background: linear-gradient(#0e0b1c, #06050d); }
+.queue { flex: 0 0 196px; min-height: 0; display: flex; flex-direction: column; gap: 6px; padding: 8px; border-left: 1px solid #1d1932; background: linear-gradient(#0e0b1c, #06050d); }
 .queue h3 { margin: 0; font: italic 16px ui-serif, Georgia, serif; }
-.queue ol { flex: 1; min-height: 0; overflow: auto; margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 6px; }
-.queue li { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 4px; padding: 6px; border-radius: 12px; border: 1px solid #241f3c; font-size: 12px; }
-.queue li > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.queue li > em, .queue li > button:last-child { grid-column: 1 / -1; }
-.queue li > em { color: var(--jam-ink-dim); font: italic 11px ui-serif, Georgia, serif; animation: breathe 1.6s ease-in-out infinite; }
-.queue li > button:last-child { border: 0; border-radius: 999px; padding: 6px 8px; font-size: 11.5px; font-weight: 600; background: linear-gradient(90deg, #52dfc0, #6fe3ff); color: #06151a; cursor: pointer; }
-.queue li.none { display: flex; flex: 1; align-items: center; justify-content: center; border-style: dashed; color: var(--jam-ink-dim); font: italic 13px ui-serif, Georgia, serif; }
+.queue ol { flex: 1 1 40%; min-height: 84px; overflow: auto; margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 6px; }
+.queue > ol li { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 4px; padding: 6px; border-radius: 12px; border: 1px solid #241f3c; font-size: 12px; }
+.queue > ol li > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.queue > ol li > em, .queue > ol li > button:last-child { grid-column: 1 / -1; }
+.queue > ol li > em { color: var(--jam-ink-dim); font: italic 11px ui-serif, Georgia, serif; animation: breathe 1.6s ease-in-out infinite; }
+.queue > ol li > button:last-child { border: 0; border-radius: 999px; padding: 6px 8px; font-size: 11.5px; font-weight: 600; background: linear-gradient(90deg, #52dfc0, #6fe3ff); color: #06151a; cursor: pointer; }
+.queue > ol li.none { display: flex; flex: 1; align-items: center; justify-content: center; border-style: dashed; color: var(--jam-ink-dim); font: italic 13px ui-serif, Georgia, serif; }
 .column[data-leaving] h3, .column[data-leaving] .foot { opacity: 0.55; }
 .swap { display: flex; align-items: flex-start; gap: 6px; padding: 2px 4px; font-size: 11.5px; cursor: pointer; }
 .swap input { margin: 1px 0 0; accent-color: #52dfc0; }
 .swap span { min-width: 0; }
 .swap em { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--jam-ink-dim); font: italic 11px ui-serif, Georgia, serif; }
+.earlier { flex: 1 1 45%; min-height: 0; display: flex; flex-direction: column; gap: 5px; padding-top: 6px; border-top: 1px solid #241f3c; }
+.earlier h4 { margin: 0; font: italic 14px ui-serif, Georgia, serif; }
+.earlier input { height: 24px; padding: 0 8px; border: 1px solid #3a3360; border-radius: 999px; background: #0b0917; color: var(--jam-ink); font-size: 11.5px; }
+.earlier ul { flex: 1; min-height: 0; overflow: auto; margin: 0; padding: 0; list-style: none; }
+.queue .earlier li { display: flex; align-items: center; gap: 2px; padding: 0; border: 0; border-radius: 8px; }
+.earlier li:hover { background: rgba(255, 255, 255, 0.05); }
+.earlier li > button:first-child { flex: 1; min-width: 0; display: flex; align-items: center; gap: 6px; padding: 5px 4px; border: 0; background: transparent; color: var(--jam-ink); font-size: 11.5px; text-align: left; cursor: pointer; }
+.earlier li i { flex: none; font-style: normal; font-weight: 700; color: #52dfc0; }
+.earlier li span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.earlier li > button:last-child { opacity: 0; }
+.earlier li:hover > button:last-child, .earlier li > button:last-child:focus-visible { opacity: 1; }
+.queue .earlier .nothing { padding: 5px 4px; color: var(--jam-ink-dim); font: italic 11.5px ui-serif, Georgia, serif; }
+.clear { align-self: stretch; padding: 5px 8px; border: 1px solid #3a3360; border-radius: 999px; background: transparent; font-size: 11.5px; cursor: pointer; }
+.clear:hover { border-color: #52dfc0; color: var(--jam-ink); }
 .queueAdd { display: flex; flex-wrap: wrap; gap: 4px; }
 .queue button { color: var(--jam-ink-dim); }
 @keyframes breathe { 50% { opacity: 0.4; } }

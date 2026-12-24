@@ -310,12 +310,9 @@ export default function JamView(_: ToolViewProps) {
             { value: "map", label: "Map" },
           ]}
         />
-        <IconButton
-          icon="file-plus"
-          size="sm"
-          label="New stage (opens empty)"
-          onClick={() => void jamBoard().newProject()}
-        />
+        <Button size="sm" variant="ghost" icon="file-plus" onClick={() => void jamBoard().newProject()} data-tip="An empty stage. Your takes stay">
+          New
+        </Button>
         <Button size="sm" variant="ghost" aria-expanded={controllers} onClick={() => setControllers(!controllers)} data-tip="MIDI controllers and Learn">
           Controllers
         </Button>

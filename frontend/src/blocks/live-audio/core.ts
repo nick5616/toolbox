@@ -25,6 +25,8 @@ import type { Levels, LoggedEvent, PcmBuffer, SoundChord, SoundPlan, StereoBlock
 /** Controls that may name a deck no lane is on yet. */
 const MOVES = new Set(["gain", "pan", "mute", "solo", "tempo", "jump", "loop"]);
 
+/** After this long right down, a lane's devices sleep as well. */
+const DOWN_SEC = 8;
 /** How far ahead a silent lane is read. */
 const QUIET_AHEAD_SEC = 6;
 /** Transport crossfade (jumps, loop wraps, clip swaps). */
@@ -136,6 +138,8 @@ interface Lane {
   at: number;
   /** Right down, nothing listening: it adds nothing this block. */
   quiet: boolean;
+  /** Frames it has been right down. */
+  down: number;
   swap: number;
   inserts: Insert[];
   /** The order to take once the old one has faded out. */
@@ -383,6 +387,7 @@ export class BoardCore {
         late: stereo(),
         at: 0,
         quiet: false,
+        down: 0,
         swap: 0,
         inserts: [],
         pending: null,
@@ -512,7 +517,7 @@ export class BoardCore {
   wants(ahead: number, emit: Want): void {
     const span = (side: string, a: number, b: number, soon: number) => {
       for (const l of this.lanes) {
-        if (l.side !== side) continue;
+        if (l.side !== side || (l.auto.left && l.gl === 0 && l.gr === 0)) continue;
         const late = l.groove.late;
         const at = l.auto.shift;
         // A lane right down is kept only a few seconds ahead: many songs would not fit whole.
@@ -774,6 +779,7 @@ export class BoardCore {
       case "semis":
         return true; // says how its copy is tuned; the copy has it already
       case "in":
+        a.left = value < 0.5 && lane.started && a.gate.end > 0;
         a.gate.to(value >= 0.5 ? 1 : 0, gliding ? Math.round(DEFAULT_GLIDE * this.sr) : 0);
         return true;
       case "to":
@@ -962,7 +968,12 @@ export class BoardCore {
       const dl = (gl - gl0) / n;
       const dr = (gr - gr0) / n;
       // Right down with no device to keep going: it costs nothing (whoever listens hears it after its fader).
-      const silent = gl0 === 0 && gr0 === 0 && gl === 0 && gr === 0 && !lane.duck.length && lane.inserts.every((i) => i.gone && i.idleOff);
+      // Devices ring on for a while, in case it comes back; then they sleep too, and start clean.
+      const down = gl0 === 0 && gr0 === 0 && gl === 0 && gr === 0;
+      const long = lane.down > DOWN_SEC * this.sr;
+      if (!down && long) for (const ins of lane.inserts) ins.reset();
+      lane.down = down ? lane.down + n : 0;
+      const silent = down && (long || (!lane.duck.length && lane.inserts.every((i) => i.gone && i.idleOff)));
       if (silent) {
         lane.swap = lane.auto.move = 0;
         lane.oldClips = [];

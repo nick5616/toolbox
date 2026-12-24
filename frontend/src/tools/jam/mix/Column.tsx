@@ -250,6 +250,11 @@ export function Column({ stream, channels, number, chosen, open, onChoose, onOpe
         <header className={s.head}>
           <div ref={face} className={s.face}>
             {number <= 9 && <span className={s.num}>{number}</span>}
+            {channels.length > 0 && (
+              <button type="button" className={s.off} aria-label={`Take ${stream.name} off the stage`} title="Take this song off" onPointerDown={(e) => e.stopPropagation()} onClick={() => mix.clearStreams([stream.id])}>
+                <Icon name="x" size={12} />
+              </button>
+            )}
           </div>
           {naming ? (
             <input

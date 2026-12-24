@@ -32,7 +32,7 @@ def test_unknown_model_fails_cleanly(cap, cmaj_120, tmp_path, models_dir, monkey
         def load_model(self, model_filename):
             raise ValueError(f"Model file {model_filename} not found in supported model list")
 
-    monkeypatch.setattr(stems, "_new_separator", lambda fmt, out: FakeSep())
+    monkeypatch.setattr(stems, "_new_separator", lambda fmt, out, cpu=False: FakeSep())
     with pytest.raises(HandlerError) as ei:
         stems.stems_separate(cap.ctx, {"input": cmaj_120, "outputDir": str(tmp_path / "o"), "model": "nope.onnx"})
     assert ei.value.code == "tool_failed"
@@ -44,7 +44,7 @@ def test_download_error_hint(cap, cmaj_120, tmp_path, models_dir, monkeypatch):
         def load_model(self, model_filename):
             raise ConnectionError("Failed to download")
 
-    monkeypatch.setattr(stems, "_new_separator", lambda fmt, out: FakeSep())
+    monkeypatch.setattr(stems, "_new_separator", lambda fmt, out, cpu=False: FakeSep())
     with pytest.raises(HandlerError) as ei:
         stems.stems_separate(cap.ctx, {"input": cmaj_120, "outputDir": str(tmp_path / "o"), "model": "m.onnx"})
     assert ei.value.code == "tool_failed"
@@ -66,7 +66,7 @@ def test_maps_names(cap, cmaj_120, tmp_path, models_dir, monkeypatch):
                 names.append(n)
             return names
 
-    monkeypatch.setattr(stems, "_new_separator", lambda fmt, o: FakeSep())
+    monkeypatch.setattr(stems, "_new_separator", lambda fmt, o, cpu=False: FakeSep())
     r = stems.stems_separate(cap.ctx, {"input": cmaj_120, "outputDir": str(out), "model": "m.onnx", "baseName": "Song"})
     assert [s["name"] for s in r["stems"]] == ["Vocals", "Instrumental"]
     assert r["stems"][0]["path"] == str(out / "Song - Vocals.wav")
@@ -92,3 +92,35 @@ def test_real_separation(cap, cmaj_120, tmp_path, model, names):
     assert sorted(os.listdir(out)) == sorted(f"Song - {n}.wav" for n in names)
     stages = [e["msg"] for e in cap.events("progress")]
     assert "Separating" in stages
+
+
+def test_a_full_graphics_card_falls_back(cap, cmaj_120, tmp_path, models_dir, monkeypatch):
+    import sys
+    import types
+
+    out = tmp_path / "o"
+    tried = []
+
+    class FakeSep:
+        def __init__(self, cpu):
+            self.cpu = cpu
+
+        def load_model(self, model_filename):
+            pass
+
+        def separate(self, path, custom_output_names=None):
+            tried.append(self.cpu)
+            if not self.cpu:
+                raise RuntimeError("CUDA out of memory. Tried to allocate 2 GiB")
+            n = custom_output_names["vocals"] + ".wav"
+            (out / n).write_bytes(b"x")
+            return [n]
+
+    monkeypatch.setitem(sys.modules, "torch", types.SimpleNamespace(cuda=types.SimpleNamespace(empty_cache=lambda: None)))
+    monkeypatch.setattr(stems, "_on_gpu", lambda: True)
+    monkeypatch.setattr(stems, "_new_separator", lambda fmt, o, cpu=False: FakeSep(cpu))
+    r = stems.stems_separate(cap.ctx, {"input": cmaj_120, "outputDir": str(out), "model": "m.onnx", "baseName": "Song"})
+    assert tried == [False, True]
+    assert len(r["stems"]) == 1
+    # the next song tries the card again
+    assert stems._state["sep"] is None

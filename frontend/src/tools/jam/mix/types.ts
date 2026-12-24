@@ -93,6 +93,8 @@ export interface MixBoard {
   release(target: string): void;
   addStream(name?: string): string;
   removeStream(id: string): void;
+  /** Takes whole songs off the stage, with a way back. */
+  clearStreams(ids: string[]): void;
   renameStream(id: string, name: string): void;
   /** Moves a stem without a gap; "new" makes a stream of its own. */
   moveChannel(channel: string, stream: string | "new"): void;

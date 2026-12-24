@@ -52,7 +52,9 @@ def system_info(ctx: Context, params: dict[str, Any]) -> dict[str, Any]:
 
     device = "cpu"
     try:
-        if torch.backends.mps.is_available():
+        if torch.cuda.is_available():
+            device = "cuda"
+        elif torch.backends.mps.is_available():
             device = "mps"
     except Exception:
         pass

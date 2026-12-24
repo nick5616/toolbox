@@ -58,22 +58,44 @@ def _is_download_error(e: BaseException) -> bool:
     return any(w in text for w in ("download", "connection", "urlopen", "urlerror", "timed out", "resolve", "ssl", "http"))
 
 
-def _new_separator(fmt: str, out_dir: str) -> Any:
+def _on_gpu() -> bool:
+    """Whether torch can use an NVIDIA card (only with a CUDA build of torch)."""
+    try:
+        import torch
+
+        return bool(torch.cuda.is_available())
+    except Exception:  # a broken driver must not stop the slow way
+        return False
+
+
+def _out_of_memory(e: BaseException) -> bool:
+    return "out of memory" in f"{type(e).__name__} {e}".lower()
+
+
+def _new_separator(fmt: str, out_dir: str, cpu: bool = False) -> Any:
     import gc
 
     gc.collect()
     from audio_separator.separator import Separator
 
-    return Separator(
+    gpu = _on_gpu() and not cpu
+    sep = Separator(
         model_file_dir=_models_dir(),
         output_dir=out_dir,
         output_format=fmt.upper(),
         log_level=logging.WARNING,
         # audio-separator goes over every song twice, moved a little, and averages
         # (shifts=2). Demucs's own default is once: half the time, for a little
-        # less averaging (its authors measured about 0.2 dB for ten shifts).
-        demucs_params={"segment_size": "Default", "shifts": 1, "overlap": 0.25, "segments_enabled": True},
+        # less averaging (its authors measured about 0.2 dB for ten shifts). A
+        # graphics card is quick enough for both.
+        demucs_params={"segment_size": "Default", "shifts": 2 if gpu else 1, "overlap": 0.25, "segments_enabled": True},
     )
+    if cpu:
+        import torch
+
+        sep.torch_device = torch.device("cpu")
+    logging.getLogger(__name__).info("stems run on the %s", "graphics card" if gpu else "processor")
+    return sep
 
 
 @handler("stems.separate")
@@ -107,13 +129,13 @@ def stems_separate(ctx: Context, params: dict[str, Any]) -> dict[str, Any]:
         _lock.release()
 
 
-def _separate_locked(ctx: Context, path: str, out_dir: str, model: str, fmt: str, base: str, models_dir: str, key: tuple[str, str, str]) -> dict[str, Any]:
+def _separate_locked(ctx: Context, path: str, out_dir: str, model: str, fmt: str, base: str, models_dir: str, key: tuple[str, str, str], cpu: bool = False) -> dict[str, Any]:
     try:
         if _state["key"] != key or _state["sep"] is None:
             # Importing torch/audio-separator and probing hardware takes seconds.
             ctx.stage("Preparing")
             _state.update(key=None, sep=None)
-            sep = _new_separator(fmt, out_dir)
+            sep = _new_separator(fmt, out_dir, cpu)
             present = os.path.exists(os.path.join(models_dir, model))
             ctx.stage("Loading model" if present else "Downloading model")
             # audio-separator downloads inside load_model; the tqdm shim reports its progress.
@@ -129,6 +151,12 @@ def _separate_locked(ctx: Context, path: str, out_dir: str, model: str, fmt: str
         raise
     except Exception as e:
         _state.update(key=None, sep=None)
+        if not cpu and _out_of_memory(e) and _on_gpu():
+            import torch
+
+            torch.cuda.empty_cache()
+            ctx.stage("The graphics card is full, using the processor")
+            return _separate_locked(ctx, path, out_dir, model, fmt, base, models_dir, key, cpu=True)
         logging.getLogger(__name__).exception("stems.separate failed")  # the traceback goes to the app log
         if _is_download_error(e):
             raise HandlerError("tool_failed", f"Model download failed: {e}", "Check your connection") from e
@@ -144,6 +172,8 @@ def _separate_locked(ctx: Context, path: str, out_dir: str, model: str, fmt: str
         name = m.group(1) if m else stem.rsplit(" - ", 1)[-1]
         stems.append({"name": _title(name), "path": full})
         ctx.output(full)
+    if cpu:
+        _state.update(key=None, sep=None)  # the next song tries the graphics card again
     if not stems:
         raise HandlerError("tool_failed", "The model produced no output files")
     return {"stems": stems, "model": model}
