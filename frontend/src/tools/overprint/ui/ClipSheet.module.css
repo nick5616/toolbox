@@ -1,0 +1,12 @@
+.sheet { display: flex; flex-wrap: wrap; gap: 18px; align-items: flex-start; }
+.stage { display: flex; align-items: center; justify-content: center; margin-bottom: 8px; max-width: 100%; }
+.stage canvas { display: block; box-shadow: var(--shadow-pop); border-radius: 3px; }
+.choices { flex: 1; min-width: 230px; display: flex; flex-direction: column; gap: 14px; align-items: stretch; }
+.line { margin: 0 0 6px; color: var(--fg-muted); }
+.link { border: 0; padding: 4px 0 0; background: none; color: inherit; font: inherit; text-decoration: underline; cursor: pointer; }
+.name { display: flex; gap: 8px; align-items: center; }
+.name input { flex: 1; min-width: 0; min-height: 28px; padding: 2px 8px; border: 1px solid var(--line); border-radius: var(--r-sm, 4px); background: transparent; color: inherit; font: inherit; }
+.tick { display: flex; gap: 8px; align-items: center; }
+.row { display: flex; gap: 8px; align-items: center; }
+.progress { flex: 1; height: 6px; border-radius: 3px; background: var(--line); overflow: hidden; }
+.progress i { display: block; height: 100%; background: currentColor; }

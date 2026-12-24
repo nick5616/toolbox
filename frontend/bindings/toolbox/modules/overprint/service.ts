@@ -100,6 +100,13 @@ export function Choose(doc: $models.Document, id: string, what: string): $Cancel
 }
 
 /**
+ * Clip queues filming a stretch of a print into <library>/Overprint.
+ */
+export function Clip(doc: $models.Document, id: string, name: string, c: $models.ClipChoice): $CancellablePromise<core$0.Job[] | null> {
+    return $Call.ByID(865685179, doc, id, name, c);
+}
+
+/**
  * Create stores a new project.
  */
 export function Create(name: string, doc: $models.Document): $CancellablePromise<core$0.ProjectInfo> {
@@ -485,6 +492,13 @@ export function SetTune(doc: $models.Document, id: string, t: $models.Tune): $Ca
  */
 export function Songs(doc: $models.Document, id: string): $CancellablePromise<$models.SongSpan[] | null> {
     return $Call.ByID(1226119653, doc, id);
+}
+
+/**
+ * StageClip keeps what the window says a clip looks like until its job takes it.
+ */
+export function StageClip(spec: string): $CancellablePromise<string> {
+    return $Call.ByID(2907693795, spec);
 }
 
 /**

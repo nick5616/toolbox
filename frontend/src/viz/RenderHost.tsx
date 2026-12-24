@@ -17,8 +17,12 @@ export interface Active {
   sender: Sender;
 }
 
-export function startRender(token: string, planUrl: string, invoke: (msg: string) => void, active: Map<string, Active>, forceJpeg = false): void {
-  const worker = new Worker(new URL("./worker/render.worker.ts", import.meta.url), { type: "module" });
+const showWorker = () => new Worker(new URL("./worker/render.worker.ts", import.meta.url), { type: "module" });
+/** Overprint's clips are painted by their own worker, on the same transport. */
+const clipWorker = () => new Worker(new URL("../blocks/press-clip/clip.worker.ts", import.meta.url), { type: "module" });
+
+export function startRender(token: string, planUrl: string, invoke: (msg: string) => void, active: Map<string, Active>, forceJpeg = false, make = showWorker): void {
+  const worker = make();
   const sender = new Sender(token, invoke);
   const entry: Active = { token, worker, sender };
   active.set(token, entry);
@@ -86,7 +90,7 @@ export function routeRender(
       .finally(() => singles.delete(d.token));
     return;
   }
-  startRender(d.token, d.planUrl, invoke, active, forceJpeg);
+  startRender(d.token, d.planUrl, invoke, active, forceJpeg, d.kind === "clip" ? clipWorker : showWorker);
 }
 
 /** Cancels whichever kind of request has this token. */

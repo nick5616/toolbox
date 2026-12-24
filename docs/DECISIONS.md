@@ -1456,3 +1456,9 @@ The aim: jam out, make amazing music, move people, have a good time. The tools w
 - **The window hangs it on the plan itself** (`tools/horizon/chains.ts`; Go's twin `modules/horizon/chains.go` for exports). A chain edit never plans the piece again: knobs go straight to the mixer, and the plan takes their place once the hand rests.
 - **Leave as is still means only level and fades:** the chain is kept, off, and the rack says so.
 - **The rack is shared** (`blocks/rack`), dressed by each tool.
+
+### A clip to share
+
+- **What it is:** a 15 to 60 second MP4 of a stretch of the print, tall, square or wide, on paper or at night. The press is played: plates slip on the drum hits and snap back, a new song is squeegeed across in its ink, the sung words are set in wood type. It starts on the best moment (a sung chorus) and can be moved.
+- **A frame is a function of (spec, time):** the window works everything out from the sheet first (`clip.ts`), so no live analyser is involved and picture and sound agree to within a frame.
+- **Encoded twice:** the window streams H.264 or JPEG and Go encodes it again with the sound. Copying the stream as it came left FFmpeg 6.1 without frame times.

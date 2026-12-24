@@ -88,6 +88,36 @@ export interface Candidate {
 }
 
 /**
+ * ClipChoice is what to film: a stretch of the print, in seconds, and a shape.
+ */
+export interface ClipChoice {
+    /**
+     * tall | square | wide
+     */
+    "format": string;
+
+    /**
+     * 30 | 60
+     */
+    "fps": number;
+
+    /**
+     * seconds into the print
+     */
+    "from": number;
+
+    /**
+     * Frames long; the sound is cut to exactly these.
+     */
+    "frames": number;
+
+    /**
+     * Spec is the staged picture data (StageClip).
+     */
+    "spec": string;
+}
+
+/**
  * Document is an Overprint sheet (projectdocs kind "overprint"). Frozen.
  */
 export interface Document {
@@ -621,7 +651,7 @@ export interface NextSongOffer {
  */
 export interface Options {
     /**
-     * Action is "print" (the pipeline step), "export" or "lanes" (the tool's own jobs).
+     * Action is "print" (the pipeline step), "export", "lanes" or "clip" (the tool's own jobs).
      */
     "action": string;
     "project": string;
@@ -662,6 +692,11 @@ export interface Options {
     "doc"?: Document | null;
     "print"?: string;
     "export"?: ExportChoices | null;
+
+    /**
+     * Clip is what the "clip" action films.
+     */
+    "clip"?: ClipChoice | null;
 
     /**
      * Lanes are the sources the "lanes" action writes to one file.

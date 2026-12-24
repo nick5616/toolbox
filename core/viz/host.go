@@ -59,6 +59,15 @@ func (k hostKindT) eventKind() string {
 	return ""
 }
 
+// eventKind is RenderStart.Kind: a clip is a stream like a show, painted by
+// another worker.
+func (p RenderPlan) eventKind() string {
+	if p.Clip != nil {
+		return "clip"
+	}
+	return p.hostKind().eventKind()
+}
+
 // singleEncoder is the start message's encoder for a single-file answer.
 func (p RenderPlan) singleEncoder() string {
 	switch p.hostKind() {

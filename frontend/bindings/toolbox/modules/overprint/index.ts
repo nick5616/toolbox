@@ -12,6 +12,7 @@ export type {
     AskOffer,
     BlendAsk,
     Candidate,
+    ClipChoice,
     Document,
     Drumming,
     ExportChoices,

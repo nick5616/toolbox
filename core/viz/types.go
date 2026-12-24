@@ -111,6 +111,16 @@ type RenderPlan struct {
 	Glam      *GlamPlan      `json:"glam"`
 	GlamFaces *GlamFacesPlan `json:"glamFaces"`
 	GlamMix   *GlamMixPlan   `json:"glamMix"`
+
+	// Clip is a video stream painted by Overprint's clip worker
+	// (frontend/src/blocks/press-clip) rather than the visualizer.
+	Clip *ClipPlan `json:"clip"`
+}
+
+// ClipPlan points at what the clip worker draws from.
+type ClipPlan struct {
+	SpecPath string `json:"specPath"` // JSON (frontend/src/blocks/press-clip ClipSpec)
+	SpecURL  string `json:"specUrl"`  // filled in when the plan is written
 }
 
 // GlamPlan is a Glam look to compile onto the edit's first picture clip.

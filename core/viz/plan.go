@@ -32,6 +32,7 @@ type PlanForWorker struct {
 	Glam        *GlamPlan        `json:"glam,omitempty"`      // Phase 25: with Edit
 	GlamFaces   *GlamFacesPlan   `json:"glamFaces,omitempty"` // Kind "glam-faces"
 	GlamMix     *GlamMixPlan     `json:"glamMix,omitempty"`   // Kind "glam-mix"
+	Clip        *ClipPlan        `json:"clip,omitempty"`      // Kind "clip"
 }
 
 type workerEdit struct {
@@ -110,6 +111,14 @@ func buildWorkerPlan(plan RenderPlan, urlFor func(string) (string, error)) (Plan
 			g.Collections = []string{}
 		}
 		w.GlamMix = &g
+	}
+	if plan.Clip != nil {
+		w.Kind = "clip"
+		c := ClipPlan{}
+		if c.SpecURL, err = conv(plan.Clip.SpecPath); err != nil {
+			return w, fmt.Errorf("clip url: %w", err)
+		}
+		w.Clip = &c
 	}
 	if plan.Edit != nil {
 		w.Kind = "edit"

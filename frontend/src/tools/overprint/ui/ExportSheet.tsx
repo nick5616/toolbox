@@ -1,7 +1,7 @@
 /** What to write: the mix, stems, MIDI and the print itself as a picture. */
 import { useState } from "react";
 import { LiveSetChoice } from "@/blocks/live-set/LiveSetChoice";
-import { Modal } from "@/components";
+import { Button, Modal } from "@/components";
 import { songsOf } from "../songs";
 import { usePressPrint } from "./usePressPrint";
 import { PAPER, SHEET } from "./paper";
@@ -24,7 +24,7 @@ function cover(sheet: HTMLCanvasElement): HTMLCanvasElement {
   return c;
 }
 
-export function ExportSheet({ session, onClose }: { session: Session; onClose(): void }) {
+export function ExportSheet({ session, onClose, onClip }: { session: Session; onClose(): void; onClip(): void }) {
   const doc = useOverprint((x) => x.history.present);
   const studies = useOverprint((x) => x.studies);
   const print = openPrint(doc);
@@ -79,6 +79,9 @@ export function ExportSheet({ session, onClose }: { session: Session; onClose():
         {tick("MIDI: tempo map and markers", on.midi, (v) => setOn({ ...on, midi: v }))}
         <LiveSetChoice on={ableton} onChange={setAbleton} />
         {tick("The print as a picture, and a square cover", on.picture, (v) => setOn({ ...on, picture: v }))}
+        <Button size="sm" icon="film" onClick={onClip}>
+          Make a clip of it instead…
+        </Button>
       </div>
     </Modal>
   );

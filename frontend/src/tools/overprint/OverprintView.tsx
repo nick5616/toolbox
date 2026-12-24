@@ -24,6 +24,7 @@ import { AUDIO_EXTS, chooseSound, isAudioPath } from "./files";
 import { baseName } from "./model";
 import { openPrint, Session, useOverprint, type Room } from "./session";
 import { normalize } from "./model";
+import { ClipSheet } from "./ui/ClipSheet";
 import { ExportSheet } from "./ui/ExportSheet";
 import { PressRoom } from "./ui/PressRoom";
 import { MatchRoom } from "./ui/MatchRoom";
@@ -52,6 +53,7 @@ export default function OverprintView(_: ToolViewProps) {
   const [asking, setAsking] = useState(false);
   const [session, setSession] = useState<Session | null>(null);
   const [exporting, setExporting] = useState(false);
+  const [clipping, setClipping] = useState(false);
   const held = useRef<Session | null>(null);
   const state = useOverprint();
   const doc = state.history.present;
@@ -191,6 +193,10 @@ export default function OverprintView(_: ToolViewProps) {
                 <Icon name="download" size={13} />
                 Export
               </button>
+              <button type="button" className={`${s.tab} ${s.exportTab}`} disabled={!print} data-tip="A short video of this print, with its sound" onClick={() => setClipping(true)}>
+                <Icon name="film" size={13} />
+                Clip
+              </button>
               <span className={s.gap} aria-hidden />
             </>
           )}
@@ -269,7 +275,17 @@ export default function OverprintView(_: ToolViewProps) {
           onTake={(p) => session.commit({ ...session.doc, prints: [...session.doc.prints, normalize({ ...session.doc, prints: [p] }).prints[0]!], openId: p.id, askUsed: true })}
         />
       )}
-      {exporting && session && print && <ExportSheet session={session} onClose={() => setExporting(false)} />}
+      {exporting && session && print && (
+        <ExportSheet
+          session={session}
+          onClose={() => setExporting(false)}
+          onClip={() => {
+            setExporting(false);
+            setClipping(true);
+          }}
+        />
+      )}
+      {clipping && session && print && <ClipSheet session={session} onClose={() => setClipping(false)} />}
     </div>
   );
 }
