@@ -122,7 +122,7 @@ func (m *Module) write(ctx context.Context, job *core.JobContext, doc Document, 
 			return none, nil, err
 		}
 	}
-	in := m.cfg.Work.RenderInput(built.Score)
+	in := withChains(m.cfg.Work.RenderInput(built.Score), p)
 	in.Tracks = built.Tracks
 	ffmpeg := ""
 	if m.cfg.Resolve != nil {
@@ -221,7 +221,7 @@ func (m *Module) runLanes(ctx context.Context, job *core.JobContext, o Options) 
 			return err
 		}
 	}
-	in := m.cfg.Work.RenderInput(only)
+	in := withChains(m.cfg.Work.RenderInput(only), p)
 	in.Tracks = built.Tracks
 	in.Mix = true
 	res, err := render.Build(in)

@@ -77,7 +77,13 @@ func pullMash(doc Document, look Lookup, o PrintOptions, form string, lead int) 
 		h := doc.Handshakes[i]
 		req.Thread = &mash.Thread{A: h.A, B: h.B, ABar: h.ABar, BBar: h.BBar, Shift: h.Shift, Fixed: h.Kind == "same-tune" || h.Kind == "same-walk"}
 	}
-	r, err := mash.Make(req)
+	var r mash.Record
+	var err error
+	if len(req.Songs) > 2 && req.Thread == nil && len(req.Keepsakes) == 0 {
+		r, err = makeSet(doc, look, req, lead)
+	} else {
+		r, err = mash.Make(req)
+	}
 	if errors.Is(err, mash.ErrNothing) {
 		return Print{}, why(doc, look)
 	}
@@ -169,7 +175,11 @@ func pullBeside(doc Document, look Lookup, o PrintOptions) (Print, error) {
 	var takes []Print
 	var views []plan.Candidate
 	var first error
-	for k := range 8 {
+	tries := 8
+	if len(UsableGroups(doc, look)) > 2 {
+		tries = 3
+	}
+	for k := range tries {
 		x := o
 		if k > 0 {
 			x.Seed = 1 + rng.Int64N(1<<30)
@@ -221,7 +231,11 @@ func wallTakes(doc Document, look Lookup, o PrintOptions, rng *rand.Rand) (out [
 		forms = mash.RemixForms
 	}
 	leads := max(1, min(n, 3))
-	for k := range 28 {
+	takes := 28
+	if n > 2 {
+		takes = 12
+	}
+	for k := range takes {
 		x := o
 		x.Seed = 1 + rng.Int64N(1<<30)
 		f := forms[(k+k/len(forms))%len(forms)].ID

@@ -35,6 +35,19 @@ var inkColours = map[string][3]float64{
 	"black": {30, 30, 35},
 }
 
+// The deep and pale shades of the eight, for the ninth song on.
+func init() {
+	for _, id := range Inks[:8] {
+		c := inkColours[id]
+		if id == "sun" {
+			c = [3]float64{255, 190, 30}
+			inkColours[id] = c
+		}
+		inkColours[id+"-deep"] = [3]float64{c[0] * 0.62, c[1] * 0.62, c[2] * 0.62}
+		inkColours[id+"-pale"] = [3]float64{c[0]*0.55 + 115, c[1]*0.55 + 115, c[2]*0.55 + 115}
+	}
+}
+
 // spare colours when an ink ID has none above.
 var spare = [][3]float64{{255, 72, 130}, {0, 132, 150}, {255, 170, 20}, {60, 70, 180}, {230, 70, 40}, {20, 140, 90}, {130, 80, 190}, {60, 60, 60}}
 

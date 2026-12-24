@@ -15,7 +15,7 @@ func TestQuietSaysWhatIsDrawnButSilent(t *testing.T) {
 		{ID: "lv", Clips: []arrange.SoundClip{{AtSec: 0, Sec: 4}, {AtSec: 8, Sec: 8, Env: []arrange.SoundPoint{{Sec: 0, V: 1}, {Sec: 5.9, V: 1}, {Sec: 6, V: 0}}}}},
 		{ID: "ld", Clips: []arrange.SoundClip{{AtSec: 0, Sec: 16}}},
 	}}
-	got := quiet(p, b, plan, []render.Lane{{ID: "lv", Source: "v"}, {ID: "ld", Source: "d"}})
+	got := quietFrom(p, b, loud(p, plan, []render.Lane{{ID: "lv", Source: "v"}, {ID: "ld", Source: "d"}}))
 	if len(got) != 2 || got[0] != (Mark{Source: "v", Bar: 4, Bars: 4, Twist: "strip-back"}) || got[1].Bar != 14 || got[1].Bars != 2 || got[1].Twist != "" {
 		t.Errorf("%+v", got)
 	}

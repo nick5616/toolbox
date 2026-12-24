@@ -125,7 +125,7 @@ type MessAsk struct {
 // MessWith changes a print by as much of each kind as asked. Locked and
 // hand-placed things stay.
 func (s *Service) MessWith(doc Document, id string, ask MessAsk, seed int64) (Idea, error) {
-	return messWith(doc, id, max(ask.Arrangement, ask.Sounds, ask.Parts), seed, s.m.look)
+	return messWith(doc, id, ask, seed, s.m.look)
 }
 
 // ExportLanes writes some of a print's lanes, as they sound on it, to one file.
@@ -232,11 +232,9 @@ func rest(doc Document) []RestOfSong {
 	return out
 }
 
-var errSoon = core.Errorf(core.CodeInternal, "Not built yet")
-
 // RearrangeSection gives one section another arrangement.
 func (s *Service) RearrangeSection(doc Document, id, section string, seed int64) (Idea, error) {
-	return Idea{Doc: doc}, errSoon
+	return rearrangeSection(doc, id, section, seed, s.m.look)
 }
 
 // MixAsk is a track that wants in on a stretch of a print.
@@ -253,36 +251,40 @@ type MixAsk struct {
 
 // MixIn plays a track in a stretch, on the terms she chose.
 func (s *Service) MixIn(doc Document, id string, ask MixAsk) (Idea, error) {
-	return Idea{Doc: doc}, errSoon
+	return mixIn(doc, id, ask, s.m.look)
 }
 
 // WhoIsThere are the tracks a source would share a stretch with, the likeliest first.
 func (s *Service) WhoIsThere(doc Document, id, source string, from, bars float64) []string {
-	return []string{}
+	b, _, err := openDesk(doc, id, s.m.look, 1)
+	if err != nil {
+		return []string{}
+	}
+	return b.isThere(source, math.Max(0, from), bars)
 }
 
 // TakeOut empties a stretch of one track (bars 0 = all of it).
 func (s *Service) TakeOut(doc Document, id, source string, from, bars float64) (Idea, error) {
-	return Idea{Doc: doc}, errSoon
+	return takeOut(doc, id, source, from, bars, s.m.look)
 }
 
 // SetPresence is how much of the print a track is in, 0..1. The same value
 // always gives the same places.
 func (s *Service) SetPresence(doc Document, id, source string, amount float64) (Idea, error) {
-	return Idea{Doc: doc}, errSoon
+	return presenceIdea(doc, id, source, amount, s.m.look)
 }
 
 // SetDensity is how full the whole print is, 0..1.
 func (s *Service) SetDensity(doc Document, id string, amount float64) (Idea, error) {
-	return Idea{Doc: doc}, errSoon
+	return densityIdea(doc, id, amount, s.m.look)
 }
 
 // Extend makes a print as long as asked, using more of every song.
 func (s *Service) Extend(doc Document, id string, minutes float64, seed int64) (Idea, error) {
-	return Idea{Doc: doc}, errSoon
+	return extend(doc, id, minutes, seed, s.m.look)
 }
 
 // MoreOf gives one song more room, from what the print hasn't used of it.
 func (s *Service) MoreOf(doc Document, id, group string, seed int64) (Idea, error) {
-	return Idea{Doc: doc}, errSoon
+	return moreOf(doc, id, group, seed, s.m.look)
 }

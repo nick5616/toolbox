@@ -165,9 +165,9 @@ func BuildScore(doc Document, p Print, look Lookup) Built {
 	for _, src := range s.Sources {
 		roles[src.ID], groups[src.ID] = src.Role, src.Group
 	}
-	for _, m := range muteDoubles(s.Blocks, roles, groups) {
+	for _, m := range doubles(s.Blocks, roles, groups) {
 		me, other := role[m[0]], role[m[1]]
-		note := fmt.Sprintf("“%s”: the %s already has that %s in it, so it stays quiet there.", me.Name, roleName(me.Role), roleName(other.Role))
+		note := fmt.Sprintf("“%s”: the %s already has that %s in it, so it plays twice there.", me.Name, roleName(me.Role), roleName(other.Role))
 		if !slices.Contains(out.Notes, note) {
 			out.Notes = append(out.Notes, note)
 		}
@@ -175,21 +175,19 @@ func BuildScore(doc Document, p Print, look Lookup) Built {
 	return out
 }
 
-// muteDoubles silences a mix wherever a part it already contains is playing
-// (no doubles), and returns the pairs of sources it did that for.
-func muteDoubles(blocks []arrange.Block, role map[string]arrange.Role, group map[string]string) (pairs [][2]string) {
-	for i := range blocks {
-		b := &blocks[i]
+// doubles are the pairs of sources where a mix plays over a part it already
+// contains. It is advice only: what she put there plays.
+func doubles(blocks []arrange.Block, role map[string]arrange.Role, group map[string]string) (pairs [][2]string) {
+	for _, b := range blocks {
 		g := group[b.Source]
-		if g == "" || (role[b.Source] != arrange.RoleFullMix && role[b.Source] != arrange.RoleInstrumental) {
+		if g == "" || b.Muted || (role[b.Source] != arrange.RoleFullMix && role[b.Source] != arrange.RoleInstrumental) {
 			continue
 		}
 		for _, o := range blocks {
-			if o.Muted || b.Muted || group[o.Source] != g || o.Source == b.Source || !Contains(role[b.Source], role[o.Source]) {
+			if o.Muted || group[o.Source] != g || o.Source == b.Source || !Contains(role[b.Source], role[o.Source]) {
 				continue
 			}
 			if o.Bar < b.Bar+b.Bars-1e-6 && o.Bar+o.Bars > b.Bar+1e-6 {
-				b.Muted = true
 				pairs = append(pairs, [2]string{b.Source, o.Source})
 			}
 		}

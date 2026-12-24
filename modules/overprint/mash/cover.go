@@ -2,6 +2,7 @@ package mash
 
 import (
 	"math"
+	"math/rand/v2"
 	"slices"
 
 	"toolbox/core/arrange"
@@ -236,4 +237,18 @@ func (m *maker) hand(own map[string]owner, sec arrange.Section, to owner, part i
 		})
 	}
 	m.backing(to.song, part, bar, n, sec.Bar, level, sec.ID, 0, moves)
+}
+
+// Cover hands sections of a record laid by someone else to whoever is heard too
+// little or was asked for. n numbers the blocks it adds.
+func Cover(req Request, r *Record, seed int64, n int) {
+	m := &maker{req: req, bpm: r.BPM, rng: rand.New(rand.NewPCG(uint64(seed), 0xc07e)), used: map[[3]int]int{}, n: n}
+	for _, s := range req.Songs {
+		if k := know(s, r.BPM); len(k.stems) > 0 && k.bars > 0 {
+			m.songs = append(m.songs, k)
+		}
+	}
+	m.sung, m.played, m.rec = make([]float64, len(m.songs)), make([]float64, len(m.songs)), *r
+	m.cover()
+	*r = m.rec
 }

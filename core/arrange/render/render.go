@@ -57,9 +57,21 @@ type Input struct {
 	Saved func(ref string) (Saved, bool)
 	// Dry leaves out inserts, colouring moves, ducking and tone.
 	Dry bool
+	// Chains are devices a source's lanes carry the whole way through, after
+	// whatever its blocks put on them, by source ID.
+	Chains map[string][]Chain
 	// Stems and Mix say which files the render should give back.
 	Stems bool
 	Mix   bool
+}
+
+// Chain is one device of a source's own chain. ID stays the same across edits,
+// so the mixer carries its sound over.
+type Chain struct {
+	ID, Device string
+	Off        bool
+	// Params are real values; missing = default.
+	Params map[string]float64
 }
 
 // Lane says what a plan lane is, for stems.
@@ -166,6 +178,14 @@ func Build(in Input) (Result, error) {
 			end = math.Max(end, c.AtSec+c.Sec) // tails are never cut
 		}
 		sl := arrange.SoundLane{ID: id, Name: l.info.Name, Clips: l.clips, Inserts: l.ins, Duck: []arrange.SoundDuck{}}
+		if !in.Dry && !l.leave {
+			for _, c := range in.Chains[l.info.Source] {
+				if x, ok := b.insert(c.ID, c.Device, 0, 0, c.Params, nil); ok {
+					x.Off = c.Off
+					sl.Inserts = append(sl.Inserts, x)
+				}
+			}
+		}
 		if sl.Inserts == nil {
 			sl.Inserts = []arrange.SoundInsert{}
 		}

@@ -169,3 +169,31 @@ func (m *maker) level(full []float64) {
 		m.rec.Blocks[i].GainDB += headroom
 	}
 }
+
+// Level sets the levels of blocks laid by someone else: every voice on top of
+// what is under it, the bands of the sections at one level, and headroom. full
+// is per section, as for a record (0 = left as it comes). Blocks' gains are
+// taken as offsets.
+func Level(req Request, bpm float64, blocks []arrange.Block, sections []arrange.Section, full []float64) {
+	m := &maker{req: req, bpm: bpm}
+	for _, s := range req.Songs {
+		if k := know(s, bpm); len(k.stems) > 0 && k.bars > 0 {
+			m.songs = append(m.songs, k)
+		}
+	}
+	if len(m.songs) == 0 {
+		return
+	}
+	m.balance()
+	of := map[string]float64{}
+	for _, s := range m.songs {
+		for _, st := range s.stems {
+			of[st.ID] = s.gain
+		}
+	}
+	for i := range blocks {
+		blocks[i].GainDB += of[blocks[i].Source]
+	}
+	m.rec = Record{Blocks: blocks, Sections: sections}
+	m.level(full)
+}
