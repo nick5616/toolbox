@@ -169,6 +169,11 @@ export interface Document {
      * was recorded.
      */
     "keyMatch": string;
+
+    /**
+     * AutoName is the name the sheet gave itself ("" = she named it).
+     */
+    "autoName"?: string;
 }
 
 /**

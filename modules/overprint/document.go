@@ -31,6 +31,8 @@ type Document struct {
 	// the host's key; "exact" all the way into it; "off" leaves every song as it
 	// was recorded.
 	KeyMatch string `json:"keyMatch"`
+	// AutoName is the name the sheet gave itself ("" = she named it).
+	AutoName string `json:"autoName,omitempty"`
 }
 
 // SongGroup is one song with whatever parts of it exist.

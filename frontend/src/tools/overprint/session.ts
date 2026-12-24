@@ -26,6 +26,7 @@ import { diffPlans, isRough, type Span } from "./known";
 import { nudgeVoice, swapSeat, toggleSeat, type Seat } from "./sections";
 import { Previews, type Take } from "./wall/preview";
 import { pickArt, songArt } from "@/lib/songArt";
+import { clever, oldAuto, stamp } from "./sheetName";
 import { withTune } from "./tunes";
 import { barMs, baseName, beatsBetween, inkHex, lay, moveBlock, normalize, PLAIN_MIX, removeBlock, resizeBlock, setMuted, toggleKeepsake, trackIndex, type Doc, type Fragment, type Grid, type Print, type PrintSong, type Sauce, type Sound, type Study, type Tune } from "./model";
 
@@ -326,6 +327,9 @@ export class Session {
     void this.refresh();
   }
 
+  /** The name it goes by when she hasn't given it one. */
+  private auto = "";
+
   save(): Promise<void> {
     window.clearTimeout(this.saveTimer);
     if (!this.dirty) return this.saving;
@@ -333,14 +337,23 @@ export class Session {
     this.saving = this.saving.then(async () => {
       const doc = this.doc;
       let { projectId, name } = this.s;
+      const before = name;
       if (!projectId && !doc.groups.length && !doc.sounds.length) return;
-      name ||= doc.groups.map((g) => (g.name.length > 24 ? `${g.name.slice(0, 11).trim()}…${g.name.slice(-11).trim()}` : g.name)).slice(0, 2).join(" + ") || "New sheet";
+      const songs = doc.groups.map((g) => g.name);
+      // a sheet she never named goes by what is on it, and keeps up with it
+      if (!name || name === this.auto || name === "New sheet" || (songs.length > 0 && name === oldAuto(songs))) {
+        const when = this.auto.split(" · ")[1] ?? stamp(new Date());
+        const taken = this.s.projects.filter((x) => x.id !== projectId).map((x) => x.name);
+        name = this.auto = `${clever(songs, taken) || "Loose sounds"} · ${when}`;
+      }
+      const sent = wire({ ...doc, autoName: name === this.auto ? this.auto : "" });
       try {
         if (!projectId) {
-          const info = await OverprintService.Create(name, wire(doc));
+          const info = await OverprintService.Create(name, sent);
           projectId = info.id;
-          this.put({ projectId, name });
-        } else await OverprintService.Save(projectId, name, wire(doc));
+        } else await OverprintService.Save(projectId, name, sent);
+        // unless she named it meanwhile
+        this.put({ projectId, name: this.s.name === before ? name : this.s.name });
         this.put({ projects: (await OverprintService.List()) ?? [] });
       } catch (e) {
         this.dirty = true;
@@ -350,8 +363,9 @@ export class Session {
     return this.saving;
   }
 
+  /** Her own name for it stays; none at all gives it back its own. */
   rename(name: string): void {
-    this.put({ name });
+    this.put({ name: name.trim() });
     this.dirty = true;
     void this.save();
   }
@@ -363,6 +377,7 @@ export class Session {
     try {
       const doc = normalize(await OverprintService.Get(id));
       const info = this.s.projects.find((p) => p.id === id);
+      this.auto = doc.autoName ?? "";
       this.put({ brood: null, matches: null, inking: [], history: newHistory(doc), projectId: id, name: info?.name ?? "", studies: new Map(), press: null, solo: [], selection: null, group: doc.groups[0]?.id ?? "", result: null, room: doc.openId ? "press" : doc.prints.length ? "wall" : "songs" });
       await this.refresh();
       this.replan();
@@ -380,6 +395,7 @@ export class Session {
     await this.save();
     this.stop();
     this.previews?.release();
+    this.auto = "";
     this.put({ history: newHistory(emptyDoc()), projectId: "", name: "", studies: new Map(), unheard: [], missing: [], unreadable: [], press: null, solo: [], selection: null, group: "", result: null, room: "songs" });
   }
 

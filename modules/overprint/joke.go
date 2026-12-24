@@ -102,7 +102,7 @@ var silly = []float64{1, 1.5, 0.667, 2, 1, 0.5}
 func (x *twister) joke() {
 	swears := x.dial("swears", 100) / 100
 	shouts := x.dial("shouts", 100*math.Min(1, 0.3+0.7*x.amount)) / 100
-	every := x.dial("every", []float64{8, 4, 2, 1}[min(3, int(x.amount*4))])
+	every := x.dial("every", []float64{8, 8, 4, 2}[min(3, int(x.amount*4))])
 	beat := (x.dial("beat", 4) - 1) / 4
 	says := int(x.dial("says", pick(x.amount > 0.55, 3, 1)))
 	cut := x.dial("cut", 1) >= 0.5
@@ -276,7 +276,7 @@ func (x *twister) say(q quip, bar, gain, speed float64) arrange.Block {
 	y := plainBlock(q.source, bar, (q.to-q.from)/speed, q.from, gain, "")
 	y.ID = fmt.Sprintf("tw-%s-say%d", x.id, len(x.marks))
 	y.Speed, y.FadeIn, y.FadeOut = speed, 0.004, 0.02
-	y.OnPurpose = append(y.OnPurpose, arrange.PromiseClean, arrange.PromiseWords)
+	y.OnPurpose = []arrange.Promise{arrange.PromiseAll}
 	x.mark(q.source, bar, bar+y.Bars)
 	return y
 }
