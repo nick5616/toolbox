@@ -61,7 +61,11 @@ func AddToExport(stateDir string, res export.Result, score arrange.Score) (expor
 			if end-sp[0] < 1e-6 {
 				continue
 			}
-			nt.Clips = append(nt.Clips, NewClip{Name: nt.Name, StartBeat: sp[0] * 4, EndBeat: end * 4, OffsetSec: sp[0] * barSec})
+			mode := WarpComplex
+			if strings.Contains(strings.ToLower(f.Name), "drum") {
+				mode = WarpBeats
+			}
+			nt.Clips = append(nt.Clips, NewClip{WarpMode: mode, Name: nt.Name, StartBeat: sp[0] * 4, EndBeat: end * 4, OffsetSec: sp[0] * barSec})
 		}
 		if len(nt.Clips) > 0 {
 			p.Tracks = append(p.Tracks, nt)

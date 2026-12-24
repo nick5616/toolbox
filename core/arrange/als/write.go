@@ -150,6 +150,8 @@ type Sample struct {
 	File, RelPath string
 	Seconds       float64
 	Rate          int
+	// BPM is the tempo the file is warped as (0 = the set's: it plays as it is).
+	BPM float64
 }
 
 // NewClip is a clip to place: it starts at StartBeat and reads its file from
@@ -275,6 +277,13 @@ func (t *Template) Write(path string, p Project) error {
 	var keep []*node
 	for _, k := range list.kids {
 		if k.name == "ReturnTrack" {
+			// nothing is sent to it; its effects would only be missing plug-ins
+			if d := k.at("DeviceChain", "DeviceChain", "Devices"); d != nil {
+				d.kids = nil
+			}
+			if e := k.at("AutomationEnvelopes", "Envelopes"); e != nil {
+				e.kids = nil
+			}
 			keep = append(keep, k)
 		}
 	}
@@ -470,7 +479,10 @@ func makeClip(proto *node, g *ids, n, color int, bpm float64, s Sample, c NewCli
 	x := proto.clone()
 	g.fresh(x)
 	beats := c.EndBeat - c.StartBeat
-	// warped at the set's tempo: the loop is counted in beats of the sample
+	// warped: the loop is counted in beats of the sample
+	if s.BPM > 0 {
+		bpm = s.BPM
+	}
 	from := c.OffsetSec * bpm / 60
 	to, whole := from+beats, s.Seconds*bpm/60
 	x.put("Id", strconv.Itoa(n))

@@ -240,6 +240,10 @@ func (m *Module) wholeInput(ctx context.Context, job *core.JobContext, score arr
 	return in, nil
 }
 
+// nearly is how far from its own speed a clip may run and still be Live's to
+// play: the warp's tolerance.
+const nearly = 0.005
+
 // needsRender says a lane does something a Live clip can't show. The automatic
 // bass carving (":low:") and the dip under the voice are left out instead, so
 // the stems stay the real ones.
@@ -253,7 +257,8 @@ func needsRender(l arrange.SoundLane) bool {
 		}
 	}
 	for _, c := range l.Clips {
-		if c.Reverse || math.Abs(c.Rate-1) > 1e-4 {
+		// a hair off tempo is said with the warp markers; a real change of speed isn't
+		if c.Reverse || math.Abs(c.Rate-1) > nearly {
 			return true
 		}
 	}
@@ -480,6 +485,9 @@ func (w *setWriter) project(doc Document, p Print, lanes []*setLane, stems map[s
 					gain /= fader
 				}
 				smpCopy := smp
+				if c.Rate > 0 && math.Abs(c.Rate-1) > 1e-6 {
+					smpCopy.BPM = p.BPM / c.Rate
+				}
 				clips = append(clips, als.NewClip{
 					Name: l.name, StartBeat: part.from * beat, EndBeat: part.to * beat, OffsetSec: part.in,
 					Gain: gain, FadeIn: part.fadeIn * beat, FadeOut: part.fadeOut * beat,
@@ -609,6 +617,10 @@ func liveClips(c arrange.SoundClip) (out []liveClip) {
 		}
 		return env[len(env)-1].V
 	}
+	rate := c.Rate
+	if rate <= 0 {
+		rate = 1
+	}
 	// the silent stretches long enough to be a cut
 	var holes [][2]float64
 	for i := 1; i < len(env); i++ {
@@ -627,13 +639,13 @@ func liveClips(c arrange.SoundClip) (out []liveClip) {
 		}
 		// the passes of a loop
 		for t := from; t < to-1e-6; {
-			in, end := c.InSec+t, to
+			in, end := c.InSec+t*rate, to
 			if c.LoopSec > 0 {
-				into := math.Mod(t, c.LoopSec)
+				into := math.Mod(t*rate, c.LoopSec)
 				if c.LoopSec-into < 1e-6 {
 					into = 0
 				}
-				in, end = c.InSec+into, math.Min(to, t+c.LoopSec-into)
+				in, end = c.InSec+into, math.Min(to, t+(c.LoopSec-into)/rate)
 			}
 			if x, ok := liveShape(env, at, t, end); ok {
 				x.from, x.to, x.in = c.AtSec+t, c.AtSec+end, in
@@ -753,7 +765,7 @@ func readMe(p Print, built Built, hp render.Result, notes []string) string {
 	if slices.ContainsFunc(hp.Plan.Lanes, func(l arrange.SoundLane) bool { return len(l.Duck) > 0 || len(l.Inserts) > 0 }) {
 		lines = append(lines, "- The automatic low cut under the bass and kick, and the dip under the voice, on tracks that play the plain stem.")
 	}
-	lines = append(lines, "- With everything this loud together, pull the Main fader down a few dB if it lights up red.")
+	lines = append(lines, "- Nothing holds the peaks down in the set. If the Main meter goes red, pull the Main fader down a few dB.")
 	for _, n := range append(slices.Clone(notes), append(built.Notes, hp.Notes...)...) {
 		lines = append(lines, "- "+n)
 	}
