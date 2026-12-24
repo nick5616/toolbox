@@ -1,7 +1,10 @@
 /** Offline renders off the main thread, into memory or streamed in chunks. */
 import type { FromRender, ToRender } from "./messages";
+import type { BoardCore } from "./core";
 import { renderPlan, renderToArrays } from "./render";
-import type { PcmBuffer, SoundPlan } from "./types";
+import { Shelf } from "./shelf";
+import type { Wanted } from "./store";
+import type { SoundPlan } from "./types";
 import { MAX_IN_FLIGHT } from "@/viz/worker/transport";
 
 const post = (m: FromRender, transfer: Transferable[] = []) => (self as unknown as Worker).postMessage(m, transfer);
@@ -14,9 +17,22 @@ let wake: (() => void) | null = null;
 /** Interleaved chunks of about 1 MiB go to the main thread. */
 const STREAM_FRAMES = 131072;
 
-function byId(plan: SoundPlan, buffers: PcmBuffer[]): Map<string, PcmBuffer> {
-  const paths = new Map(buffers.map((b) => [b.id, b]));
-  return new Map(plan.buffers.flatMap((b) => (paths.has(b.path) ? [[b.id, paths.get(b.path)!] as const] : [])));
+const shelf = new Shelf();
+let got: (() => void) | null = null;
+
+/** Asks the main thread for whatever the next few seconds read and isn't here. */
+async function supply(core: BoardCore): Promise<void> {
+  const list: Wanted[] = [];
+  let short = false;
+  core.wants(3, (buf, k) => {
+    list.push([buf.id, k, 0]);
+    if (!buf.pieces![buf.hop! >= buf.frames ? 0 : k] && buf.frames > 0) short = true;
+  });
+  if (!short || abort.signal.aborted) return;
+  await new Promise<void>((r) => {
+    got = r;
+    post({ t: "need", list });
+  });
 }
 
 let shown = 0;
@@ -26,7 +42,7 @@ const onProgress = (fraction: number) => {
   post({ t: "progress", fraction });
 };
 
-async function stream(plan: SoundPlan, buffers: PcmBuffer[]): Promise<void> {
+async function stream(plan: SoundPlan): Promise<void> {
   const pending = new Map<number, { data: Float32Array; n: number }>();
   const flush = async (output: number) => {
     const p = pending.get(output);
@@ -39,7 +55,7 @@ async function stream(plan: SoundPlan, buffers: PcmBuffer[]): Promise<void> {
   };
   const result = await renderPlan(
     plan,
-    byId(plan, buffers),
+    shelf.forPlan(plan),
     {
       async write(output, L, R) {
         let p = pending.get(output);
@@ -51,7 +67,7 @@ async function stream(plan: SoundPlan, buffers: PcmBuffer[]): Promise<void> {
         }
       },
     },
-    { signal: abort.signal, onProgress },
+    { signal: abort.signal, onProgress, supply },
   );
   for (const output of pending.keys()) await flush(output);
   post({ t: "streamed", frames: result.frames, peak: result.peak });
@@ -67,12 +83,15 @@ self.onmessage = async (e: MessageEvent<ToRender>) => {
   if (m.t === "cancel") {
     abort.abort();
     wake?.();
+    got?.();
     return;
   }
+  if (m.t === "got") return got?.();
+  if (m.t === "open" || m.t === "piece" || m.t === "drop") return void shelf.take(m);
   try {
-    if (m.t === "stream") await stream(m.plan, m.buffers);
+    if (m.t === "stream") await stream(m.plan);
     else {
-      const r = await renderToArrays(m.plan, byId(m.plan, m.buffers), { safety: m.safety, signal: abort.signal, onProgress });
+      const r = await renderToArrays(m.plan, shelf.forPlan(m.plan), { safety: m.safety, signal: abort.signal, onProgress, supply });
       const transfer = [...(r.mix ?? []), ...Object.values(r.stems).flat()].map((a) => a.buffer as ArrayBuffer);
       post({ t: "done", ...r }, transfer);
     }

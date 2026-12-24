@@ -16,6 +16,8 @@ export interface RenderOptions {
   safety?: boolean;
   signal?: AbortSignal;
   onProgress?: (fraction: number) => void;
+  /** Brings streamed sounds in before they are read. */
+  supply?: (core: BoardCore) => Promise<void>;
 }
 
 /** Output names, in order: "mix" (if asked), then one per lane (if stems). */
@@ -62,6 +64,7 @@ export async function renderPlan(plan: SoundPlan, buffers: ReadonlyMap<string, P
   while (done < limit + latency) {
     if (opts.signal?.aborted) throw new DOMException("Cancelled", "AbortError");
     const n = Math.min(CHUNK, limit + latency - done);
+    if (opts.supply && (done / CHUNK) % 4 === 0) await opts.supply(core);
     core.process(mixL, mixR, n, stems);
     let out = 0;
     if (wantMix) {

@@ -14,7 +14,12 @@ export const SOUND_PLAN_VERSION = 1;
 
 export interface SoundPoint { sec: number; v: number }
 export interface SoundChord { sec: number; notes: number[] }
-export interface SoundBuffer { id: string; path: string }
+export interface SoundBuffer {
+  id: string;
+  path: string;
+  /** The file behind `path` when that is a /media URL. */
+  file?: string;
+}
 
 export interface SoundClip {
   id: string;
@@ -88,15 +93,31 @@ export interface SoundPlan {
   mix: boolean;
   dry: boolean;
   chords: SoundChord[];
+  /** Chains on whole sides. Stems are taken before them; the mix includes them. */
+  sides?: SoundSide[];
 }
 
-/** Decoded audio as the core reads it: 16-bit, so eight long stems fit in memory. */
+export interface SoundSide { id: string; inserts: SoundInsert[] }
+
+/** Frames in one piece of a streamed file (about 11 s). */
+export const PIECE_FRAMES = 524288;
+/** Frames a piece also holds of its neighbours, so it can be read and faded at its edges. */
+export const PIECE_MARGIN = 512;
+
+/**
+ * Decoded audio as the core reads it: 16-bit. Either held whole (`channels`,
+ * planar) or streamed (`pieces`): piece k is frames [k·hop − margin,
+ * (k+1)·hop + margin), cut at the file's ends, interleaved `nch` channels.
+ */
 export interface PcmBuffer {
   id: string;
   sampleRate: number;
   frames: number;
-  /** One or two channels. */
+  /** One or two channels; empty when streamed. */
   channels: Int16Array[];
+  pieces?: Array<Int16Array | undefined>;
+  hop?: number;
+  nch?: number;
 }
 
 // ---------- devices (blocks/dsp/<id>/dsp.ts, each a default export) ----------
@@ -186,6 +207,8 @@ export interface LiveState {
   latency: number;
   /** Share of the audio thread's time in use, 0..1. */
   load: number;
+  /** Clips silent right now because their sound hasn't arrived. */
+  missing: number;
 }
 
 export interface CaptureSink {
@@ -196,9 +219,9 @@ export interface CaptureSink {
 
 export interface LiveEngine {
   /**
-   * Decodes (or takes from cache) and hands over every buffer of the plan. With
-   * `soon` it is done once the sounds heard just after that second are in; the
-   * rest are read while it plays, whatever comes next first.
+   * Hands over a plan. Done once what is heard just after `soon` (default: the
+   * start) is in; everything else is streamed while it plays. A file that can't
+   * be read is reported (onError) and left silent.
    */
   load(plan: SoundPlan, urlFor: (path: string) => Promise<string>, signal?: AbortSignal, soon?: number): Promise<void>;
   /** Replaces lanes, clips, inserts and curves without stopping. Kept insert ids keep their state. An update overtaken by a newer one is dropped. */
@@ -206,6 +229,8 @@ export interface LiveEngine {
   play(fromSec?: number): Promise<void>;
   stop(): void;
   seek(sec: number): void;
+  /** Places it may jump to (hot cues, loop starts): their sound is kept ready. Replaces the last list. */
+  cue(points: ReadonlyArray<{ sec: number; side?: string }>): void;
   /** A control change now (glide defaults to 10 ms). Returns the logged event. */
   set(target: string, control: string, value: number, glide?: number): void;
   /** At an exact timeline time (snapped jumps, mutes, releases). */

@@ -44,6 +44,12 @@ export class Insert {
   private offGlide = 0;
   private on = new Ramp(1);
   private fresh = true;
+  /** On its way out of a chain that changed while playing. */
+  leaving = false;
+  /** Joined a playing chain: fades in from dry. */
+  entering = false;
+  /** Frames of silence in and out: past the tail there is nothing to work on. */
+  private quiet = 0;
   private idle = 0;
   readonly meter: Float32Array;
   private readonly fair: boolean;
@@ -111,7 +117,7 @@ export class Insert {
       return;
     }
     if (name.startsWith("!")) {
-      this.idle = 0; // something may be about to sound, even switched off
+      this.idle = this.quiet = 0; // something may be about to sound, even switched off
       this.dev.trigger?.(name.slice(1), value);
       return;
     }
@@ -132,11 +138,17 @@ export class Insert {
   /** Forget all sound and start from the current values. */
   reset(): void {
     this.fresh = true;
-    this.idle = 0;
+    this.idle = this.quiet = 0;
+    this.entering = false;
     this.dev.reset();
     for (const k of this.kw) k.reset();
     this.inMs = this.outMs = 0;
     this.gain = 1;
+  }
+
+  /** Faded right out (after `leaving`). */
+  get gone(): boolean {
+    return this.on.value === 0 && this.on.end === 0;
   }
 
   value(id: string): number {
@@ -155,9 +167,14 @@ export class Insert {
    */
   process(io: StereoBlock, n: number, sec: number, endSec: number, defaultGlide: number): void {
     const off = this.liveOff ?? this.planOff;
-    const want = !off && this.window(sec) ? 1 : 0;
-    if (this.fresh) this.on.jump(want);
-    else this.on.to(want, this.offGlide || defaultGlide);
+    const want = !this.leaving && !off && this.window(sec) ? 1 : 0;
+    const cross = Math.round(0.005 * this.sampleRate);
+    if (this.fresh && !this.entering) this.on.jump(want);
+    else {
+      if (this.fresh) this.on.jump(0);
+      this.on.to(want, this.offGlide || cross);
+    }
+    this.entering = false;
     this.offGlide = 0;
 
     const b = this.block;
@@ -195,11 +212,16 @@ export class Insert {
     const inL = b.in.L;
     const inR = b.in.R;
     const dg = (g1 - g0) / n;
+    let loud = false;
     for (let i = 0; i < n; i++) {
       const g = g0 + dg * (i + 1);
       inL[i] = io.L[i]! * g;
       inR[i] = io.R[i]! * g;
+      if (io.L[i] !== 0 || io.R[i] !== 0) loud = true;
     }
+    // Silent in, and rung out: the device rests. (Ones with triggers or ears elsewhere never do.)
+    const rests = !loud && !this.def.triggers && !this.aux.length;
+    if (rests && this.quiet > (this.def.tailSec + 0.05) * this.sampleRate) return;
     b.n = n;
     this.dev.process(b);
     const outL = b.out.L;
@@ -212,6 +234,10 @@ export class Insert {
       this.reset();
       return;
     }
+
+    let out = 0;
+    if (rests) for (let i = 0; i < n; i++) out = Math.max(out, Math.abs(outL[i]!), Math.abs(outR[i]!));
+    this.quiet = rests && out < 1e-6 ? this.quiet + n : 0;
 
     const prev = this.gain;
     if (this.fair) this.trim(n);

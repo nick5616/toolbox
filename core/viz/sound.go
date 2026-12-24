@@ -128,7 +128,7 @@ func writeSoundPlan(dir string, p arrange.SoundPlan, urlFor func(string) (string
 			}
 			urls[b.Path] = u
 		}
-		buffers[i] = arrange.SoundBuffer{ID: b.ID, Path: u}
+		buffers[i] = arrange.SoundBuffer{ID: b.ID, Path: u, File: b.Path}
 	}
 	p.Buffers = buffers
 	if p.Lanes == nil {

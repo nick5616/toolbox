@@ -32,7 +32,7 @@ function fake() {
     engine,
     calls,
     of: (name: string) => calls.filter((c) => c[0] === name),
-    report: (sec: number) => report?.({ playing: true, sec, beat: 0, bpm: 120, latency: 0, load: 0 }),
+    report: (sec: number) => report?.({ playing: true, sec, beat: 0, bpm: 120, latency: 0, load: 0, missing: 0 }),
   };
 }
 

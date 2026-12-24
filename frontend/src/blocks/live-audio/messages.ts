@@ -1,8 +1,11 @@
 /** Main thread ↔ audio thread and render worker. */
-import type { LoggedEvent, PcmBuffer, SoundPlan } from "./types";
+import type { ToShelf } from "./shelf";
+import type { Wanted } from "./store";
+import type { LoggedEvent, SoundPlan } from "./types";
 
 export type ToWorklet =
-  | { t: "buffers"; add: PcmBuffer[]; drop: string[] }
+  | ToShelf
+  | { t: "cue"; points: Array<{ sec: number; side?: string }> }
   | { t: "plan"; plan: SoundPlan; fresh: boolean }
   | { t: "play"; from?: number }
   | { t: "stop" }
@@ -26,7 +29,9 @@ export type FromWorklet =
       beat: number;
       playing: boolean;
       load: number;
+      missing: number;
     }
+  | { t: "wants"; list: Wanted[] }
   | { t: "log"; e: LoggedEvent }
   | { t: "capture"; id: number; frames: Float32Array }
   | { t: "captureEnd"; id: number }
@@ -34,13 +39,17 @@ export type FromWorklet =
   | { t: "error"; message: string };
 
 export type ToRender =
-  | { t: "render"; plan: SoundPlan; buffers: PcmBuffer[]; safety: boolean }
-  | { t: "stream"; plan: SoundPlan; buffers: PcmBuffer[] }
+  | ToShelf
+  | { t: "render"; plan: SoundPlan; safety: boolean }
+  | { t: "stream"; plan: SoundPlan }
+  /** What was needed has been sent. */
+  | { t: "got" }
   | { t: "ack"; bytes: number }
   | { t: "cancel" };
 
 export type FromRender =
   | { t: "progress"; fraction: number }
+  | { t: "need"; list: Wanted[] }
   | { t: "done"; sampleRate: number; frames: number; mix?: [Float32Array, Float32Array]; stems: Record<string, [Float32Array, Float32Array]> }
   | { t: "chunk"; output: number; data: ArrayBuffer }
   | { t: "streamed"; frames: number; peak: number }

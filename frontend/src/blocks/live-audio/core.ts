@@ -18,8 +18,11 @@ import { Svf } from "../dsp/lib/filters";
 import { Ramp, clamp, dbToGain, gainToDb } from "../dsp/lib/math";
 import { BLOCK, Insert, stereo } from "./insert";
 import { History, LEVEL_FIELDS, Meter, levelsFrom } from "./levels";
-import { addClip, makeClip, type Clip } from "./sources";
+import { addClip, makeClip, wantClip, type Clip, type Want } from "./sources";
 import type { Levels, LoggedEvent, PcmBuffer, SoundChord, SoundPlan, StereoBlock } from "./types";
+
+/** Controls that may name a deck no lane is on yet. */
+const MOVES = new Set(["gain", "pan", "mute", "solo", "tempo", "jump", "loop"]);
 
 /** Transport crossfade (jumps, loop wraps, clip swaps). */
 const XFADE_SEC = 0.005;
@@ -103,6 +106,8 @@ interface Lane {
   oldGroove: Groove;
   swap: number;
   inserts: Insert[];
+  /** The order to take once the old one has faded out. */
+  pending: Insert[] | null;
   duck: Duck[];
   work: StereoBlock;
   /** Post-strip sound of this segment. */
@@ -113,6 +118,21 @@ interface Lane {
   gl: number;
   gr: number;
   started: boolean;
+}
+
+/** One deck: its own playhead, fader and chain. */
+class Side {
+  t = new Transport();
+  strip = new Strip();
+  inserts: Insert[] = [];
+  pending: Insert[] | null = null;
+  bus = stereo();
+  meter: Meter;
+  /** Lanes are on it in this plan. */
+  used = false;
+  constructor(sampleRate: number) {
+    this.meter = new Meter(sampleRate);
+  }
 }
 
 /** Off slices `late` seconds late; slices are `slice` seconds from the timeline's start. */
@@ -151,14 +171,20 @@ export class BoardCore {
   private byId = new Map<string, Lane>();
   private masterInserts: Insert[] = [];
   private master = new Transport();
-  private sides = { a: new Transport(), b: new Transport() };
-  private strips = { a: new Strip(), b: new Strip(), master: new Strip() };
-  private transports = [this.master, this.sides.a, this.sides.b] as const;
+  private masterStrip = new Strip();
+  /** Every deck, made the first time anything names it. "a" and "b" share the crossfader. */
+  private sides = new Map<string, Side>();
+  private transports: Transport[] = [this.master];
+  private cues: ReadonlyArray<{ sec: number; side?: string }> = [];
+  /** Pieces gone without since the last `takeMisses`, at most this many. */
+  private missBuf: Array<PcmBuffer | null> = new Array<PcmBuffer | null>(64).fill(null);
+  private missPiece = new Int32Array(64);
+  private misses = 0;
+  /** Clips silent in the last segment for want of their sound. */
+  missing = 0;
   /** Every insert, lanes' then master's (rebuilt with the plan). */
   private inserts: Insert[] = [];
   private xfade = new Ramp(0);
-  private meterA: Meter;
-  private meterB: Meter;
   private meterM: Meter;
   private limiter: Limiter | null;
   private plan: SoundPlan | null = null;
@@ -186,9 +212,6 @@ export class BoardCore {
   private qStems: StereoBlock[] = [];
   private qLen = 0;
   private qPos = 0;
-  private sumA = stereo();
-  private sumB = stereo();
-
   private ticks = 0;
   private tickFrames: number;
   private untilTick: number;
@@ -202,12 +225,28 @@ export class BoardCore {
     private readonly opts: CoreOptions = {},
   ) {
     this.sr = sampleRate;
-    this.meterA = new Meter(sampleRate);
-    this.meterB = new Meter(sampleRate);
     this.meterM = new Meter(sampleRate);
     this.limiter = opts.safety ? new Limiter(sampleRate, 0.0015) : null;
     this.tickFrames = Math.round(sampleRate / 60);
     this.untilTick = this.tickFrames;
+    this.side("a");
+    this.side("b");
+  }
+
+  /** The deck `id`, made where the master is if it is new. */
+  private side(id: string): Side {
+    let s = this.sides.get(id);
+    if (!s) {
+      s = new Side(this.sr);
+      const m = this.master;
+      s.t.pos = m.pos;
+      s.t.loopLen = m.loopLen;
+      s.t.loopStart = m.loopStart;
+      s.t.rate.jump(this.masterTempo ?? 1);
+      this.sides.set(id, s);
+      this.transports.push(s.t);
+    }
+    return s;
   }
 
   get sampleRate(): number {
@@ -246,21 +285,44 @@ export class BoardCore {
     this.chords = [...(plan.chords ?? [])].sort((a, b) => a.sec - b.sec);
     this.applyMaster = !plan.stems && !plan.dry;
 
-    const chain = (specs: SoundPlan["master"], kept: Insert[]): Insert[] => {
-      if (this.dry) return [];
+    const live = this.playing;
+    /** The new chain, and what it must change to once that has faded (a reorder). */
+    const chain = (specs: SoundPlan["master"], kept: Insert[]): { list: Insert[]; pending: Insert[] | null } => {
+      if (this.dry) return { list: [], pending: null };
       const out: Insert[] = [];
       for (const s of specs ?? []) {
         let ins = kept.find((i) => i.blockId === s.id && i.def.id === s.device) ?? null;
-        if (ins) ins.configure(s);
-        else ins = Insert.create(s, this.sr, plan.seed);
+        if (ins) {
+          ins.configure(s);
+          ins.leaving = false;
+        } else {
+          ins = Insert.create(s, this.sr, plan.seed);
+          if (ins) ins.entering = live;
+        }
         if (ins) {
           ins.blockId = s.id;
           out.push(ins);
         }
       }
-      return out;
+      if (!live) return { list: out, pending: null };
+      const before = kept.filter((i) => out.includes(i));
+      const after = out.filter((i) => kept.includes(i));
+      if (before.some((i, k) => after[k] !== i)) {
+        for (const i of kept) i.leaving = true;
+        return { list: kept, pending: out };
+      }
+      // the ones taken off fade where they were
+      const list = [...out];
+      kept.forEach((i, k) => {
+        if (out.includes(i)) return;
+        i.leaving = true;
+        const prev = list.indexOf(kept[k - 1]!);
+        list.splice(k === 0 ? 0 : prev < 0 ? list.length : prev + 1, 0, i);
+      });
+      return { list, pending: null };
     };
 
+    for (const s of this.sides.values()) s.used = false;
     this.lanes = plan.lanes.map((l) => {
       const was = old.get(l.id);
       const clips: Clip[] = [];
@@ -282,6 +344,7 @@ export class BoardCore {
         oldGroove: { late: 0, slice: 0 },
         swap: 0,
         inserts: [],
+        pending: null,
         duck: [],
         work: stereo(),
         post: stereo(),
@@ -301,11 +364,12 @@ export class BoardCore {
       lane.planGain = planGain;
       lane.planPan = l.pan;
       lane.side = l.side;
+      if (l.side) this.side(l.side).used = true;
       lane.clips = clips;
       const slice = l.swingSlice ?? 0;
       // whole frames, so a swung part is still read sample for sample
       lane.groove = { late: slice > 0 ? Math.round(clamp(l.swing ?? 0, 0, slice / 2) * this.sr) / this.sr : 0, slice };
-      lane.inserts = chain(l.inserts, was?.inserts ?? []);
+      ({ list: lane.inserts, pending: lane.pending } = chain(l.inserts, was?.inserts ?? []));
       lane.duck = this.dry
         ? []
         : (l.duck ?? []).map((d, i) => {
@@ -323,11 +387,23 @@ export class BoardCore {
       return lane;
     });
     this.byId = new Map(this.lanes.map((l) => [l.id, l]));
-    this.masterInserts = chain(plan.master, this.masterInserts);
+    const master = chain(plan.master, this.masterInserts);
+    this.masterInserts = master.list;
+    this.masterPending = master.pending;
+    for (const [id, s] of this.sides) {
+      ({ list: s.inserts, pending: s.pending } = chain(plan.sides?.find((x) => x.id === id)?.inserts ?? [], s.inserts));
+    }
+    for (const x of plan.sides ?? []) {
+      if (!this.sides.has(x.id)) {
+        const s = this.side(x.id);
+        ({ list: s.inserts, pending: s.pending } = chain(x.inserts, []));
+      }
+    }
     this.sortLanes();
-    this.inserts = [...this.lanes.flatMap((l) => l.inserts), ...this.masterInserts];
+    this.relist();
 
-    this.levelIds = [...this.lanes.map((l) => l.id), "a", "b", "master"];
+    const decks = [...this.sides.keys()].slice(2);
+    this.levelIds = [...this.lanes.map((l) => l.id), "a", "b", "master", ...decks];
     this.levelData = new Float32Array(this.levelIds.length * LEVEL_FIELDS);
     this.qStems = this.lanes.map((l) => this.qStems[this.levelIds.indexOf(l.id)] ?? stereo());
 
@@ -335,6 +411,121 @@ export class BoardCore {
     for (const e of plan.events ?? []) {
       const at = Math.round(e.sec * this.sr);
       if (first ? at >= 0 : at >= this.frame) this.insertSorted(this.timed, { at, target: e.target, control: e.control, value: e.value, glide: e.glide, log: false });
+    }
+  }
+
+  private masterPending: Insert[] | null = null;
+
+  private relist(): void {
+    this.inserts = [...this.lanes.flatMap((l) => l.inserts), ...[...this.sides.values()].flatMap((s) => s.inserts), ...this.masterInserts];
+  }
+
+  /** Chains that have faded out take their new order, or drop what left. */
+  private settle(): void {
+    let changed = false;
+    const done = (list: Insert[], pending: Insert[] | null): Insert[] | null => {
+      if (pending) {
+        if (!list.every((i) => i.gone)) return null;
+        for (const i of pending) i.leaving = false;
+        changed = true;
+        return pending;
+      }
+      if (!list.some((i) => i.leaving && i.gone)) return null;
+      changed = true;
+      return list.filter((i) => !(i.leaving && i.gone));
+    };
+    const each = (o: { inserts: Insert[]; pending: Insert[] | null }) => {
+      const next = done(o.inserts, o.pending);
+      if (next) {
+        o.inserts = next;
+        o.pending = null;
+      }
+    };
+    this.lanes.forEach(each);
+    for (const s of this.sides.values()) each(s);
+    const m = done(this.masterInserts, this.masterPending);
+    if (m) {
+      this.masterInserts = m;
+      this.masterPending = null;
+    }
+    if (changed) this.relist();
+  }
+
+  // ---------- what is read ahead ----------
+
+  /** Places a jump may go to. */
+  cue(points: ReadonlyArray<{ sec: number; side?: string }>): void {
+    this.cues = points;
+  }
+
+  /**
+   * Every piece the next `ahead` seconds will read, and a little of what was
+   * just heard, of loops and of places a jump may go.
+   */
+  wants(ahead: number, emit: Want): void {
+    const span = (side: string, a: number, b: number, soon: number) => {
+      for (const l of this.lanes) {
+        if (l.side !== side) continue;
+        const late = l.groove.late;
+        for (const c of l.clips) wantClip(c, a - late, b, soon, emit);
+        if (l.swap > 0) for (const c of l.oldClips) wantClip(c, a - late, b, soon, emit);
+      }
+    };
+    /** Where a jump or loop on `target` lands: for decks moved by it. */
+    const hits = (side: string, target: string | undefined) => !target || target === "master" || target === side;
+    const each = (side: string, t: Transport) => {
+      let rate = Math.max(t.rate.value, t.rate.end, 1);
+      for (const e of this.timed) if (e.control === "tempo" && e.at < this.frame + ahead * this.sr) rate = Math.max(rate, rate * e.value);
+      const far = ahead * rate;
+      if (t.loopLen > 0) {
+        const end = t.loopStart + t.loopLen;
+        span(side, t.pos, Math.min(end, t.pos + far), 0);
+        span(side, t.loopStart, Math.min(end, t.loopStart + far), Math.max(0, end - t.pos));
+      } else span(side, t.pos, t.pos + far, 0);
+      if (t.ghostLeft > 0) span(side, t.ghostPos, t.ghostPos + 0.1, 0);
+      for (const e of this.timed) {
+        const wait = (e.at - this.frame) / this.sr;
+        if (wait > ahead) break;
+        if (e.control === "jump" && hits(side, e.target)) span(side, e.value, e.value + far, Math.max(0, wait));
+      }
+      for (const e of this.marks) if (e.control === "jump" && hits(side, e.target) && e.at - t.pos <= far) span(side, e.value, e.value + far, Math.max(0, e.at - t.pos));
+      for (const e of this.now) if (e.control === "jump" && hits(side, e.target)) span(side, e.value, e.value + far, 0);
+      for (const c of this.cues) if (hits(side, c.side)) span(side, c.sec, c.sec + 3 * rate, 40);
+      span(side, Math.max(0, t.pos - 2 * rate), t.pos, 60);
+    };
+    each("", this.master);
+    for (const [id, s] of this.sides) if (s.used) each(id, s.t);
+  }
+
+  /** Hands over what was missed since the last call. */
+  takeMisses(emit: Want): void {
+    for (let i = 0; i < this.misses; i++) {
+      emit(this.missBuf[i]!, this.missPiece[i]!, 0);
+      this.missBuf[i] = null;
+    }
+    this.misses = 0;
+  }
+
+  get hasMisses(): boolean {
+    return this.misses > 0;
+  }
+
+  /** Forget the pieces just dropped. */
+  release(buffer: PcmBuffer): void {
+    for (const l of this.lanes)
+      for (const c of [...l.clips, ...l.oldClips])
+        if (c.buf === buffer) {
+          c.view.clear();
+          c.seamView.clear();
+        }
+  }
+
+  private noteMiss(c: Clip): void {
+    this.missing++;
+    for (let i = 0; i < this.misses; i++) if (this.missBuf[i] === c.buf && this.missPiece[i] === c.missed) return;
+    if (this.misses < this.missBuf.length) {
+      this.missBuf[this.misses] = c.buf;
+      this.missPiece[this.misses++] = c.missed;
     }
   }
 
@@ -399,14 +590,13 @@ export class BoardCore {
     list.splice(i, 0, e);
   }
 
-  private masterTempo = 1;
+  private masterTempo: number = 1;
   private soloGlide = 0;
 
   private retune(frames: number): void {
     const m = this.masterTempo;
     this.master.rate.to(m, frames);
-    this.sides.a.rate.to(m * this.sides.a.tempo, frames);
-    this.sides.b.rate.to(m * this.sides.b.tempo, frames);
+    for (const s of this.sides.values()) s.t.rate.to(m * s.t.tempo, frames);
   }
   private apply(e: Queued): void {
     const frames = Math.round(e.glide * this.sr);
@@ -426,9 +616,9 @@ export class BoardCore {
         glide: e.glide,
       });
     }
-    const side = target === "a" || target === "b" ? target : null;
     const lane = this.byId.get(target);
-    const strip = side ? this.strips[side] : target === "master" ? this.strips.master : lane?.strip;
+    const side = lane || target === "master" || !target ? null : (this.sides.get(target) ?? (MOVES.has(control) ? this.side(target) : null));
+    const strip = side ? side.strip : target === "master" ? this.masterStrip : lane?.strip;
     switch (control) {
       case "gain":
         strip?.gain.to(value <= -60 ? 0 : dbToGain(Math.min(24, value)), glide);
@@ -451,14 +641,14 @@ export class BoardCore {
         return;
       case "tempo": {
         const v = clamp(value, 0, 4);
-        if (side) this.sides[side].tempo = v;
+        if (side) side.t.tempo = v;
         else this.masterTempo = v;
         this.retune(glide);
         return;
       }
       case "jump": {
         const to = Math.max(0, value);
-        const list = side ? [this.sides[side]] : [this.master, this.sides.a, this.sides.b];
+        const list = side ? [side.t] : this.transports;
         const xf = Math.round(XFADE_SEC * this.sr);
         for (const t of list) {
           t.jump(to, xf, moving && this.frame > 0);
@@ -467,7 +657,7 @@ export class BoardCore {
         return;
       }
       case "loop": {
-        const list = side ? [this.sides[side]] : [this.master, this.sides.a, this.sides.b];
+        const list = side ? [side.t] : this.transports;
         for (const t of list) {
           if (t.loopLen === 0) t.loopStart = t.pos;
           t.loopLen = value > 0 ? Math.max(0.01, value) : 0;
@@ -506,7 +696,7 @@ export class BoardCore {
       for (const i of this.inserts) if (i.blockId.endsWith(end)) i.control(name, value, glide);
       return;
     }
-    const own = target === "master" ? this.masterInserts : lane?.inserts;
+    const own = target === "master" ? this.masterInserts : side ? side.inserts : lane?.inserts;
     const ins = own?.find((i) => i.blockId === id) ?? this.find(id);
     ins?.control(name, value, glide);
   }
@@ -562,6 +752,7 @@ export class BoardCore {
   private render(): void {
     const sr = this.sr;
     // Due events, in order: live "now" ones, then the plan's, then timeline marks.
+    this.missing = 0;
     for (let k = 0; k < this.now.length; k++) this.apply(this.now[k]!);
     this.now.length = 0;
     while (this.timed.length && this.timed[0]!.at <= this.frame) this.apply(this.timed.shift()!);
@@ -608,12 +799,16 @@ export class BoardCore {
     const glide = Math.round(DEFAULT_GLIDE * sr);
 
     // Strips.
-    let anySolo = this.strips.a.solo || this.strips.b.solo;
+    let anySolo = false;
+    for (const s of this.sides.values()) {
+      anySolo ||= s.strip.solo;
+      s.strip.advance(n);
+      s.bus.L.fill(0, 0, n);
+      s.bus.R.fill(0, 0, n);
+    }
     for (const l of this.lanes) anySolo ||= l.strip.solo;
     const x = this.xfade.skip(n);
-    this.strips.a.advance(n);
-    this.strips.b.advance(n);
-    this.strips.master.advance(n);
+    this.masterStrip.advance(n);
 
     // Stop: everything fades together, so stems still add up.
     const fading = this.stopping || this.fade.value !== 1;
@@ -623,8 +818,8 @@ export class BoardCore {
       const work = lane.work;
       work.L.fill(0, 0, n);
       work.R.fill(0, 0, n);
-      const side = lane.side === "a" ? this.sides.a : lane.side === "b" ? this.sides.b : this.master;
-      if (playing) this.sources(lane, side, n);
+      const deck = lane.side ? this.sides.get(lane.side)! : null;
+      if (playing) this.sources(lane, deck ? deck.t : this.master, n);
       for (const ins of lane.inserts) {
         for (let a = 0; a < ins.aux.length; a++) this.feedAux(ins.block.aux[a]!, ins.aux[a]!, lane, n);
         this.context(ins, sec, beat, bpm, playing);
@@ -633,16 +828,16 @@ export class BoardCore {
       for (const d of lane.duck) this.duck(d, work, n);
 
       // Fader, crossfader, side and master.
-      const want = !anySolo || lane.strip.solo || (lane.side === "a" && this.strips.a.solo) || (lane.side === "b" && this.strips.b.solo) ? 1 : 0;
+      const s = deck ? deck.strip : null;
+      const want = !anySolo || lane.strip.solo || s?.solo ? 1 : 0;
       if (!lane.started) lane.soloGate.jump(want);
       else lane.soloGate.to(want, this.soloGlide || glide);
       lane.strip.advance(n);
       const open = lane.soloGate.skip(n);
-      const s = lane.side === "a" ? this.strips.a : lane.side === "b" ? this.strips.b : null;
       const cross = lane.side === "a" ? (x <= 0 ? 1 : Math.cos((x * Math.PI) / 2)) : lane.side === "b" ? (x >= 0 ? 1 : Math.cos((x * Math.PI) / 2)) : 1;
       const k = open * (cross < 1e-9 ? 0 : cross);
-      const gl = lane.strip.l * this.strips.master.l * (s ? s.l : 1) * k;
-      const gr = lane.strip.r * this.strips.master.r * (s ? s.r : 1) * k;
+      const gl = lane.strip.l * this.masterStrip.l * (s ? s.l : 1) * k;
+      const gr = lane.strip.r * this.masterStrip.r * (s ? s.r : 1) * k;
       const gl0 = lane.started ? lane.gl : gl;
       const gr0 = lane.started ? lane.gr : gr;
       lane.started = true;
@@ -671,30 +866,43 @@ export class BoardCore {
     const q = this.q;
     q.L.fill(0, 0, n);
     q.R.fill(0, 0, n);
-    this.sumA.L.fill(0, 0, n);
-    this.sumA.R.fill(0, 0, n);
-    this.sumB.L.fill(0, 0, n);
-    this.sumB.R.fill(0, 0, n);
     for (let j = 0; j < this.lanes.length; j++) {
       const lane = this.lanes[j]!;
       const stem = this.qStems[j]!;
-      const sum = lane.side === "a" ? this.sumA : lane.side === "b" ? this.sumB : null;
+      const deck = lane.side ? this.sides.get(lane.side)! : null;
+      const bus = deck?.bus ?? null;
+      // a deck with a chain joins the mix after it
+      const direct = !deck || deck.inserts.length === 0;
       for (let i = 0; i < n; i++) {
         const l = lane.post.L[i]!;
         const r = lane.post.R[i]!;
         stem.L[i] = l;
         stem.R[i] = r;
-        q.L[i] = q.L[i]! + l;
-        q.R[i] = q.R[i]! + r;
-        if (sum) {
-          sum.L[i] = sum.L[i]! + l;
-          sum.R[i] = sum.R[i]! + r;
+        if (direct) {
+          q.L[i] = q.L[i]! + l;
+          q.R[i] = q.R[i]! + r;
+        }
+        if (bus) {
+          bus.L[i] = bus.L[i]! + l;
+          bus.R[i] = bus.R[i]! + r;
         }
       }
       lane.meter.add(lane.post.L, lane.post.R, n);
     }
-    this.meterA.add(this.sumA.L, this.sumA.R, n);
-    this.meterB.add(this.sumB.L, this.sumB.R, n);
+    for (const deck of this.sides.values()) {
+      if (deck.inserts.length) {
+        for (const ins of deck.inserts) {
+          for (let a = 0; a < ins.aux.length; a++) this.feedAux(ins.block.aux[a]!, ins.aux[a]!, null, n);
+          this.context(ins, sec, beat, bpm, playing);
+          ins.process(deck.bus, n, sec, endSec, glide);
+        }
+        for (let i = 0; i < n; i++) {
+          q.L[i] = q.L[i]! + deck.bus.L[i]!;
+          q.R[i] = q.R[i]! + deck.bus.R[i]!;
+        }
+      }
+      deck.meter.add(deck.bus.L, deck.bus.R, n);
+    }
 
     if (this.applyMaster) {
       for (const ins of this.masterInserts) {
@@ -727,6 +935,12 @@ export class BoardCore {
         i.reset();
       }
       for (const l of this.lanes) for (const d of l.duck) d.env.reset();
+    }
+    for (const ins of this.inserts) {
+      if (ins.leaving) {
+        this.settle();
+        break;
+      }
     }
     if (this.started) this.frame += n;
     this.qLen = n;
@@ -763,7 +977,13 @@ export class BoardCore {
 
   private addAll(clips: Clip[], g: Groove, into: StereoBlock, n: number, pos: number, dt: number, w: number, dw: number): void {
     if (g.late <= 0) {
-      for (const c of clips) addClip(c, into.L, into.R, 0, n, pos, dt, w, dw);
+      for (const c of clips) {
+        addClip(c, into.L, into.R, 0, n, pos, dt, w, dw);
+        if (c.missed >= 0) {
+          this.noteMiss(c);
+          c.missed = -1;
+        }
+      }
       return;
     }
     // Swing: the part is read `late` seconds behind through every off slice. It
@@ -776,6 +996,10 @@ export class BoardCore {
     for (const c of clips) {
       if (from < 1 || to < 1) addClip(c, into.L, into.R, 0, n, pos, dt, w * (1 - from), (w1 * (1 - to) - w * (1 - from)) / n);
       if (from > 0 || to > 0) addClip(c, into.L, into.R, 0, n, pos - g.late, dt, w * from, (w1 * to - w * from) / n);
+      if (c.missed >= 0) {
+        this.noteMiss(c);
+        c.missed = -1;
+      }
     }
   }
 
@@ -851,8 +1075,11 @@ export class BoardCore {
     const d = this.levelData;
     this.lanes.forEach((l, i) => l.meter.take(d, i * LEVEL_FIELDS));
     const n = this.lanes.length;
-    this.meterA.take(d, n * LEVEL_FIELDS);
-    this.meterB.take(d, (n + 1) * LEVEL_FIELDS);
+    let at = n;
+    for (const s of this.sides.values()) {
+      s.meter.take(d, at * LEVEL_FIELDS);
+      at += at === n + 1 ? 2 : 1; // "master" sits after "b"
+    }
     this.meterM.take(d, (n + 2) * LEVEL_FIELDS);
     this.levelIds.forEach((id, i) => {
       let h = this.histories.get(id);
@@ -885,7 +1112,10 @@ export class BoardCore {
   /** How long this plan's effects can ring after the sources end, in seconds. */
   tailSec(): number {
     let lanes = 0;
-    for (const l of this.lanes) lanes = Math.max(lanes, l.inserts.reduce((s, i) => s + i.def.tailSec, 0));
+    for (const l of this.lanes) {
+      const deck = l.side ? this.sides.get(l.side)?.inserts : undefined;
+      lanes = Math.max(lanes, [...l.inserts, ...(deck ?? [])].reduce((s, i) => s + i.def.tailSec, 0));
+    }
     const master = this.applyMaster ? this.masterInserts.reduce((s, i) => s + i.def.tailSec, 0) : 0;
     return Math.min(60, lanes + master);
   }

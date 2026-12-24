@@ -1,30 +1,33 @@
-/** The main thread's side of live playing: decoding, the worklet, meters, the log and capture. */
+/** The main thread's side of live playing: streaming the sounds in, the worklet, meters, the log and capture. */
 import { speakers } from "@/lib/volume";
 import workletUrl from "./worklet.ts?worker&url";
-import { decodeFile, pcmBytes, planPaths, throwIfAborted, type UrlFor } from "./decode";
+import { planPaths, throwIfAborted, type UrlFor } from "./decode";
+import { planWants } from "./plan";
+import { soundFile } from "./ready";
+import { Store, type Ready, type Wanted } from "./store";
 import { History, LEVEL_FIELDS, levelsFrom } from "./levels";
 import type { FromWorklet, ToWorklet } from "./messages";
-import type { CaptureSink, Levels, LiveEngine, LiveState, LoggedEvent, PcmBuffer, SoundPlan } from "./types";
+import type { CaptureSink, Levels, LiveEngine, LiveState, LoggedEvent, SoundPlan } from "./types";
 
-/** Decoded audio kept in the audio thread. */
-const MAX_BYTES = 1024 * 1024 * 1024;
-
-/** With `soon`, sounds first heard within this many seconds are waited for; the rest are read while it plays. */
-const SOON_SEC = 20;
+/** Playing waits for what is heard within this many seconds of where it starts. */
+const SOON_SEC = 2;
 
 export interface EngineOptions {
   /** A context to use (tests); otherwise one is made at the plan's rate. */
   context?: AudioContext;
   /** Where the sound goes (default: the context's speakers). */
   destination?: AudioNode;
+  /** Bytes of audio kept (about 300 MB). */
   maxBytes?: number;
+  /** Gets a file ready as PCM (tests); the app's service by default. */
+  ready?: Ready;
 }
 
 /** The engine also reports what went wrong on the audio thread. */
 export interface Engine extends LiveEngine {
   readonly context: AudioContext | null;
   onError(cb: (message: string) => void): () => void;
-  /** Decodes files into the audio thread ahead of a plan that will use them, so what is playing carries on meanwhile. */
+  /** Gets files into the audio thread ahead of a plan that will use them, so what is playing carries on meanwhile. */
   preload(paths: string[], urlFor: UrlFor): Promise<void>;
 }
 
@@ -34,8 +37,6 @@ function engine(opts: EngineOptions): Engine {
   let starting: Promise<void> | null = null;
   let disposed = false;
   let waiting: Array<[ToWorklet, Transferable[] | undefined]> = [];
-  const cache = new Map<string, number>(); // path → bytes, in LRU order (held by the worklet)
-  const decoding = new Map<string, Promise<PcmBuffer>>();
   const histories = new Map<string, History>();
   let ids: string[] = [];
   let data = new Float32Array(0);
@@ -45,7 +46,10 @@ function engine(opts: EngineOptions): Engine {
   const errors = new Set<(m: string) => void>();
   const sinks = new Map<number, CaptureSink>();
   let nextSink = 1;
-  let report = { at: 0, sec: 0, bpm: 120, beat: 0, playing: false, load: 0 };
+  let report = { at: 0, sec: 0, bpm: 120, beat: 0, playing: false, load: 0, missing: 0 };
+  let urls: UrlFor | null = null;
+  /** The plan the audio thread has (or is about to). */
+  let current: SoundPlan | null = null;
   let wantPlaying: boolean | null = null;
   let delay = 0.0015; // message to audio thread, measured
   let loading = Promise.resolve();
@@ -59,6 +63,16 @@ function engine(opts: EngineOptions): Engine {
     if (transfer) node.port.postMessage(m, transfer);
     else node.port.postMessage(m);
   };
+
+  const store = new Store({
+    ready: opts.ready ?? soundFile,
+    urlFor: (p) => (urls ? urls(p) : Promise.reject(new Error("Load the plan's sounds first"))),
+    send: (m, t) => send(m, t),
+    bad: (name) => {
+      for (const cb of errors) cb(`Couldn't read the sound in ${name}`);
+    },
+    budget: opts.maxBytes,
+  });
 
   /** Seconds the sound spends between the audio thread and the speakers. */
   const outputDelay = (): number => {
@@ -79,7 +93,7 @@ function engine(opts: EngineOptions): Engine {
       const since = Math.min(0.1, Math.max(-0.1, ctx.currentTime - report.at / sr));
       sec = Math.max(0, report.sec + (since - latency) * rate);
     }
-    return { playing, sec, beat: report.sec > 0 ? (report.beat * sec) / report.sec : 0, bpm: report.bpm, latency, load: report.load };
+    return { playing, sec, beat: report.sec > 0 ? (report.beat * sec) / report.sec : 0, bpm: report.bpm, latency, load: report.load, missing: report.missing };
   };
 
   const receive = (m: FromWorklet): void => {
@@ -102,6 +116,10 @@ function engine(opts: EngineOptions): Engine {
         }
         break;
       }
+      case "wants":
+        void store.want("plan", []);
+        void store.want("live", m.list);
+        break;
       case "log":
         for (const cb of logs) cb(m.e);
         break;
@@ -148,95 +166,39 @@ function engine(opts: EngineOptions): Engine {
     return starting;
   };
 
-  /** Decodes what the audio thread doesn't hold yet, one file at a time so what is playing isn't starved. */
-  const read = async (paths: string[], urlFor: UrlFor | null, signal?: AbortSignal, old?: () => boolean): Promise<PcmBuffer[]> => {
-    const missing = paths.filter((p) => !cache.has(p));
-    if (missing.length && !urlFor) throw new Error("Load the plan's sounds first");
-    const added: PcmBuffer[] = [];
-    for (const path of missing) {
-      throwIfAborted(signal);
-      if (old?.()) break;
-      let p = decoding.get(path);
-      if (!p) {
-        p = decodeFile(path, urlFor!, ctx!).finally(() => decoding.delete(path));
-        decoding.set(path, p);
-      }
-      added.push(await p);
-    }
-    throwIfAborted(signal);
-    return added;
-  };
-
-  /** Counts the updates asked for: an older one stops at the next file. */
+  /** Counts the updates asked for: an older one is dropped. */
   let asked = 0;
-  /** Counts plans, so reading ahead for an old one stops. */
-  let handed = 0;
+  let presses = 0;
 
-  /** The files a plan is short of, the one heard soonest from `sec` first, with when that is (Infinity = never again). */
-  const shortOf = (plan: SoundPlan, sec: number): Array<[string, number]> => {
-    const need = new Map<string, number>();
-    const pathOf = new Map(plan.buffers.map((b) => [b.id, b.path]));
-    for (const l of plan.lanes)
-      for (const c of l.clips ?? []) {
-        const path = pathOf.get(c.buffer);
-        if (path === undefined || cache.has(path)) continue;
-        const at = c.atSec + c.sec <= sec ? Infinity : Math.max(0, c.atSec - sec);
-        need.set(path, Math.min(need.get(path) ?? Infinity, at));
-      }
-    return [...need].sort((a, b) => a[1] - b[1]);
+  /** What a plan reads just after `sec`, in the store's words. */
+  const soonAt = (plan: SoundPlan, sec: number): Promise<void> => {
+    const list: Wanted[] = planWants(plan, sec, SOON_SEC * 2);
+    return store.want("plan", list, SOON_SEC);
   };
 
-  /** Reads the rest of a plan's files while it already plays, whatever is heard next first. */
-  const readOn = async (plan: SoundPlan, urlFor: UrlFor, mine: number): Promise<void> => {
-    for (let next; mine === handed && !disposed && (next = shortOf(plan, state().sec)[0]); ) {
-      const path = next[0];
-      try {
-        const [b] = await read([path], urlFor);
-        if (mine !== handed || !b) return;
-        cache.set(path, pcmBytes(b));
-        send({ t: "buffers", add: [b], drop: [] }, b.channels.map((c) => c.buffer));
-        send({ t: "plan", plan, fresh: false });
-      } catch (e) {
-        if (mine === handed) for (const cb of errors) cb(e instanceof Error ? e.message : String(e));
-        return;
-      }
-    }
+  /** Gets every file of a plan converted while it plays, a couple at a time. */
+  const openRest = async (plan: SoundPlan): Promise<void> => {
+    const paths = planPaths(plan);
+    const next = async () => {
+      for (let p; current === plan && !disposed && (p = paths.shift()) !== undefined; ) await store.open(p);
+    };
+    await Promise.all([next(), next()]);
   };
 
-  const hand = async (plan: SoundPlan, urlFor: UrlFor | null, signal: AbortSignal | undefined, fresh: boolean, soon?: number, old?: () => boolean): Promise<void> => {
-    const mine = ++handed;
+  const hand = async (plan: SoundPlan, signal: AbortSignal | undefined, fresh: boolean, soon?: number, old?: () => boolean): Promise<void> => {
     await start(plan.sampleRate);
     throwIfAborted(signal);
-    const all = planPaths(plan);
-    const later = new Set(soon === undefined ? [] : shortOf(plan, soon).filter(([, at]) => at > SOON_SEC).map(([p]) => p));
-    const paths = all.filter((p) => !later.has(p));
-    const added = await read(paths, urlFor, signal, old);
-    for (const p of paths) {
-      const bytes = cache.get(p);
-      if (bytes === undefined) continue;
-      cache.delete(p);
-      cache.set(p, bytes); // newest
-    }
-    for (const b of added) if (!cache.has(b.id)) cache.set(b.id, pcmBytes(b));
-    let total = 0;
-    for (const b of cache.values()) total += b;
-    const drop: string[] = [];
-    const inPlan = new Set(all);
-    for (const [path, bytes] of cache) {
-      if (total <= (opts.maxBytes ?? MAX_BYTES)) break;
-      if (inPlan.has(path)) continue;
-      drop.push(path);
-      cache.delete(path);
-      total -= bytes;
-    }
-    if (added.length || drop.length) send({ t: "buffers", add: added, drop }, added.flatMap((b) => b.channels.map((c) => c.buffer)));
+    for (const b of plan.buffers) if (b.file) store.files.set(b.path, b.file);
+    if (planPaths(plan).length && !urls) throw new Error("Load the plan's sounds first");
+    await soonAt(plan, !fresh && report.playing ? state().sec : (soon ?? (fresh ? 0 : report.sec)));
+    throwIfAborted(signal);
     if (old?.()) return; // what was read is kept; the newer plan follows
+    current = plan;
     send({ t: "plan", plan, fresh });
     if (ctx) send({ t: "ping", time: ctx.currentTime });
-    if (later.size && urlFor) void readOn(plan, urlFor, mine);
+    void openRest(plan);
   };
 
-  let urls: UrlFor | null = null;
   const queue = (job: () => Promise<void>): Promise<void> => {
     const p = loading.then(job);
     loading = p.catch(() => {});
@@ -250,38 +212,48 @@ function engine(opts: EngineOptions): Engine {
     load(plan, urlFor, signal, soon) {
       urls = urlFor;
       return queue(async () => {
-        await hand(plan, urlFor, signal, true, soon);
+        store.retry();
+        await hand(plan, signal, true, soon);
         histories.clear();
       });
     },
     preload(paths, urlFor) {
+      urls = urlFor;
       return queue(async () => {
         await start(48000);
-        const added = await read(paths, urlFor);
-        for (const b of added) if (!cache.has(b.id)) cache.set(b.id, pcmBytes(b));
-        if (added.length) send({ t: "buffers", add: added, drop: [] }, added.flatMap((b) => b.channels.map((c) => c.buffer)));
+        await store.want("preload", paths.map((p): Wanted => [p, 0, SOON_SEC]), SOON_SEC);
+        void store.want("preload", []);
       });
     },
     update(plan, soon) {
       const mine = ++asked;
       return queue(async () => {
         if (mine !== asked) return; // a newer plan is already waiting
-        await hand(plan, urls, undefined, false, soon, () => mine !== asked);
+        await hand(plan, undefined, false, soon, () => mine !== asked);
       });
+    },
+    cue(points) {
+      send({ t: "cue", points: [...points] });
     },
     async play(fromSec) {
       wantPlaying = true;
+      const mine = ++presses;
       await start(48000);
       if (ctx?.state === "suspended") await ctx.resume();
       await loading;
+      if (current && !report.playing) await soonAt(current, fromSec ?? report.sec);
+      if (mine !== presses) return; // stopped while the sound was coming
       if (ctx) send({ t: "ping", time: ctx.currentTime });
       send({ t: "play", from: fromSec });
     },
     stop() {
       wantPlaying = false;
+      presses++;
       send({ t: "stop" });
     },
     seek(sec) {
+      // the jump goes now; its sound is asked for alongside it
+      if (current) void soonAt(current, sec);
       send({ t: "seek", sec });
     },
     set(target, control, value, glide) {
@@ -328,7 +300,7 @@ function engine(opts: EngineOptions): Engine {
       sinks.clear();
       node?.disconnect();
       node = null;
-      cache.clear();
+      store.close();
       if (ctx && !opts.context && ctx.state !== "closed") await ctx.close();
     },
   };

@@ -30,10 +30,8 @@ const deps = (worker: () => Worker): SingleDeps => ({
   ...defaultSingleDeps,
   fetchPlan: () => Promise.resolve({ kind: "sound", width: 0, height: 0, analysis: { audioJsonUrl: "", featuresUrl: "", textJsonUrl: "" }, sound }),
   sound: {
-    decode: (p, _u, _s, onFile) => {
-      onFile(1, 1);
-      return Promise.resolve(p.buffers.map((b) => ({ id: b.path, sampleRate: 48000, frames: 1, channels: [new Int16Array(1)] })));
-    },
+    ready: (path) => Promise.resolve({ path, frames: 1, channels: 2 }),
+    urlFor: (p) => Promise.resolve(p),
     worker,
   },
 });
@@ -54,11 +52,11 @@ describe("sound renders for Go", () => {
     });
     const sent: string[] = [];
     await runSingle(run, "u", (m) => sent.push(m), deps(() => fake.w));
-    expect(kinds(sent)).toEqual(["start", "progress", "progress", "data", "data", "done"]);
+    expect(kinds(sent)).toEqual(["start", "progress", "data", "data", "done"]);
     expect(sent[0]).toContain('"outputs":["mix","drums"]');
-    expect(sent[3]!.startsWith("vz1|t|data|0|0|")).toBe(true);
-    expect(sent[4]!.startsWith("vz1|t|data|1|1|")).toBe(true);
-    expect(sent[5]).toContain('{"frames":1,"bytes":16,"peak":1}');
+    expect(sent[2]!.startsWith("vz1|t|data|0|0|")).toBe(true);
+    expect(sent[3]!.startsWith("vz1|t|data|1|1|")).toBe(true);
+    expect(sent[4]).toContain('{"frames":1,"bytes":16,"peak":1}');
     expect(fake.posted.map((m) => m.t)).toEqual(["stream", "ack"]);
     expect(fake.state.terminated).toBe(true);
   });

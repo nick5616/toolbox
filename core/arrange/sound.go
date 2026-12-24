@@ -33,6 +33,15 @@ type SoundPlan struct {
 	// Chords is a chord per bar for effects that follow the harmony:
 	// [{"bar":0,"notes":[50,57,60,64]}] (MIDI). "" = none.
 	Chords []SoundChord `json:"chords"`
+	// Sides are chains on whole sides (every lane whose Side is the ID).
+	Sides []SoundSide `json:"sides,omitempty"`
+}
+
+// SoundSide is one deck: its lanes' bus runs through Inserts, after the side's
+// fader and the crossfader. Stems are taken before it; the mix includes it.
+type SoundSide struct {
+	ID      string        `json:"id"`
+	Inserts []SoundInsert `json:"inserts"`
 }
 
 // SoundPlanVersion is the plan format.
@@ -48,13 +57,15 @@ type SoundChord struct {
 type SoundBuffer struct {
 	ID   string `json:"id"`
 	Path string `json:"path"` // a path in Go; a /media URL in the window
+	// File is the path, in the window's copy of a plan (where Path is a URL).
+	File string `json:"file,omitempty"`
 }
 
 // SoundLane is one stem: clips through a strip.
 type SoundLane struct {
 	ID      string        `json:"id"`
 	Name    string        `json:"name"`
-	Side    string        `json:"side"` // Jam: "a" | "b" | ""
+	Side    string        `json:"side"` // a deck with its own transport and strip; "" = the master's. "a" and "b" share the crossfader
 	GainDB  float64       `json:"gainDb"`
 	Pan     float64       `json:"pan"` // -1..1
 	Clips   []SoundClip   `json:"clips"`

@@ -4,6 +4,8 @@
  */
 import { BoardCore } from "./core";
 import type { FromWorklet, ToWorklet } from "./messages";
+import { Shelf } from "./shelf";
+import type { Wanted } from "./store";
 import type { PcmBuffer, SoundPlan } from "./types";
 
 declare const sampleRate: number;
@@ -14,6 +16,8 @@ declare class AudioWorkletProcessor {
 declare function registerProcessor(name: string, ctor: new () => AudioWorkletProcessor): void;
 
 const CAPTURE_FRAMES = 4096;
+/** How far ahead sound is asked for. */
+const AHEAD_SEC = 30;
 
 interface Capture {
   id: number;
@@ -23,7 +27,9 @@ interface Capture {
 
 class BoardProcessor extends AudioWorkletProcessor {
   private core = this.make();
-  private buffers = new Map<string, PcmBuffer>();
+  private shelf = new Shelf();
+  /** Frames until what is needed is told again. */
+  private untilWants = 0;
   private captures: Capture[] = [];
   private tick = 0;
   private busy = 0;
@@ -53,20 +59,36 @@ class BoardProcessor extends AudioWorkletProcessor {
   }
 
   private setPlan(plan: SoundPlan): void {
-    const byId = new Map<string, PcmBuffer>();
-    for (const b of plan.buffers) {
-      const pcm = this.buffers.get(b.path);
-      if (pcm) byId.set(b.id, pcm);
-    }
-    this.core.setPlan(plan, byId);
+    this.core.setPlan(plan, this.shelf.forPlan(plan));
     this.tick = this.core.tick;
+  }
+
+  private tellWants(): void {
+    const best = new Map<PcmBuffer, Map<number, number>>();
+    const add = (buf: PcmBuffer, k: number, urgency: number) => {
+      let m = best.get(buf);
+      if (!m) best.set(buf, (m = new Map()));
+      if (urgency < (m.get(k) ?? Infinity)) m.set(k, urgency);
+    };
+    this.core.takeMisses(add);
+    this.core.wants(AHEAD_SEC, add);
+    const list: Wanted[] = [];
+    for (const [buf, m] of best) for (const [k, u] of m) list.push([buf.id, k, u]);
+    this.post({ t: "wants", list });
+    this.untilWants = sampleRate / 4;
   }
 
   private message(m: ToWorklet): void {
     switch (m.t) {
-      case "buffers":
-        for (const b of m.add) this.buffers.set(b.id, b);
-        for (const id of m.drop) this.buffers.delete(id);
+      case "open":
+      case "piece":
+      case "drop": {
+        const gone = this.shelf.take(m);
+        if (gone) this.core.release(gone);
+        return;
+      }
+      case "cue":
+        this.core.cue(m.points);
         break;
       case "plan":
         if (m.fresh) this.core = this.make();
@@ -104,6 +126,8 @@ class BoardProcessor extends AudioWorkletProcessor {
         this.alive = false;
         break;
     }
+    // something moved: say what is needed once it has applied
+    if (m.t !== "ping" && m.t !== "capture") this.untilWants = 256;
   }
 
   private flush(c: Capture): void {
@@ -122,6 +146,9 @@ class BoardProcessor extends AudioWorkletProcessor {
     const before = Date.now();
     this.core.process(L, R, n);
     this.busy += Date.now() - before;
+    this.untilWants -= n;
+    // a miss is asked for at once (at most every 20 ms)
+    if (this.untilWants <= 0 || (this.core.hasMisses && this.untilWants < sampleRate / 4 - 1024)) this.tellWants();
     this.frames += n;
     if (this.frames >= sampleRate / 2) {
       const share = this.busy / ((this.frames / sampleRate) * 1000);
@@ -155,6 +182,7 @@ class BoardProcessor extends AudioWorkletProcessor {
         beat: this.core.beat,
         playing: this.core.playing,
         load: Math.min(1, this.load),
+        missing: this.core.missing,
       });
     }
     return this.alive;

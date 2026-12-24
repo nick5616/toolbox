@@ -6,7 +6,7 @@ import { follow, Odometer, Replay, restClocks, sidePos } from "./storeTransport"
 
 const SR = 48000;
 const empty: SoundPlan = { version: 1, sampleRate: SR, seconds: 600, tempoBpm: 120, buffers: [], lanes: [], master: [], events: [], seed: 1, stems: false, mix: true, dry: false, chords: [] };
-type Heads = { master: { pos: number }; sides: { a: { pos: number }; b: { pos: number } } };
+type Heads = { master: { pos: number }; sides: Map<string, { t: { pos: number } }> };
 
 /** [seconds, target, control, value] */
 /** How far apart, counting the two ends of a loop as one place (the mixer wraps at its next block). */
@@ -47,7 +47,7 @@ describe("playheads", () => {
         const heads = c as unknown as Heads;
         if (at > 0.1) {
           const gone = travel.see(heads.master.pos);
-          for (const side of ["a", "b"] as const) expect(apart(sidePos(clocks[side], gone), heads.sides[side].pos, clocks[side].loopLen), `${side} at ${at}`).toBeLessThan(0.005);
+          for (const side of ["a", "b"] as const) expect(apart(sidePos(clocks[side], gone), heads.sides.get(side)!.t.pos, clocks[side].loopLen), `${side} at ${at}`).toBeLessThan(0.005);
           checked++;
         }
         while (next < script.length && script[next]![0] <= at + 1e-9) {
@@ -75,7 +75,7 @@ describe("playheads", () => {
         // one block either side of an event, the two may not have changed yet
         if (at > 0.1 && !events.some((e) => Math.abs(e.sec - at) < 0.02)) {
           expect(apart(replay.master, heads.master.pos, 2), `master at ${at}`).toBeLessThan(0.05);
-          for (const side of ["a", "b"] as const) expect(apart(sidePos(clocks[side], replay.travelled), heads.sides[side].pos, clocks[side].loopLen), `${side} at ${at}`).toBeLessThan(0.05);
+          for (const side of ["a", "b"] as const) expect(apart(sidePos(clocks[side], replay.travelled), heads.sides.get(side)!.t.pos, clocks[side].loopLen), `${side} at ${at}`).toBeLessThan(0.05);
         }
       },
       core,
