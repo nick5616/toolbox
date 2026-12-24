@@ -163,3 +163,65 @@
 .section[data-kind="chorus"] { background: var(--tint); color: #15121b; }
 .section[data-kind="chorus"]::before { content: "★ "; }
 .section[data-kind="chorus"] .sectionKey { display: inline-block; max-width: calc(100% - 14px); vertical-align: top; }
+
+/* the inline choice, at the pointer */
+.pill { position: absolute; z-index: 8; display: flex; flex-direction: column; gap: 4px; max-width: 300px; padding: 6px 7px 7px; border: 1.5px solid #221e2a; border-radius: 4px; background: var(--op-tooth), #f6f2e7; color: #221e2a; box-shadow: 0 3px 0 #221e2a, 0 12px 26px -12px rgba(0, 0, 0, 0.6); white-space: nowrap; }
+.pillWhat { overflow: hidden; text-overflow: ellipsis; font: 700 9.5px var(--op-type); text-transform: uppercase; letter-spacing: 0.05em; color: #5d5668; }
+.pillKeys { display: flex; gap: 5px; }
+.pillKeys button { padding: 6px 12px; border: 1.5px solid #221e2a; border-radius: 3px; background: transparent; color: inherit; font: 900 12.5px var(--op-type); text-transform: uppercase; cursor: pointer; }
+.pillKeys button:hover { background: rgba(34, 30, 42, 0.1); }
+.pillKeys button[data-first] { background: #221e2a; color: #f6f2e7; }
+.pillSaid { max-width: 270px; white-space: normal; font: 700 11.5px/1.35 var(--op-type); }
+.pillHow { display: flex; flex-direction: column; gap: 3px; }
+.pillHow button { display: block; max-width: 286px; padding: 4px 9px; border: 1.5px solid rgba(34, 30, 42, 0.3); border-radius: 3px; background: transparent; color: inherit; font: 700 12px var(--op-type); text-align: left; white-space: normal; cursor: pointer; }
+.pillHow button:hover { border-color: #221e2a; background: #fff; }
+.pillHow button[data-first] { border-color: #221e2a; box-shadow: inset 4px 0 0 #ff4394; }
+.pillHow small { display: block; font-weight: 500; font-size: 10.5px; color: #5d5668; }
+
+/* a track's own effects, folded out under its lane */
+.rack { position: sticky; left: 0; z-index: 4; display: flex; align-items: center; gap: 8px; width: 100cqw; max-width: 100%; box-sizing: border-box; padding: 6px 10px; overflow-x: auto; background: var(--op-tooth), var(--op-paper-shade); box-shadow: inset 5px 0 0 var(--ink); border-top: 1px dashed var(--op-on-paper-dim); }
+.rack > b { flex: none; width: 90px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 900 11px var(--op-type); text-transform: uppercase; }
+.unit { flex: none; border: 1.5px solid var(--op-on-paper); border-radius: 4px; background: var(--op-paper); --fx-ink: var(--op-on-paper); --fx-acc: var(--ink); --fx-soft: var(--op-on-paper-dim); }
+.unit[data-off="true"] { opacity: 0.55; }
+.unitHead { display: flex; align-items: center; gap: 2px; padding: 2px 4px; border-bottom: 1.5px solid var(--op-pencil); }
+.unitHead button { border: 0; background: transparent; color: inherit; padding: 1px 4px; font: 800 11px var(--op-type); cursor: pointer; }
+.unitHead button:first-child { flex: 1; text-align: left; text-transform: uppercase; }
+.unitHead button:disabled { opacity: 0.3; }
+.unitHead i { display: inline-block; width: 7px; height: 7px; margin-right: 3px; border-radius: 50%; border: 1.5px solid currentColor; }
+.unitHead button[aria-pressed="true"] i { background: var(--ink); border-color: var(--ink); }
+.knobs { display: flex; gap: 2px; padding: 3px 4px; }
+.knobs > div { min-width: 44px; gap: 0; padding: 1px 2px; }
+.knobs span:first-child { width: 24px; height: 24px; }
+.knobs span:first-child::after { height: 7px; top: 1px; left: calc(50% - 1.5px); width: 3px; }
+.knobs span + span { font-size: 9.5px; }
+
+/* the whole set on a strip */
+.mini { flex: none; display: flex; align-items: stretch; border-bottom: 1.5px solid var(--op-on-paper); }
+.mini > span { flex: none; box-sizing: border-box; width: var(--head); padding: 0 10px; display: flex; align-items: center; border-right: 1.5px solid var(--op-on-paper); font: 800 10.5px var(--op-type); text-transform: uppercase; letter-spacing: 0.06em; }
+.miniBox { position: relative; flex: 1; min-width: 0; height: 34px; overflow: hidden; cursor: pointer; touch-action: none; }
+.miniBox canvas { display: block; width: 100%; height: 100%; }
+.miniWin { position: absolute; top: 0; bottom: 0; box-sizing: border-box; min-width: 6px; border: 2px solid var(--op-on-paper); border-radius: 3px; background: rgba(34, 30, 42, 0.06); pointer-events: none; }
+
+/* what the colours mean, on demand */
+.key { position: absolute; z-index: 20; right: 8px; top: 34px; width: 290px; padding: 10px 12px; border: 1.5px solid #221e2a; border-radius: 4px; background: var(--op-tooth), #f6f2e7; color: #221e2a; box-shadow: 0 3px 0 #221e2a, 0 14px 30px -12px rgba(0, 0, 0, 0.6); font-size: 11.5px; }
+.key h4 { margin: 0 0 4px; font: 900 11px var(--op-type); text-transform: uppercase; }
+.key p { display: flex; align-items: center; gap: 8px; margin: 3px 0 8px; }
+.key .ramp { flex: none; width: 90px; height: 14px; border-radius: 2px; }
+.key .hatch { flex: none; width: 24px; height: 14px; background: repeating-linear-gradient(-45deg, transparent 0 4px, rgba(34, 30, 42, 0.45) 4px 5px); }
+.kinds { display: flex; flex-wrap: wrap; gap: 4px 8px; }
+.kinds span { display: flex; align-items: center; gap: 4px; }
+.kinds i { width: 10px; height: 10px; border-radius: 2px; }
+.textures { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 10px; margin-bottom: 8px; }
+.textures span { display: flex; align-items: center; gap: 6px; }
+.textures i { width: 30px; height: 14px; background: #2d5fc4; }
+.textures i[data-k="vocals"] { background: linear-gradient(#2d5fc4 0 6px, transparent 6px 7px, #2d5fc4 7px); }
+.textures i[data-k="drums"] { background: repeating-linear-gradient(90deg, #2d5fc4 0 2px, transparent 2px 3px); }
+.textures i[data-k="bass"] { background: linear-gradient(transparent 0 5px, #2d5fc4 5px); }
+.textures i[data-k="music"] { background: repeating-linear-gradient(#2d5fc4 0 3px, transparent 3px 4px); }
+.folded { position: relative; height: 16px; margin: 2px 0; border: 0; padding: 0; width: 100%; background: transparent; cursor: pointer; }
+.folded i { position: absolute; top: 4px; height: 8px; border-radius: 1px; background: var(--ink); }
+.more2 { min-height: 19px; padding: 0 8px; border: 1.5px dashed var(--op-on-paper-dim); border-radius: 3px; background: transparent; color: inherit; font: 800 10.5px var(--op-type); text-transform: uppercase; cursor: pointer; }
+.more2:hover:not(:disabled) { border-style: solid; border-color: var(--ink); }
+
+/* many songs: rows out of sight cost nothing */
+.song .row[data-held] { content-visibility: auto; contain-intrinsic-height: auto 46px; }
