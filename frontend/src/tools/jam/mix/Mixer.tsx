@@ -13,6 +13,7 @@ import { jamBoard, useJam, type Channel } from "../store";
 import { mix, mixState, useMembers, useMix } from "./board";
 import { Chain } from "./Chain";
 import { Column, ROLE } from "./Column";
+import { Coming, RewindButton } from "./KeepGoing";
 import { Keys, KeysButton } from "./Keys";
 import { Queue } from "./Queue";
 import { useSleeves } from "./sleeves";
@@ -42,6 +43,7 @@ function SetClock() {
 export function Mixer({ dropId, record }: { dropId: string; record: React.ReactNode }) {
   const streams = useMix((m) => m.streams);
   const strict = useMix((m) => m.strict);
+  const going = useJam((j) => j.going.on);
   const members = useMembers();
   const channels = useJam((j) => j.channels);
   const playing = useJam((j) => j.playing);
@@ -184,14 +186,16 @@ export function Mixer({ dropId, record }: { dropId: string; record: React.ReactN
         <Button variant="primary" size="sm" icon={playing ? "square" : "play"} onClick={() => jamBoard().toggleTransport()} data-tip="Space">
           {playing ? "Stop" : "Play"}
         </Button>
+        <RewindButton />
         <SetClock />
         {record}
+        <Coming />
         <label className={s.strict} data-on={strict || undefined}>
           <input type="checkbox" checked={strict} onChange={(e) => mix.setStrict(e.target.checked)} />
           Strictly add/subtract
         </label>
         <KeysButton open={keys && !chain} onClick={() => (setChain(null), setKeys(!!chain || !keys))} />
-        <span className={s.said}>{strict ? "A fader moves only itself" : "Slide one up and the others make room"}</span>
+        {!going && <span className={s.said}>{strict ? "A fader moves only itself" : "Slide one up and the others make room"}</span>}
         <span className={s.out}>
           <Meter target="master" label="Everything" axis="x" />
         </span>

@@ -25,6 +25,7 @@ import { KeyMap, useKeyMap } from "./KeyMap";
 import { openInHorizon } from "./map/horizon";
 import { MapView } from "./map/MapView";
 import { mix, useMix } from "./mix/board";
+import { Coming, RewindButton } from "./mix/KeepGoing";
 import { Mixer } from "./mix/Mixer";
 import { renderVersion } from "./map/render";
 import { clock, SessionList, useSessions } from "./session/SessionList";
@@ -46,14 +47,20 @@ const TRAY_KEY = "jam.tray";
 
 const typing = (t: EventTarget | null) => t instanceof HTMLElement && (t.isContentEditable || t.tagName === "TEXTAREA" || t.tagName === "SELECT" || (t.tagName === "INPUT" && !["range", "checkbox", "radio"].includes((t as HTMLInputElement).type)));
 
+/** When the take in hand began: its clock doesn't start over when the view changes. */
+let takeStarted = 0;
+useJam.subscribe((s, was) => {
+  if (s.session && !was.session) takeStarted = Date.now();
+});
+
 /** Time since the take began, while it records. */
 function Recording() {
   const session = useJam((j) => j.session);
   const [since, setSince] = useState(0);
   useEffect(() => {
     if (!session?.name) return;
-    const t0 = Date.now();
-    setSince(0);
+    const t0 = takeStarted || Date.now();
+    setSince(Date.now() - t0);
     const t = window.setInterval(() => setSince(Date.now() - t0), 500);
     return () => window.clearInterval(t);
   }, [session?.name]);
@@ -169,6 +176,8 @@ export default function JamView(_: ToolViewProps) {
   useEffect(() => {
     if (many === wasMany.current) return;
     wasMany.current = many;
+    // the DJ who takes over comes and goes by itself: the view stays where she put it
+    if (useJam.getState().going.on) return;
     setMode((v) => (v === "map" ? v : many ? "mix" : "stage"));
   }, [many]);
   /** Where the sound is played from: the stage or the mixer, whichever she was on. */
@@ -244,6 +253,8 @@ export default function JamView(_: ToolViewProps) {
     { id: "jam.panic", title: "Panic: everything to rest on the beat", section: "Jam", icon: "square", shortcut: "Escape", run: panic },
     { id: "jam.map", title: "Performance map, and back", section: "Jam", shortcut: "M", run: () => setMode((v) => (v === "map" ? live.current : "map")) },
     { id: "jam.mixer", title: "Stage or mixer", section: "Jam", shortcut: "X", run: () => setMode((v) => (v === "mix" ? "stage" : "mix")) },
+    { id: "jam.rewind", title: "Rewind: pull it back and start the part again", section: "Jam", icon: "rotate-ccw", shortcut: "H", run: () => jamBoard().rewind() },
+    { id: "jam.keep", title: "Keep it going, on or off", section: "Jam", icon: "infinity", run: () => jamBoard().keepGoing(!useJam.getState().going.on) },
     { id: "jam.plain", title: "Plain controls", section: "Jam", shortcut: "B", run: () => setPlain((v) => !v) },
     { id: "jam.keys", title: "Every key Jam answers to", section: "Jam", run: () => useKeyMap.setState({ open: true }) },
   ]);
@@ -264,6 +275,9 @@ export default function JamView(_: ToolViewProps) {
       if (key === " " && !(e.target instanceof HTMLElement && e.target.closest("button, a, [role=menuitem]"))) {
         e.preventDefault();
         jamBoard().toggleTransport();
+      } else if (key === "h") {
+        e.preventDefault();
+        jamBoard().rewind();
       } else if (key === "b") {
         e.preventDefault();
         setPlain((v) => !v);
@@ -411,6 +425,7 @@ export default function JamView(_: ToolViewProps) {
             <Button variant="primary" size="sm" icon={playing ? "square" : "play"} onClick={() => jamBoard().toggleTransport()} data-tip="Space">
               {pass ? "Finish the pass" : playing ? "Stop" : "Play"}
             </Button>
+            <RewindButton />
             <SegmentedControl
               aria-label="Snap jumps, loops and mutes"
               value={snap}
@@ -425,6 +440,7 @@ export default function JamView(_: ToolViewProps) {
               Panic
             </Button>
             <Recording />
+            <Coming />
             {pass && <span className={s.pass}>Playing over “{pass.version.name}”. Only what you touch is replaced.</span>}
             <span className={s.spacer} />
             <TrayTabs open={tray} onOpen={openTray} />

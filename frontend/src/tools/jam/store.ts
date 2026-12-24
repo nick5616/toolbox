@@ -29,10 +29,13 @@ import { songName } from "@/lib/songName";
 import { follow, Odometer, Replay, restClocks, sidePos, type SideClocks } from "./storeTransport";
 import { controlTable, keyOf, openingEvents, planOf, rateOf, restOf, SAMPLE_RATE, SIDES, targetsOf, valueOf, type Board, type BoardChannel, type Copy, type PlanFx } from "./storePlan";
 import { colorOf, loopOf, mod, soundingAt } from "./storeMix";
-import { remember } from "./mix/earlier";
+import { remember, useEarlier } from "./mix/earlier";
 import { blend, faderAt, faderDb, type BlendInput } from "./mix/blend";
 import type { Fx, KeyMatch, MixBoard, MixState, Queued, Stream, Tune } from "./mix/types";
 import { Recorder } from "./storeRecorder";
+import { backPlan } from "./storeRewind";
+import { AutoDj, songKey, type Desk, type Going } from "./storeAutopilot";
+import type { Candidate, Turn } from "./autopilot";
 
 /** How many songs a folder puts straight on an empty stage. */
 const STAGE_AT_ONCE = 2;
@@ -42,6 +45,8 @@ export const isAudioPath = (p: string): boolean => AUDIO_EXTS.includes(p.split("
 /** A session left standing this long is finished. */
 const IDLE_END_MS = 120_000;
 const SAVE_MS = 700;
+/** How long Keep it going waits for a song's copies before it may bring it in without them. */
+const COPIES_WAIT_MS = 15_000;
 
 export type Snap = "off" | "beat" | "bar";
 /** The two decks of the stage. Streams past them are "s3", "s4", … */
@@ -114,6 +119,18 @@ export interface JamState extends MixState {
   /** The last session that finished, and a count that goes up whenever the list changes. */
   last: Jam.SessionInfo | null;
   stamp: number;
+  /** Keep it going. */
+  going: Going;
+  /** A rewind is on its way. */
+  rewinding: boolean;
+}
+
+/** How long the DJ lets a song stay, and how slowly a new one comes in: hers, kept on this computer. */
+export const TURN_KEY = "jam.turn";
+export const BARS_KEY = "jam.bars";
+function readTurn(): Turn {
+  const t = window.localStorage.getItem(TURN_KEY);
+  return t === "short" || t === "long" ? t : "medium";
 }
 
 const initial: JamState = {
@@ -151,6 +168,8 @@ const initial: JamState = {
   pass: null,
   last: null,
   stamp: 0,
+  going: { on: false, turn: readTurn(), next: "", bars: -1, ready: false, waiting: false, alone: false },
+  rewinding: false,
 };
 
 export const useJam = create<JamState>(() => initial);
@@ -292,6 +311,14 @@ export class JamBoard implements MixBoard {
   private blendBars = "";
   private ramps = new Map<string, { from: number; sec: number; leave: boolean; start?: number }>();
   private nextId = 1;
+  /** Every song that has stood on a stage since the window opened, oldest first. */
+  private played: string[] = [];
+  /** Where on the session's clock a rewind lands (0 = none on its way), and how far back. */
+  private backAt = 0;
+  private backBars = 0;
+  /** Set while the board itself turns a control: that isn't her hand. */
+  private own = false;
+  private readonly pilot = new AutoDj(this.desk());
   /** Learn: takes a touch on screen instead of acting on it. */
   tap: ((target: string, id: string, value: number) => boolean) | null = null;
 
@@ -407,17 +434,11 @@ export class JamBoard implements MixBoard {
   private blendInput(): BlendInput {
     const s = this.s;
     const v = (target: string, id: string) => s.pending[`${target}/${id}`] ?? s.values[`${target}/${id}`];
-    const cross = (id: string) => {
-      const x = v("master", "xfade") ?? 0;
-      if (id === "a") return x <= 0 ? 1 : Math.cos((x * Math.PI) / 2);
-      if (id === "b") return x >= 0 ? 1 : Math.cos((x * Math.PI) / 2);
-      return 1;
-    };
     const barSec = 240 / s.tempoBpm;
     return {
       strict: s.strict,
       phrase: Math.floor(this.corePos() / barSec / 8),
-      streams: s.streams.map((x) => ({ id: x.id, name: x.name, fader: x.muted || cross(x.id) < 1e-6 ? 0 : x.fader * faderAt(20 * Math.log10(cross(x.id))) })),
+      streams: s.streams.map((x) => ({ id: x.id, name: x.name, fader: this.levelOf(x) })),
       stems: s.channels.map((c) => {
         const t = this.tracks.get(c.path);
         const rate = rateOf(c, s.tempoBpm);
@@ -435,6 +456,24 @@ export class JamBoard implements MixBoard {
         };
       }),
     };
+  }
+
+  /** A stream's fader as the crossfader leaves it. */
+  private levelOf(x: Stream): number {
+    const fade = this.s.pending["master/xfade"] ?? this.s.values["master/xfade"] ?? 0;
+    const cross = x.id === "a" && fade > 0 ? Math.cos((fade * Math.PI) / 2) : x.id === "b" && fade < 0 ? Math.cos((fade * Math.PI) / 2) : 1;
+    return x.muted || cross < 1e-6 ? 0 : x.fader * faderAt(20 * Math.log10(cross));
+  }
+
+  /** The song in front: the loudest one that isn't on its way out, the latest of equals. */
+  leader(): string {
+    let best = "";
+    let level = 0.02;
+    for (const x of this.s.streams) {
+      const at = this.ramps.get(x.id)?.leave === false ? 1 : this.levelOf(x);
+      if (at >= level && !this.ramps.get(x.id)?.leave && this.lead(x.id)) [best, level] = [x.id, at];
+    }
+    return best;
   }
 
   /** Works out the blend again and tells the mixer what moved. */
@@ -463,9 +502,24 @@ export class JamBoard implements MixBoard {
     // Her hand on it ends its ride, in or out.
     if (this.ramps.delete(stream)) this.leaves();
     this.fade(stream, value);
+    this.pilot.touched();
   }
 
   private fade(stream: string, value: number): void {
+    this.quietly(() => this.turnTo(stream, value));
+  }
+
+  private quietly(move: () => void): void {
+    const was = this.own;
+    this.own = true;
+    try {
+      move();
+    } finally {
+      this.own = was;
+    }
+  }
+
+  private turnTo(stream: string, value: number): void {
     if (!this.s.streams.some((x) => x.id === stream)) return;
     const v = Math.max(0, Math.min(1, value));
     this.set(stream, "gain", faderDb(v), { at: null });
@@ -484,6 +538,7 @@ export class JamBoard implements MixBoard {
     if (this.ramps.delete(target)) this.leaves();
     this.heldSet.add(target);
     this.reblend();
+    this.pilot.touched();
   }
 
   release(target: string): void {
@@ -517,7 +572,7 @@ export class JamBoard implements MixBoard {
 
   /** Sets a control as part of arranging the stage: recorded if a take is running, but it doesn't start one. */
   private place(target: string, id: string, value: number): void {
-    if (this.recorder) return this.set(target, id, value, { at: null });
+    if (this.recorder) return this.quietly(() => this.set(target, id, value, { at: null }));
     this.put({ values: { ...this.s.values, [`${target}/${id}`]: value } });
     this.faders();
   }
@@ -537,6 +592,11 @@ export class JamBoard implements MixBoard {
   }
 
   removeStream(id: string): void {
+    this.dropStream(id);
+    this.pilot.touched();
+  }
+
+  private dropStream(id: string): void {
     const gone = this.s.channels.filter((c) => c.side === id);
     // The host may go; the songs that follow it stay in its key.
     if (this.s.keyMatch && this.hostStream() === id && this.streamKey(id)) this.put({ keyHost: `${KEY}${this.streamKey(id)}` });
@@ -551,9 +611,14 @@ export class JamBoard implements MixBoard {
 
   /** Takes songs off the stage, all their stems with them, and offers them back. */
   clearStreams(ids: string[]): void {
+    this.takeOff(ids);
+    this.pilot.touched();
+  }
+
+  private takeOff(ids: string[]): void {
     const gone = this.s.streams.filter((x) => ids.includes(x.id)).map((x) => ({ ...x, paths: this.s.channels.filter((c) => c.side === x.id).map((c) => c.path) }));
     if (!gone.length) return;
-    for (const x of gone) this.removeStream(x.id);
+    for (const x of gone) this.dropStream(x.id);
     const songs = gone.filter((x) => x.paths.length);
     if (!songs.length) return;
     toast({
@@ -656,6 +721,123 @@ export class JamBoard implements MixBoard {
     this.blendBars = key;
     this.reblend();
     this.cueAhead();
+    this.pilot.look();
+  }
+
+  // ---------- keep it going, and rewind ----------
+
+  keepGoing(on: boolean): void {
+    if (on) this.pilot.start();
+    else this.pilot.stop();
+  }
+
+  setTurn(turn: Turn): void {
+    window.localStorage.setItem(TURN_KEY, turn);
+    this.showGoing({ turn });
+    this.pilot.look();
+  }
+
+  private showGoing(p: Partial<Going>): void {
+    const was = this.s.going;
+    if ((Object.keys(p) as Array<keyof Going>).some((k) => p[k] !== was[k])) this.put({ going: { ...was, ...p } });
+  }
+
+  private desk(): Desk {
+    return {
+      going: () => this.s.going,
+      show: (p) => this.showGoing(p),
+      playing: () => this.s.playing && !this.s.pass,
+      bar: () => Math.floor((this.corePos() * this.s.tempoBpm) / 240 + 1e-6),
+      leader: () => this.leader(),
+      place: (id) => this.streamAt(id),
+      parts: (id) => (this.s.sections[id] ?? []).map((x) => x.bar),
+      fading: () => this.ramps.size > 0,
+      fadeBars: () => Number(window.localStorage.getItem(BARS_KEY) ?? 8) || 0,
+      queue: () => this.s.queue,
+      songs: (skip) => this.candidates(skip),
+      history: () => this.played,
+      now: () => ({ bpm: this.s.tempoBpm, key: this.hostKey() || this.streamKey(this.leader()) }),
+      ready: (paths) => this.makeReady(paths),
+      bring: async (song, fade, atBar) => {
+        const q = song.id ? this.s.queue.find((x) => x.id === song.id) : { ...song, ready: true };
+        if (!q) return "";
+        // what can't be heard has had its turn
+        this.takeOff(this.s.streams.filter((x) => !this.ramps.has(x.id) && this.levelOf(x) < 0.02 && this.s.channels.some((c) => c.side === x.id)).map((x) => x.id));
+        return this.bring(q, fade, true, (atBar * 240) / this.s.tempoBpm);
+      },
+    };
+  }
+
+  /** Songs already asked about, so a long list is only read once. */
+  private asked = new Set<string>();
+
+  private async candidates(skip: ReadonlySet<string>): Promise<Candidate[]> {
+    const here = new Set([...this.s.channels.map((c) => c.path), ...this.s.queue.flatMap((q) => q.paths)]);
+    const songs = useEarlier.getState().list.filter((x) => !skip.has(songKey(x.paths)) && !x.paths.some((p) => here.has(p)));
+    const unread = songs.flatMap((x) => x.paths.filter((p) => !this.tracks.has(p) && !this.asked.has(p))).slice(0, 80);
+    for (const p of unread) this.asked.add(p);
+    await Promise.all(unread.map((p) => this.look(p)));
+    return songs.map((x) => ({
+      id: x.name,
+      name: x.name,
+      paths: x.paths,
+      bpm: x.paths.map((p) => this.tracks.get(p)?.bpm ?? 0).find((b) => b > 0) ?? 0,
+      key: this.heardKey(x.paths.map((path) => ({ path, role: roleFromName(channelName(path)) }))),
+    }));
+  }
+
+  /** Listens to a song and has it loaded, or throws: a file that is gone or broken is not for playing. */
+  private async makeReady(paths: string[]): Promise<void> {
+    for (const p of paths) {
+      const there = await fetch(await urlFor(p), { headers: { Range: "bytes=0-1" } });
+      if (!there.ok) throw new Error(`${p} isn't there`);
+      await there.arrayBuffer();
+    }
+    await this.prepare(paths);
+    for (const p of paths) {
+      await this.look(p);
+      if (!this.tracks.get(p)?.durationMs) await decodedMs(p);
+    }
+    await this.engine?.preload(paths, urlFor);
+    // copies in the session's tempo and key: worth a short wait, but a slow machine
+    // mustn't hold the song back (it plays as vinyl would until they are made)
+    const copies = this.warm(paths).catch((e: unknown) => console.warn("warm", toAppError(e).message));
+    await Promise.race([copies, new Promise((r) => window.setTimeout(r, COPIES_WAIT_MS))]);
+  }
+
+  /** The DJ's pull-up: the record is dragged to a halt, and everything starts again from the top of the part. */
+  rewind(): void {
+    if (this.tap?.("master", "act:rewind", 1)) return;
+    if (!this.engine || !this.s.playing || this.s.pass || this.backAt) return;
+    const lead = this.leader() || this.s.channels[0]?.side || "";
+    const c = this.lead(lead);
+    if (!c) return;
+    const now = this.corePos();
+    const t = this.tracks.get(c.path);
+    const plan = backPlan({ now, tempoBpm: this.s.tempoBpm, here: this.placeIn(c), songBarSec: t && c.bpm > 0 ? 240 / (c.bpm * rateOf(c, this.s.tempoBpm)) : 0, sections: (this.s.sections[lead] ?? []).map((x) => x.bar) });
+    this.set("master", "brake.down", plan.brakeSec, { at: null });
+    this.set("master", "brake", 1, { at: null });
+    this.set("master", "brake", 0, { at: plan.at });
+    for (const x of this.s.streams) {
+      const first = this.lead(x.id);
+      const loop = first ? this.loopSec(first) : 0;
+      if (loop <= 0) continue;
+      this.go(x.id, plan.at, (pos) => {
+        let to = pos - plan.back;
+        while (to < 0) to += loop;
+        return to;
+      });
+    }
+    this.backAt = plan.at;
+    this.backBars = Math.round((plan.back * this.s.tempoBpm) / 240);
+    this.put({ rewinding: true });
+  }
+
+  /** The rewind has landed, or there is no longer one. */
+  private landed(): void {
+    if (!this.backAt) return;
+    this.backAt = 0;
+    this.put({ rewinding: false });
   }
 
   // ---------- chains ----------
@@ -875,6 +1057,11 @@ export class JamBoard implements MixBoard {
   // ---------- what comes next ----------
 
   async queueSongs(given: string[]): Promise<void> {
+    await this.queueUp(given);
+    this.pilot.touched();
+  }
+
+  private async queueUp(given: string[]): Promise<void> {
     const { paths, songs: found } = await gather(given, AUDIO_EXTS);
     if (found > STAGE_AT_ONCE) return this.keep(bySong(paths.filter(isAudioPath), songOf));
     const songs = new Map<string, string[]>();
@@ -912,24 +1099,37 @@ export class JamBoard implements MixBoard {
   unqueue(id: string): void {
     this.put({ queue: this.s.queue.filter((x) => x.id !== id) });
     this.save();
+    this.pilot.touched();
   }
 
   /** Brings a queued song in: it starts at its top on the next bar and its fader rises over so many bars. */
   async bringIn(id: string, bars: number, swap: boolean): Promise<void> {
     const q = this.s.queue.find((x) => x.id === id);
     if (!q) return;
-    this.put({ queue: this.s.queue.filter((x) => x.id !== id) });
-    const [stream] = await this.join(q.paths, 0);
-    if (!stream) return;
-    const from = this.s.playing ? (this.boundary("bar") ?? this.corePos()) : this.corePos();
+    this.pilot.touched();
+    await this.bring(q, bars, swap);
+  }
+
+  /** The hands of a bring-in, hers or the DJ's; `at` holds it for a bar line still to come. */
+  private async bring(q: Queued, bars: number, swap: boolean, at = 0): Promise<string> {
+    this.put({ queue: this.s.queue.filter((x) => x.id !== q.id) });
+    const [stream] = await this.join(q.paths, 0, at);
+    if (!stream) return "";
+    // nothing of it could be read: what is playing stays
+    if (this.s.channels.filter((c) => c.side === stream).every((c) => c.missing)) {
+      this.dropStream(stream);
+      return "";
+    }
+    const from = this.s.playing ? Math.max(this.boundary("bar") ?? this.corePos(), at) : this.corePos();
     const sec = (Math.max(0, bars) * 240) / this.s.tempoBpm;
     const out = swap ? this.longest(stream) : "";
     // what she stopped is done with: it goes as well, and can be put back
-    if (swap) this.clearStreams(this.stopped());
+    if (swap) this.takeOff(this.stopped());
     this.ramps.set(stream, { from, sec, leave: false });
     if (out) this.ramps.set(out, { from, sec, leave: true });
     this.leaves();
     if (!this.s.playing) await this.play();
+    return stream;
   }
 
   /** The song that has been heard longest: streams stand in the order they came. Songs with their fader down are waiting, not playing. */
@@ -959,7 +1159,7 @@ export class JamBoard implements MixBoard {
       if (p < 1) continue;
       this.ramps.delete(stream);
       this.leaves();
-      if (r.leave) this.removeStream(stream);
+      if (r.leave) this.dropStream(stream);
     }
   }
 
@@ -970,7 +1170,7 @@ export class JamBoard implements MixBoard {
   }
 
   private async boot(): Promise<void> {
-    this.put({ ...initial, stamp: this.s.stamp });
+    this.put({ ...initial, stamp: this.s.stamp, going: { ...initial.going, turn: readTurn() } });
     await loadSongFolders();
     const engine = await createLiveEngine();
     if (this.gone) return void engine.dispose();
@@ -1053,6 +1253,8 @@ export class JamBoard implements MixBoard {
     this.heldSet.clear();
     this.ramps.clear();
     this.blendBars = "";
+    this.landed();
+    this.pilot.reset();
   }
 
   /** An empty stage: nothing of the last one plays, waits or comes back by itself. */
@@ -1104,10 +1306,11 @@ export class JamBoard implements MixBoard {
     }
     await this.start();
     await this.join(audio);
+    this.pilot.touched();
   }
 
   /** Adds songs, each to its stream, without a stop. `fader` says where new streams' faders start. */
-  private async join(paths: string[], fader?: number): Promise<string[]> {
+  private async join(paths: string[], fader?: number, at = 0): Promise<string[]> {
     const era = this.era;
     const over = () => era !== this.era;
     const was = this.s.channels;
@@ -1153,6 +1356,7 @@ export class JamBoard implements MixBoard {
       }
       into.push(stream);
       remember([{ name: song || songName(files[0]!).title, paths: files }]);
+      this.played.push(song || songName(files[0]!).title);
       const added = files.map((path): Channel => ({ id: `c${++n}`, name: channelName(path), path, role: roleFromName(channelName(path)), side: stream!, gainDb: 0, bpm: 0, firstMs: 0, durationMs: 0 }));
       this.put({ channels: [...this.s.channels, ...added] });
       fresh.push(...added);
@@ -1164,7 +1368,7 @@ export class JamBoard implements MixBoard {
     this.put({ busy: "" });
     if (over()) return [];
     window.localStorage.removeItem(FRESH_KEY);
-    await this.enter(fresh);
+    await this.enter(fresh, at);
     this.save();
     void this.listen(added, takeTempo).then(() => this.fit(fresh.map((c) => c.id)));
     void grabLoose(added.map((path) => ({ path })));
@@ -1173,12 +1377,12 @@ export class JamBoard implements MixBoard {
     return into;
   }
 
-  /** Lets new channels into the mixer: each song from its top, on the next bar. */
-  private async enter(fresh: Channel[]): Promise<void> {
+  /** Lets new channels into the mixer: each song from its top, on the next bar (or the one asked for, if later). */
+  private async enter(fresh: Channel[], from = 0): Promise<void> {
     const ids = fresh.map((c) => c.id);
     const barSec = 240 / this.s.tempoBpm;
     if (this.s.playing) {
-      const at = this.boundary("bar") ?? Math.ceil(this.corePos() / barSec) * barSec;
+      const at = Math.max(from, this.boundary("bar") ?? Math.ceil(this.corePos() / barSec) * barSec);
       const values = { ...this.s.values };
       for (const c of this.s.channels.filter((x) => ids.includes(x.id) && x.durationMs > 0)) values[`${c.id}/shift`] = mod(-(this.deckSec(c.side) + at - this.corePos()), this.loopSec(c));
       this.put({ values });
@@ -1474,6 +1678,10 @@ export class JamBoard implements MixBoard {
     await new Promise((r) => setTimeout(r, 60));
     this.recorder = null;
     this.take = null;
+    // a rewind that hadn't landed: the next take must not start braked
+    this.landed();
+    this.pilot.clockReset();
+    this.put({ values: without(this.s.values, "master/brake"), pending: {} });
     for (const t of Object.keys(this.fx)) this.fx[t] = this.fx[t]!.filter((f) => !f.gone);
     try {
       let info = await recorder.stop();
@@ -1507,6 +1715,10 @@ export class JamBoard implements MixBoard {
     else if (playing) {
       if (this.ramps.size) this.ramp();
       this.everyBar();
+      if (this.backAt && this.corePos() >= this.backAt + 0.05) {
+        this.pilot.rewound(this.backBars);
+        this.landed();
+      }
     }
     if (this.s.pass && playing && sec >= this.passEnd) void this.stopPass();
   }
@@ -1524,6 +1736,8 @@ export class JamBoard implements MixBoard {
 
   stop(): void {
     if (this.s.pass) return void this.stopPass();
+    // stopped mid-rewind: the brake lets go; the way back still happens when it plays on
+    if (this.backAt) this.set("master", "brake", 0, { at: null });
     this.engine?.stop();
     this.put({ playing: false });
     this.armIdle();
@@ -1591,6 +1805,7 @@ export class JamBoard implements MixBoard {
       if (id === "gain" || id === "mute" || id === "xfade") this.reblend();
     }
     this.save();
+    if (!this.own && (id === "gain" || id === "mute" || id === "solo" || id === "xfade")) this.pilot.touched();
   }
 
   /** What a control is set to, counting what is still waiting for its beat. */

@@ -1443,3 +1443,9 @@ The aim: jam out, make amazing music, move people, have a good time. The tools w
 - **One idea, every tool.** What is on the bench in one tool can be taken to the stage, the scroll or the cabinet in one press.
 - **An effect chain for every track in Horizon**, as Overprint and Jam have.
 - **Not built, hers to decide:** recording her own voice or an instrument over a print or a jam. It is the biggest thing missing, but the app's rule is that only Flipbook and Inbox may use the microphone.
+
+## 2026-12-24, Jam: Keep it going and Rewind
+
+- **Keep it going** (`tools/jam/autopilot.ts` chooses, `storeAutopilot.ts` acts). Off at every start; only the turn length is kept (about 16, 32 or 64 bars). Her queue first, then her songs: none played recently, closest by tempo (half and double counted) then key, with a seeded nudge. It brings songs in through the same path as a click ("longest one leaves"), and takes off songs that can't be heard, so the stage holds two at most while it changes over. Anything she does (fader, mute, queue, bring in, take off) gives her a whole turn. While it is on, the view no longer jumps between Stage and Mixer as songs come and go.
+- A song's copies in the session's tempo and key are waited for at most 15 s; after that it may come in as vinyl would, and changes over on a bar when they are ready.
+- **Rewind** (H) is the Tape stop device on the master, then every song goes back by the same amount on a beat, so they stay together: to the top of the leading song's part, or 8 bars. The master clock doesn't move, so bar lines and crossfades carry on. It is off while stopped and while playing over a version. The take logs it as ordinary control changes: a render of the take matched the recording to 24-bit.
