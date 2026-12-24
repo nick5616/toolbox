@@ -223,6 +223,13 @@ export function HearWords(doc: $models.Document): $CancellablePromise<core$0.Job
 }
 
 /**
+ * Host lets songs lead sections.
+ */
+export function Host(doc: $models.Document, id: string, ask: $models.HostAsk): $CancellablePromise<$models.Idea> {
+    return $Call.ByID(2424829999, doc, id, ask);
+}
+
+/**
  * Lane fills or shuffles one lane of a print.
  */
 export function Lane(doc: $models.Document, id: string, ask: $models.LaneAsk): $CancellablePromise<$models.Idea> {
@@ -258,6 +265,13 @@ export function LaySections(doc: $models.Document, id: string, sections: string[
  */
 export function Layout(doc: $models.Document, id: string): $CancellablePromise<$models.Layout> {
     return $Call.ByID(2109554111, doc, id);
+}
+
+/**
+ * Lead smooths a change of section, or all of them.
+ */
+export function Lead(doc: $models.Document, id: string, ask: $models.LeadAsk): $CancellablePromise<$models.Idea> {
+    return $Call.ByID(505233135, doc, id, ask);
 }
 
 /**

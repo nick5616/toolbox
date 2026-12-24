@@ -90,7 +90,20 @@ func legsOf(p Print) []Leg {
 				add(from+bars*float64(k)/n, bars/n, math.Round(a*math.Pow(z/a, share)*100)/100)
 			}
 		} else {
-			add(from, bars, own(i))
+			lean := 0.0
+			if i+1 < len(secs) {
+				if next, _ := tuneOf(p, secs[i+1].ID); !next.Glide && math.Abs(own(i)-z) > 0.01 {
+					lean = math.Min(bars, math.Max(0, next.Ease))
+				}
+			}
+			add(from, bars-lean, own(i))
+			if lean > 0 {
+				n := math.Min(glideSteps, math.Max(1, math.Round(lean)))
+				for k := range int(n) {
+					share := (float64(k) + 0.5) / n
+					add(from+bars-lean+lean*float64(k)/n, lean/n, math.Round(own(i)*math.Pow(z/own(i), share)*100)/100)
+				}
+			}
 		}
 		at = from + bars
 	}
@@ -326,7 +339,7 @@ func withTempos(work *arrangework.Module, p Print, score arrange.Score, built Bu
 	for i, s := range stretches(p, score) {
 		in.Parts = append(in.Parts, render.Stretch{Score: s, Audio: work.RenderInput(s).Audio, AtSec: legs[i].Sec, Sec: legs[i].Bars * 240 / legs[i].BPM})
 	}
-	return withChains(in, p)
+	return sauced(withChains(in, p), p)
 }
 
 // warps are the copies a print still waits for, every tempo of it.

@@ -34,10 +34,17 @@ export function Ruler({ print, session, px, at, every, goTo, playFrom, barUnder,
       () => [
         ...(next
           ? [
-              { label: "Smooth it: add a transition", sub: [4, 8, 16].map((n) => ({ label: `${n} bars between them`, run: () => void session.blend(sec.id, false, n) })) },
-              { label: `Smooth it: inside ${sec.name}`, disabled: sec.bars < 2, sub: [2, 4, 8, 16].filter((n) => n < sec.bars).map((n) => ({ label: `Its last ${n} bars`, run: () => void session.blend(sec.id, true, n) })) },
+              { label: "Smooth it", run: () => void session.smooth(sec.id, "") },
+              {
+                label: `Bring in early, from ${next.name}`,
+                sub: (["music", "drums", "bass", "voice"] as const).flatMap((part) => (part === "voice" ? [{ label: "Its voice, just before", run: () => void session.smooth(sec.id, part) }] : [2, 4, 8].filter((n) => n <= sec.bars).map((n) => ({ label: `Its ${part}, ${n} bars early`, run: () => void session.smooth(sec.id, part, n) })))),
+              },
+              { label: `Let ${sec.name}’s music hang on into it`, sub: [2, 4, 8].filter((n) => n <= next.bars).map((n) => ({ label: `For ${n} bars`, run: () => void session.smooth(sec.id, "hang", n) })) },
+              { label: "Add a transition", sub: [4, 8, 16].map((n) => ({ label: `${n} bars between them`, run: () => void session.blend(sec.id, false, n) })) },
+              { label: `Turn into it inside ${sec.name}`, disabled: sec.bars < 2, sub: [2, 4, 8, 16].filter((n) => n < sec.bars).map((n) => ({ label: `Its last ${n} bars`, run: () => void session.blend(sec.id, true, n) })) },
             ]
           : []),
+        ...(next ? [{ label: "Smooth every change on the print", run: () => void session.smooth("", "") }] : []),
         { label: next ? "Something new here…" : "What’s next…", run: () => (next ? openNext(session, sec.id) : openNext(session)) },
         { label: next ? "Start a new song here…" : "Start the next song…", run: () => openSong(next ? sec.id : "") },
       ],

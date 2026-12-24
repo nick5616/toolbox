@@ -290,6 +290,27 @@ export interface Hit {
 }
 
 /**
+ * HostAsk makes a song lead: its voice says the key and its drums the tempo.
+ */
+export interface HostAsk {
+    /**
+     * "" = every one
+     */
+    "section": string;
+
+    /**
+     * Host is a song, "sings" for whoever sings in each section, or "" to give
+     * them back to the print.
+     */
+    "host": string;
+
+    /**
+     * Smooth adds a way into every change this makes.
+     */
+    "smooth": boolean;
+}
+
+/**
  * Idea is a change the engine made, and what it was.
  */
 export interface Idea {
@@ -408,6 +429,27 @@ export interface Layout {
 }
 
 /**
+ * LeadAsk says what comes in early.
+ */
+export interface LeadAsk {
+    /**
+     * Section is the one that is ending ("" = every one).
+     */
+    "section": string;
+
+    /**
+     * Part is "music", "drums", "bass" or "voice" of the next section, "hang" for
+     * this one's music carrying on into it, or "" for whatever suits the change.
+     */
+    "part": string;
+
+    /**
+     * 0 = as fits
+     */
+    "bars": number;
+}
+
+/**
  * Leg is a stretch of a print at one tempo.
  */
 export interface Leg {
@@ -467,6 +509,7 @@ export interface Menu {
     "angles": Angle[] | null;
     "styles": drums$0.Style[] | null;
     "twists": TwistKind[] | null;
+    "sauces": SauceKind[] | null;
 }
 
 /**
@@ -825,6 +868,11 @@ export interface Print {
     "density": number;
 
     /**
+     * Sauce is what is poured over it (nil = none).
+     */
+    "sauce"?: Sauce | null;
+
+    /**
      * Recipe is what it was made to (nil = Plain).
      */
     "recipe": Recipe | null;
@@ -894,6 +942,34 @@ export interface RegisterData {
 export interface RestOfSong {
     "group": string;
     "paths": string[] | null;
+}
+
+/**
+ * Sauce is what a print has on it.
+ */
+export interface Sauce {
+    "off": boolean;
+    "seed": number;
+
+    /**
+     * Amount is how much of all of it, 0..2 (1 = as poured).
+     */
+    "amount": number;
+
+    /**
+     * Set is how much of each, 0..1, by SauceKind ID.
+     */
+    "set": { [_ in string]?: number } | null;
+}
+
+/**
+ * SauceKind is one ingredient.
+ */
+export interface SauceKind {
+    "id": string;
+    "name": string;
+    "line": string;
+    "ink": string;
 }
 
 /**
@@ -1113,6 +1189,12 @@ export interface Tune {
     "host": string;
     "key": string;
     "match": string;
+
+    /**
+     * Ease is over how many of the last bars before it the tempo leans over into
+     * its own (0 = at once).
+     */
+    "ease"?: number;
 }
 
 /**

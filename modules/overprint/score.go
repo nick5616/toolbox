@@ -164,7 +164,7 @@ func BuildScore(doc Document, p Print, look Lookup) Built {
 		s.Blocks = append(s.Blocks, b)
 	}
 	s.Blocks = joinSplits(s.Blocks)
-	out.Marks = twist(doc, p, &out)
+	out.Marks = append(twist(doc, p, &out), sauce(p, &out)...)
 	tuneScore(doc, p, s)
 	roles, groups := map[string]arrange.Role{}, map[string]string{}
 	for _, src := range s.Sources {

@@ -63,6 +63,9 @@ type Input struct {
 	// Chains are devices a source's lanes carry the whole way through, after
 	// whatever its blocks put on them, by source ID.
 	Chains map[string][]Chain
+	// Pump, 0..1, is how far everything but the voices and one-shots ducks when
+	// the drums hit.
+	Pump float64
 	// Stems and Mix say which files the render should give back.
 	Stems bool
 	Mix   bool
@@ -207,6 +210,7 @@ func Build(in Input) (Result, error) {
 	}
 	if !in.Dry {
 		b.duck()
+		b.pump(in.Pump)
 	}
 	b.res.Plan.Seconds = end
 	return b.res, nil

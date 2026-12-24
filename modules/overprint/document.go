@@ -123,6 +123,8 @@ type Print struct {
 	Drums *Drumming `json:"drums"` // the pattern as it was last laid
 	// Density is how full the print is, 0..1 (0 = as it was made).
 	Density float64 `json:"density"`
+	// Sauce is what is poured over it (nil = none).
+	Sauce *Sauce `json:"sauce,omitempty"`
 	// Recipe is what it was made to (nil = Plain).
 	Recipe *Recipe `json:"recipe"`
 }
@@ -190,6 +192,9 @@ type Tune struct {
 	Host  string `json:"host"`
 	Key   string `json:"key"`
 	Match string `json:"match"`
+	// Ease is over how many of the last bars before it the tempo leans over into
+	// its own (0 = at once).
+	Ease float64 `json:"ease,omitempty"`
 }
 
 // Shift is semitones for one group.

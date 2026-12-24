@@ -52,7 +52,14 @@ export function legsOf(p: Timed): Leg[] {
     if (tune(i)?.glide && Math.abs(a - z) > 0.01) {
       const n = Math.min(GLIDE_STEPS, Math.max(1, Math.round(bars)));
       for (let k = 0; k < n; k++) add(from + (bars * k) / n, bars / n, Math.round(a * (z / a) ** ((k + 0.5) / n) * 100) / 100);
-    } else add(from, bars, own(i));
+    } else {
+      const next = tune(i + 1);
+      const v = own(i);
+      const lean = next && !next.glide && i + 1 < secs.length && Math.abs(v - z) > 0.01 ? Math.min(bars, Math.max(0, next.ease ?? 0)) : 0;
+      add(from, bars - lean, v);
+      const n = Math.min(GLIDE_STEPS, Math.max(1, Math.round(lean)));
+      for (let k = 0; lean > 0 && k < n; k++) add(from + bars - lean + (lean * k) / n, lean / n, Math.round(v * (z / v) ** ((k + 0.5) / n) * 100) / 100);
+    }
     at = from + bars;
   });
   if (end > at + 1e-9) add(at, end - at, base);

@@ -141,3 +141,40 @@ func (b *builder) duck() {
 		}
 	}
 }
+
+// pumpDB is the deepest the drums push everything else down.
+const pumpDB = 11.0
+
+// pump dips the bass and the music under every drum hit.
+func (b *builder) pump(amount float64) {
+	if amount < 0.005 {
+		return
+	}
+	var drums []string
+	// a pattern of single hits will do when there is no drum track
+	for _, role := range []arrange.Role{arrange.RoleDrums, arrange.RoleOneShot} {
+		for i, l := range b.res.Lanes {
+			if len(drums) < 4 && b.lanes[l.ID].role == role {
+				drums = append(drums, b.res.Plan.Lanes[i].ID)
+			}
+		}
+		if len(drums) > 0 {
+			break
+		}
+	}
+	for i, l := range b.res.Lanes {
+		ln := b.lanes[l.ID]
+		switch ln.role {
+		case arrange.RoleMusic, arrange.RoleInstrumental, arrange.RoleTexture, arrange.RoleLead, arrange.RoleBass:
+		default:
+			continue
+		}
+		if ln.leave {
+			continue
+		}
+		for _, d := range drums {
+			// shared out, so two kits at once don't push twice as deep
+			b.res.Plan.Lanes[i].Duck = append(b.res.Plan.Lanes[i].Duck, arrange.SoundDuck{Key: d, DB: pumpDB * min(1, amount) / float64(len(drums))})
+		}
+	}
+}

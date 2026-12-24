@@ -71,10 +71,20 @@ export function TuneRows() {
   const keyItems = (sec: Section): Item[] => {
     const now = session.doc.prints.find((p) => p.id === print.id)?.tunes.find((t) => t.section === sec.id);
     const set = (change: { host?: string; key?: string; match?: string }) => session.setTune(sec.id, change);
+    const own = (g: (typeof hosts)[number]) => bpmText(g.grid.bpm * factor(g.grid.bpm, print.bpm));
     const home = print.key || sheetHost?.key || "";
     return [
       { label: `As the rest of the print${home ? ` (${home})` : ""}`, checked: !now?.host && !now?.key, run: () => set({ host: "", key: "", match: "" }) },
-      ...hosts.map((g) => ({ label: `${short(g.name)} hosts (${g.key})`, checked: now?.host === g.id, run: () => set({ host: g.id, key: "" }) })),
+      ...hosts.map((g) => ({ label: `${short(g.name)} leads: ${g.key}${g.grid.bpm > 0 ? `, ${own(g)} BPM` : ""}`, checked: now?.host === g.id, run: () => void session.lead(sec.id, g.id) })),
+      { label: "Whoever sings here leads", run: () => void session.lead(sec.id, "sings") },
+      {
+        label: "On every section",
+        sub: [
+          { label: "Whoever sings leads: their key, their drums’ tempo", run: () => void session.lead("", "sings") },
+          { label: "Give them all back to the print", run: () => void session.lead("", "") },
+        ],
+      },
+      { label: "Only the key of", sub: hosts.map((g) => ({ label: `${short(g.name)} (${g.key})`, run: () => set({ host: g.id, key: "" }) })) },
       ...(home ? [{ label: "Lift it or drop it", sub: [1, 2, 3, 5, -1, -2, -3].map((n) => ({ label: `${n > 0 ? `Up ${n}` : `Down ${-n}`} (${shiftKey(home, n)})`, checked: now?.key === shiftKey(home, n), run: () => set({ key: shiftKey(home, n), host: "" }) })) }] : []),
       { label: "Any key", sub: KEYS.map((k) => ({ label: k, checked: now?.key === k, run: () => set({ key: k, host: "" }) })) },
       {
@@ -95,6 +105,8 @@ export function TuneRows() {
     const now = session.doc.prints.find((p) => p.id === print.id)?.tunes.find((t) => t.section === sec.id);
     const own = now?.bpm || print.bpm;
     const set = (bpm: number, key = "") => session.setTune(sec.id, { bpm: Math.abs(bpm - print.bpm) < 0.01 ? 0 : Math.round(bpm * 100) / 100, glide: false }, key);
+    const before = print.sections[print.sections.indexOf(sec) - 1] ?? sec;
+    const moves = before !== sec && Math.abs(bpmAt(before)[0] - own) > 0.05;
     const here = heardIn(doc, print, sec.bar, sec.bar + sec.bars).filter((g) => g.grid.bpm > 0);
     return [
       { label: `As the rest of the print (${bpmText(print.bpm)})`, checked: !now?.bpm && !now?.glide, run: () => set(print.bpm) },
@@ -103,6 +115,14 @@ export function TuneRows() {
         const v = g.grid.bpm * factor(g.grid.bpm, print.bpm);
         return { label: `${short(g.name)}’s own (${bpmText(v)})`, checked: Math.abs(own - v) < 0.06, run: () => set(v) };
       }),
+      ...(moves
+        ? [
+            {
+              label: "How it gets here",
+              sub: [0, 1, 2, 4, 8].filter((n) => n <= before.bars).map((n) => ({ label: n ? `Leans over in the ${n === 1 ? "last bar" : `last ${n} bars`} of ${before.name}` : "At once", checked: (now?.ease ?? 0) === n, run: () => session.setTune(sec.id, { ease: n }) })),
+            },
+          ]
+        : []),
       { label: "Glide from the one before to the one after", checked: !!now?.glide, run: () => session.setTune(sec.id, { glide: !now?.glide, bpm: 0 }) },
     ];
   };
@@ -137,7 +157,7 @@ export function TuneRows() {
     <>
       {hosts.length > 0 &&
         row(
-          "Key",
+          "Key & host",
           (sec) => {
             const t = tuneAt(sec);
             const host = hosts.find((g) => g.id === t?.host);

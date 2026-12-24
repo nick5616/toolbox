@@ -26,7 +26,8 @@ import { diffPlans, isRough, type Span } from "./known";
 import { nudgeVoice, swapSeat, toggleSeat, type Seat } from "./sections";
 import { Previews, type Take } from "./wall/preview";
 import { pickArt, songArt } from "@/lib/songArt";
-import { barMs, baseName, beatsBetween, inkHex, lay, moveBlock, normalize, PLAIN_MIX, removeBlock, resizeBlock, setMuted, toggleKeepsake, trackIndex, type Doc, type Fragment, type Grid, type Print, type PrintSong, type Sound, type Study, type Tune } from "./model";
+import { withTune } from "./tunes";
+import { barMs, baseName, beatsBetween, inkHex, lay, moveBlock, normalize, PLAIN_MIX, removeBlock, resizeBlock, setMuted, toggleKeepsake, trackIndex, type Doc, type Fragment, type Grid, type Print, type PrintSong, type Sauce, type Sound, type Study, type Tune } from "./model";
 
 const WORDS_KEY = "overprint.words";
 
@@ -1069,12 +1070,22 @@ export class Session {
   }
   /** One section's own key and tempo; nothing set gives it back to the print. */
   setTune(section: string, change: Partial<Tune>, key = ""): void {
-    this.editPrint((x) => {
-      const was = x.tunes.find((t) => t.section === section) ?? { section, bpm: 0, glide: false, host: "", key: "", match: "" };
-      const now = { ...was, ...change };
-      const rest = x.tunes.filter((t) => t.section !== section);
-      return { ...x, tunes: now.bpm || now.glide || now.host || now.key || now.match ? [...rest, now] : rest };
-    }, key);
+    this.editPrint((x) => ({ ...x, tunes: withTune(x, section, change) }), key);
+  }
+  /** A song leads a section, or every one: its voice's key, its drums' tempo. */
+  async lead(section: string, host: string): Promise<void> {
+    const got = await this.idea("host", (doc, id) => OverprintService.Host(doc, id, { section, host, smooth: true }));
+    if (got) toast({ title: got.said, tone: "success", action: { label: "Undo", onClick: () => this.undo() } });
+  }
+  /** Something of the next section comes in early ("" = whatever the change needs; no section = every change). */
+  async smooth(section: string, part: "" | "music" | "drums" | "bass" | "voice" | "hang", bars = 0): Promise<void> {
+    const got = await this.idea("smooth", (doc, id) => OverprintService.Lead(doc, id, { section, part, bars }));
+    if (!got) return;
+    toast({ title: got.said, tone: "success", action: { label: "Undo", onClick: () => this.undo() } });
+    await this.hearFrom(Math.max(0, Math.floor(got.from) - 1));
+  }
+  setSauce(sauce: Sauce | null, key = ""): void {
+    this.editPrint((x) => ({ ...x, sauce }), key);
   }
   /** A smooth way into the next section: in bars of its own, or inside the end of this one. */
   async blend(section: string, inside: boolean, bars: number): Promise<void> {

@@ -7,6 +7,7 @@ import { useOverprint, type Session } from "../session";
 import { HowFull } from "./HowFull";
 import { Keys } from "./Keys";
 import { MessWith } from "./MessWith";
+import { Sauce } from "./Sauce";
 import { PressControls } from "./PressControls";
 import { RecipeDials } from "./RecipeDials";
 import { Twists } from "./Twists";
@@ -95,6 +96,7 @@ export function SheetSide({ print, session, from, time }: { print: Print; sessio
         {!previewing && heard.state === "replay" && <>You haven’t heard your change yet.</>}
       </div>
       <MessWith session={session} />
+      <Sauce print={print} session={session} />
       <HowFull print={print} session={session} />
       <Twists print={print} session={session} />
       <Keys print={print} session={session} />
