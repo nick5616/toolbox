@@ -23,6 +23,7 @@ import { Target } from "@/viz/gl/core";
 import { fullscreen, Program, tryGL } from "../common/gl";
 import { buildBody, hitBody, STRIDE, type BodyMesh } from "./geometry";
 import { Mat } from "./mesh";
+import { createSkin, SKIN_REACH, type SkinMix } from "./skin";
 import type { BodyInput } from "./types";
 
 const MESH_VS = `#version 300 es
@@ -40,7 +41,16 @@ const MESH_FS = `#version 300 es
 precision highp float;
 in vec4 col; in vec3 uvm; in vec3 nrm; in vec2 px; out vec4 o;
 uniform vec3 uHeart, uHeartCol;
+uniform sampler2D uSkin; uniform float uSkinAmt; uniform vec3 uSkinAt;
 ${NOISE}
+// the picture at this point of the flesh, bent by the way the surface turns here
+vec4 pictured(vec2 bend){
+  vec2 at=(px-uSkinAt.xy)/(uSkinAt.z*${(SKIN_REACH * 2).toFixed(2)})+.5+bend;
+  vec4 k=texture(uSkin, vec2(at.x,1.-at.y));
+  vec3 c=k.rgb/max(k.a,.001);
+  float lum=dot(c,vec3(.3,.59,.11));
+  return vec4(max(mix(vec3(lum),c,1.3),0.), k.a*uSkinAmt);
+}
 const vec3 L = vec3(-.46,.62,.63);
 void main(){
   float mat=floor(uvm.z+.001), extra=fract(uvm.z);
@@ -51,6 +61,10 @@ void main(){
     float q=clamp(uvm.y,-1.,1.), z=sqrt(max(0.,1.-q*q));
     vec3 n=vec3(normalize(nrm.xy+1e-5)*q*vec2(1.,-1.), z);
     float spec=pow(max(0.,dot(n,L)),14.);
+    if(uSkinAmt>0.){
+      vec4 k=pictured(n.xy*.05);
+      c=mix(c, k.rgb*k.rgb*1.5+c*.12, k.a*.6);
+    }
     c=c*(.55+.45*z+.7*pow(1.-z,2.))+vec3(spec*.55);
     a*=smoothstep(0.,.45,1.-abs(q)*.96);
     cover=.3;
@@ -72,6 +86,19 @@ void main(){
     c=c*(.72+.55*rim+vein*.7+pore*.5)+inner*(.5+vein*.5)+(film-.5)*rim*.3+vec3(spec*.55);
     a+=spec*.12*col.a;
     cover=.42;
+    if(uSkinAmt>0.){
+      // through the skin: the far wall lies deeper, so it is bent the other way and dimmer
+      float deep=n.z<0. ? -1. : 1.;
+      vec4 k=pictured((n.xy*vec2(1.,-1.)*(.07+.05*rim)+vec2(w-.5,fine-.5)*.018)*deep);
+      float amt=k.a*smoothstep(0.,.12,col.a);
+      vec3 pic=pow(k.rgb,vec3(1.65))*1.12;
+      // thick where it is seen edge on, veined and pored, the picture dim in the thin of it
+      vec3 flesh=pic*(.4+.46*rim+vein*.85+branch*.45+pore*.35+.12*fine)*(deep<0.?.55:1.)
+        +c*(rim*.6+vein*.3)+inner*.16+vec3(spec*.5);
+      c=mix(c, flesh, amt);
+      a=mix(a, clamp(.24+rim*.6+vein*.3+branch*.18+pore*.2,0.,.9), amt*.85);
+      cover=mix(cover,.8,amt);
+    }
   } else if(mat<3.5){
     float r=length(uvm.xy);
     if(r>1.) discard;
@@ -136,6 +163,7 @@ in vec2 uv; out vec4 o;
 uniform sampler2D uScene, uSoft, uWide, uRays, uTrail;
 uniform vec2 uSize; uniform vec3 uLight; uniform vec4 uAt;
 uniform float uImpact, uTime, uLift, uTrailAmount, uRaysOn, uDust;
+uniform sampler2D uSkin; uniform float uSkinAmt;
 ${NOISE}
 float caustic(vec2 p, float t){
   vec2 q=p+vec2(vn(p*.8+t*.21), vn(p*.8-t*.17))*1.3;
@@ -152,7 +180,7 @@ void main(){
   vec3 c=mix(vec3(.018,.030,.046), vec3(.006,.007,.014), smoothstep(0.,.8,p.y/uSize.y));
   float murk=vn(p/R*1.1+vec2(uTime*.02,-uTime*.035))*.6+vn(p/R*3.1-vec2(uTime*.05,0.))*.4;
   c+=uLight*power*(.085*exp(-dot(rel,rel)*.14)+.05*exp(-dot(rel,rel)*.55))*(.55+.9*murk);
-  if(uRaysOn>.5) c+=texture(uRays,uv).rgb*(.55+.35*power);
+  if(uRaysOn>.5) c+=texture(uRays,uv).rgb*(.55+.35*power)*(1.-.62*uSkinAmt);
   float horizon=floorY-R*.62;
   if(p.y>horizon){
     float depth=(p.y-horizon)/(uSize.y-horizon);
@@ -165,11 +193,20 @@ void main(){
     float sand=vn(ground*9.)*.5+vn(ground*31.)*.5;
     c=mix(c, vec3(.012,.012,.020)+sand*.008, edge*.75);
     float ca=caustic(ground*2.6, uTime*.9);
-    c+=uLight*power*pool*edge*(.12+.09*sand+ca*.34)*(1.-uLift*.55);
+    c+=uLight*power*pool*edge*(.12+.09*sand+ca*.34)*(1.-uLift*.55)*(1.-.45*uSkinAmt);
     float my=2.*floorY-p.y;
     if(p.y>floorY){
       vec2 ruv=vec2(uv.x+(vn(vec2(p.x/23.,p.y/3.5-uTime*2.))-.5)*.012, 1.-my/uSize.y);
       if(ruv.y<1.) c+=texture(uSoft,ruv).rgb*.34*exp(-(p.y-floorY)/(R*.75));
+    }
+    if(uSkinAmt>0.){
+      // the still water holds the pictures: squashed under it, broken by its ripples
+      vec2 rip=vec2(vn(vec2(p.x/31.,p.y/4.-uTime*1.6))-.5, vn(vec2(p.x/17.+9.,p.y/5.+uTime*1.1))-.5);
+      vec2 m=vec2(rel.x*.62, (floorY-p.y)/R*1.5+1.25)+rip*vec2(.22,.3);
+      vec4 k=texture(uSkin, vec2(m.x,-m.y)/${(SKIN_REACH * 2).toFixed(2)}+.5);
+      vec3 pic=k.rgb*k.rgb*1.4;
+      float held=exp(-dot(m,m)*.55)*edge*uSkinAmt;
+      c+=pic*held*(.07+ca*.22)*smoothstep(-.1,.5,(p.y-floorY)/R+.45);
     }
     if(uImpact>0.){
       float d=length(vec2(f.x, f.y*1.1));
@@ -197,7 +234,7 @@ void main(){
     }
   }
   vec4 s=texture(uScene,uv);
-  vec3 glow=texture(uSoft,uv).rgb*.46+texture(uWide,uv).rgb*.6;
+  vec3 glow=(texture(uSoft,uv).rgb*.46+texture(uWide,uv).rgb*.6)*(1.-.35*uSkinAmt);
   if(uTrailAmount>0.) c+=texture(uTrail,uv).rgb*uTrailAmount*(1.-s.a);
   c=c*(1.-s.a)+s.rgb+glow*(1.-s.a*.45);
   c=(vec3(1.)-exp(-c*1.4))*1.05;
@@ -209,6 +246,8 @@ void main(){
 export interface BodyLook {
   /** 0..1 how much it smears (stretch, echo): earlier frames linger. */
   trail?: number;
+  /** How the pictures given with `picture` share the flesh. */
+  skin?: SkinMix;
 }
 
 /** Full, then three cheaper steps. */
@@ -235,6 +274,7 @@ export function createBody(canvas: HTMLCanvasElement, opts: { flat?: boolean; ma
   let slow = 0;
   let quick = 0;
   const hdr = !!gl && !!(gl.getExtension("EXT_color_buffer_float") || gl.getExtension("EXT_color_buffer_half_float"));
+  const skin = gl ? createSkin(gl) : null;
   const gpu = gl
     ? {
         mesh: new Program(gl, MESH_VS, MESH_FS, { a_pos: 0, a_col: 1, a_uvm: 2, a_nrm: 3 }),
@@ -283,6 +323,11 @@ export function createBody(canvas: HTMLCanvasElement, opts: { flat?: boolean; ma
   const drawGL = (m: BodyMesh, input: BodyInput, look: BodyLook) => {
     if (!gl || !gpu) return;
     const [scene, a, b, c, d, rays, t0, t1] = targets as [Target, Target, Target, Target, Target, Target, Target, Target];
+    const under = skin?.draw(look.skin, input.genome?.symmetry ?? 6, input.time, input.seed, tier < 2 ? 320 : 224) ?? null;
+    // how much of it is covered at all, so arriving pictures fade in
+    const amount = under ? Math.min(1, look.skin!.shares.reduce((a, b) => a + b, 0) * 4) : 0;
+    const tint = under ? look.skin?.tint : undefined;
+    const light: [number, number, number] = tint ? [0, 1, 2].map((i) => m.light.color[i]! * 0.4 + tint[i]! * 0.6) as [number, number, number] : m.light.color;
     const pass = (t: Target | null, W: number, H: number) => {
       gl.bindFramebuffer(gl.FRAMEBUFFER, t?.fb ?? null);
       gl.viewport(0, 0, W, H);
@@ -296,7 +341,10 @@ export function createBody(canvas: HTMLCanvasElement, opts: { flat?: boolean; ma
       .use()
       .f2("uSize", w, h)
       .f3("uHeart", [m.heart.x, m.heart.y, m.light.r * 0.75])
-      .f3("uHeartCol", heartColor(input));
+      .f3("uHeartCol", heartColor(input))
+      .tex("uSkin", 0, under)
+      .f1("uSkinAmt", amount)
+      .f3("uSkinAt", [m.light.x, m.light.y, m.light.r]);
     gl.bindVertexArray(gpu.vao);
     gl.bindBuffer(gl.ARRAY_BUFFER, gpu.buf);
     gl.bufferData(gl.ARRAY_BUFFER, m.data.subarray(0, m.count * STRIDE), gl.STREAM_DRAW);
@@ -347,7 +395,9 @@ export function createBody(canvas: HTMLCanvasElement, opts: { flat?: boolean; ma
       .tex("uRays", 3, rays.tex)
       .tex("uTrail", 4, trailTex.tex)
       .f2("uSize", w, h)
-      .f3("uLight", m.light.color)
+      .tex("uSkin", 5, under)
+      .f1("uSkinAmt", amount)
+      .f3("uLight", light)
       .f4("uAt", m.light.x, m.light.y, m.light.r, m.light.power)
       .f1("uImpact", input.pose.impact)
       .f1("uTime", input.time)
@@ -422,6 +472,10 @@ export function createBody(canvas: HTMLCanvasElement, opts: { flat?: boolean; ma
   };
 
   return {
+    /** Gives one of the four places under the skin a picture (kept until replaced or set to null). */
+    picture(slot: number, picture: TexImageSource | null) {
+      skin?.set(slot, picture);
+    },
     resize(width: number, height: number, devicePixels = 1) {
       w = Math.max(1, width);
       h = Math.max(1, height);
@@ -458,6 +512,7 @@ export function createBody(canvas: HTMLCanvasElement, opts: { flat?: boolean; ma
         gpu.trail.dispose();
         gpu.stage.dispose();
         gpu.quad.dispose();
+        skin?.dispose();
         gl.deleteBuffer(gpu.buf);
         gl.deleteVertexArray(gpu.vao);
         gl.getExtension("WEBGL_lose_context")?.loseContext();
