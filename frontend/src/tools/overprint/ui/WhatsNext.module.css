@@ -48,7 +48,10 @@
 .lengths button { min-width: 30px; padding: 3px 5px; border: 1.5px solid var(--rule); border-radius: 3px; background: transparent; font-weight: 800; font-size: 11.5px; }
 .lengths button[aria-checked="true"] { background: #221e2a; border-color: #221e2a; color: #f6f2e7; }
 .song { display: flex; flex-direction: column; gap: 3px; }
-.song h4 { margin: 2px 0 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 900 11.5px var(--op-type); text-transform: uppercase; color: var(--quiet); }
+.songHead { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-width: 0; }
+.songHead label { display: flex; flex: none; align-items: center; gap: 4px; font-size: 10.5px; color: var(--quiet); cursor: pointer; }
+.songHead input { margin: 0; accent-color: #221e2a; }
+.song h4 { min-width: 0; margin: 2px 0 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 900 11.5px var(--op-type); text-transform: uppercase; color: var(--quiet); }
 .stem { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 3px 7px; align-items: center; padding: 3px 0; border-top: 1px solid var(--rule); }
 .tick { position: relative; width: 16px; height: 16px; }
 .tick input { position: absolute; inset: 0; margin: 0; opacity: 0; cursor: pointer; }
@@ -62,8 +65,8 @@
 .hear { flex: none; width: 22px; height: 22px; padding: 0; border: 1.5px solid #221e2a; border-radius: 50%; background: transparent; font-size: 8px; }
 .hear[aria-pressed="true"] { background: #221e2a; color: #f6f2e7; }
 .wave { flex: 1; min-width: 0; height: 36px; color: #221e2a; font-family: var(--op-type); background: rgba(34, 30, 42, 0.05); cursor: ew-resize; touch-action: none; }
-.quick { display: flex; flex-wrap: wrap; align-items: center; gap: 3px; padding-left: 27px; }
-.quick button { padding: 2px 6px; border: 1.5px solid var(--rule); border-radius: 3px; background: transparent; font-weight: 700; font-size: 10.5px; }
+.quick { display: flex; flex-wrap: wrap; align-items: center; gap: 3px; }
+.quick button { padding: 2px 5px; white-space: nowrap; border: 1.5px solid var(--rule); border-radius: 3px; background: transparent; font-weight: 700; font-size: 10.5px; }
 .quick button[aria-pressed="true"] { border-color: #221e2a; background: color-mix(in srgb, var(--ink) 55%, transparent); }
 .quick span { margin-left: auto; font-size: 10px; color: var(--quiet); }
 

@@ -169,7 +169,14 @@ export function WhatsNext({ print, session }: { print: Print; session: Session }
 
 function Rows({ rows, option, track, change }: { rows: Row[]; option: NextOption; track: Map<string, Face>; change(o: NextOption): void }) {
   const picks = option.picks ?? [];
+  // one song's stems that play the same part move together, unless she says
+  const [apart, setApart] = useState<string[]>([]);
   const songs = [...new Set(rows.map((r) => r.song))];
+  const move = (r: Row, to: number) => {
+    const was = picks.find((p) => p.source === r.source)!;
+    const along = (source: string) => source === r.source || (!apart.includes(r.song) && rows.find((x) => x.source === source)?.group === r.group && !!r.group);
+    change({ ...option, picks: picks.map((p) => (along(p.source) && Math.abs(p.offset - was.offset) < 0.6 ? { ...p, offset: to } : p)) });
+  };
   const set = (r: Row, offset: number | null) => {
     const rest = picks.filter((p) => p.source !== r.source);
     const was = picks.find((p) => p.source === r.source);
@@ -180,7 +187,15 @@ function Rows({ rows, option, track, change }: { rows: Row[]; option: NextOption
     <>
       {songs.map((song) => (
         <section key={song} className={s.song} aria-label={song}>
-          <h4 title={song}>{song}</h4>
+          <div className={s.songHead}>
+            <h4 title={song}>{song}</h4>
+            {rows.filter((r) => r.song === song && picks.some((p) => p.source === r.source)).length > 1 && (
+              <label title="Picking a part for one of these moves the others playing the same part">
+                <input type="checkbox" checked={!apart.includes(song)} onChange={(e) => setApart(e.target.checked ? apart.filter((x) => x !== song) : [...apart, song])} />
+                move together
+              </label>
+            )}
+          </div>
           {rows
             .filter((r) => r.song === song)
             .map((r) => {
@@ -196,7 +211,7 @@ function Rows({ rows, option, track, change }: { rows: Row[]; option: NextOption
                     <i aria-hidden />
                   </label>
                   <TrackName className={s.name} path={f.path} own={f.own} />
-                  {mine && <Part row={r} face={f} from={mine.offset} bars={option.bars} pick={(x) => set(r, x)} />}
+                  {mine && <Part row={r} face={f} from={mine.offset} bars={option.bars} pick={(x) => move(r, x)} />}
                 </div>
               );
             })}
@@ -259,6 +274,11 @@ function Part({ row, face, from, bars, pick }: { row: Row; face: Face; from: num
         end = x + g.measureText(word).width;
       }
     }
+    // choruses are marked even where the word doesn't fit
+    g.fillStyle = face.colour;
+    g.globalAlpha = 1;
+    for (const sec of row.sects ?? []) if (sec.kind === "chorus") g.fillRect((sec.bar / length) * c.width + dpr, c.height - 6 * dpr, (sec.bars / length) * c.width - 2 * dpr, 3 * dpr);
+    g.fillStyle = style.color;
     g.globalAlpha = 0.7;
     for (const [a, z] of row.lines ?? []) g.fillRect((a! / length) * c.width, c.height - 2 * dpr, Math.max(dpr, ((z! - a!) / length) * c.width), 2 * dpr);
   }, [wave, at, bars, length, face, row]);

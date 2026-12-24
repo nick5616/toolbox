@@ -94,3 +94,26 @@ func TestSectionsInsertMoveDuplicateAndDeleteWithoutLosingAnything(t *testing.T)
 		}
 	}
 }
+
+func TestAddingAfterTheEndingTakesItsFadeOff(t *testing.T) {
+	doc, look, p := composed(t)
+	end := endOfPrint(p)
+	for i := range doc.Prints[0].Blocks {
+		if b := &doc.Prints[0].Blocks[i]; b.Bar+b.Bars >= end-0.1 {
+			b.FadeOut = 4
+		}
+	}
+	got, err := nextOptions(doc, p.ID, NextAsk{}, look, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	a, err := layNext(doc, p.ID, got.Options[0], look)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, b := range a.Doc.Prints[0].Blocks {
+		if b.Bar < end && b.FadeOut > 0.5 && b.Bar+b.Bars >= end-0.1 {
+			t.Fatalf("still fading: %+v", b)
+		}
+	}
+}

@@ -488,7 +488,11 @@ func (n *nexter) options(ask NextAsk) []NextOption {
 	if len(keep) == 0 {
 		keep = append(carry(8, ofBand(bandSong, bandParts...)), voiceNow(8)...)
 	}
-	add("keep", "Keep going", "Next lines", title(n.ref.Name), 8, keep)
+	same := title(n.ref.Name)
+	if same == "Intro" || same == "Outro" {
+		same = "Verse"
+	}
+	add("keep", "Keep going", "Next lines", same, 8, keep)
 
 	// chorus lift
 	chorus := func(t *nextTrack) (float64, bool) { return t.fresh(8, mash.Chorus) }
@@ -535,7 +539,7 @@ func (n *nexter) options(ask NextAsk) []NextOption {
 			again = append(again, n.pickOne(t, t.same))
 		}
 	}
-	add("again", "Once more", "The same lines again", title(n.ref.Name), 8, again)
+	add("again", "Once more", "The same lines again", same, 8, again)
 	return out
 }
 
@@ -626,6 +630,15 @@ func layNext(doc Document, id string, o NextOption, look Lookup) (Idea, error) {
 	for _, x := range p.Blocks {
 		if !x.Muted && x.Bar < at-eps && x.Bar+x.Bars >= at-1.3 {
 			got[x.Source] = wholeBar(reading(x, math.Min(at, x.Bar+x.Bars)))
+		}
+	}
+	// what was the ending isn't any more: it doesn't fade away first
+	if at >= endOfPrint(p)-eps {
+		p.Blocks = slices.Clone(p.Blocks)
+		for k, x := range p.Blocks {
+			if x.Bar+x.Bars >= at-0.1 && x.FadeOut > 0.5 {
+				p.Blocks[k].FadeOut = 0.05
+			}
 		}
 	}
 	openGap(&p, at, bars)

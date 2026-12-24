@@ -22,7 +22,7 @@ interface Drag {
 export function Stone({ row, session, study, onLay, at }: { row: Row; session: Session; study: Study | undefined; onLay(): void; at: number }) {
   const selection = useOverprint((x) => x.selection);
   const doc = useOverprint((x) => x.history.present);
-  const playing = useOverprint((x) => x.playing);
+  const playing = useOverprint((x) => x.playing && !x.previewing);
   const print = openPrint(doc);
   const placed = trackIndex(doc).get(row.trackId);
   const track = placed?.track;
@@ -61,7 +61,7 @@ export function Stone({ row, session, study, onLay, at }: { row: Row; session: S
       if (bar !== null) el.style.left = `${Math.max(0, Math.min(100, (100 * bar) / total))}%`;
     };
     const tick = () => {
-      const on = useOverprint.getState().playing;
+      const on = useOverprint.getState().playing && !useOverprint.getState().previewing;
       const t = on && print ? session.now() / (240 / (print.bpm || 120)) : -1;
       const bar = t >= 0 ? readingAt(row.blocks, t, f, total) : null;
       place(reading.current, bar);
