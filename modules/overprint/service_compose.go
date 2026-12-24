@@ -125,7 +125,7 @@ type MessAsk struct {
 // MessWith changes a print by as much of each kind as asked. Locked and
 // hand-placed things stay.
 func (s *Service) MessWith(doc Document, id string, ask MessAsk, seed int64) (Idea, error) {
-	return messWith(doc, id, max(ask.Arrangement, ask.Sounds, ask.Parts), seed, s.m.look)
+	return messWith(doc, id, ask, seed, s.m.look)
 }
 
 // ExportLanes writes some of a print's lanes, as they sound on it, to one file.
@@ -232,11 +232,9 @@ func rest(doc Document) []RestOfSong {
 	return out
 }
 
-var errSoon = core.Errorf(core.CodeInternal, "Not built yet")
-
 // RearrangeSection gives one section another arrangement.
 func (s *Service) RearrangeSection(doc Document, id, section string, seed int64) (Idea, error) {
-	return Idea{Doc: doc}, errSoon
+	return rearrangeSection(doc, id, section, seed, s.m.look)
 }
 
 // MixAsk is a track that wants in on a stretch of a print.
