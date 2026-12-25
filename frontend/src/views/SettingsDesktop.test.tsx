@@ -66,7 +66,7 @@ describe("Settings → Desktop", () => {
     await waitFor(() => expect(usePrefs.getState().wallpaper).toEqual({ kind: "picture", path: "C:/Lib/sky.jpg" }));
     expect(pick.mock.calls[0]?.[0]).toMatchObject({ multiple: false });
     expect(await screen.findByText("sky.jpg")).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: "Use gradient" }));
+    fireEvent.click(screen.getByRole("button", { name: "Use the pegboard" }));
     expect(usePrefs.getState().wallpaper).toEqual({ kind: "gradient" });
   });
 

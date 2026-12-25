@@ -382,8 +382,6 @@
   color: var(--gl-ink-dim);
   font-size: var(--text-xs);
   font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
 }
 .stackChip {
   display: inline-flex;
@@ -785,8 +783,6 @@
   color: var(--gl-ink-dim);
   font-size: var(--text-xs);
   font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
 }
 .swatches {
   display: flex;
@@ -1005,7 +1001,6 @@
   color: var(--gl-ink-faint);
   font-size: var(--text-xs);
   font-weight: 700;
-  text-transform: uppercase;
 }
 .dialogBody {
   display: flex;

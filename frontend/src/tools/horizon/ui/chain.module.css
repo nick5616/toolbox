@@ -28,7 +28,7 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  font: italic 600 14px var(--hz-serif);
+  font: 600 14px var(--font-hand);
 }
 .rack > * {
   flex: none;
@@ -47,7 +47,7 @@
 }
 .note {
   max-width: 190px;
-  font: italic 12px/1.3 var(--hz-serif);
+  font: 600 12px/1.3 var(--font-hand);
   color: var(--hz-ink-soft);
 }
 .note button {
@@ -150,7 +150,7 @@
   border-radius: 4px;
   background: transparent;
   color: inherit;
-  font: italic 12px var(--hz-serif, Georgia, serif);
+  font: 600 12px var(--font-hand);
   opacity: 0.6;
   cursor: pointer;
 }
@@ -171,7 +171,7 @@
   border-radius: 7px;
   background: var(--hz-seal, #a8321f);
   color: #f6eeda;
-  font: 700 10px/14px var(--hz-serif, Georgia, serif);
+  font: 700 10px/14px var(--hz-serif, var(--font-hand));
   font-style: normal;
   text-align: center;
 }

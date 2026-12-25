@@ -178,9 +178,9 @@ func (m *windowManager) relay(r core.WindowRelay) error {
 
 func windowBackground(dark bool) application.RGBA {
 	if dark {
-		return application.NewRGB(11, 12, 14)
+		return application.NewRGB(26, 28, 24)
 	}
-	return application.NewRGB(247, 247, 249)
+	return application.NewRGB(231, 233, 224)
 }
 
 func windowTheme(dark bool) application.Theme {

@@ -35,10 +35,7 @@
   align-items: center;
   gap: var(--space-1);
   padding-left: var(--space-2);
-  border-top: 1px solid var(--line-strong);
-  background-color: var(--metal-bottom);
-  background-image: var(--chrome-grain), var(--chrome-bg);
-  box-shadow: var(--chrome-bevel), 0 -6px 18px rgba(0, 0, 0, 0.25);
+  background: var(--shell-deep);
   isolation: isolate;
   transition: transform var(--dur-panel) var(--ease-panel);
 }
@@ -64,24 +61,18 @@
 /* --- Start --- */
 .start {
   flex: none;
-  width: 40px;
-  height: 36px;
+  width: 48px;
+  height: 100%;
   display: grid;
   place-items: center;
   border: 0;
-  border-radius: var(--r-md);
   background: transparent;
-  color: var(--accent);
 }
 
-.start > svg {
-  filter: drop-shadow(var(--text-glow-ember));
-}
 
 .start:hover,
 .pressed {
   background: var(--bg-hover);
-  box-shadow: var(--inset-bevel);
 }
 
 /* --- app buttons --- */
@@ -102,24 +93,24 @@
 .app {
   position: relative;
   flex: none;
-  width: 44px;
-  height: 36px;
+  width: 48px;
+  height: var(--taskbar-h);
   display: flex;
   align-items: center;
   justify-content: center;
   gap: var(--space-2);
   padding: 0;
   border: 0;
-  border-radius: var(--r-md);
+  border-radius: 0;
   background-color: transparent;
   color: var(--fg);
-  font: inherit;
-  font-size: var(--text-sm);
+  font-size: var(--text-md);
+  font-weight: 650;
   overflow: visible;
 }
 
 .labelled {
-  width: 140px;
+  width: 150px;
   justify-content: flex-start;
   padding: 0 var(--space-3);
 }
@@ -128,10 +119,6 @@
   background-color: var(--bg-hover);
 }
 
-.app > svg {
-  flex: none;
-  color: var(--accent);
-}
 
 .label {
   min-width: 0;
@@ -140,75 +127,61 @@
   text-overflow: ellipsis;
 }
 
-/* The running light: an underline whose length and look say what the window is doing. */
+/* A strip of the family's paint along the bottom: short while it waits, whole for the one in front. */
 .app::after {
   content: "";
   position: absolute;
   left: 50%;
-  bottom: 3px;
-  width: 0;
-  height: 3px;
-  margin-left: 0;
-  border-radius: 2px;
-  background: var(--fg-muted);
-  transition:
-    width var(--dur-fast) var(--ease-out),
-    margin-left var(--dur-fast) var(--ease-out);
+  right: 50%;
+  bottom: 0;
+  height: 4px;
+  background: var(--paint);
+  transition: left var(--dur-fast) var(--ease-out), right var(--dur-fast) var(--ease-out);
 }
 
 .running::after,
 .minimized::after,
-.asleep::after,
 .popped::after {
-  width: 6px;
-  margin-left: -3px;
-}
-
-.minimized::after {
-  opacity: 0.5;
+  left: 14px;
+  right: 14px;
 }
 
 .asleep::after {
-  width: 10px;
-  margin-left: -5px;
+  left: 14px;
+  right: 14px;
   height: 0;
-  border-bottom: 2px dotted var(--fg-muted);
   background: none;
-  border-radius: 0;
+  border-bottom: 4px dotted var(--paint);
+  opacity: 0.75;
 }
 
 .focused {
-  background-color: var(--bg-active);
-  box-shadow: var(--inset-bevel);
+  background-color: var(--shell);
 }
 
-/* The focused window's underline is lit ember; running ones stay a muted metal strip. */
 .focused::after {
-  width: 18px;
-  margin-left: -9px;
-  background: var(--light-ember);
-  box-shadow: 0 0 calc(8px * var(--light-level)) var(--light-ember), 0 0 calc(18px * var(--light-level)) color-mix(in srgb, var(--light-ember) 45%, transparent);
+  left: 0;
+  right: 0;
 }
 
 /* Jobs fill: the app's aggregate progress is a tint (--fill is set per button)
    plus a Run light along the button's bottom edge (the `runTrack` span, forge-run). */
 .app[data-jobs] {
-  background-image: linear-gradient(to right, color-mix(in srgb, var(--light-ember) calc(16% * var(--light-level) + 4%), transparent) var(--fill, 0%), transparent var(--fill, 0%));
+  background-image: linear-gradient(to right, color-mix(in srgb, var(--paint) 30%, transparent) var(--fill, 0%), transparent var(--fill, 0%));
 }
 
 .indeterminate {
-  background-image: linear-gradient(color-mix(in srgb, var(--light-ember) calc(10% * var(--light-level) + 2%), transparent), transparent);
+  background-image: linear-gradient(color-mix(in srgb, var(--paint) 18%, transparent), color-mix(in srgb, var(--paint) 18%, transparent));
 }
 
 .app .runTrack {
   position: absolute;
-  left: 4px;
-  right: 4px;
+  left: 0;
+  right: 0;
   bottom: 0;
-  height: 2px;
-  border-radius: 1px;
-  background: color-mix(in srgb, var(--light-ember) 55%, transparent);
-  box-shadow: 0 0 calc(6px * var(--light-level)) color-mix(in srgb, var(--light-ember) 60%, transparent);
+  z-index: 1;
+  height: 4px;
+  background: var(--paint);
   pointer-events: none;
 }
 
@@ -221,11 +194,11 @@
   padding: 0 4px;
   display: grid;
   place-items: center;
-  border-radius: 8px;
-  background: var(--light-you);
-  color: var(--accent-fg);
-  font-size: 10px;
-  font-weight: 600;
+  border-radius: 4px;
+  background: var(--danger);
+  color: var(--ink);
+  font-size: 11px;
+  font-weight: 900;
   line-height: 1;
 }
 
@@ -239,7 +212,7 @@
   height: 8px;
   border-radius: 50%;
   background: var(--light-alarm);
-  box-shadow: 0 0 0 2px var(--metal-bottom), 0 0 calc(8px * var(--light-level)) var(--light-alarm);
+  box-shadow: 0 0 0 2px var(--shell-deep);
 }
 
 .liveDot {
@@ -247,12 +220,12 @@
   bottom: 6px;
   right: 6px;
   background: var(--light-ok);
-  box-shadow: 0 0 0 2px var(--metal-bottom), 0 0 calc(8px * var(--light-level)) var(--light-ok);
+  box-shadow: 0 0 0 2px var(--shell-deep);
 }
 
 .receiving {
   background: var(--light-signal);
-  box-shadow: 0 0 0 2px var(--metal-bottom), 0 0 calc(8px * var(--light-level)) var(--light-signal);
+  box-shadow: 0 0 0 2px var(--shell-deep);
 }
 
 .poppedMark {
@@ -277,10 +250,9 @@
   position: fixed;
   z-index: 950;
   background-color: var(--metal-bottom);
-  background-image: var(--chrome-grain), var(--chrome-bg);
   border: 1px solid var(--pop-border);
   border-radius: var(--r-lg);
-  box-shadow: var(--chrome-bevel), var(--shadow-pop);
+  box-shadow: var(--shadow-pop);
 }
 
 .overflowMenu {
@@ -340,10 +312,7 @@
 .jumpLabel {
   padding: var(--space-2) var(--space-3) 2px;
   font-size: var(--text-xs);
-  text-transform: uppercase;
-  letter-spacing: 0.1em;
   color: var(--fg-subtle);
-  text-shadow: 0 1px 0 rgba(0, 0, 0, 0.4);
 }
 
 .jumpName {
@@ -481,7 +450,6 @@
 
 .receivingPulse > svg {
   color: var(--light-signal);
-  filter: drop-shadow(var(--text-glow-signal));
 }
 
 .recordDot {
@@ -508,7 +476,6 @@
 .ringValue {
   fill: none;
   stroke: var(--light-ember);
-  filter: drop-shadow(0 0 calc(3px * var(--light-level)) var(--light-ember));
   stroke-width: 2.5;
   stroke-linecap: round;
   transition: stroke-dashoffset var(--dur-fast) linear;

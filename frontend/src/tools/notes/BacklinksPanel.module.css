@@ -18,8 +18,6 @@
   padding: var(--space-2) var(--space-3);
   color: var(--fg-subtle);
   font: 600 var(--text-xs) / var(--text-xs-lh) var(--font-ui);
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
 }
 
 .count {

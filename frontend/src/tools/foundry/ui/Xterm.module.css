@@ -18,5 +18,5 @@
 }
 
 .host:focus-within {
-  box-shadow: 0 0 0 1px var(--fd-ichor), 0 0 10px var(--fd-ichor-glow);
+  box-shadow: 0 0 0 1px var(--fd-ichor);
 }

@@ -1,19 +1,19 @@
 /* Keep it going is teal (the board's hand); hers, while it waits, is amber. */
-.keep { display: flex; flex-direction: column; gap: 6px; padding: 3px; border: 1px solid #241f3c; border-radius: 16px; }
+.keep { display: flex; flex-direction: column; gap: 6px; padding: 3px; border: 1px solid #2a2e28; border-radius: 16px; }
 .keep[data-on] { border-color: color-mix(in srgb, var(--jam-more) 55%, transparent); background: color-mix(in srgb, var(--jam-more) 7%, transparent); }
-.keep > button { display: flex; align-items: center; gap: 6px; padding: 4px 4px 4px 7px; border: 0; border-radius: 999px; background: transparent; font: italic 13px/1.2 ui-serif, Georgia, "Times New Roman", serif; text-align: left; white-space: nowrap; cursor: pointer; }
+.keep > button { display: flex; align-items: center; gap: 6px; padding: 4px 4px 4px 7px; border: 0; border-radius: 999px; background: transparent; font: 700 13px/1.2 var(--font-hand); text-align: left; white-space: nowrap; cursor: pointer; }
 .keep[data-on] > button { color: var(--jam-ink); }
 .keep > button:focus-visible { outline: 2px solid var(--jam-focus); }
 .keep > button span { flex: 1; }
 .keep > button svg { flex: none; }
-.keep > button i { position: relative; flex: none; width: 24px; height: 14px; border-radius: 999px; background: #2b2644; }
+.keep > button i { position: relative; flex: none; width: 24px; height: 14px; border-radius: 999px; background: #31362f; }
 .keep > button i::after { content: ""; position: absolute; left: 2px; top: 2px; width: 10px; height: 10px; border-radius: 50%; background: var(--jam-ink-dim); transition: transform 0.15s; }
 .keep > button[aria-checked="true"] i { background: var(--jam-more); }
 .keep > button[aria-checked="true"] i::after { background: #06151a; transform: translateX(10px); }
-.keep p { margin: 0; padding: 0 6px 4px; font: italic 11.5px/1.35 ui-serif, Georgia, serif; color: var(--jam-ink); overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.keep p { margin: 0; padding: 0 6px 4px; font: 700 11.5px/1.35 var(--font-hand); color: var(--jam-ink); overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
 .keep em { color: var(--jam-music); }
 
-.coming { display: inline-flex; align-items: center; gap: 7px; min-width: 0; flex: 0 1 auto; padding: 0 2px 0 10px; border-radius: 999px; border: 1px solid color-mix(in srgb, var(--jam-more) 55%, transparent); font: italic 12.5px/24px ui-serif, Georgia, serif; }
+.coming { display: inline-flex; align-items: center; gap: 7px; min-width: 0; flex: 0 1 auto; padding: 0 2px 0 10px; border-radius: 999px; border: 1px solid color-mix(in srgb, var(--jam-more) 55%, transparent); font: 700 12.5px/24px var(--font-hand); }
 .coming > svg { flex: none; color: var(--jam-more); }
 .coming[data-waiting] { border-color: color-mix(in srgb, var(--jam-music) 65%, transparent); }
 .coming[data-waiting] > svg, .coming em { color: var(--jam-music); }

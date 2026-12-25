@@ -4,7 +4,7 @@
  * and the drag-over-to-bring-up / drop-to-hand-files behaviour.
  */
 import { memo, useCallback, useEffect, useRef, useState } from "react";
-import { Icon, cx } from "@/components";
+import { Icon, cx, familyOf, paintOf, ToolGlyph } from "@/components";
 import { hasPaths, hasTool, readTool, startToolDrag } from "@/lib/fileDrag";
 import { preloadToolView } from "@/lib/toolActions";
 import { focusWindow } from "@/lib/windows";
@@ -103,7 +103,7 @@ export const AppButton = memo(function AppButton({ item, position, labels, badge
         ref={btn}
         type="button"
         className={cx(styles.app, styles[state], labels && item.running && styles.labelled, jobs.fill < 0 && jobs.active > 0 && styles.indeterminate)}
-        style={jobs.active > 0 && jobs.fill >= 0 ? ({ "--fill": `${Math.round(jobs.fill * 100)}%` } as React.CSSProperties) : undefined}
+        style={{ ...paintOf(familyOf(item.app)), ...(jobs.active > 0 && jobs.fill >= 0 ? ({ "--fill": `${Math.round(jobs.fill * 100)}%` } as React.CSSProperties) : null) }}
         data-taskbar-app={item.id}
         data-state={state}
         data-jobs={jobs.active > 0 ? jobs.active : undefined}
@@ -152,7 +152,7 @@ export const AppButton = memo(function AppButton({ item, position, labels, badge
         }}
         {...roving}
       >
-        <Icon name={meta?.icon ?? "app-window"} size={18} />
+        <ToolGlyph id={item.app} icon={meta?.icon} size={26} />
         {jobs.active > 0 && (
           <span
             className={cx(styles.runTrack, "forge-run")}

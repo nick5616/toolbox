@@ -16,7 +16,7 @@ export function Widgets() {
   const any = usePrefs((s) => anyWidgetOn(s.widgets));
   if (!wide || !any) return null;
   return (
-    <aside id={`${DESKTOP_DROP_ID}:widgets`}className={styles.column} data-region="widgets" data-file-drop-target aria-label="Widgets">
+    <aside id={`${DESKTOP_DROP_ID}:widgets`} className={`${styles.column} on-shell`} data-region="widgets" data-file-drop-target aria-label="Widgets">
       <WidgetStack />
     </aside>
   );

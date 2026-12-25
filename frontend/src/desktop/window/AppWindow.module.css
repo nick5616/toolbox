@@ -45,7 +45,6 @@
   border: 1px solid var(--line-strong);
   border-radius: inherit;
   /* Machined edge: a bright top bevel on the frame. */
-  box-shadow: var(--chrome-bevel);
 }
 
 /* Steel: an unfocused window is a plate with a tinted shadow; the focused one is
@@ -80,6 +79,10 @@
   outline: none;
 }
 
+.content:focus-visible {
+  box-shadow: none;
+}
+
 .host {
   position: relative;
   flex: 1 1 auto;
@@ -96,7 +99,6 @@
   overflow-x: hidden;
   overflow-y: auto;
   background: var(--bg-panel);
-  box-shadow: var(--inset-bevel);
 }
 
 .full .view {

@@ -4,6 +4,7 @@
  * loud is worked out as she goes (mix/slots.ts, mix/sync.ts).
  */
 import { ContextMenu, type ContextItem } from "@/editor/timeline/ContextMenu";
+import { ToolGlyph } from "@/components";
 import { useWindowKey } from "@/lib/shortcuts";
 import { useRef, useState } from "react";
 import { useFrame } from "../decks/hooks";
@@ -102,7 +103,7 @@ export function Board({ dropId, record, add }: { dropId: string; record: React.R
 
   return (
     <div className={m.mixer}>
-      <div className={m.body}>
+      <div className={`${m.body} on-dark`}>
         <div className={s.board} data-strict={strict || undefined}>
           {songs.length ? (
             <>
@@ -121,6 +122,7 @@ export function Board({ dropId, record, add }: { dropId: string; record: React.R
             </>
           ) : (
             <div className={s.nothing}>
+              <ToolGlyph id="jam" size={120} />
               <p role="status">{busy || !ready ? "One moment…" : "Drop songs here. Every one gets a slider, and so does every track in it."}</p>
               {ready && !busy && <div>{add}</div>}
             </div>

@@ -26,6 +26,16 @@ describe("text contrast", () => {
     ["light", block(':root[data-theme="light"] {')],
   ];
   for (const [name, t] of themes) {
+    for (const fg of ["--accent", "--ok", "--warn", "--danger", "--info"]) {
+      for (const bg of ["--bg-app", "--bg-panel", "--bg-raised"]) {
+        it(`${name}: ${fg} on ${bg} is at least 4.5:1`, () => {
+          expect(ratio(t[fg] as string, t[bg] as string)).toBeGreaterThanOrEqual(4.5);
+        });
+      }
+    }
+    it(`${name}: words read on the toolbox itself`, () => {
+      for (const fg of ["--shell-fg", "--shell-muted"]) for (const bg of ["--shell", "--shell-deep", "--shell-raised"]) expect(ratio(t[fg] as string, t[bg] as string)).toBeGreaterThanOrEqual(4.5);
+    });
     for (const fg of ["--fg-muted", "--fg-subtle"]) {
       for (const bg of ["--bg-app", "--bg-sidebar", "--bg-panel", "--bg-raised", "--bg-hover", "--bg-active", "--bg-inset"]) {
         it(`${name}: ${fg} on ${bg} is at least 4.5:1`, () => {

@@ -4,7 +4,7 @@
   pointer-events: none;
 }
 .note {
-  font: italic 12px var(--hz-serif);
+  font: 600 12px var(--font-hand);
   paint-order: stroke;
   stroke: rgba(247, 240, 220, 0.85);
   stroke-width: 3px;
@@ -36,17 +36,17 @@
 }
 .head h2 {
   margin: 0;
-  font: italic 600 16px var(--hz-serif);
+  font: 600 16px var(--font-hand);
 }
 .head strong {
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
-  font: italic 600 14px var(--hz-serif);
+  font: 600 14px var(--font-hand);
 }
 .line {
   margin: 0;
-  font: italic 12px/1.35 var(--hz-serif);
+  font: 600 12px/1.35 var(--font-hand);
   color: var(--hz-ink-soft);
 }
 .ghost {

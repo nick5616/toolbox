@@ -16,10 +16,9 @@
   flex-direction: column;
   overflow: hidden;
   background-color: var(--metal-bottom);
-  background-image: var(--chrome-grain), var(--chrome-bg);
   border: 1px solid var(--pop-border);
   border-radius: var(--r-lg);
-  box-shadow: var(--chrome-bevel), var(--shadow-pop);
+  box-shadow: var(--shadow-pop);
   animation: start-in var(--dur-panel) var(--ease-panel);
 }
 
@@ -45,16 +44,15 @@
   display: flex;
   align-items: center;
   gap: var(--space-3);
-  height: 48px;
+  height: 56px;
   padding: 0 var(--space-4);
   border-bottom: 1px solid var(--line);
   color: var(--fg-muted);
-  box-shadow: var(--inset-bevel);
 }
 
 .inputRow:focus-within {
-  color: var(--light-signal);
-  box-shadow: var(--inset-bevel), inset 0 -1px 0 var(--light-signal);
+  color: var(--fg);
+  box-shadow: inset 0 -2px 0 var(--accent);
 }
 
 .input {
@@ -63,8 +61,14 @@
   border: 0;
   outline: none;
   box-shadow: none;
-  font-size: var(--text-lg);
+  font-family: var(--font-hand);
+  font-size: 19px;
+  font-weight: 600;
   color: var(--fg);
+}
+
+.inputRow .input:focus-visible {
+  box-shadow: none;
 }
 
 .input::placeholder {
@@ -92,22 +96,17 @@
   display: flex;
   align-items: center;
   gap: var(--space-1);
-  padding: var(--space-2) var(--space-2) var(--space-1);
-  font-size: var(--text-xs);
-  text-transform: uppercase;
-  letter-spacing: 0.1em;
-  text-shadow: 0 1px 0 rgba(0, 0, 0, 0.4);
-  color: var(--fg-subtle);
+  padding: var(--space-3) var(--space-2) var(--space-1);
+  font-family: var(--font-hand);
+  font-size: var(--text-lg);
+  font-weight: 850;
+  color: var(--fg);
 }
 
 .groupToggle {
   width: 100%;
   border: 0;
   background: none;
-  font: inherit;
-  font-size: var(--text-xs);
-  text-transform: uppercase;
-  letter-spacing: 0.1em;
   text-align: left;
   cursor: pointer;
 }
@@ -134,32 +133,23 @@
   cursor: pointer;
 }
 
-.row > svg {
-  flex: none;
-  color: var(--fg-muted);
-}
 
 .selected {
-  background: var(--bg-hover);
-  box-shadow: inset 2px 0 0 var(--light-ember), var(--inset-bevel);
+  background: var(--bg-active);
 }
 
 .tile {
   flex-direction: column;
   justify-content: center;
   gap: var(--space-1);
-  min-height: 72px;
+  min-height: 92px;
   padding: var(--space-2);
   text-align: center;
 }
 
-.tile > svg {
-  color: var(--accent);
-  filter: drop-shadow(var(--text-glow-ember));
-}
 
 .tile.selected {
-  box-shadow: var(--glow-ember);
+  background: var(--bg-active);
 }
 
 .variant {
@@ -283,7 +273,6 @@
 
 .danger {
   background: var(--light-alarm);
-  box-shadow: 0 0 calc(8px * var(--light-level)) var(--light-alarm);
 }
 
 .input:focus-visible,

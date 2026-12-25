@@ -1,8 +1,10 @@
-/* Design tokens: "Forge" (Phase 28 Part B §B1): gunmetal surfaces, light that means something.
-   Dark is the default; light ("Steel", brushed aluminium) via data-theme. Light tokens: styles/forge.css. */
+/* Design tokens: the shadow board. A workshop wall in machine green with a painted outline for every
+   tool; flat enamel colours, one to a family, and quiet surfaces to work on. No gradients, no glow.
+   Dark is the default; light via data-theme. */
 :root {
-  --font-ui: "Geist Variable", system-ui, -apple-system, "Segoe UI", sans-serif;
-  --font-mono: "Geist Mono Variable", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  --font-ui: "Toolbox Sans", system-ui, "Segoe UI", sans-serif;
+  --font-hand: "Toolbox Hand", "Toolbox Sans", system-ui, "Segoe UI", sans-serif;
+  --font-mono: "Toolbox Mono", ui-monospace, Consolas, Menlo, monospace;
 
   --text-xs: 11px;
   --text-xs-lh: 16px;
@@ -17,9 +19,9 @@
   --text-2xl: 28px;
   --text-2xl-lh: 34px;
 
-  --r-sm: 4px;
-  --r-md: 6px;
-  --r-lg: 10px;
+  --r-sm: 3px;
+  --r-md: 5px;
+  --r-lg: 8px;
 
   --space-1: 4px;
   --space-2: 8px;
@@ -43,92 +45,135 @@
   --ease-panel: cubic-bezier(0.2, 0.8, 0.2, 1);
 
   --mask-on: #000;
-  --focus-ring: 0 0 0 1px var(--bg-panel), 0 0 0 3px color-mix(in srgb, var(--accent) 55%, transparent);
+  --focus-ring: 0 0 0 2px var(--bg-panel), 0 0 0 4px var(--focus);
 }
 
 :root,
 :root[data-theme="dark"] {
   color-scheme: dark;
-  --bg-app: #14171c;
-  --bg-sidebar: #111419;
-  --bg-panel: #181c22;
-  --bg-raised: #222730;
-  --bg-hover: #2a303a;
-  --bg-active: #333a46;
-  --bg-inset: #0e1115;
-  --line: rgba(170, 195, 230, 0.08);
-  --line-strong: rgba(170, 195, 230, 0.15);
-  --fg: #e6eaf0;
-  --fg-muted: #b3bbc7;
-  --fg-subtle: #9aa4b2;
-  --fg-faint: #474f5c;
-  --accent: #ff8c42;
-  --accent-fg: #1a0b02;
-  --accent-soft: rgba(255, 140, 66, 0.14);
-  --ok: #4ade80;
-  --ok-soft: rgba(74, 222, 128, 0.14);
-  --warn: #f5c451;
-  --warn-soft: rgba(245, 196, 81, 0.14);
-  --danger: #ff5c5c;
-  --danger-soft: rgba(255, 92, 92, 0.14);
-  --shadow-pop: 0 18px 52px rgba(0, 0, 0, 0.6), 0 0 0 1px rgba(170, 195, 230, 0.06);
-  --pop-border: rgba(170, 195, 230, 0.16);
-  --scrollbar-thumb: rgba(170, 195, 230, 0.16);
-  --scrollbar-thumb-hover: rgba(170, 195, 230, 0.28);
+  --bg-app: #1a1c18;
+  --bg-sidebar: #161814;
+  --bg-panel: #1f211d;
+  --bg-raised: #2b2e28;
+  --bg-hover: #353931;
+  --bg-active: #41463c;
+  --bg-inset: #121410;
+  --line: rgba(236, 238, 214, 0.1);
+  --line-strong: rgba(236, 238, 214, 0.2);
+  --fg: #f4f2e6;
+  --fg-muted: #c9c9ba;
+  --fg-subtle: #b2b3a3;
+  --fg-faint: #5d6154;
+  --accent: #ffc82e;
+  --accent-fg: #1c1703;
+  --accent-soft: rgba(255, 200, 46, 0.15);
+  --focus: #ffffff;
+  --ok: #67d391;
+  --ok-soft: rgba(103, 211, 145, 0.16);
+  --warn: #ff9f45;
+  --warn-soft: rgba(255, 159, 69, 0.16);
+  --danger: #ff7a66;
+  --danger-soft: rgba(255, 122, 102, 0.17);
+  --info: #7db8ff;
+  --info-soft: rgba(125, 184, 255, 0.16);
+  --shadow-pop: 0 10px 28px rgba(0, 0, 0, 0.45);
+  --pop-border: rgba(236, 238, 214, 0.26);
+  --scrollbar-thumb: rgba(236, 238, 214, 0.2);
+  --scrollbar-thumb-hover: rgba(236, 238, 214, 0.36);
+
+  /* The toolbox itself: enamel green, lighter when the light is on. */
+  --shell: #1d4a3f;
+  --shell-deep: #15382f;
+  --shell-raised: #2a5f52;
+  --shell-line: rgba(233, 245, 236, 0.17);
+  --shell-fg: #f3f5ea;
+  --shell-muted: #c1d4c9;
+  --peg: #183f35;
 }
 
 :root[data-theme="light"] {
   color-scheme: light;
-  --bg-app: #dfe3e8;
-  --bg-sidebar: #e6e9ee;
-  --bg-panel: #eef0f3;
-  --bg-raised: #f8f9fb;
-  --bg-hover: #e3e7ec;
-  --bg-active: #d6dbe2;
-  --bg-inset: #e9ecf0;
-  --line: rgba(20, 30, 50, 0.1);
-  --line-strong: rgba(20, 30, 50, 0.17);
-  --fg: #10141a;
-  --fg-muted: #4d5562;
-  --fg-subtle: #555d6a;
-  --fg-faint: #a9b0bb;
-  --accent: #bd5310;
+  --bg-app: #e7e9e0;
+  --bg-sidebar: #dfe2d7;
+  --bg-panel: #f5f6ef;
+  --bg-raised: #ffffff;
+  --bg-hover: #e3e7da;
+  --bg-active: #d3d9c9;
+  --bg-inset: #e9ece1;
+  --line: rgba(24, 40, 30, 0.13);
+  --line-strong: rgba(24, 40, 30, 0.28);
+  --fg: #171a15;
+  --fg-muted: #474d42;
+  --fg-subtle: #50564b;
+  --fg-faint: #a5ab9b;
+  --accent: #0d5f4b;
   --accent-fg: #ffffff;
-  --accent-soft: rgba(189, 83, 16, 0.12);
-  --ok: #15803d;
-  --ok-soft: rgba(21, 128, 61, 0.14);
-  --warn: #a16207;
-  --warn-soft: rgba(161, 98, 7, 0.14);
-  --danger: #dc2626;
-  --danger-soft: rgba(220, 38, 38, 0.14);
-  --shadow-pop: 0 18px 48px rgba(20, 30, 50, 0.28), 0 0 0 1px rgba(20, 30, 50, 0.06);
-  --pop-border: rgba(20, 30, 50, 0.2);
-  --scrollbar-thumb: rgba(10, 10, 20, 0.2);
-  --scrollbar-thumb-hover: rgba(10, 10, 20, 0.34);
+  --accent-soft: rgba(13, 95, 75, 0.13);
+  --focus: #171a15;
+  --ok: #176c3a;
+  --ok-soft: rgba(23, 108, 58, 0.14);
+  --warn: #96500a;
+  --warn-soft: rgba(196, 110, 10, 0.17);
+  --danger: #b92f1c;
+  --danger-soft: rgba(185, 47, 28, 0.13);
+  --info: #14569e;
+  --info-soft: rgba(20, 86, 158, 0.13);
+  --shadow-pop: 0 10px 26px rgba(24, 40, 30, 0.24);
+  --pop-border: rgba(24, 40, 30, 0.34);
+  --scrollbar-thumb: rgba(24, 40, 30, 0.26);
+  --scrollbar-thumb-hover: rgba(24, 40, 30, 0.44);
+
+  --shell: #a3c7b4;
+  --shell-deep: #8fb7a2;
+  --shell-raised: #bcd8c8;
+  --shell-line: rgba(18, 48, 38, 0.26);
+  --shell-fg: #14251d;
+  --shell-muted: #2b4639;
+  --peg: #90b9a3;
+}
+
+/* The families: what a tool's handle is painted. Each reads with ink on top. */
+:root {
+  --ink: #14251d;
+  --steel: #e6e9e0;
+  --paint-mind: #6fb0ff;
+  --paint-media: #f7694a;
+  --paint-audio: #ffc82e;
+  --paint-image: #ff9cc4;
+  --paint-document: #ece6d0;
+  --paint-ai: #58c99d;
+  --paint-utility: #ff9640;
+}
+
+/* On white paper, steel and bone need some weight; on the box (.on-shell) they stay bright. */
+:root[data-theme="light"] {
+  --steel: #98a394;
+  --paint-document: #b5a77c;
+}
+
+:root[data-theme="light"] .on-shell {
+  --steel: #fcfdf6;
+  --paint-document: #f0e9cf;
 }
 
 /* Desktop (Phase 28 §17). Part B (the light language) restyles these. */
 :root {
-  --taskbar-h: 44px;
-  --titlebar-h: 36px;
-  --win-radius: 8px;
+  --taskbar-h: 48px;
+  --titlebar-h: 40px;
+  --win-radius: 5px;
 }
 
 :root,
 :root[data-theme="dark"] {
-  --desk-bg-1: #1d232c;
-  --desk-bg-2: #0c0e11;
-  --win-shadow-active: 0 0 0 1px rgba(170, 195, 230, 0.1), 0 30px 80px rgba(0, 0, 0, 0.65);
-  --win-shadow-inactive: 0 0 0 1px rgba(170, 195, 230, 0.05), 0 12px 32px rgba(0, 0, 0, 0.5);
-  --taskbar-bg: color-mix(in srgb, var(--bg-sidebar) 88%, transparent);
+  --win-shadow-active: 0 0 0 1px rgba(0, 0, 0, 0.5), 0 14px 40px rgba(0, 0, 0, 0.45);
+  --win-shadow-inactive: 0 0 0 1px rgba(0, 0, 0, 0.45), 0 6px 18px rgba(0, 0, 0, 0.35);
+  --taskbar-bg: var(--shell-deep);
 }
 
 :root[data-theme="light"] {
-  --desk-bg-1: #f2f4f7;
-  --desk-bg-2: #c9ced6;
-  --win-shadow-active: 0 0 0 1px rgba(10, 10, 20, 0.06), 0 24px 64px rgba(0, 0, 0, 0.22);
-  --win-shadow-inactive: 0 8px 24px rgba(0, 0, 0, 0.14);
-  --taskbar-bg: color-mix(in srgb, var(--bg-sidebar) 90%, transparent);
+  --win-shadow-active: 0 0 0 1px rgba(18, 48, 38, 0.3), 0 14px 36px rgba(18, 48, 38, 0.25);
+  --win-shadow-inactive: 0 0 0 1px rgba(18, 48, 38, 0.24), 0 6px 16px rgba(18, 48, 38, 0.18);
+  --taskbar-bg: var(--shell-deep);
 }
 
 /* Checkerboard under transparent previews. */

@@ -5,7 +5,7 @@
  * a footer with the workspace, Settings, Setup and Keyboard shortcuts.
  */
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Badge, Icon, Kbd, cx, toast } from "@/components";
+import { Badge, Icon, Kbd, cx, toast, ToolGlyph } from "@/components";
 import { DepState, LibraryService } from "@/lib/api";
 import { useCommandRegistry } from "@/lib/commands";
 import { toAppError } from "@/lib/errors";
@@ -274,7 +274,7 @@ function StartPanel({ onClose }: { onClose: () => void }) {
         onPointerEnter={() => r.toolId && preloadToolView(r.toolId)}
         onClick={(ev) => choose(r, ev.metaKey || ev.ctrlKey)}
       >
-        <Icon name={r.icon} size={r.variant ? 14 : r.tile ? 24 : 16} />
+        {r.toolId ? <ToolGlyph id={r.toolId} icon={r.icon} size={r.tile ? 40 : 22} /> : <Icon name={r.icon} size={18} />}
         <span className={styles.title}>
           <span className={styles.name}>
             <Highlighted text={r.title} indices={r.indices ?? []} />
@@ -306,7 +306,7 @@ function StartPanel({ onClose }: { onClose: () => void }) {
     <>
       <div className={styles.backdrop} onMouseDown={onClose} data-testid="start-backdrop" />
       <div
-        className={cx(styles.panel, "forge-chrome", "forge-sheen")}
+        className={styles.panel}
         role="dialog"
         aria-modal="true"
         aria-label="Start"

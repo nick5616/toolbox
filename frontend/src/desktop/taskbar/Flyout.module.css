@@ -8,10 +8,9 @@
   flex-direction: column;
   overflow: hidden;
   background-color: var(--metal-bottom);
-  background-image: var(--chrome-grain), var(--chrome-bg);
   border: 1px solid var(--pop-border);
   border-radius: var(--r-lg);
-  box-shadow: var(--chrome-bevel), var(--shadow-pop);
+  box-shadow: var(--shadow-pop);
   animation: flyout-in var(--dur-panel) var(--ease-panel);
 }
 

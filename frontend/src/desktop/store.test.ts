@@ -258,7 +258,7 @@ describe("desktop store: window manager actions", () => {
     expect(useDesktop.getState().windows.downloader?.frame).toMatchObject({ w: 900, h: 576 });
   });
 
-  it("Paint+ and Foundry reopen full screen when they were closed that way; others don't", async () => {
+  it("Paint+ reopens full screen when it was closed that way; others don't, Foundry neither", async () => {
     const list = [mod("paint"), mod("downloader"), mod("foundry")];
     useModules.setState({ list, byId: Object.fromEntries(list.map((m) => [m.id, m])) });
     const ids = ["paint", "downloader", "foundry"];
@@ -267,7 +267,7 @@ describe("desktop store: window manager actions", () => {
     for (const id of ids) await useDesktop.getState().close(id);
     for (const id of ids) useDesktop.getState().open(id);
     expect(useDesktop.getState().windows.paint?.mode).toBe("fullscreen");
-    expect(useDesktop.getState().windows.foundry?.mode).toBe("fullscreen");
+    expect(useDesktop.getState().windows.foundry?.mode).toBe("maximized");
     expect(useDesktop.getState().windows.downloader?.mode).toBe("maximized");
   });
 

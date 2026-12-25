@@ -196,13 +196,13 @@ describe("restoring", () => {
     expect(same.lastFrames.downloader).toEqual({ x: 100, y: 60, w: 1000, h: 700 });
   });
 
-  it("reopens Paint+ and Foundry full screen when their frame said so", () => {
+  it("reopens Paint+ full screen when its frame said so", () => {
     const closed = { ...saved, open: [], focused: null, frames: { paint: { x: 0, y: 0, w: 1200, h: 800, mode: "fullscreen" as const }, downloader: { x: 10, y: 10, w: 1000, h: 700, mode: "fullscreen" as const } } };
     restoreSession(closed);
     useDesktop.getState().open("paint");
     useDesktop.getState().open("downloader");
     expect(useDesktop.getState().windows.paint?.mode).toBe("fullscreen");
-    // Only Paint+ and Foundry do; any other app opens as a page (§24).
+    // Only Paint+ does; any other app opens as a page (§24).
     expect(useDesktop.getState().windows.downloader?.mode).toBe("maximized");
   });
 });

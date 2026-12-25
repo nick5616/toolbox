@@ -26,10 +26,11 @@ type rrect struct {
 }
 
 var (
-	accent   = color.NRGBA{0xff, 0x8c, 0x42, 0xff}
-	tileTop  = color.NRGBA{0x2a, 0x2d, 0x33, 0xff}
-	tileBot  = color.NRGBA{0x11, 0x13, 0x16, 0xff}
-	tileRim  = color.NRGBA{0x44, 0x48, 0x50, 0xff}
+	accent   = color.NRGBA{0xff, 0xc8, 0x2e, 0xff}
+	steel    = color.NRGBA{0xe6, 0xe9, 0xe0, 0xff}
+	tileTop  = color.NRGBA{0x1d, 0x4a, 0x3f, 0xff}
+	tileBot  = color.NRGBA{0x1d, 0x4a, 0x3f, 0xff}
+	tileRim  = color.NRGBA{0x1d, 0x4a, 0x3f, 0xff}
 	tile     = rrect{x0: 100, y0: 100, x1: 924, y1: 924, r: 184}
 	tileFill = rrect{x0: 100, y0: 104, x1: 924, y1: 924, r: 184} // leaves a 4 px top rim
 )
@@ -43,6 +44,9 @@ var glyph = []rrect{
 	{x0: 462, y0: 444, x1: 562, y1: 528, r: 18},             // latch
 }
 
+// The painted parts and the bare ones (handle, latch), for the icons in colour.
+var painted, bare = []rrect{glyph[2], glyph[3]}, []rrect{glyph[0], glyph[1], glyph[4]}
+
 // glyph bounds (for the tray icons).
 const gx0, gy0, gx1, gy1 = 232, 262, 792, 752
 
@@ -50,7 +54,9 @@ func main() {
 	app := image.NewNRGBA(image.Rect(0, 0, 1024, 1024))
 	fill(app, []rrect{tile}, 1, 0, 0, image.NewUniform(tileRim))
 	fill(app, []rrect{tileFill}, 1, 0, 0, gradient(1024, tileTop, tileBot))
-	fill(app, glyph, 1, 0, 0, image.NewUniform(accent))
+	fill(app, bare[:2], 1, 0, 0, image.NewUniform(steel))
+	fill(app, painted, 1, 0, 0, image.NewUniform(accent))
+	fill(app, bare[2:], 1, 0, 0, image.NewUniform(steel))
 	writePNG("build/appicon.png", app)
 
 	// Tray: the glyph alone, fitted into 32 px with 1 px padding.
@@ -59,7 +65,9 @@ func main() {
 	ox := (float32(n) - float32(gx1-gx0)*s) / 2
 	oy := (float32(n) - float32(gy1-gy0)*s) / 2
 	tray := image.NewNRGBA(image.Rect(0, 0, n, n))
-	fill(tray, translate(glyph, -gx0, -gy0), s, ox, oy, image.NewUniform(accent))
+	fill(tray, translate(bare[:2], -gx0, -gy0), s, ox, oy, image.NewUniform(steel))
+	fill(tray, translate(painted, -gx0, -gy0), s, ox, oy, image.NewUniform(accent))
+	fill(tray, translate(bare[2:], -gx0, -gy0), s, ox, oy, image.NewUniform(steel))
 	writePNG("desktop/icons/tray.png", tray)
 	tmpl := image.NewNRGBA(image.Rect(0, 0, n, n))
 	fill(tmpl, translate(glyph, -gx0, -gy0), s, ox, oy, image.NewUniform(color.NRGBA{0, 0, 0, 0xff}))
@@ -153,18 +161,22 @@ func svgPath(rs []rrect) string {
 
 func svgIcon() string {
 	return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">
-  <defs><linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2a2d33"/><stop offset="1" stop-color="#111316"/></linearGradient></defs>
-  <path fill="url(#g)" d="` + svgPath([]rrect{tile}) + `"/>
-  <path fill="#ff8c42" d="` + svgPath(glyph) + `"/>
+  <path fill="#1d4a3f" d="` + svgPath([]rrect{tile}) + `"/>
+  ` + svgPaint() + `
 </svg>
 `
 }
 
-// svgGlyphLayer is the orange glyph on the 1024 canvas (Icon Composer layer
-// over the graphite fill in build/appicon.icon/icon.json).
+// svgGlyphLayer is the painted glyph on the 1024 canvas (Icon Composer layer
+// over the green fill in build/appicon.icon/icon.json).
 func svgGlyphLayer() string {
-	return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024"><path fill="#ff8c42" d="` + svgPath(glyph) + `"/></svg>
+	return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">` + svgPaint() + `</svg>
 `
+}
+
+// svgPaint is the glyph in its paints.
+func svgPaint() string {
+	return `<path fill="#e6e9e0" d="` + svgPath(bare[:2]) + `"/><path fill="#ffc82e" d="` + svgPath(painted) + `"/><path fill="#e6e9e0" d="` + svgPath(bare[2:]) + `"/>`
 }
 
 // svgGlyph is the glyph alone, coloured by CSS (currentColor).

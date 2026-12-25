@@ -78,8 +78,6 @@
   border: 1px solid var(--line-strong);
   border-radius: var(--r-lg);
   background-color: var(--metal-bottom);
-  background-image: var(--chrome-grain), var(--chrome-bg);
-  box-shadow: var(--chrome-bevel);
   overflow: hidden;
   transition:
     opacity 0.2s,
@@ -98,12 +96,11 @@
 
 /* Active projects glow ember; stalled ones dim. */
 .card[data-status="active"] {
-  box-shadow: var(--chrome-bevel), var(--glow-ember);
+  box-shadow: var(--glow-ember);
   border-color: color-mix(in srgb, var(--light-ember) 45%, var(--line-strong));
 }
 
 .card[data-status="done"] {
-  box-shadow: var(--chrome-bevel), 0 0 calc(10px * var(--light-level)) color-mix(in srgb, var(--light-ok) 30%, transparent);
   border-color: color-mix(in srgb, var(--light-ok) 35%, var(--line-strong));
 }
 
@@ -113,7 +110,6 @@
 
 .card[data-stalled="true"] {
   opacity: 0.62;
-  box-shadow: var(--chrome-bevel);
   border-color: var(--line-strong);
 }
 
@@ -126,7 +122,6 @@
   height: 84px;
   margin: calc(-1 * var(--space-3)) calc(-1 * var(--space-3)) 0;
   background: var(--bg-inset) center / cover no-repeat;
-  box-shadow: var(--inset-bevel);
 }
 
 .cardTitle {
@@ -214,17 +209,14 @@
 
 .lamp[data-status="active"]::before {
   background: var(--light-ember);
-  box-shadow: 0 0 calc(8px * var(--light-level)) var(--light-ember);
 }
 
 .lamp[data-status="idea"]::before {
   background: var(--light-signal);
-  box-shadow: 0 0 calc(8px * var(--light-level)) var(--light-signal);
 }
 
 .lamp[data-status="done"]::before {
   background: var(--light-ok);
-  box-shadow: 0 0 calc(8px * var(--light-level)) var(--light-ok);
 }
 
 /* ---- a project ---- */
@@ -356,7 +348,6 @@
   border: 1.5px solid var(--line-strong);
   border-radius: 4px;
   background: var(--bg-inset);
-  box-shadow: var(--inset-bevel);
   color: var(--accent-fg);
   padding: 0;
   cursor: pointer;
@@ -365,7 +356,6 @@
 .check[aria-checked="true"] {
   background: var(--light-ok);
   border-color: var(--light-ok);
-  box-shadow: 0 0 calc(8px * var(--light-level)) color-mix(in srgb, var(--light-ok) 60%, transparent);
 }
 
 .check:focus-visible {
@@ -458,7 +448,6 @@
 
 .clock[data-running="true"] {
   color: var(--light-ember);
-  text-shadow: var(--text-glow-ember);
 }
 
 .timeRow {
@@ -514,8 +503,6 @@
   border: 1px solid var(--line-strong);
   border-radius: var(--r-lg);
   background-color: var(--metal-bottom);
-  background-image: var(--chrome-grain), var(--chrome-bg);
-  box-shadow: var(--chrome-bevel);
 }
 
 .metricName {
@@ -530,7 +517,6 @@
   font-size: var(--text-xl);
   line-height: var(--text-xl-lh);
   color: var(--light-ember);
-  text-shadow: var(--text-glow-ember);
 }
 
 .delta {
@@ -545,12 +531,10 @@
 
 .sparkLine {
   stroke: var(--light-ember);
-  filter: drop-shadow(0 0 calc(3px * var(--light-level)) var(--light-ember));
 }
 
 .sparkDot {
   fill: var(--light-ember);
-  filter: drop-shadow(0 0 calc(4px * var(--light-level)) var(--light-ember));
 }
 
 .sparkEmpty {
@@ -591,7 +575,6 @@
   background: var(--bg-inset) center / cover no-repeat;
   border: 1px solid var(--line-strong);
   border-radius: var(--r-md);
-  box-shadow: var(--inset-bevel);
 }
 
 .pic[data-missing="true"] .picImg {

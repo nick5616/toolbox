@@ -1,0 +1,15 @@
+.glyph { flex: none; display: block; overflow: visible; }
+.plain { flex: none; display: inline-flex; color: var(--paint); }
+.p { fill: var(--paint); }
+.r { fill: none; stroke: var(--paint); stroke-width: 4.5; }
+.q { fill: none; stroke: var(--paint); stroke-width: 5; stroke-dasharray: 0 5.6; stroke-linecap: round; }
+.s { fill: var(--steel); }
+.w { fill: none; stroke: var(--steel); stroke-width: 3.5; stroke-linecap: round; stroke-linejoin: round; }
+.d { fill: var(--ink); }
+.x { fill: none; stroke: var(--ink); stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+
+/* the tool is out: what is left on the wall is its shape */
+.shadow :is(.p, .s, .d) { fill: var(--peg); }
+.shadow :is(.r, .q, .w) { stroke: var(--peg); }
+.shadow .x { stroke: none; }
+.shadow { filter: drop-shadow(1px 0 0 var(--paint)) drop-shadow(-1px 0 0 var(--paint)) drop-shadow(0 1px 0 var(--paint)) drop-shadow(0 -1px 0 var(--paint)); }

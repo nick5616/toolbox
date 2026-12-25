@@ -95,7 +95,7 @@
 
 .lamp[data-armed="true"] {
   background: var(--fd-verdigris);
-  box-shadow: 0 0 8px var(--fd-verdigris-glow);
+
 }
 
 .text {
@@ -129,7 +129,7 @@
   height: 8px;
   border-radius: 50%;
   background: var(--fd-sunstone);
-  box-shadow: 0 0 8px var(--fd-sunstone-glow);
+
 }
 
 .initial {

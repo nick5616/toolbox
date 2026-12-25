@@ -69,7 +69,7 @@
   border-radius: 2px;
   background: color-mix(in srgb, var(--hz-paper) 82%, transparent);
   color: var(--hz-ink);
-  font: italic 12px var(--hz-serif);
+  font: 600 12px var(--font-hand);
   opacity: 0;
   transition: opacity 0.25s;
 }

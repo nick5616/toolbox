@@ -4,7 +4,7 @@
  * everything else is a slip of paper laid on it.
  */
 [data-design="horizon"] {
-  --hz-serif: "Iowan Old Style", "Palatino Linotype", Palatino, "Book Antiqua", "URW Palladio L", Georgia, serif;
+  --hz-serif: var(--font-hand);
   --hz-table: #1b1712;
   --hz-table-2: #262019;
   --hz-table-ink: #e8dcc0;

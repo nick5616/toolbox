@@ -26,9 +26,9 @@ func timeoutCtx() (context.Context, context.CancelFunc) {
 // popupBackground returns the popup window colour for the theme.
 func popupBackground(dark bool) application.RGBA {
 	if dark {
-		return application.NewRGB(19, 20, 23)
+		return application.NewRGB(26, 28, 24)
 	}
-	return application.NewRGB(247, 247, 249)
+	return application.NewRGB(231, 233, 224)
 }
 
 // popupPosition centres a w×h window horizontally in the work area and puts

@@ -1,7 +1,7 @@
 .panel { position: absolute; inset: 0; z-index: 27; display: flex; flex-direction: column; background: var(--op-tooth), var(--op-paper); color: var(--op-on-paper); outline: none; animation: down 0.32s cubic-bezier(0.2, 0.9, 0.3, 1); }
 @keyframes down { from { transform: translateY(-8%); opacity: 0; } }
 .head { display: flex; flex: none; flex-wrap: wrap; align-items: center; gap: 8px 10px; padding: 12px 18px 10px; border-bottom: 2px solid var(--op-on-paper); }
-.head h2 { margin: 0; font: 900 24px/1 var(--op-type); text-transform: uppercase; }
+.head h2 { margin: 0; font: 900 24px/1 var(--op-type); }
 .head p { flex: 1; min-width: 200px; margin: 0; font: 600 12px/1.35 var(--op-type); color: var(--op-on-paper-dim); }
 .key { min-height: 30px; padding: 4px 12px; border: 1.5px solid var(--op-on-paper); border-radius: 3px; background: transparent; color: inherit; font: 800 12.5px/1 var(--op-type); cursor: pointer; }
 .key:hover:not(:disabled) { background: rgba(34, 30, 42, 0.1); }
@@ -17,7 +17,7 @@
 .song h3 small { font: 700 11px var(--op-type); color: var(--op-on-paper-dim); }
 .track { display: flex; gap: 12px; margin-top: 7px; }
 .name { display: flex; flex: none; flex-direction: column; justify-content: center; gap: 4px; width: 92px; }
-.name b { font: 800 12px/1 var(--op-type); text-transform: uppercase; }
+.name b { font: 800 12px/1 var(--op-type); }
 .tiles { display: flex; flex: 1; flex-wrap: wrap; gap: 6px; min-width: 0; }
 
 .tile { position: relative; display: flex; flex-direction: column; border: 1.5px solid color-mix(in srgb, var(--ink) calc(35% + 65% * var(--like)), var(--op-on-paper-dim)); border-radius: 3px; background: color-mix(in srgb, var(--ink) calc(11% + 52% * var(--like) - 10% * var(--not)), var(--op-paper)); transition: background 0.15s, opacity 0.15s; }

@@ -3,13 +3,12 @@
  * for Claude Code and Git), and the sunstone banners: factory paused, budget reached, plan resting, engine problem.
  */
 import { useEffect } from "react";
-import { Button } from "@/components";
+import { Button, ToolGlyph } from "@/components";
 import { FoundryService } from "@/lib/api";
 import { DepsGate, setRequiresOverride, useDepsGate } from "@/tools/_kit/DepsGate";
 import { useDeps } from "@/state/deps";
 import { useFoundry } from "@/foundry/state";
 import { act, clock } from "./act";
-import { ObeliskMark } from "./glyphs";
 import { Tablet } from "./kit";
 import { useNow } from "./useNow";
 import styles from "./states.module.css";
@@ -42,13 +41,13 @@ export function DepsStrip() {
   );
 }
 
-/** The empty obelisk: nothing to show until a repos folder is chosen. */
+/** Nothing to show until a repos folder is chosen. */
 export function FirstRun() {
   const choose = () => void act("Couldn't set the repos folder", () => FoundryService.ChooseReposFolder());
   return (
     <div className={styles.first} data-testid="first-run">
       <span className={styles.bigMark}>
-        <ObeliskMark size={72} decorative />
+        <ToolGlyph id="foundry" size={104} />
       </span>
       <h2 className={styles.firstTitle}>Point me at your repos</h2>
       <p className={styles.firstLine}>Foundry reads every repo in one folder (no AI, no tokens) and lines up the work.</p>

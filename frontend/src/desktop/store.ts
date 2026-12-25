@@ -30,7 +30,7 @@ import { focusRegion, forgetFocus } from "./window/focus";
 import { parkForSleep } from "./window/sleepPark";
 
 /** Apps that reopen full screen when their last session was (SPEC §11.5). */
-export const FULLSCREEN_APPS: ReadonlySet<AppId> = new Set(["paint", "foundry"]);
+export const FULLSCREEN_APPS: ReadonlySet<AppId> = new Set(["paint"]);
 
 /** The macOS drag strip's height (0 elsewhere): windows can't go above it. */
 export const macTop = (): number => (isMac ? MAC_STRIP : 0);
@@ -76,7 +76,7 @@ export interface DesktopStore extends DesktopState {
   interacting: WindowId | null;
   /** The last normal frame used per app (kept after close; persisted by W1). */
   lastFrames: Record<AppId, Frame>;
-  /** The mode each app was last in when it closed (Paint+ and Foundry reopen full screen). */
+  /** The mode each app was last in when it closed (Paint+ reopens full screen). */
   lastModes: Record<AppId, WindowMode>;
   /** A close waiting for the user's confirmation (a keep-awake holds the window, §14). */
   closeRequest: WindowId | null;

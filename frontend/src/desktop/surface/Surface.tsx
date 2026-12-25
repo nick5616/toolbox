@@ -17,7 +17,7 @@
  *   (the surface is the `desktop-drop` target, `shell/dropRouting.ts`).
  */
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type DragEvent as ReactDragEvent, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent } from "react";
-import { Icon, cx } from "@/components";
+import { cx, ToolGlyph } from "@/components";
 import { openLibrary } from "@/lib/openLibrary";
 import { useNavGroups } from "@/shell/nav";
 import { hasTool, readTool } from "@/lib/fileDrag";
@@ -359,7 +359,7 @@ export function Surface() {
     <div
       ref={rootRef}
       id={DESKTOP_DROP_ID}
-      className={styles.surface}
+      className={cx(styles.surface, "on-shell")}
       data-region="desktop"
       data-file-drop-target
       onPointerDown={onRootPointerDown}
@@ -371,8 +371,8 @@ export function Surface() {
       {picture.url ? <div className={styles.dim} /> : null}
       <div className={styles.scroller} style={{ padding: SURFACE_PAD, paddingRight: SURFACE_PAD + reserve }} data-desktop-scroller>
         <div className={styles.columns}>
-          <GroupPanel id={SHORTCUTS_GROUP} label="Shortcuts" count={views.length} collapsed={collapsedGroups.includes(SHORTCUTS_GROUP)} onToggle={() => usePrefs.getState().toggleGroup(SHORTCUTS_GROUP)} wide>
-            <div ref={gridRef} data-shortcut-grid className={styles.gridArea} style={{ height: size.rows * CELL_H + 16 }}>
+          <GroupPanel id={SHORTCUTS_GROUP} label="Shortcuts" family="document" count={views.length} collapsed={collapsedGroups.includes(SHORTCUTS_GROUP)} onToggle={() => usePrefs.getState().toggleGroup(SHORTCUTS_GROUP)} wide>
+            <div ref={gridRef} data-shortcut-grid className={styles.gridArea} style={{ height: views.length ? size.rows * CELL_H + 16 : 34 }}>
       <div role="listbox" aria-label="Desktop shortcuts" aria-multiselectable="true" className={styles.list} onKeyDown={onKeyDown}>
         {views.map((v) => {
           const cell = layout.get(v.key);
@@ -399,7 +399,7 @@ export function Surface() {
               onDoubleClick={() => openShortcut(v)}
             >
               <span className={styles.glyph}>
-                <Icon name={v.icon} size={28} />
+                {v.kind === "tool" ? <ToolGlyph id={v.id} icon={v.icon} size={48} /> : <ToolGlyph id="pipelines" size={48} />}
               </span>
               {renaming === v.key ? (
                 <input

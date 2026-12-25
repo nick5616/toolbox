@@ -9,7 +9,7 @@
 import type { ArtContext, StickerArt } from "./types";
 
 /** The app's UI font stack (frames' text). */
-export const UI_FONT = '"Geist Variable", system-ui, -apple-system, "Segoe UI", sans-serif';
+export const UI_FONT = '"Toolbox Sans", system-ui, -apple-system, "Segoe UI", sans-serif';
 
 // ---------------------------------------------------------------------------------------------------------------
 // Random numbers

@@ -1,6 +1,6 @@
 /**
- * One labelled group panel on the desktop (§23): Forge chrome, an engraved
- * label, a count and a collapse chevron. `ToolGroup` fills it with tool tiles.
+ * One labelled group panel on the desktop (§23): its name lettered
+ * on the wall, a count and a collapse chevron. `ToolGroup` fills it with tool tiles.
  *
  * A tile is a launcher: one click opens the tool, files dropped on it open the
  * tool with them (`tool-drop:<id>`), and dragging it is a tool drag (the
@@ -8,11 +8,13 @@
  * (roving focus); arrows move inside it.
  */
 import { useState, type DragEvent as ReactDragEvent, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from "react";
-import { Icon, cx } from "@/components";
+import { Icon, paintOf, ToolGlyph, cx } from "@/components";
 import { startToolDrag } from "@/lib/fileDrag";
 import { openTool } from "@/lib/openTool";
 import type { NavGroup, NavItem } from "@/shell/nav";
 import { TOOL_DROP_PREFIX } from "@/shell/dropRouting";
+import { windowIdOf } from "../apps";
+import { useDesktop } from "../store";
 import styles from "./ToolGroup.module.css";
 
 export interface GroupPanelProps {
@@ -23,17 +25,19 @@ export interface GroupPanelProps {
   onToggle: () => void;
   /** The panel spans every column (the Shortcuts group). */
   wide?: boolean;
+  /** Which paint its name is in. */
+  family?: string;
   children?: ReactNode;
 }
 
-export function GroupPanel({ id, label, count, collapsed, onToggle, wide, children }: GroupPanelProps) {
+export function GroupPanel({ id, label, count, collapsed, onToggle, wide, family = id, children }: GroupPanelProps) {
   const bodyId = `desktop-group-${id}`;
   return (
-    <section className={cx("forge-chrome", styles.panel, wide && styles.wide)} data-group={id} aria-label={label}>
+    <section className={cx(styles.panel, wide && styles.wide)} style={paintOf(family)} data-group={id} aria-label={label}>
       <button type="button" className={styles.head} aria-expanded={!collapsed} aria-controls={bodyId} onClick={onToggle} data-tip={collapsed ? `Show ${label}` : `Hide ${label}`}>
-        <Icon name={collapsed ? "chevron-right" : "chevron-down"} size={14} />
         <span className={styles.title}>{label}</span>
         <span className={styles.count}>{count}</span>
+        <Icon name={collapsed ? "chevron-right" : "chevron-down"} size={14} className={styles.fold} />
       </button>
       {collapsed ? null : (
         <div id={bodyId} className={styles.body}>
@@ -95,6 +99,8 @@ export function ToolGroup({ group, collapsed, onToggle, onMenu }: ToolGroupProps
 }
 
 function Tile({ item, tabStop, onFocus, onMenu }: { item: NavItem; tabStop: boolean; onFocus: () => void; onMenu: ToolGroupProps["onMenu"] }) {
+  // open somewhere: what hangs here is its shadow
+  const out = useDesktop((s) => !!s.windows[windowIdOf(item.id)] && s.windows[windowIdOf(item.id)]!.app === item.id);
   return (
     <button
       type="button"
@@ -104,7 +110,8 @@ function Tile({ item, tabStop, onFocus, onMenu }: { item: NavItem; tabStop: bool
       draggable
       data-tool-tile={item.id}
       data-file-drop-target
-      data-tip={item.tip ? `${item.label}. ${item.tip}` : item.label}
+      data-out={out || undefined}
+      data-tip={out ? `${item.label} is out. Click to go to it` : item.tip ? `${item.label}. ${item.tip}` : item.label}
       aria-label={item.label}
       onFocus={onFocus}
       onClick={() => void openTool(item.id)}
@@ -116,7 +123,7 @@ function Tile({ item, tabStop, onFocus, onMenu }: { item: NavItem; tabStop: bool
       }}
     >
       <span className={styles.well}>
-        <Icon name={item.icon} size={22} />
+        <ToolGlyph id={item.id} icon={item.icon} size={50} shadow={out} />
       </span>
       <span className={styles.name}>{item.label}</span>
     </button>

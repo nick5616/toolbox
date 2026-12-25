@@ -78,7 +78,7 @@
 .callout[data-kind="risk"] { border-left-color: var(--fd-ember); box-shadow: inset 0 1px 0 var(--fd-etch-strong), -6px 0 14px -8px var(--fd-ember-glow); }
 .callout[data-kind="decision"] { border-left-color: var(--fd-aether); box-shadow: inset 0 1px 0 var(--fd-etch-strong), -6px 0 14px -8px var(--fd-aether-glow); }
 .callout[data-kind="question"] { border-left-color: var(--fd-sunstone); box-shadow: inset 0 1px 0 var(--fd-etch-strong), -6px 0 14px -8px var(--fd-sunstone-glow); }
-.calloutHead { font-size: 11px; letter-spacing: 0.08em; text-transform: uppercase; font-weight: 700; color: var(--fd-ichor-ink); margin-bottom: 2px; }
+.calloutHead { font-size: 11px; font-weight: 700; color: var(--fd-ichor-ink); margin-bottom: 2px; }
 .callout[data-kind="risk"] .calloutHead { color: var(--fd-ember-ink); }
 .callout[data-kind="decision"] .calloutHead { color: var(--fd-aether-ink); }
 .callout[data-kind="question"] .calloutHead { color: var(--fd-sunstone-ink); }
@@ -139,7 +139,7 @@
 .unit[data-diff="changed"] { background: var(--fd-aether-soft); box-shadow: -3px 0 0 var(--fd-aether); border-radius: var(--fd-radius-sm); }
 .removed { margin: 0 0 0.6em; padding: 4px 8px; border-radius: var(--fd-radius-sm); background: var(--fd-ember-soft); box-shadow: -3px 0 0 var(--fd-ember); color: var(--fd-ember-ink); font-size: 13px; }
 .removed del { text-decoration: line-through; }
-.removedTag { font-size: 10px; letter-spacing: 0.08em; text-transform: uppercase; font-weight: 700; margin-right: 4px; }
+.removedTag { font-size: 10px; font-weight: 700; margin-right: 4px; }
 .removedLi { list-style: none; margin-left: -1.2em; }
 
 /* link confirm */

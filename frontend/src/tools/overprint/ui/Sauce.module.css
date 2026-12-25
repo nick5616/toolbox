@@ -1,6 +1,6 @@
 /* sauce: glossy, thick, dripping off everything it touches */
 .root { flex: none; }
-.key { position: relative; display: block; width: 100%; height: 46px; margin-bottom: 16px; padding: 0 14px 4px; border: 0; border-radius: 12px 12px 3px 3px; background: radial-gradient(120% 60% at 30% 0%, #ff8d6b 0%, transparent 60%), linear-gradient(180deg, #ff4a2e, #d81f2c 70%); color: #fff6e6; font: 900 19px/1 var(--op-type); letter-spacing: 0.01em; text-transform: uppercase; text-shadow: 0 2px 0 rgba(90, 0, 20, 0.55); cursor: pointer; box-shadow: inset 0 3px 0 rgba(255, 255, 255, 0.45), inset 0 -6px 12px rgba(120, 0, 25, 0.4); }
+.key { position: relative; display: block; width: 100%; height: 46px; margin-bottom: 16px; padding: 0 14px 4px; border: 0; border-radius: 12px 12px 3px 3px; background: radial-gradient(120% 60% at 30% 0%, #ff8d6b 0%, transparent 60%), linear-gradient(180deg, #ff4a2e, #d81f2c 70%); color: #fff6e6; font: 900 19px/1 var(--op-type); text-shadow: 0 2px 0 rgba(90, 0, 20, 0.55); cursor: pointer; box-shadow: inset 0 3px 0 rgba(255, 255, 255, 0.45), inset 0 -6px 12px rgba(120, 0, 25, 0.4); }
 .key::before { content: ""; position: absolute; left: 14px; right: 40%; top: 6px; height: 6px; border-radius: 6px; background: linear-gradient(90deg, rgba(255, 255, 255, 0.8), rgba(255, 255, 255, 0)); }
 .key > span { position: relative; display: inline-block; transform: rotate(-2deg); }
 .key:hover { filter: saturate(1.15) brightness(1.06); }
@@ -19,7 +19,7 @@
 @keyframes squeeze { 0% { transform: rotate(-7deg); } 30% { transform: rotate(-160deg) scaleX(1); } 55% { transform: rotate(-168deg) scaleX(0.72); } 100% { transform: rotate(-7deg) scaleX(1); } }
 .fill { transition: transform 0.7s cubic-bezier(0.3, 1.4, 0.5, 1); }
 .title { flex: 1; min-width: 0; }
-.title h3 { margin: 2px 0 8px; font: 900 22px/1 var(--op-type); text-transform: uppercase; }
+.title h3 { margin: 2px 0 8px; font: 900 22px/1 var(--op-type); }
 .all span { display: flex; justify-content: space-between; gap: 8px; font: 800 12px var(--op-type); }
 .all em { font-style: normal; color: #ff7d5e; }
 .all input { width: 100%; }
@@ -39,7 +39,7 @@
 .shelf ul { flex: 1; min-height: 0; margin: 0; padding: 0 4px 0 0; list-style: none; overflow: auto; display: flex; flex-direction: column; gap: 5px; }
 .shelf li { flex: none; padding: 5px 9px 3px; border-radius: 10px; background: linear-gradient(90deg, color-mix(in srgb, var(--ink) 24%, transparent) var(--v), transparent var(--v)), color-mix(in srgb, var(--op-ink) 6%, transparent); }
 .shelf li label { display: grid; grid-template-columns: 66px 1fr; align-items: baseline; gap: 0 8px; }
-.shelf li b { font: 900 14px/1.1 var(--op-type); text-transform: uppercase; }
+.shelf li b { font: 900 14px/1.1 var(--op-type); }
 .shelf li small { font-size: 11px; line-height: 1.2; color: var(--op-dim); }
 .shelf li input { grid-column: 1 / -1; width: 100%; }
 

@@ -341,7 +341,7 @@ export default function TrimmerView({ moduleId }: ToolViewProps) {
       <ClickInHost className={styles.host}>
       <section ref={embedFocus.ref} className={cx(styles.root, styles.rootEmpty)} aria-label="Video Trimmer">
         <div className={styles.empty}>
-          <DropZone id="trimmer-drop" className={styles.fullDrop} label="Drop a video or audio file" hint="Cut one or more ranges, losslessly or frame-accurately." icon="scissors">
+          <DropZone tool="trimmer" id="trimmer-drop" className={styles.fullDrop} label="Drop a video or audio file" hint="Cut one or more ranges, losslessly or frame-accurately." icon="scissors">
             <div style={{ display: "flex", gap: "var(--space-2)", flexWrap: "wrap", justifyContent: "center" }}>
               <Button variant="secondary" icon="folder-open" data-tip="Choose a video or audio file to trim" onClick={() => void inputs.pick()}>
                 Choose file

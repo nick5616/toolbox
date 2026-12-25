@@ -16,14 +16,19 @@
   height: 32px;
   margin-bottom: 0;
   border-radius: var(--r-md);
-  background: var(--bg-inset);
-  color: var(--fg-muted);
+  color: var(--accent);
+}
+
+.iconWrap.drawn {
+  width: auto;
+  height: auto;
+  margin-bottom: var(--space-2);
 }
 
 .title {
-  font-size: var(--text-lg);
-  line-height: var(--text-lg-lh);
-  font-weight: 600;
+  font-size: 18px;
+  line-height: 24px;
+  font-weight: 800;
   color: var(--fg);
 }
 
@@ -48,5 +53,4 @@
 .lg .title {
   font-size: var(--text-2xl);
   line-height: var(--text-2xl-lh);
-  letter-spacing: -0.02em;
 }

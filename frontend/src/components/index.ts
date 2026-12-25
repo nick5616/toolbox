@@ -8,6 +8,7 @@ export { EmptyState, type EmptyStateProps } from "./EmptyState";
 export { ErrorBoundary, type ErrorBoundaryProps } from "./ErrorBoundary";
 export { Field, type FieldControlProps, type FieldProps } from "./Field";
 export { FileList, type FileListItem, type FileListProps } from "./FileList";
+export { familyOf, paintOf, ToolGlyph, type ToolGlyphProps } from "./glyphs/ToolGlyph";
 export { Icon, iconNames, type IconName, type IconProps } from "./Icon";
 export { IconButton, type IconButtonProps } from "./IconButton";
 export { Kbd, type KbdProps } from "./Kbd";

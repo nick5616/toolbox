@@ -178,7 +178,7 @@ export function Queue({ footer }: { footer?: ReactNode }) {
       >
         {model.rows.length === 0 ? (
           total === 0 ? (
-            <Empty title="Nothing in the forge. Inscribe a feature." />
+            <Empty title="Nothing here yet. Add a feature." />
           ) : (
             <Empty title="No items match">{filtering ? "Clear the filters to see everything." : null}</Empty>
           )

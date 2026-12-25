@@ -5,7 +5,8 @@
   padding: 0 6px;
   border-radius: var(--r-sm);
   font-size: var(--text-xs);
-  font-weight: 500;
+  font-family: var(--font-hand);
+  font-weight: 700;
   line-height: 1;
   white-space: nowrap;
 }
@@ -22,7 +23,6 @@
 .accent {
   background: var(--accent-soft);
   color: var(--accent);
-  box-shadow: 0 0 calc(8px * var(--light-level)) color-mix(in srgb, var(--light-ember) 30%, transparent);
 }
 .ok {
   background: var(--ok-soft);
@@ -35,5 +35,4 @@
 .danger {
   background: var(--danger-soft);
   color: var(--danger);
-  box-shadow: 0 0 calc(8px * var(--light-level)) color-mix(in srgb, var(--light-alarm) 35%, transparent);
 }

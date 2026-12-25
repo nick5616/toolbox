@@ -4,7 +4,7 @@
  * Add to desktop, Pop out and Close.
  */
 import { useEffect, useRef } from "react";
-import { Icon, toast } from "@/components";
+import { Icon, toast, ToolGlyph } from "@/components";
 import { LibraryService } from "@/lib/api";
 import { toAppError } from "@/lib/errors";
 import { startPathsDrag } from "@/lib/fileDrag";
@@ -81,7 +81,7 @@ export function JumpList({ item, x, y, onClose }: { item: TaskbarItem; x: number
   return (
     <div ref={ref} className={styles.jump} role="menu" aria-label={`${meta?.name ?? item.app} jump list`} style={{ left, bottom: Math.max(0, window.innerHeight - y) + 8 }} onKeyDown={onKey} data-testid="taskbar-jumplist">
       <div className={styles.jumpHead}>
-        <Icon name={meta?.icon ?? "app-window"} size={14} />
+        <ToolGlyph id={item.app} icon={meta?.icon} size={18} />
         {meta?.name ?? item.app}
       </div>
       {results.length > 0 && <div className={styles.jumpLabel}>Recent results</div>}

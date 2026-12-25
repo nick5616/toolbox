@@ -92,7 +92,7 @@
   padding: var(--space-1);
   border-radius: var(--r-lg);
   background: color-mix(in srgb, var(--bg-raised) 90%, transparent);
-  box-shadow: var(--chrome-bevel), 0 0 0 1px var(--line);
+  box-shadow: 0 0 0 1px var(--line);
   flex: none;
 }
 
@@ -124,7 +124,7 @@
   padding: var(--space-1) var(--space-3);
   border-radius: var(--r-lg);
   background: color-mix(in srgb, var(--bg-raised) 90%, transparent);
-  box-shadow: var(--chrome-bevel), 0 0 0 1px var(--line);
+  box-shadow: 0 0 0 1px var(--line);
   color: var(--fg-muted);
   font-size: var(--text-xs);
   pointer-events: none;
@@ -169,7 +169,7 @@
   overflow-y: auto;
   border-radius: var(--r-lg);
   background: color-mix(in srgb, var(--bg-raised) 94%, transparent);
-  box-shadow: var(--chrome-bevel), 0 0 0 1px var(--line), var(--glow-signal);
+  box-shadow: 0 0 0 1px var(--line), var(--glow-signal);
   font-size: var(--text-sm);
 }
 

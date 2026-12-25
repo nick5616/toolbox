@@ -18,7 +18,7 @@
 .panel button { font-family: var(--op-type); color: inherit; cursor: pointer; }
 .panel button:disabled { opacity: 0.35; cursor: default; }
 .head { display: flex; align-items: center; justify-content: space-between; flex: none; }
-.head h3 { margin: 0; font: 900 24px/1 var(--op-type); text-transform: uppercase; text-shadow: 2px 1.5px 0 rgba(255, 67, 148, 0.55), -1.5px -1px 0 rgba(0, 155, 162, 0.45); }
+.head h3 { margin: 0; font: 900 24px/1 var(--op-type); text-shadow: 2px 1.5px 0 rgba(255, 67, 148, 0.55), -1.5px -1px 0 rgba(0, 155, 162, 0.45); }
 .close { border: 0; background: transparent; font-size: 14px; padding: 4px 6px; }
 .hint { margin: 0; flex: none; font-size: 11.5px; color: var(--quiet); }
 
@@ -37,22 +37,22 @@
 .go { grid-row: span 2; align-self: start; display: grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; background: #221e2a; color: #f6f2e7; font-size: 9px; }
 .card[data-open="true"] .go { background: #ff4394; color: #15121b; }
 .words { display: flex; flex-direction: column; min-width: 0; }
-.sung { margin-bottom: 3px; font: italic 600 14px/1.25 ui-serif, Georgia, serif; quotes: "“" "”"; }
-.words b { font: 900 14px/1.15 var(--op-type); text-transform: uppercase; }
+.sung { margin-bottom: 3px; font: 600 14px/1.25 var(--font-hand); quotes: "“" "”"; }
+.words b { font: 900 14px/1.15 var(--op-type); }
 .words small { font-size: 11px; color: var(--quiet); line-height: 1.3; }
 .pick em { font: 700 10.5px var(--op-type); font-style: normal; color: var(--quiet); white-space: nowrap; }
 .chips { grid-column: 2 / -1; display: flex; flex-wrap: wrap; gap: 3px; }
 .chip { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 1px 7px; border-radius: 999px; background: color-mix(in srgb, var(--ink) 62%, #f6f2e7); color: #15121b; font-size: 10.5px; font-weight: 800; }
 
 .edit { display: flex; flex-direction: column; gap: 8px; padding: 6px 9px 9px; border-top: 1.5px dashed var(--rule); }
-.lengths { display: flex; align-items: center; gap: 4px; font: 800 10.5px var(--op-type); text-transform: uppercase; }
+.lengths { display: flex; align-items: center; gap: 4px; font: 800 10.5px var(--op-type); }
 .lengths button { min-width: 30px; padding: 3px 5px; border: 1.5px solid var(--rule); border-radius: 3px; background: transparent; font-weight: 800; font-size: 11.5px; }
 .lengths button[aria-checked="true"] { background: #221e2a; border-color: #221e2a; color: #f6f2e7; }
 .song { display: flex; flex-direction: column; gap: 3px; }
 .songHead { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-width: 0; }
 .songHead label { display: flex; flex: none; align-items: center; gap: 4px; font-size: 10.5px; color: var(--quiet); cursor: pointer; }
 .songHead input { margin: 0; accent-color: #221e2a; }
-.song h4 { min-width: 0; margin: 2px 0 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 900 11.5px var(--op-type); text-transform: uppercase; color: var(--quiet); }
+.song h4 { min-width: 0; margin: 2px 0 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 900 11.5px var(--op-type); color: var(--quiet); }
 .stem { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 3px 7px; align-items: center; padding: 3px 0; border-top: 1px solid var(--rule); }
 .tick { position: relative; width: 16px; height: 16px; }
 .tick input { position: absolute; inset: 0; margin: 0; opacity: 0; cursor: pointer; }
@@ -72,6 +72,6 @@
 .quick span { margin-left: auto; font-size: 10px; color: var(--quiet); }
 
 .foot { position: sticky; bottom: 0; display: flex; flex-wrap: wrap; gap: 6px; margin-top: auto; padding: 8px 0 10px; background: var(--op-tooth), var(--op-paper); border-top: 2px solid #221e2a; }
-.lay { flex: 1; padding: 9px 12px; border: 0; border-radius: 3px; background: linear-gradient(100deg, #ff4394 0 66%, #2fc1c8 66%); color: #15121b !important; font-weight: 900; font-size: 15px; text-transform: uppercase; box-shadow: 0 3px 0 #221e2a; }
+.lay { flex: 1; padding: 9px 12px; border: 0; border-radius: 3px; background: linear-gradient(100deg, #ff4394 0 66%, #2fc1c8 66%); color: #15121b !important; font-weight: 900; font-size: 15px; box-shadow: 0 3px 0 #221e2a; }
 .lay:active:not(:disabled) { transform: translateY(3px); box-shadow: none; }
 .quiet { padding: 6px 10px; border: 1.5px solid var(--rule); border-radius: 3px; background: transparent; font-weight: 800; font-size: 12px; }

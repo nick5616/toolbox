@@ -95,7 +95,7 @@ export function RangePicker({ analysis, songPath, value, onChange, barOffset = 0
     const sec = cssColor(el, "--lane-section", "#6c7a96");
     const bg = cssColor(el, "--bg-app", "#000000");
     // sections
-    c.font = '10px "Geist Variable", system-ui, sans-serif';
+    c.font = '10px "Toolbox Sans", system-ui, sans-serif';
     c.textBaseline = "top";
     analysis.audio.sections.forEach((s, i) => {
       const x0 = xOf(s.startMs);

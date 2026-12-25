@@ -13,7 +13,7 @@
 
 .mess { flex: none; display: flex; flex-direction: column; gap: 5px; }
 .messRow { display: flex; align-items: center; gap: 10px; }
-.messKey { display: inline-flex; align-items: center; gap: 8px; padding: 7px 14px; border: 0; border-radius: 3px; background: linear-gradient(100deg, #ff4394 0 62%, #2fc1c8 62%); color: #15121b; font: 900 14px/1 var(--op-type); text-transform: uppercase; cursor: pointer; box-shadow: 0 3px 0 rgba(0, 0, 0, 0.45); white-space: nowrap; }
+.messKey { display: inline-flex; align-items: center; gap: 8px; padding: 7px 14px; border: 0; border-radius: 3px; background: linear-gradient(100deg, #ff4394 0 62%, #2fc1c8 62%); color: #15121b; font: 900 14px/1 var(--op-type); cursor: pointer; box-shadow: 0 3px 0 rgba(0, 0, 0, 0.45); white-space: nowrap; }
 .messKey:active:not(:disabled) { transform: translateY(3px); box-shadow: none; }
 .messKey:disabled { opacity: 0.6; cursor: default; }
 .die { font-size: 18px; line-height: 0.8; }
@@ -31,12 +31,12 @@
 .chip button + button { padding: 5px 8px 5px 4px; }
 .drawer { position: absolute; inset: 0; z-index: 5; display: flex; flex-direction: column; gap: 6px; padding: 12px; background: var(--op-tooth), var(--op-bench); }
 .drawerHead { display: flex; align-items: center; justify-content: space-between; }
-.drawerHead h3 { margin: 0; font: 900 22px/1 var(--op-type); text-transform: uppercase; }
+.drawerHead h3 { margin: 0; font: 900 22px/1 var(--op-type); }
 .drawer ul { list-style: none; margin: 0; padding: 0; overflow: auto; display: flex; flex-direction: column; gap: 4px; }
 .drawer li { border: 1.5px solid var(--op-line); border-radius: 3px; }
 .drawer li[data-on="true"] { border-color: #ffbe1a; background: color-mix(in srgb, #ffbe1a 14%, transparent); }
 .twist { display: flex; align-items: flex-start; gap: 9px; width: 100%; padding: 7px 9px; border: 0; background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer; }
-.twist b { display: block; font: 900 13px/1.15 var(--op-type); text-transform: uppercase; }
+.twist b { display: block; font: 900 13px/1.15 var(--op-type); }
 .twist small { display: block; font-size: 11.5px; color: var(--op-dim); }
 .lamp { flex: none; width: 11px; height: 11px; margin-top: 2px; border-radius: 50%; border: 1.5px solid currentColor; }
 .drawer li[data-on="true"] .lamp { background: #ffbe1a; border-color: #ffbe1a; }
@@ -46,7 +46,7 @@
 .swing { display: flex; align-items: center; gap: 8px; padding: 5px 9px; border: 1.5px solid var(--op-line); border-radius: 3px; }
 .swing[data-on="true"] { border-color: #2fc1c8; background: color-mix(in srgb, #2fc1c8 18%, transparent); }
 .swing label { display: flex; flex: 1; align-items: center; gap: 7px; min-width: 0; }
-.swing b { font: 900 13px var(--op-type); text-transform: uppercase; }
+.swing b { font: 900 13px var(--op-type); }
 .swing input { flex: 1; min-width: 40px; accent-color: #2fc1c8; }
 .swing label span { min-width: 30px; text-align: right; }
 .seg { display: inline-flex; border: 1.5px solid var(--op-line); border-radius: 3px; overflow: hidden; flex: none; }
@@ -55,8 +55,8 @@
 
 /* the Mess with it panel: three plates, one key */
 .side { display: grid; grid-template-columns: 1fr auto; gap: 2px 8px; padding: 8px 10px; border: 1.5px solid var(--op-line); border-radius: 3px; }
-.side b { font: 900 15px var(--op-type); text-transform: uppercase; }
-.side em { align-self: center; font: 800 11px var(--op-type); font-style: normal; text-transform: uppercase; color: #ff4394; }
+.side b { font: 900 15px var(--op-type); }
+.side em { align-self: center; font: 800 11px var(--op-type); font-style: normal; color: #ff4394; }
 .side[data-off="true"] em { color: var(--op-dim); }
 .side input { grid-column: 1 / -1; width: 100%; height: 22px; margin: 0; appearance: none; background: transparent; cursor: ew-resize; }
 .side input::-webkit-slider-runnable-track { height: 10px; border-radius: 2px; background: linear-gradient(90deg, #ff4394 var(--v), var(--op-line) var(--v)); }
@@ -72,7 +72,7 @@
 .ideas i { font-style: normal; font-weight: 900; }
 
 .full { flex: none; display: flex; align-items: center; gap: 8px; padding: 5px 9px; border: 1.5px solid var(--op-line); border-radius: 3px; }
-.full b { font: 900 13px var(--op-type); text-transform: uppercase; white-space: nowrap; }
+.full b { font: 900 13px var(--op-type); white-space: nowrap; }
 .full input { flex: 1; min-width: 40px; accent-color: #ff4394; }
 .full span { min-width: 34px; text-align: right; font: 700 11px var(--op-type); font-variant-numeric: tabular-nums; }
 

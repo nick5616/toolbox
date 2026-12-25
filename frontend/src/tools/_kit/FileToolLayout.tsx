@@ -119,9 +119,6 @@ export function FileToolLayout({
     <ClickInHost className={styles.host}>
       <div className={styles.scroll} ref={rootRef}>
     <section className={cx(styles.root, embedded && styles.embedded)} aria-label={mod?.name ?? moduleId}>
-      {/* The shell's top bar already shows the tool's name (SPEC §13.1: no duplicate headers); only the tagline stays (not when embedded: the drawer's title says it). */}
-      {mod?.tagline && !embedded && empty && <p className={styles.tagline}>{mod.tagline}</p>}
-
       <DepsGate moduleId={moduleId} />
 
       <Section
@@ -158,13 +155,15 @@ export function FileToolLayout({
           </p>
         ) : empty ? (
           <div data-tip="Drag files here from your file manager, or use Add files">
-            <DropZone id={`tool-drop:${moduleId}`} className={styles.drop} label="Drop files here">
-              <Button size="sm" variant="secondary" icon="plus" data-tip="Open a file picker" onClick={() => void inputs.pick()}>
-                Add files…
-              </Button>
-              <Button size="sm" variant="secondary" icon="history" data-tip="Choose files Toolbox already made (the Library)" onClick={() => void inputs.pickLibrary()}>
-                From Library…
-              </Button>
+            <DropZone id={`tool-drop:${moduleId}`} className={embedded ? styles.drop : undefined} tool={embedded ? undefined : moduleId} label="Drop files here" hint={embedded ? undefined : mod?.tagline}>
+              <span className={styles.choose}>
+                <Button size={embedded ? "sm" : "md"} variant="secondary" icon="plus" data-tip="Open a file picker" onClick={() => void inputs.pick()}>
+                  Add files…
+                </Button>
+                <Button size={embedded ? "sm" : "md"} variant="secondary" icon="history" data-tip="Choose files Toolbox already made (the Library)" onClick={() => void inputs.pickLibrary()}>
+                  From Library…
+                </Button>
+              </span>
             </DropZone>
           </div>
         ) : (

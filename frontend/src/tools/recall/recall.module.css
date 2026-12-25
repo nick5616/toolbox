@@ -55,7 +55,7 @@
   border: 0;
   border-radius: var(--r-lg);
   background: var(--bg-raised);
-  box-shadow: var(--chrome-bevel), 0 0 0 1px var(--line);
+  box-shadow: 0 0 0 1px var(--line);
   color: var(--fg-muted);
   font: inherit;
   font-size: var(--text-sm);
@@ -65,7 +65,7 @@
 .suggestion:hover,
 .suggestion:focus-visible {
   color: var(--fg);
-  box-shadow: var(--chrome-bevel), 0 0 0 1px var(--line-strong), var(--glow-ai);
+  box-shadow: 0 0 0 1px var(--line-strong), var(--glow-ai);
 }
 
 .turn {
@@ -84,7 +84,6 @@
   padding: var(--space-2) var(--space-3);
   border-radius: var(--r-lg);
   background: var(--bg-raised);
-  box-shadow: var(--chrome-bevel);
   color: var(--fg);
   font-size: var(--text-md);
   white-space: pre-wrap;

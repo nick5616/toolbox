@@ -5,23 +5,8 @@
   align-items: center;
   gap: 8px;
   height: 40px;
-  padding: 0 12px;
   white-space: nowrap;
   overflow: hidden;
-}
-
-.mark {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  color: var(--fd-ichor);
-  filter: drop-shadow(0 0 6px var(--fd-ichor-glow));
-}
-
-.name {
-  font-weight: 600;
-  letter-spacing: 0.04em;
-  color: var(--fd-text);
 }
 
 .needs {
@@ -29,8 +14,8 @@
   border: 0;
   height: 24px;
   padding: 0 10px;
-  border-radius: 999px;
-  font: inherit;
+  border-radius: var(--r-sm);
+  font-weight: 700;
   font-size: var(--text-sm);
   cursor: pointer;
   color: var(--fd-text-dim);
@@ -40,8 +25,7 @@
 .needs[data-on="true"] {
   color: var(--fd-sunstone-ink);
   background: var(--fd-sunstone-soft);
-  box-shadow: 0 0 10px var(--fd-sunstone-glow);
-  font-weight: 600;
+
 }
 
 .needs:hover {
@@ -77,7 +61,7 @@
 
 .pip[data-on="true"] {
   background: var(--fd-aether);
-  box-shadow: 0 0 6px var(--fd-aether-glow);
+
 }
 
 .spacer {

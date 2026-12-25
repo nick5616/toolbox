@@ -122,8 +122,6 @@
   padding: var(--space-1) 0;
   font-size: var(--text-sm);
   color: var(--fg-subtle);
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
 }
 
 .deviceList,

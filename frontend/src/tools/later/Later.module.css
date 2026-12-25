@@ -98,7 +98,6 @@
 
 .row[data-state="doing"] .kind {
   color: var(--light-signal);
-  filter: drop-shadow(0 0 calc(4px * var(--light-level)) var(--light-signal));
 }
 
 .row[data-state="done"] .title {
@@ -120,7 +119,6 @@
   border: 1.5px solid var(--line-strong);
   border-radius: 4px;
   background: var(--bg-inset);
-  box-shadow: var(--inset-bevel);
   padding: 0;
   cursor: pointer;
   color: var(--accent-fg);
@@ -129,7 +127,6 @@
 .pick[aria-checked="true"] {
   background: var(--light-signal);
   border-color: var(--light-signal);
-  box-shadow: 0 0 calc(8px * var(--light-level)) color-mix(in srgb, var(--light-signal) 60%, transparent);
 }
 
 .kind {
@@ -250,7 +247,6 @@
   border-radius: var(--r-sm);
   padding: 0 var(--space-2);
   font: inherit;
-  box-shadow: var(--inset-bevel);
 }
 
 .dateInput:focus-visible {

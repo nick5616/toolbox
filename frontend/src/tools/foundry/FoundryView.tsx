@@ -1,12 +1,11 @@
 /**
- * Foundry (Phase 26): a headless software factory for your repos, in its own design language "Obelisk" (SPEC §8).
+ * Foundry (Phase 26): a headless software factory for your repos.
  * This file is the layout: header, Reliquary, Conduit, Queue, Chamber, the screens (Ledger, Playbook, Settings)
- * and the dialogs. Studio mode (the shell hides its sidebar and top bar) is on by default and toggled in the header.
+ * and the dialogs. It opens and looks like every other tool.
  */
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { ToolHeader, toast } from "@/components";
 import { useAppWindow } from "@/desktop/window/context";
-import { useFullscreen } from "@/desktop/window/hooks";
 import { FoundryService } from "@/lib/api";
 import { useIsEmbedded, useToolHandoff } from "@/lib/embed";
 import { useElementSize } from "@/lib/useElementSize";
@@ -25,7 +24,6 @@ import { ProjectSheet } from "./ui/ProjectSheet";
 import { ShellDock } from "./ui/ShellDock";
 import { Queue } from "./ui/Queue";
 import { Reliquary } from "./ui/Reliquary";
-import { RuneField } from "./ui/RuneField";
 import { SettingsScreen } from "./ui/SettingsScreen";
 import { Banners, DepsStrip, FirstRun, useFoundryRequires } from "./ui/States";
 import { openNeedsYou, useFoundryKeys } from "./ui/useFoundryKeys";
@@ -44,13 +42,6 @@ export const RAIL_BELOW = 820;
 export const DOCK_MIN_HEIGHT = 720;
 /** The same, measured on a desktop window's content (the title bar and taskbar take their share of the screen). */
 export const DOCK_MIN_CONTENT_HEIGHT = 640;
-/** "Open in Studio mode" applies once per page, so waking a window or reopening the tool never overrides the user. */
-let studioApplied = false;
-/** Tests only. */
-export function resetStudioDefault(): void {
-  studioApplied = false;
-}
-
 const REQUEST_FILE = /\.(md|markdown|txt)$/i;
 
 /** Whether the view is tall enough for the inline Inscribe field: the window's content in a desktop window, else the page. */
@@ -85,11 +76,8 @@ export default function FoundryView(_props: { moduleId?: string }) {
   const screen = useFoundry((s) => s.screen);
   const loaded = useFoundry((s) => s.loaded);
   const haveFolder = useFoundry((s) => !!s.settings?.reposFolder || s.projectOrder.length > 0);
-  const haveSettings = useFoundry((s) => s.settings !== null);
   const selected = useFoundry((s) => !!s.items[s.selected]);
   const chamberOpen = useFoundryView((s) => s.chamberOpen);
-  const [fullFlag, setFull] = useFullscreen();
-  const studio = fullFlag && !embedded;
   const [root, setRoot] = useState<HTMLDivElement | null>(null);
   const { width } = useElementSize(root);
   const tallEnough = useDockHeight();
@@ -97,8 +85,6 @@ export default function FoundryView(_props: { moduleId?: string }) {
   const overlay = width > 0 && width <= OVERLAY_AT;
   const rail = width > 0 && width < RAIL_BELOW && !embedded;
   const forge = screen === "forge";
-  const studioDefault = useRef(true);
-  studioDefault.current = useFoundry.getState().settings?.studio ?? true;
 
   useFoundryRequires();
   useEffect(() => {
@@ -106,18 +92,6 @@ export default function FoundryView(_props: { moduleId?: string }) {
     void useFoundry.getState().load();
     return release;
   }, []);
-  // Studio mode is the window's full screen (Phase 28 §11.5). Settings' "Open in Studio mode" asks for it the first time
-  // the tool opens on this page; after that the desktop remembers how the window was left.
-  useEffect(() => {
-    if (embedded || !haveSettings || studioApplied) return;
-    studioApplied = true;
-    if (studioDefault.current) setFull(true);
-  }, [embedded, haveSettings, setFull]);
-
-  const toggleStudio = useCallback(() => {
-    if (!embedded) setFull(!fullFlag);
-  }, [embedded, fullFlag, setFull]);
-
   useGateToasts();
   useFoundryKeys({ model, forge, overlay });
   useToolHandoff("foundry", (h) => {
@@ -136,10 +110,9 @@ export default function FoundryView(_props: { moduleId?: string }) {
   const dock = forge && !first && tallEnough;
 
   return (
-    <div ref={setRoot} className={styles.root} data-design="foundry" data-testid="foundry-root" data-studio={studio} data-overlay={overlay}>
-      <RuneField />
+    <div ref={setRoot} className={styles.root} data-design="foundry" data-testid="foundry-root" data-overlay={overlay}>
       <ToolHeader aria-label="Foundry">
-        <Header studio={studio} showStudio={!embedded} onToggleStudio={toggleStudio} onNeeds={() => openNeedsYou(model)} />
+        <Header onNeeds={() => openNeedsYou(model)} />
       </ToolHeader>
       <div className={styles.body}>
         {forge && !first && <Reliquary compact={rail} />}

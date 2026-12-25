@@ -16,7 +16,7 @@
   align-self: center;
   margin: 2px 0 10px;
   padding: 2px 18px 3px;
-  font: italic 600 15px/1.2 var(--cab-serif);
+  font: 600 15px/1.2 var(--cab-serif);
   letter-spacing: 0.08em;
   color: #2c1b0c;
   background: linear-gradient(175deg, var(--cab-brass-hi), var(--cab-brass) 45%, var(--cab-brass-lo));
@@ -130,7 +130,7 @@
   position: absolute;
   left: 9px;
   top: 6px;
-  font: italic 13px var(--cab-serif);
+  font: 13px var(--cab-serif);
   color: var(--cab-ivory-dim);
 }
 

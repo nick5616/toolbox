@@ -36,7 +36,6 @@
   background: var(--bg-raised);
   border-color: var(--line-strong);
   color: var(--fg);
-  box-shadow: var(--chrome-bevel);
 }
 .secondary:hover {
   background: var(--bg-hover);
@@ -51,7 +50,6 @@
 .pressed {
   background: var(--bg-active);
   color: var(--fg);
-  box-shadow: var(--inset-bevel);
 }
 
 /* Disabled: aria-disabled keeps the button hoverable so its tooltip can say why. */

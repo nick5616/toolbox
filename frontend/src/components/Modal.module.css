@@ -17,10 +17,9 @@
   flex-direction: column;
   gap: var(--space-3);
   background-color: var(--metal-bottom);
-  background-image: var(--chrome-grain), var(--chrome-bg);
   border: 1px solid var(--pop-border);
   border-radius: var(--r-lg);
-  box-shadow: var(--chrome-bevel), var(--shadow-pop);
+  box-shadow: var(--shadow-pop);
   animation: rise var(--dur-panel) var(--ease-panel);
 }
 
@@ -34,9 +33,9 @@
 
 .title {
   margin: 0;
-  font-size: var(--text-lg);
-  line-height: var(--text-lg-lh);
-  font-weight: 600;
+  font-size: var(--text-xl);
+  line-height: var(--text-xl-lh);
+  font-weight: 800;
 }
 
 .body {
@@ -83,5 +82,4 @@
   border-bottom-left-radius: var(--r-lg);
   border-bottom-right-radius: var(--r-lg);
   background: var(--metal-bottom);
-  box-shadow: var(--chrome-bevel);
 }

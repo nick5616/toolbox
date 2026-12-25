@@ -14,9 +14,9 @@
   pointer-events: none;
   font-size: var(--text-sm);
   line-height: var(--text-sm-lh);
-  color: var(--fg);
-  background: var(--bg-raised);
-  border: 1px solid var(--pop-border);
+  color: var(--bg-panel);
+  background: var(--fg);
+  border: 0;
   border-radius: var(--r-md);
   box-shadow: var(--shadow-pop);
   animation: in var(--dur-fast) var(--ease-out);
@@ -58,9 +58,9 @@
   pointer-events: none;
   font-size: var(--text-sm);
   line-height: var(--text-sm-lh);
-  color: var(--fg);
-  background: var(--bg-raised);
-  border: 1px solid var(--pop-border);
+  color: var(--bg-panel);
+  background: var(--fg);
+  border: 0;
   border-radius: var(--r-md);
   box-shadow: var(--shadow-pop);
   white-space: normal;

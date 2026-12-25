@@ -61,12 +61,12 @@
 }
 .head h2 {
   margin: 0;
-  font: italic 600 16px var(--hz-serif);
+  font: 600 16px var(--font-hand);
 }
 .why,
 .foot {
   margin: 0;
-  font: italic 12px/1.35 var(--hz-serif);
+  font: 600 12px/1.35 var(--font-hand);
   color: var(--hz-ink-soft);
 }
 .way {
@@ -84,7 +84,7 @@
   cursor: pointer;
 }
 .way strong {
-  font: italic 600 15px var(--hz-serif);
+  font: 600 15px var(--font-hand);
 }
 .wayOn,
 .way:hover {
@@ -106,7 +106,7 @@
   padding: 1px 8px;
   background: color-mix(in srgb, var(--hz-paper) 55%, transparent);
   color: var(--hz-silk-ink);
-  font: italic 11px/1.2 var(--hz-serif);
+  font: 600 11px/1.2 var(--font-hand);
   cursor: pointer;
 }
 .plot span {
@@ -140,7 +140,7 @@
 }
 .menu p {
   margin: 0 0 3px;
-  font: italic 12px var(--hz-serif);
+  font: 600 12px var(--font-hand);
 }
 .menu button {
   border: 1px solid var(--hz-line);

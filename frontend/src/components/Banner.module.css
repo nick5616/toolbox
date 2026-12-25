@@ -3,8 +3,7 @@
     align-items: center;
   gap: var(--space-2);
   padding: var(--space-2) var(--space-3);
-  border: 0;
-  border-left: 2px solid var(--line);
+  border: 1px solid var(--line-strong);
   border-radius: var(--r-md);
   background: var(--bg-raised);
 }
@@ -20,7 +19,7 @@
 }
 
 .title {
-  font-weight: 600;
+  font-weight: 750;
   color: var(--fg);
 }
 
@@ -40,7 +39,7 @@
 }
 
 .info {
-  border-left-color: var(--accent);
+  border-color: var(--accent);
   background: color-mix(in srgb, var(--accent-soft) 60%, var(--bg-raised));
 }
 .info .icon {
@@ -48,7 +47,7 @@
 }
 
 .warn {
-  border-left-color: var(--warn);
+  border-color: var(--warn);
   background: color-mix(in srgb, var(--warn-soft) 60%, var(--bg-raised));
 }
 .warn .icon {
@@ -56,7 +55,7 @@
 }
 
 .danger {
-  border-left-color: var(--danger);
+  border-color: var(--danger);
   background: color-mix(in srgb, var(--danger-soft) 60%, var(--bg-raised));
 }
 .danger .icon {

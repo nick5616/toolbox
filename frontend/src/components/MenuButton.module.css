@@ -13,10 +13,9 @@
   overflow-y: auto;
   overscroll-behavior: contain;
   background-color: var(--metal-bottom);
-  background-image: var(--chrome-grain), var(--chrome-bg);
   border: 1px solid var(--pop-border);
   border-radius: var(--r-md);
-  box-shadow: var(--chrome-bevel), var(--shadow-pop);
+  box-shadow: var(--shadow-pop);
   animation: fade var(--dur-fade) var(--ease-out);
 }
 

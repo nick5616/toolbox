@@ -29,8 +29,6 @@
   color: var(--fg-subtle);
   font-size: var(--text-xs);
   line-height: var(--text-xs-lh);
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
 }
 
 .item {

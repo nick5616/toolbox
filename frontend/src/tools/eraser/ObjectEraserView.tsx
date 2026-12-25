@@ -470,7 +470,7 @@ export default function ObjectEraserView({ moduleId }: ToolViewProps) {
         <section ref={embedFocus.ref} className={cx(styles.root, styles.rootEmpty)} aria-label="Object Eraser">
           <DepsGate moduleId={moduleId} />
           <div className={styles.empty}>
-            <DropZone id="eraser-drop" className={styles.fullDrop} label="Drop a photo" hint="Paint over what you want gone, then erase it." icon="eraser">
+            <DropZone tool="object-eraser" id="eraser-drop" className={styles.fullDrop} label="Drop a photo" hint="Paint over what you want gone, then erase it." icon="eraser">
               <div style={{ display: "flex", gap: "var(--space-2)", flexWrap: "wrap", justifyContent: "center" }}>
                 <Button variant="secondary" icon="folder-open" data-tip="Pick the photo you want to remove things from" onClick={() => void inputs.pick()}>
                   Choose photo

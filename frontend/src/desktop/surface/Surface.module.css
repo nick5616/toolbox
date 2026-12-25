@@ -4,7 +4,8 @@
   inset: 0;
   z-index: 0;
   overflow: hidden;
-  background: radial-gradient(110% 80% at 28% 0%, var(--desk-bg-1) 0%, var(--desk-bg-2) 70%);
+  /* pegboard */
+  background: radial-gradient(circle at 50% 50%, var(--peg) 0 2.3px, transparent 2.9px) 0 0 / 24px 24px, var(--shell);
 }
 
 .picture {
@@ -38,8 +39,8 @@
 }
 
 .columns {
-  column-width: 300px;
-  column-gap: var(--space-3);
+  column-width: 290px;
+  column-gap: 34px;
 }
 
 .gridArea {
@@ -48,11 +49,10 @@
 
 .hint {
   position: absolute;
-  inset: auto 0 var(--space-2) 0;
+  inset: 4px 0 auto 4px;
   margin: 0;
   color: var(--fg-muted);
-  font-size: var(--text-xs);
-  text-align: center;
+  font-size: var(--text-md);
   pointer-events: none;
 }
 
@@ -109,17 +109,11 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 40px;
-  height: 36px;
-  border-radius: var(--r-md);
-  background: color-mix(in srgb, var(--bg-raised) 70%, transparent);
-  color: var(--fg);
+  width: 52px;
+  height: 50px;
   flex: none;
 }
 
-.pipeline .glyph {
-  color: var(--accent);
-}
 
 .label {
   display: -webkit-box;
@@ -131,8 +125,10 @@
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
   overflow-wrap: anywhere;
-  /* Labels sit on any wallpaper: a halo of the app colour keeps them readable. */
-  text-shadow: 0 0 3px var(--bg-app), 0 0 6px var(--bg-app);
+  /* Labels sit on any wallpaper: a halo of the wall keeps them readable. */
+  text-shadow: 0 0 3px var(--shell), 0 0 6px var(--shell), 0 0 2px var(--shell);
+  font-family: var(--font-hand);
+  font-weight: 650;
 }
 
 .rename {

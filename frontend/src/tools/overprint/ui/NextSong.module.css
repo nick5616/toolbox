@@ -1,5 +1,5 @@
 .part { display: flex; flex: none; flex-direction: column; gap: 5px; }
-.part h4 { margin: 4px 0 0; font: 900 12px var(--op-type); text-transform: uppercase; }
+.part h4 { margin: 4px 0 0; font: 900 12px var(--op-type); }
 .part ul { display: flex; flex-direction: column; gap: 3px; margin: 0; padding: 0; list-style: none; }
 .part .long { max-height: 38vh; overflow: auto; }
 .pick { display: flex; align-items: center; gap: 9px; width: 100%; padding: 4px 8px 4px 4px; border: 1.5px solid var(--rule); border-radius: 3px; background: transparent; text-align: left; }

@@ -452,7 +452,6 @@
   font-size: 15px;
   font-weight: 600;
   color: var(--fg-muted);
-  letter-spacing: 0.02em;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;

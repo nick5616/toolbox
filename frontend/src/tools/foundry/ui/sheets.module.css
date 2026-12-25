@@ -41,8 +41,6 @@
   font-size: var(--text-sm);
   font-weight: 600;
   color: var(--fd-text-dim);
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
 }
 
 .block {
@@ -76,9 +74,9 @@
   box-shadow: inset 0 0 0 1px var(--fd-etch-strong);
 }
 
-.mode[data-on="true"][data-tone="sunstone"] { box-shadow: inset 0 0 0 1px var(--fd-sunstone), 0 0 14px var(--fd-sunstone-glow); background: var(--fd-sunstone-soft); }
-.mode[data-on="true"][data-tone="ichor"] { box-shadow: inset 0 0 0 1px var(--fd-ichor), 0 0 14px var(--fd-ichor-glow); background: var(--fd-ichor-soft); }
-.mode[data-on="true"][data-tone="aether"] { box-shadow: inset 0 0 0 1px var(--fd-aether), 0 0 14px var(--fd-aether-glow); background: var(--fd-aether-soft); }
+.mode[data-on="true"][data-tone="sunstone"] { box-shadow: inset 0 0 0 1px var(--fd-sunstone); background: var(--fd-sunstone-soft); }
+.mode[data-on="true"][data-tone="ichor"] { box-shadow: inset 0 0 0 1px var(--fd-ichor); background: var(--fd-ichor-soft); }
+.mode[data-on="true"][data-tone="aether"] { box-shadow: inset 0 0 0 1px var(--fd-aether); background: var(--fd-aether-soft); }
 
 .modeName {
   display: flex;
@@ -143,7 +141,7 @@
 }
 
 .modeBox[data-armed="true"] {
-  box-shadow: inset 0 0 0 1px var(--fd-verdigris), 0 0 14px var(--fd-verdigris-glow);
+  box-shadow: inset 0 0 0 1px var(--fd-verdigris);
 }
 
 .modeBig {

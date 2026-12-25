@@ -242,7 +242,7 @@ export const dateStamp = make("date-stamp", "Date stamp", "Classic", ["#ff9a2e"]
   if (!text) return;
   const s = Math.min(w, h);
   const size = s * 0.05;
-  ctx.font = `700 ${size}px ui-monospace, "Geist Mono Variable", "Consolas", monospace`;
+  ctx.font = `700 ${size}px ui-monospace, "Toolbox Mono", "Consolas", monospace`;
   ctx.textAlign = "right";
   ctx.textBaseline = "bottom";
   const x = w - s * 0.04, y = h - s * 0.035;

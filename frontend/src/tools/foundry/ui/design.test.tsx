@@ -5,60 +5,21 @@ import { FoundryRunKind, FoundryStage as S } from "@/lib/api";
 import { mkItem } from "@/foundry/fixtures";
 import { CONDUIT_STAGES, STAGE_ORDINAL } from "@/foundry/selectors";
 import { STAGE_LABEL } from "@/foundry/state";
-import { GateGlyph, KindGlyph, ObeliskMark, StageGlyph, kindLabel, ringMarks } from "./glyphs";
+import { GateGlyph, KindGlyph, StageGlyph, kindLabel, ringMarks } from "./glyphs";
 import { loopHint, statusLine } from "./ItemCell";
-import { rng, runeRings } from "./RuneField";
 
 // vitest runs with cwd = frontend/; the glob only lists the files (CSS is not processed in tests).
 const names = Object.keys(import.meta.glob("./*.css")).map((f) => f.slice(2));
 const raw: Record<string, string> = Object.fromEntries(names.map((f) => [f, readFileSync(`src/tools/foundry/ui/${f}`, "utf8")]));
 const tokens = raw["tokens.css"] ?? "";
 
-/** The hex custom properties of the block that starts at `start`. */
-function block(start: string): Record<string, string> {
-  const i = tokens.indexOf(start);
-  expect(i, start).toBeGreaterThanOrEqual(0);
-  const body = tokens.slice(i, tokens.indexOf("}", i));
-  return Object.fromEntries([...body.matchAll(/(--[\w-]+):\s*(#[0-9a-fA-F]{6})\b/g)].map((m) => [m[1] as string, m[2] as string]));
-}
-
-function lum(hex: string): number {
-  const c = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255).map((v) => (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4));
-  return 0.2126 * (c[0] ?? 0) + 0.7152 * (c[1] ?? 0) + 0.0722 * (c[2] ?? 0);
-}
-const ratio = (a: string, b: string) => (Math.max(lum(a), lum(b)) + 0.05) / (Math.min(lum(a), lum(b)) + 0.05);
-
-describe("Obelisk tokens", () => {
-  const themes: Array<[string, Record<string, string>]> = [
-    ["Alabaster (light)", block('[data-design="foundry"] {')],
-    ["Obelisk (dark)", block(':root[data-theme="dark"] [data-design="foundry"] {')],
-  ];
-  const inks = ["ichor", "aether", "verdigris", "sunstone", "ember", "pearl"].map((n) => `--fd-${n}-ink`);
-
-  for (const [name, t] of themes) {
-    for (const surface of ["--fd-stone", "--fd-stone-2", "--fd-void", "--fd-inset"]) {
-      for (const ink of inks) {
-        it(`${name}: ${ink} on ${surface} is at least 4.5:1`, () => {
-          expect(t[ink] && t[surface]).toBeTruthy();
-          expect(ratio(t[ink] as string, t[surface] as string)).toBeGreaterThanOrEqual(4.5);
-        });
-      }
-      for (const text of ["--fd-text", "--fd-text-dim"]) {
-        it(`${name}: ${text} on ${surface} is at least 4.5:1`, () => {
-          expect(ratio(t[text] as string, t[surface] as string)).toBeGreaterThanOrEqual(4.5);
-        });
-      }
-    }
-    it(`${name}: defines every light with a base, -ink, -glow and -soft`, () => {
-      for (const n of ["ichor", "aether", "verdigris", "sunstone", "ember", "pearl"]) {
-        for (const suffix of ["", "-ink", "-glow", "-soft"]) expect(tokens, `--fd-${n}${suffix}`).toContain(`--fd-${n}${suffix}:`);
-      }
-    });
-  }
-
-  it("the dark values also apply under prefers-color-scheme: dark when the app theme is on system", () => {
-    const media = block(':root:not([data-theme="light"]) [data-design="foundry"] {');
-    expect(media["--fd-stone"]).toBe(themes[1]?.[1]["--fd-stone"]);
+describe("Foundry's colours", () => {
+  it("are the app's own: no colour of its own but the scrim", () => {
+    const own = [...tokens.matchAll(/(--fd-[\w-]+):\s*([^;]+);/g)].filter((m) => /#|rgb/.test(m[2] as string)).map((m) => m[1]);
+    expect(own).toEqual(["--fd-scrim"]);
+  });
+  it("gives every stage a base, an ink and a soft fill", () => {
+    for (const n of ["ichor", "aether", "verdigris", "sunstone", "ember", "pearl"]) for (const suffix of ["", "-ink", "-soft"]) expect(tokens).toContain(`--fd-${n}${suffix}:`);
   });
 });
 
@@ -101,14 +62,13 @@ describe("glyphs", () => {
       <>
         <StageGlyph stage={S.StageYourCheck} />
         <GateGlyph />
-        <ObeliskMark />
         <KindGlyph kind={FoundryRunKind.KindBuild} />
         <StageGlyph stage={S.StageDone} decorative />
       </>,
     );
     const svgs = [...container.querySelectorAll("svg")];
-    expect(svgs.map((s) => s.getAttribute("aria-label"))).toEqual(["Your check stage, step 7", "Gate: waiting for you", "Foundry", "Build run", null]);
-    expect(svgs[4]?.getAttribute("aria-hidden")).toBe("true");
+    expect(svgs.map((s) => s.getAttribute("aria-label"))).toEqual(["Your check stage, step 7", "Gate: waiting for you", "Build run", null]);
+    expect(svgs[3]?.getAttribute("aria-hidden")).toBe("true");
   });
 
   it("has a label for every run kind", () => {
@@ -130,15 +90,5 @@ describe("item cell text", () => {
     expect(statusLine(mkItem("F-1", S.StageBuilding), "running tests")).toBe("running tests");
     expect(statusLine(mkItem("F-1", S.StageQueued, { waiting: "waiting for a spec slot" }), "")).toBe("waiting for a spec slot");
     expect(statusLine(mkItem("F-1", S.StageStuck, { problem: { code: "x", message: "Tests never ran" } as never }), "")).toBe("Tests never ran");
-  });
-});
-
-describe("rune field", () => {
-  it("is the same picture for the same size (a seeded generator)", () => {
-    expect(runeRings(1180, 720)).toEqual(runeRings(1180, 720));
-    expect(runeRings(1180, 720)).not.toEqual(runeRings(960, 600));
-    const a = rng(7);
-    const b = rng(7);
-    expect([a(), a(), a()]).toEqual([b(), b(), b()]);
   });
 });

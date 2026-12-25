@@ -69,8 +69,6 @@
 .bp-choice > span {
   margin-right: 6px;
   color: var(--_soft);
-  text-transform: uppercase;
-  letter-spacing: 0.08em;
   font-size: 9.5px;
 }
 .bp-choice > .bp-btn + .bp-btn {
@@ -127,7 +125,6 @@
   border-right: 1px solid var(--_major);
   color: var(--_soft);
   font-size: 9.5px;
-  letter-spacing: 0.12em;
 }
 .bp-head .bp-corner {
   border-bottom: 1px solid var(--_ink);
@@ -169,8 +166,6 @@
   align-self: end;
   color: var(--_soft);
   font-size: 9px;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
   white-space: nowrap;
   overflow: hidden;
 }
@@ -317,8 +312,6 @@
 .bp-title dt {
   color: var(--_soft);
   font-size: 9px;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
 }
 .bp-title dd {
   margin: 0;
@@ -348,8 +341,6 @@
   flex-basis: 100%;
   color: var(--_soft);
   font-size: 9px;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
   overflow: hidden;
   white-space: nowrap;
 }

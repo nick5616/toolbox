@@ -838,7 +838,7 @@ func run() error {
 			InvisibleTitleBarHeight: 32,
 			TitleBar:                application.MacTitleBarHiddenInset,
 		},
-		BackgroundColour: application.NewRGB(11, 12, 14),
+		BackgroundColour: application.NewRGB(29, 74, 63),
 		URL:              startURL(),
 	}
 	allowCameraAndMic(&winOpts) // Flipbook (Phase 22): the main window only

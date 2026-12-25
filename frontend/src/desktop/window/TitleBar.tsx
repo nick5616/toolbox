@@ -8,7 +8,7 @@
  * icon form.
  */
 import { type CSSProperties } from "react";
-import { Icon, IconButton, cx } from "@/components";
+import { familyOf, IconButton, paintOf, ToolGlyph, cx } from "@/components";
 import { formatCombo, isMac } from "@/lib/platform";
 import { openLibrary } from "@/lib/openLibrary";
 import { CompositionBar } from "@/shell/CompositionBar";
@@ -112,18 +112,13 @@ export function TitleBar({ id, titleId, setSlot, trafficLights, hideDoc = false 
 
   return (
     <header
-      className={cx(styles.titlebar, "forge-chrome", "forge-sheen", w.doc && !hideDoc && styles.hasDoc, isMac && maximized && styles.drag)}
+      className={cx(styles.titlebar, "on-shell", w.doc && !hideDoc && styles.hasDoc, isMac && maximized && styles.drag)}
       style={style}
       data-titlebar
     >
       <IconButton size="sm" icon="layout-grid" label="Home" kbd="Mod+Backslash" data-tip="Home: every app" className={styles.noDrag} data-testid="app-home" onClick={() => desk().focusDesktop()} />
-      <AppMenu
-        label={`${name} menu`}
-        trigger={<Icon name={meta?.icon ?? "app-window"} size={16} className={styles.icon} />}
-        items={() => buildAppMenu(id)}
-        className={styles.noDrag}
-      />
-      <h2 id={titleId} className={styles.title} title={full}>
+      <AppMenu label={`${name} menu`} trigger={<ToolGlyph id={w.app} icon={meta?.icon} size={24} />} items={() => buildAppMenu(id)} className={styles.noDrag} />
+      <h2 id={titleId} className={styles.title} title={full} style={paintOf(familyOf(w.app))}>
         <span className={styles.name}>{name}</span>
         {w.doc && !hideDoc ? (
           <span className={styles.doc}>

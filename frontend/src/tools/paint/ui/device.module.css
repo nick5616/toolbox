@@ -156,7 +156,6 @@
   text-overflow: ellipsis;
   white-space: nowrap;
   font-size: 10px;
-  letter-spacing: 0.03em;
   color: var(--p-ink-faint);
 }
 

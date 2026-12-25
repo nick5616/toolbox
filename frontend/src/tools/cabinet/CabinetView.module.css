@@ -51,7 +51,7 @@
   border-radius: 40px;
   background: rgba(20, 13, 10, 0.88);
   color: var(--cab-ivory);
-  font: italic 600 19px var(--cab-serif);
+  font: 600 19px var(--cab-serif);
   cursor: pointer;
   box-shadow: 0 8px 30px rgba(0, 0, 0, 0.5);
 }
@@ -93,6 +93,6 @@
   border-radius: 18px;
   background: rgba(20, 13, 10, 0.82);
   color: var(--cab-ivory);
-  font: italic 14px var(--cab-serif);
+  font: 14px var(--cab-serif);
   cursor: pointer;
 }

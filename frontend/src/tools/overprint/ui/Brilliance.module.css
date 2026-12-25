@@ -1,6 +1,6 @@
 /* a dark sky and ten colours of light */
 @property --turn { syntax: "<angle>"; inherits: false; initial-value: 0deg; }
-.key { position: relative; display: flex; flex: none; align-items: center; gap: 10px; width: 100%; height: 40px; padding: 0 12px; border: 0; border-radius: 4px; overflow: hidden; background: #0b0a16; color: #fff; font: 900 15px/1 var(--op-type); text-transform: uppercase; cursor: pointer; isolation: isolate; }
+.key { position: relative; display: flex; flex: none; align-items: center; gap: 10px; width: 100%; height: 40px; padding: 0 12px; border: 0; border-radius: 4px; overflow: hidden; background: #0b0a16; color: #fff; font: 900 15px/1 var(--op-type); cursor: pointer; isolation: isolate; }
 .key::before { content: ""; position: absolute; inset: 0; z-index: -1; opacity: 0.55; background: conic-gradient(from var(--turn) at 12% 130%, #36e4ff, #7b61ff, #ff5ac8, #ffb03a, #5dffa0, #36e4ff); mask: radial-gradient(130% 150% at 10% 120%, #000 12%, transparent 62%); transition: opacity 0.3s; }
 .key:hover::before, .key[data-lit="true"]::before, .key[aria-expanded="true"]::before { opacity: 1; }
 .key[data-lit="true"]::before { animation: turn 14s linear infinite; }
@@ -11,7 +11,7 @@
 
 .panel { position: absolute; inset: 0; z-index: 5; display: flex; flex-direction: column; gap: 8px; padding: 12px; background: radial-gradient(90% 40% at 22% 22%, #23204a 0%, transparent 70%), radial-gradient(70% 30% at 90% 6%, #3a1440 0%, transparent 70%), #0b0a16; color: #f3f1ff; --op-line: #3b385c; --op-bench-2: #17152a; --op-ink: #f3f1ff; --op-bench: #0b0a16; --op-dim: #aaa6cc; }
 .head { display: flex; flex: none; align-items: center; gap: 6px; }
-.head h3 { flex: 1; margin: 0; font: 900 22px/1 var(--op-type); text-transform: uppercase; background: linear-gradient(90deg, #8ff1ff, #b6a4ff 35%, #ff9ade 65%, #ffd28a); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.head h3 { flex: 1; margin: 0; font: 900 22px/1 var(--op-type); background: linear-gradient(90deg, #8ff1ff, #b6a4ff 35%, #ff9ade 65%, #ffd28a); -webkit-background-clip: text; background-clip: text; color: transparent; }
 .stage { display: flex; flex: none; align-items: center; gap: 10px; }
 .stage[data-off="true"] .flower { opacity: 0.35; }
 .flower { flex: none; width: 176px; height: 176px; touch-action: none; cursor: grab; }

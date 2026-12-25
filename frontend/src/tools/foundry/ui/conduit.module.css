@@ -71,11 +71,11 @@
   color: var(--fd-text-dim);
 }
 
-.node[data-tone="ichor"][data-lit="true"] { color: var(--fd-ichor); filter: drop-shadow(0 0 5px var(--fd-ichor-glow)); }
-.node[data-tone="aether"][data-lit="true"] { color: var(--fd-aether); filter: drop-shadow(0 0 5px var(--fd-aether-glow)); }
-.node[data-tone="verdigris"][data-lit="true"] { color: var(--fd-verdigris); filter: drop-shadow(0 0 5px var(--fd-verdigris-glow)); }
-.node[data-tone="sunstone"][data-lit="true"] { color: var(--fd-sunstone); filter: drop-shadow(0 0 5px var(--fd-sunstone-glow)); }
-.node[data-tone="ember"][data-lit="true"] { color: var(--fd-ember); filter: drop-shadow(0 0 5px var(--fd-ember-glow)); }
+.node[data-tone="ichor"][data-lit="true"] { color: var(--fd-ichor); }
+.node[data-tone="aether"][data-lit="true"] { color: var(--fd-aether); }
+.node[data-tone="verdigris"][data-lit="true"] { color: var(--fd-verdigris); }
+.node[data-tone="sunstone"][data-lit="true"] { color: var(--fd-sunstone); }
+.node[data-tone="ember"][data-lit="true"] { color: var(--fd-ember); }
 .node[data-tone="pearl"][data-lit="true"] { color: var(--fd-pearl); }
 
 .node:hover {

@@ -105,8 +105,6 @@
 .table thead th {
   color: var(--fd-text-dim);
   font-size: var(--text-xs);
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
 }
 
 .radios {

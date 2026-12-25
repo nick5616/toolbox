@@ -4,7 +4,7 @@
  * the app is asleep or in its own window. Not a screenshot: a webview can't
  * take one cheaply, and this is more useful.
  */
-import { Icon, IconButton, Meter, toast } from "@/components";
+import { IconButton, Meter, toast, ToolGlyph } from "@/components";
 import { LibraryService } from "@/lib/api";
 import { toAppError } from "@/lib/errors";
 import { useJobs } from "@/state/jobs";
@@ -37,7 +37,7 @@ export function PreviewCard({ item, rect, onEnter, onLeave }: { item: TaskbarIte
       data-testid="taskbar-preview"
     >
       <div className={styles.previewHead}>
-        <Icon name={meta?.icon ?? "app-window"} size={16} />
+        <ToolGlyph id={item.app} icon={meta?.icon} size={20} />
         <span className={styles.previewTitle}>{meta?.name ?? item.app}</span>
         {status && <span className={styles.previewStatus}>{status}</span>}
       </div>

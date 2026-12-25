@@ -111,7 +111,6 @@
   margin: -3.5px 0 0 -3.5px;
   border-radius: 50%;
   background: color-mix(in srgb, #fff 60%, var(--c));
-  box-shadow: 0 0 calc(8px * var(--light-level, 1)) var(--c);
   offset-path: var(--path);
   offset-rotate: 0deg;
   offset-distance: var(--at, 0%);
@@ -166,7 +165,6 @@ div.led {
   height: 3px;
   border-radius: 0 0 3px 3px;
   background: color-mix(in srgb, var(--fg-muted) 22%, transparent);
-  box-shadow: var(--inset-bevel);
   pointer-events: none;
 }
 
@@ -186,12 +184,10 @@ div.led {
 
 .led[data-led="done"] {
   background: var(--light-ok);
-  box-shadow: 0 0 calc(8px * var(--light-level, 1)) color-mix(in srgb, var(--light-ok) 60%, transparent);
 }
 
 .led[data-led="failed"] {
   background: var(--light-alarm);
-  box-shadow: 0 0 calc(8px * var(--light-level, 1)) color-mix(in srgb, var(--light-alarm) 60%, transparent);
 }
 
 /* A waiting module beacons with its whole body. */
@@ -224,14 +220,12 @@ div.led {
   border-radius: 0 13px 13px 0;
   color: var(--fg-muted);
   background-color: var(--metal-bottom);
-  background-image: var(--chrome-grain), var(--chrome-bg);
-  box-shadow: var(--chrome-bevel);
 }
 
 .lamp[data-lit="true"] {
   color: var(--light-ember);
   --flare-color: var(--light-ember);
-  box-shadow: var(--chrome-bevel), var(--glow-ember);
+  box-shadow: var(--glow-ember);
 }
 
 .lamp[data-lit="false"] {
@@ -263,8 +257,6 @@ div.led {
   border-radius: var(--r-sm, 4px);
   color: var(--fg-muted);
   background-color: var(--metal-bottom);
-  background-image: var(--chrome-grain), var(--chrome-bg);
-  box-shadow: var(--chrome-bevel);
 }
 
 
@@ -298,7 +290,6 @@ div.led {
 /* Lit when the pointer is on the card: the chips glow and light runs through the wires. */
 .previewOn .chip {
   color: var(--light-ember);
-  box-shadow: var(--chrome-bevel), 0 0 calc(8px * var(--light-level, 1)) color-mix(in srgb, var(--light-ember) 45%, transparent);
 }
 
 .previewOn .linkCore {

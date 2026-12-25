@@ -37,7 +37,7 @@ export function emotionColor(e: Emotion): string {
   return PALETTE_BY_ID.get(MOOD_PALETTE[e])?.accent ?? "#888888";
 }
 
-const FONT = '11px "Geist Variable", system-ui, sans-serif';
+const FONT = '11px "Toolbox Sans", system-ui, sans-serif';
 
 interface Ctx {
   c: CanvasRenderingContext2D;
@@ -266,7 +266,7 @@ function drawRuler(k: Ctx) {
   const { c, h } = k;
   const step = rulerStepSec(k.pps);
   c.fillStyle = k.theme.fgSubtle;
-  c.font = '10px "Geist Mono Variable", ui-monospace, monospace';
+  c.font = '10px "Toolbox Mono", ui-monospace, monospace';
   c.textBaseline = "middle";
   const first = Math.ceil(k.view.startMs / 1000 / step) * step;
   for (let s = first; s * 1000 <= k.view.endMs + 1; s += step) {

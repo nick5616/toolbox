@@ -576,13 +576,14 @@ The main window is a **desktop** (`frontend/src/desktop/`): **Home** (every app 
 - **Studio mode is full screen:** `setMode(id, "fullscreen")`; `leaseStudio(id)` leases it. The app bar (Home, app menu, title, header slot, Close) is hidden then.
 - **Window shortcuts** (`desktop/shortcuts.ts`) are never bound by tools.
 
-## Forge: gunmetal and light (Phase 28 Part B §B1)
+## The look: a shadow board (2026-12-24)
 
-- **Surfaces are gunmetal** (dark) / **Steel** (light): the `--bg-*` tokens are the metal ramp; chrome (title bars, taskbar, Start, widgets, flyouts) is `forge-chrome` (+ `forge-sheen` for the pointer's specular light).
-- **Light always means something** (`styles/forge.css`, global on purpose): ember `--light-ember` working/primary, signal `--light-signal` flow/focus/links, `--light-ok` done, `--light-alarm` failed, `--light-ai` the local model, ice `--light-you` waiting for you. Glows: `--glow-<name>`, `--text-glow-*`.
-- **The only animations** are the vocabulary classes: `forge-pulse` (needs you), `forge-run` (working), `forge-flow` (moving A→B), `forge-flare` (done/arrived; `flare(el)` in `forge/light.ts`), `forge-rim` (the focused window only), `forge-sheen`. Nothing glows for decoration inside a tool's work area.
-- **Light level** `:root[data-light="lively|calm|off"]` (Settings → Desktop, `usePrefs().light`), reduced motion and hidden pages/windows are handled by those classes: use them rather than your own keyframes. Scale glow strength with `--light-level`.
-- Never animate layout or `filter`; no backdrop-filter on windows.
+- **Home is the workshop wall, the bars are the box, windows are the bench.** Chrome (title bar, taskbar, Home, widgets) carries the class `on-shell` (machine green, `--shell*`); a tool's own area is neutral (`--bg-*`) and stays quiet. Light and dark both.
+- **Type:** `--font-hand` for names, headings, buttons and labels; `--font-ui` for reading; `--font-mono` for figures. No uppercase labels, no letterspacing, no serif italics.
+- **Every tool has a drawing** in `components/glyphs/drawings.ts` (a real object, 40-unit square, layers p/r/q paint, s/w steel, d/x ink) and a family paint (`--paint-<category>`). Show a tool with `<ToolGlyph id size>`, never a line icon. New tool: add a drawing.
+- **Flat paint only:** no gradients, glows, bevels, blur or drop shadows for decoration. `--accent` is for the one primary action and what is on.
+- **The only animations** are the classes in `styles/forge.css`: `forge-pulse` (needs you), `forge-run` (working), `forge-flow` (moving A→B), `forge-flare` (done; `flare(el)` in `forge/light.ts`). Reduced motion and hidden pages are handled there.
+- **Empty pages show the tool:** `EmptyState`, or `<DropZone tool="<id>">` for a page waiting for its first file.
 
 ## Second brain (Phase 28 Part B)
 

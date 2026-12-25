@@ -121,7 +121,6 @@ export function SettingsScreen() {
             </div>
           </div>
           <Switch checked={draft.escalate} onChange={(v) => set("escalate", v)} label="Escalate a stubborn fix to Opus once" tip="After the fix loops fail, one Opus attempt forked from the build session" />
-          <Switch checked={draft.studio} onChange={(v) => set("studio", v)} label="Open in Studio mode" tip="Foundry's window goes full screen the first time it opens" />
           <div className={styles.cell}>
             <span className={styles.label} id="fd-scout">
               Scout (looks for improvements to the playbook; you approve every change)

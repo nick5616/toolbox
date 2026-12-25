@@ -1,5 +1,5 @@
 .open { justify-content: flex-start; flex: none; min-width: 0; width: 100%; min-height: 28px; }
-.open b { font: 900 13px var(--op-type); text-transform: uppercase; }
+.open b { font: 900 13px var(--op-type); }
 .open span { overflow: hidden; text-overflow: ellipsis; color: var(--op-dim); }
 .how { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; }
 .how small { font-size: 11px; color: var(--op-dim); }

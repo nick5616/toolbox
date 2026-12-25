@@ -125,7 +125,7 @@ export function InscribeDock() {
     <div className={styles.dock} data-testid="inscribe-dock" data-focused={focused}>
       <TextArea
         aria-label="New feature request"
-        placeholder="Inscribe a feature… (Ctrl+Enter adds it)"
+        placeholder="Describe a feature… (Ctrl+Enter adds it)"
         minRows={1}
         maxRows={focused || d.text ? 5 : 1}
         value={d.text}
@@ -173,7 +173,7 @@ function InscribeDialog({ text, preset, onClose }: { text: string; preset: strin
     }
   };
   return (
-    <Modal title="Inscribe a feature" confirmLabel={preset.length > 1 ? `Add ${preset.length} items` : "Add"} confirmDisabled={noProject || d.single.length === 0} onConfirm={() => void submit(d.single)} onClose={onClose} wide>
+    <Modal title="New item" confirmLabel={preset.length > 1 ? `Add ${preset.length} items` : "Add"} confirmDisabled={noProject || d.single.length === 0} onConfirm={() => void submit(d.single)} onClose={onClose} wide>
       <div className={styles.dialog}>
         {noProject ? (
           <Tablet tone="sunstone" title="Arm a project to start">

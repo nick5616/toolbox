@@ -5,7 +5,7 @@
   right: var(--space-2);
   bottom: var(--space-2);
   z-index: 10;
-  width: 320px;
+  width: 300px;
   overflow-y: auto;
   overflow-x: hidden;
   scrollbar-width: none;
@@ -26,17 +26,11 @@
   display: flex;
   flex-direction: column;
   min-width: 0;
-  border: 1px solid var(--line-strong);
   border-radius: var(--r-lg);
-  background-color: var(--metal-bottom);
-  background-image: var(--chrome-grain), var(--chrome-bg);
-  box-shadow: var(--chrome-bevel), 0 6px 18px rgba(0, 0, 0, 0.3), 0 0 calc(18px * var(--light-level)) color-mix(in srgb, var(--light-signal) 7%, transparent);
+  background: var(--shell-deep);
   color: var(--fg);
 }
 
-.compact .widget {
-  box-shadow: var(--chrome-bevel);
-}
 
 .head {
   display: flex;
@@ -44,8 +38,6 @@
   gap: var(--space-2);
   min-height: 32px;
   padding: 0 var(--space-1) 0 var(--space-3);
-  border-bottom: 1px solid var(--line);
-  border-radius: var(--r-lg) var(--r-lg) 0 0;
 }
 
 .headIcon {
@@ -58,13 +50,9 @@
   min-width: 0;
   margin: 0;
   overflow: hidden;
-  font-size: var(--text-xs);
-  font-weight: 600;
-  line-height: var(--text-sm-lh);
-  text-transform: uppercase;
-  letter-spacing: 0.12em;
-  text-shadow: 0 1px 0 rgba(0, 0, 0, 0.45);
-  color: var(--fg-muted);
+  font-size: var(--text-lg);
+  font-weight: 800;
+  line-height: var(--text-lg-lh);
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -74,20 +62,15 @@
   border-radius: var(--r-sm);
   background: var(--accent-soft);
   color: var(--accent);
-  box-shadow: 0 0 calc(8px * var(--light-level)) color-mix(in srgb, var(--light-ember) 35%, transparent);
   font-size: var(--text-xs);
   font-variant-numeric: tabular-nums;
 }
 
 /* Nothing to show: the widget keeps only its header, quietly. */
 .empty .head {
-  opacity: 0.6;
+  opacity: 0.72;
 }
 
-.empty .title {
-  font-weight: 500;
-  color: var(--fg-subtle);
-}
 
 .body {
   display: flex;
@@ -257,8 +240,7 @@
   border: 1px solid var(--line-strong);
   border-radius: var(--r-lg);
   background-color: var(--metal-bottom);
-  background-image: var(--chrome-grain), var(--chrome-bg);
-  box-shadow: var(--chrome-bevel), var(--shadow-pop);
+  box-shadow: var(--shadow-pop);
 }
 
 .actionsName {

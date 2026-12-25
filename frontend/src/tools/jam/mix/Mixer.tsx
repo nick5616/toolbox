@@ -117,7 +117,7 @@ export function Mixer({ dropId, record }: { dropId: string; record: React.ReactN
 
   return (
     <div className={s.mixer} data-dragging={drag ? "" : undefined} data-over={drag?.over || undefined}>
-      <div className={s.body}>
+      <div className={`${s.body} on-dark`}>
         <div className={s.pool}>
           <canvas ref={canvas} className={s.water} aria-hidden="true" />
           <div

@@ -17,10 +17,9 @@
   gap: var(--space-3);
   padding: var(--space-3);
   background-color: var(--metal-bottom);
-  background-image: var(--chrome-grain), var(--chrome-bg);
   border: 1px solid var(--pop-border);
   border-radius: var(--r-lg);
-  box-shadow: var(--chrome-bevel), var(--shadow-pop);
+  box-shadow: var(--shadow-pop);
   pointer-events: auto;
   animation: in var(--dur-panel) var(--ease-panel);
 }
@@ -45,20 +44,18 @@
 }
 .success .icon {
   color: var(--light-ok);
-  filter: drop-shadow(0 0 calc(6px * var(--light-level)) var(--light-ok));
 }
 .warn .icon {
   color: var(--warn);
 }
 .danger .icon {
   color: var(--light-alarm);
-  filter: drop-shadow(0 0 calc(6px * var(--light-level)) var(--light-alarm));
 }
 
 /* A failure is alarm-lit; a finished job has already flared in. */
 .danger {
   border-color: color-mix(in srgb, var(--light-alarm) 55%, var(--pop-border));
-  box-shadow: var(--chrome-bevel), var(--shadow-pop), 0 0 calc(18px * var(--light-level)) color-mix(in srgb, var(--light-alarm) 30%, transparent);
+  box-shadow: var(--shadow-pop);
 }
 
 .content {

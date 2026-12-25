@@ -70,8 +70,6 @@
 .h {
   margin: 0;
   font-size: var(--fb-text-s);
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
   color: var(--fb-ink-dim);
 }
 

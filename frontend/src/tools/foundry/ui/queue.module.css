@@ -48,8 +48,6 @@
   gap: 8px;
   padding: 0 16px;
   font-size: var(--text-xs);
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
   color: var(--fd-text-dim);
 }
 
@@ -99,12 +97,12 @@
 /* Needs you: a gold edge (stuck: ember). */
 .cell[data-needs="true"][data-tone="sunstone"] {
   border-left-color: var(--fd-sunstone);
-  box-shadow: -6px 0 14px -8px var(--fd-sunstone-glow);
+
 }
 
 .cell[data-needs="true"][data-tone="ember"] {
   border-left-color: var(--fd-ember);
-  box-shadow: -6px 0 14px -8px var(--fd-ember-glow);
+
 }
 
 /* A gate opening blooms once: a soft light that swells and fades (transform and opacity only). */
@@ -115,12 +113,12 @@
   border-radius: inherit;
   pointer-events: none;
   opacity: 0;
-  background: radial-gradient(ellipse at 12% 50%, var(--fd-sunstone-glow), transparent 70%);
+  background: var(--fd-sunstone-soft);
   animation: bloom 1.4s ease-out 1;
 }
 
 .cell[data-needs="true"][data-tone="ember"]::after {
-  background: radial-gradient(ellipse at 12% 50%, var(--fd-ember-glow), transparent 70%);
+  background: var(--fd-ember-soft);
 }
 
 @keyframes bloom {
@@ -146,8 +144,8 @@
 .glyph[data-tone="ichor"] { color: var(--fd-ichor); }
 .glyph[data-tone="aether"] { color: var(--fd-aether); }
 .glyph[data-tone="verdigris"] { color: var(--fd-verdigris); }
-.glyph[data-tone="sunstone"] { color: var(--fd-sunstone); filter: drop-shadow(0 0 4px var(--fd-sunstone-glow)); }
-.glyph[data-tone="ember"] { color: var(--fd-ember); filter: drop-shadow(0 0 4px var(--fd-ember-glow)); }
+.glyph[data-tone="sunstone"] { color: var(--fd-sunstone); }
+.glyph[data-tone="ember"] { color: var(--fd-ember); }
 .glyph[data-tone="pearl"] { color: var(--fd-pearl); }
 .glyph[data-tone="plain"] { color: var(--fd-text-dim); }
 

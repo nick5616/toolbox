@@ -8,7 +8,6 @@
   background: var(--bg-inset);
   border: 1px solid var(--line-strong);
   border-radius: var(--r-md);
-  box-shadow: var(--inset-bevel);
   transition: border-color var(--dur-fast) var(--ease-out);
 }
 
@@ -21,8 +20,8 @@
 }
 
 .wrap:focus-within {
-  box-shadow: var(--inset-bevel), var(--focus-ring);
-  border-color: var(--light-signal);
+  box-shadow: var(--focus-ring);
+  border-color: var(--fg);
 }
 
 .invalid,

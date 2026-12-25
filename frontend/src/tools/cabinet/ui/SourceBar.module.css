@@ -47,7 +47,7 @@
   min-width: 0;
 }
 .or {
-  font: italic 12px var(--cab-serif);
+  font: 12px var(--cab-serif);
   color: var(--cab-bench-dim);
 }
 .file {

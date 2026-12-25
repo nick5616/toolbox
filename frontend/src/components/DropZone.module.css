@@ -6,8 +6,8 @@
   gap: var(--space-1);
   min-height: 64px;
   padding: var(--space-3);
-  border: 1px dashed var(--line-strong);
-  border-radius: var(--r-md);
+  border: 2px dashed var(--line-strong);
+  border-radius: var(--r-lg);
   background: var(--bg-inset);
   color: var(--fg-muted);
   text-align: center;
@@ -27,11 +27,45 @@
 }
 
 .label {
-  font-weight: 500;
+  font-family: var(--font-hand);
+  font-weight: 750;
   color: var(--fg);
 }
 
 .hint {
   font-size: var(--text-sm);
   color: var(--fg-subtle);
+}
+
+/* waiting for its first file: the tool itself, and room to throw things at */
+.big {
+  gap: var(--space-2);
+  min-height: clamp(150px, 38cqh, 330px);
+  padding: var(--space-6);
+}
+
+.big .label {
+  font-size: 22px;
+  line-height: 28px;
+  font-weight: 900;
+}
+
+.big .hint {
+  font-size: var(--text-md);
+  color: var(--fg-muted);
+}
+
+.picture {
+  transform-origin: 50% 0;
+  transition: transform 0.25s cubic-bezier(0.3, 1.9, 0.5, 1);
+}
+
+.zone:global(.file-drop-target-active) .picture {
+  transform: scale(1.12) rotate(-6deg);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .picture {
+    transition: none;
+  }
 }

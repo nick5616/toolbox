@@ -6,7 +6,7 @@ import type { Marker, MarkerLane } from "@/viz/edit/types";
 import { msToX } from "@/editor/geometry";
 import { isRanged, RANGED_LANES, visibleMarkers } from "./laneLogic";
 
-const FONT = '10px "Geist Variable", system-ui, sans-serif';
+const FONT = '10px "Toolbox Sans", system-ui, sans-serif';
 
 /** Sizes a canvas to CSS pixels × devicePixelRatio and returns its context scaled to CSS pixels (null without 2D support). */
 export function prepCanvas(cv: HTMLCanvasElement, w: number, h: number): CanvasRenderingContext2D | null {

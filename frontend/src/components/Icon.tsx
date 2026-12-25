@@ -536,7 +536,7 @@ export interface IconProps {
 export function Icon({
   name,
   size = 16,
-  strokeWidth = 1.75,
+  strokeWidth = 2.25,
   className,
   title,
 }: IconProps) {

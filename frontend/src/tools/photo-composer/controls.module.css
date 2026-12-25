@@ -38,8 +38,6 @@
   font-size: var(--text-xs);
   line-height: var(--text-xs-lh);
   font-weight: 600;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
   color: var(--fg-subtle);
 }
 

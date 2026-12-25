@@ -60,7 +60,7 @@
 .head h2 {
   flex: 1;
   margin: 0;
-  font: italic 400 19px var(--hz-serif);
+  font: 400 19px var(--font-hand);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -129,7 +129,7 @@
   text-align: right;
 }
 .tag strong {
-  font: italic 400 24px/1.1 var(--hz-serif);
+  font: 400 24px/1.1 var(--font-hand);
 }
 .tag em {
   font: 13px/1.25 var(--hz-serif);
@@ -154,7 +154,7 @@
   position: absolute;
   left: 12%;
   top: 14%;
-  font: italic 12px var(--hz-serif);
+  font: 600 12px var(--font-hand);
   opacity: 0.8;
 }
 .wet {
@@ -162,7 +162,7 @@
   height: 100%;
   align-items: center;
   justify-content: center;
-  font: italic 15px var(--hz-serif);
+  font: 600 15px var(--font-hand);
   background: radial-gradient(closest-side, color-mix(in srgb, var(--hz-silk-ink) 12%, transparent), transparent);
   animation: breathe 1.4s ease-in-out infinite alternate;
 }
@@ -178,7 +178,7 @@
   z-index: 3;
   margin: 0;
   max-width: 40%;
-  font: italic 12px var(--hz-serif);
+  font: 600 12px var(--font-hand);
   opacity: 0.75;
 }
 @media (prefers-reduced-motion: reduce) {

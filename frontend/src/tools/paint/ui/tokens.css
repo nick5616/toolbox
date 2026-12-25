@@ -8,58 +8,58 @@
 
 [data-design="paint"] {
   /* surfaces */
-  --p-canvas-bg: #161618; /* around the canvas */
-  --p-island: rgba(30, 30, 34, 0.72); /* floating controls */
-  --p-island-solid: #202024;
-  --p-island-border: rgba(255, 255, 255, 0.07);
-  --p-island-blur: 18px;
-  --p-popover: rgba(34, 34, 38, 0.88);
+  --p-canvas-bg: #1a1c18; /* around the canvas */
+  --p-island: rgba(43, 46, 40, 0.97); /* controls over it */
+  --p-island-solid: #2b2e28;
+  --p-island-border: rgba(236, 238, 214, 0.22);
+  --p-island-blur: 0px;
+  --p-popover: rgba(43, 46, 40, 0.99);
   --p-scrim: rgba(0, 0, 0, 0.4);
 
   /* ink */
-  --p-ink: #ececee;
-  --p-ink-dim: #a9a9b1;
-  --p-ink-faint: #6e6e77;
+  --p-ink: #f4f2e6;
+  --p-ink-dim: #c9c9ba;
+  --p-ink-faint: #8f9182;
 
   /* accent: the current paint colour is set inline as --p-current */
-  --p-accent: #8ab4ff;
-  --p-on-accent: #0d1424;
+  --p-accent: #ffc82e;
+  --p-on-accent: #1c1703;
   --p-current: #ffffff;
-  --p-danger: #ff7a6b;
-  --p-warn: #f2c46d;
-  --p-ok: #7fd6a4;
-  --p-focus: #8ab4ff;
+  --p-danger: #ff7a66;
+  --p-warn: #ff9f45;
+  --p-ok: #67d391;
+  --p-focus: #f4f2e6;
 
   /* predictability badges */
-  --p-exact: #7fd6a4;
-  --p-seeded: #f2c46d;
+  --p-exact: #67d391;
+  --p-seeded: #ff9f45;
   --p-wild: #e58ad6;
 
   /* interaction states */
-  --p-hover: rgba(255, 255, 255, 0.08);
-  --p-active: rgba(255, 255, 255, 0.14);
-  --p-selected: rgba(138, 180, 255, 0.22);
-  --p-track: rgba(255, 255, 255, 0.12);
-  --p-thumb: #f3f3f5;
-  --p-field: rgba(255, 255, 255, 0.07);
-  --p-line: rgba(255, 255, 255, 0.08);
+  --p-hover: rgba(236, 238, 214, 0.1);
+  --p-active: rgba(236, 238, 214, 0.18);
+  --p-selected: rgba(255, 200, 46, 0.24);
+  --p-track: rgba(236, 238, 214, 0.18);
+  --p-thumb: #f4f2e6;
+  --p-field: rgba(236, 238, 214, 0.07);
+  --p-line: rgba(236, 238, 214, 0.14);
   --p-ring: rgba(255, 255, 255, 0.9);
   --p-ring-shadow: rgba(0, 0, 0, 0.55);
 
   /* the transparency chequer, pending regions, errors */
   --p-checker-a: #3a3a40;
   --p-checker-b: #2c2c31;
-  --p-shimmer-a: rgba(138, 180, 255, 0.1);
-  --p-shimmer-b: rgba(138, 180, 255, 0.4);
+  --p-shimmer-a: rgba(255, 200, 46, 0.08);
+  --p-shimmer-b: rgba(255, 200, 46, 0.32);
   --p-fail: rgba(255, 90, 75, 0.35);
   --p-danger-bg: rgba(255, 122, 107, 0.14);
-  --p-drop: rgba(138, 180, 255, 0.16);
+  --p-drop: rgba(255, 200, 46, 0.16);
 
   /* shape and motion */
-  --p-radius-s: 8px;
-  --p-radius-m: 14px;
-  --p-radius-l: 20px;
-  --p-shadow: 0 8px 28px rgba(0, 0, 0, 0.35), 0 1px 0 rgba(255, 255, 255, 0.04) inset;
+  --p-radius-s: 4px;
+  --p-radius-m: 6px;
+  --p-radius-l: 8px;
+  --p-shadow: 0 6px 18px rgba(0, 0, 0, 0.32);
   --p-ease: cubic-bezier(0.2, 0.9, 0.25, 1.15);
   --p-fast: 120ms;
   --p-med: 180ms;
@@ -75,80 +75,80 @@
 
 @media (prefers-color-scheme: light) {
   :root:not([data-theme="dark"]) [data-design="paint"] {
-    --p-canvas-bg: #d9d6d1;
-    --p-island: rgba(246, 244, 240, 0.78);
-    --p-island-solid: #f4f2ee;
-    --p-island-border: rgba(0, 0, 0, 0.07);
-    --p-popover: rgba(250, 248, 245, 0.92);
+    --p-canvas-bg: #d3d9c9;
+    --p-island: rgba(255, 255, 255, 0.97);
+    --p-island-solid: #ffffff;
+    --p-island-border: rgba(24, 40, 30, 0.22);
+    --p-popover: rgba(255, 255, 255, 0.99);
     --p-scrim: rgba(0, 0, 0, 0.2);
-    --p-ink: #1e1e22;
-    --p-ink-dim: #5d5d66;
-    --p-ink-faint: #93939c;
-    --p-accent: #3d6fd6;
+    --p-ink: #171a15;
+    --p-ink-dim: #474d42;
+    --p-ink-faint: #7a8071;
+    --p-accent: #0d5f4b;
     --p-on-accent: #ffffff;
-    --p-danger: #c8412f;
-    --p-warn: #9a6d12;
-    --p-ok: #1d7a49;
-    --p-focus: #3d6fd6;
-    --p-exact: #23935a;
-    --p-seeded: #b9861e;
+    --p-danger: #b92f1c;
+    --p-warn: #96500a;
+    --p-ok: #176c3a;
+    --p-focus: #171a15;
+    --p-exact: #176c3a;
+    --p-seeded: #96500a;
     --p-wild: #b24ea0;
-    --p-hover: rgba(0, 0, 0, 0.06);
-    --p-active: rgba(0, 0, 0, 0.11);
-    --p-selected: rgba(61, 111, 214, 0.16);
-    --p-track: rgba(0, 0, 0, 0.12);
+    --p-hover: rgba(24, 40, 30, 0.1);
+    --p-active: rgba(24, 40, 30, 0.18);
+    --p-selected: rgba(13, 95, 75, 0.24);
+    --p-track: rgba(24, 40, 30, 0.18);
     --p-thumb: #ffffff;
-    --p-field: rgba(0, 0, 0, 0.05);
-    --p-line: rgba(0, 0, 0, 0.08);
+    --p-field: rgba(24, 40, 30, 0.07);
+    --p-line: rgba(24, 40, 30, 0.14);
     --p-ring: rgba(255, 255, 255, 0.95);
     --p-ring-shadow: rgba(0, 0, 0, 0.5);
     --p-checker-a: #e9e7e3;
     --p-checker-b: #cfccc6;
-    --p-shimmer-a: rgba(61, 111, 214, 0.08);
-    --p-shimmer-b: rgba(61, 111, 214, 0.32);
+    --p-shimmer-a: rgba(13, 95, 75, 0.08);
+    --p-shimmer-b: rgba(13, 95, 75, 0.32);
     --p-fail: rgba(200, 65, 47, 0.3);
     --p-danger-bg: rgba(200, 65, 47, 0.1);
-    --p-drop: rgba(61, 111, 214, 0.12);
-    --p-shadow: 0 8px 28px rgba(0, 0, 0, 0.14), 0 1px 0 rgba(255, 255, 255, 0.6) inset;
+    --p-drop: rgba(13, 95, 75, 0.16);
+    --p-shadow: 0 6px 18px rgba(24, 40, 30, 0.18);
   }
 }
 
 :root[data-theme="light"] [data-design="paint"] {
-  --p-canvas-bg: #d9d6d1;
-  --p-island: rgba(246, 244, 240, 0.78);
-  --p-island-solid: #f4f2ee;
-  --p-island-border: rgba(0, 0, 0, 0.07);
-  --p-popover: rgba(250, 248, 245, 0.92);
+  --p-canvas-bg: #d3d9c9;
+  --p-island: rgba(255, 255, 255, 0.97);
+  --p-island-solid: #ffffff;
+  --p-island-border: rgba(24, 40, 30, 0.22);
+  --p-popover: rgba(255, 255, 255, 0.99);
   --p-scrim: rgba(0, 0, 0, 0.2);
-  --p-ink: #1e1e22;
-  --p-ink-dim: #5d5d66;
-  --p-ink-faint: #93939c;
-  --p-accent: #3d6fd6;
+  --p-ink: #171a15;
+  --p-ink-dim: #474d42;
+  --p-ink-faint: #7a8071;
+  --p-accent: #0d5f4b;
   --p-on-accent: #ffffff;
-  --p-danger: #c8412f;
-  --p-warn: #9a6d12;
-  --p-ok: #1d7a49;
-  --p-focus: #3d6fd6;
-  --p-exact: #23935a;
-  --p-seeded: #b9861e;
+  --p-danger: #b92f1c;
+  --p-warn: #96500a;
+  --p-ok: #176c3a;
+  --p-focus: #171a15;
+  --p-exact: #176c3a;
+  --p-seeded: #96500a;
   --p-wild: #b24ea0;
-  --p-hover: rgba(0, 0, 0, 0.06);
-  --p-active: rgba(0, 0, 0, 0.11);
-  --p-selected: rgba(61, 111, 214, 0.16);
-  --p-track: rgba(0, 0, 0, 0.12);
+  --p-hover: rgba(24, 40, 30, 0.1);
+  --p-active: rgba(24, 40, 30, 0.18);
+  --p-selected: rgba(13, 95, 75, 0.24);
+  --p-track: rgba(24, 40, 30, 0.18);
   --p-thumb: #ffffff;
-  --p-field: rgba(0, 0, 0, 0.05);
-  --p-line: rgba(0, 0, 0, 0.08);
+  --p-field: rgba(24, 40, 30, 0.07);
+  --p-line: rgba(24, 40, 30, 0.14);
   --p-ring: rgba(255, 255, 255, 0.95);
   --p-ring-shadow: rgba(0, 0, 0, 0.5);
   --p-checker-a: #e9e7e3;
   --p-checker-b: #cfccc6;
-  --p-shimmer-a: rgba(61, 111, 214, 0.08);
-  --p-shimmer-b: rgba(61, 111, 214, 0.32);
+  --p-shimmer-a: rgba(13, 95, 75, 0.08);
+  --p-shimmer-b: rgba(13, 95, 75, 0.32);
   --p-fail: rgba(200, 65, 47, 0.3);
   --p-danger-bg: rgba(200, 65, 47, 0.1);
-  --p-drop: rgba(61, 111, 214, 0.12);
-  --p-shadow: 0 8px 28px rgba(0, 0, 0, 0.14), 0 1px 0 rgba(255, 255, 255, 0.6) inset;
+  --p-drop: rgba(13, 95, 75, 0.16);
+  --p-shadow: 0 6px 18px rgba(24, 40, 30, 0.18);
 }
 
 /* Compact layout (a 960 x 600 window inside Toolbox): smaller hit areas, tighter gaps. */

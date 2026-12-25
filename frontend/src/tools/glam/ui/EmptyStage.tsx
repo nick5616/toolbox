@@ -1,6 +1,6 @@
 /** Glam's empty state (SPEC §7.3): a candy drop zone, Add photos, From Library and the tagline. */
 import { FromLibraryButton } from "@/blocks/library-picker";
-import { Button, Icon } from "@/components";
+import { Button, ToolGlyph } from "@/components";
 import { addPaths, pickFiles, photoExts } from "../actions";
 import styles from "./glam.module.css";
 
@@ -8,7 +8,7 @@ export function EmptyStage({ compact }: { compact?: boolean }) {
   return (
     <div className={styles.empty}>
       <div className={styles.emptyBox} id="glam-drop" data-file-drop-target="" data-tip="Drop photos here from your computer">
-        <Icon name="sparkles" size={compact ? 28 : 40} className={styles.sparkleBig} />
+        <ToolGlyph id="glam" size={compact ? 48 : 96} />
         <h2>Drop your photos</h2>
         <p>Hundreds of cute looks for your photos. All on this computer.</p>
         <div className={styles.emptyActions}>

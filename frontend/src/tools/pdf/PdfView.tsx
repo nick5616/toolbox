@@ -218,6 +218,7 @@ export default function PdfView({ moduleId }: ToolViewProps) {
             {empty ? (
               <div data-tip={meta.input === "image" ? "Drag images here from your file manager" : "Drag PDF files here from your file manager"}>
               <DropZone
+                tool="pdf"
                 id={`tool-drop:${moduleId}`}
                 label={meta.input === "image" ? "Drop images here" : "Drop PDFs here"}
               >

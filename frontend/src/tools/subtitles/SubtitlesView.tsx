@@ -41,7 +41,7 @@ function EmptyDrop() {
           {loadError}
         </Banner>
       )}
-      <DropZone id="tool-drop:subtitles" icon="captions" label="Drop a video, an audio file, or an .srt / .vtt" hint="Generate subtitles from speech, or edit ones you already have.">
+      <DropZone tool="subtitles" id="tool-drop:subtitles" icon="captions" label="Drop a video, an audio file, or an .srt / .vtt" hint="Generate subtitles from speech, or edit ones you already have.">
         <div className={styles.buttonRow}>
           <Button icon="plus" onClick={() => void pickMedia()} data-tip="Pick a video or audio file to generate subtitles from its speech">
             Choose a video or audio file…

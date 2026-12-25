@@ -46,8 +46,6 @@
   margin: 0 0 10px;
   font-size: var(--p-label);
   font-weight: 600;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
   color: var(--p-ink-faint);
 }
 
@@ -274,4 +272,9 @@
   margin-top: 8px;
   color: var(--p-ink-faint);
   text-align: center;
+}
+
+/* nothing exported yet: no empty strip */
+.kit:not(:has(*)) {
+  display: none;
 }

@@ -12,18 +12,18 @@
   --op-pencil: rgba(34, 30, 42, 0.22);
 
   /* the shop at night */
-  --op-bench: #1d1b22;
-  --op-bench-2: #282530;
-  --op-line: #46414f;
-  --op-ink: #efeae0;
-  --op-dim: #aaa3b3;
+  --op-bench: #1a1c18;
+  --op-bench-2: #2b2e28;
+  --op-line: #4a4f44;
+  --op-ink: #f4f2e6;
+  --op-dim: #b2b3a3;
   --op-key: #f6f2e7;
   --op-on-key: #221e2a;
   --op-warn: #ffbe1a;
   --op-focus: #ff77b2;
 
   /* the wall: plaster under a lamp, a drying line, wooden pegs */
-  --op-wall: #3b353a;
+  --op-wall: #1d4a3f;
   --op-wall-lit: rgba(255, 214, 160, 0.3);
   --op-wall-dark: rgba(8, 6, 12, 0.55);
   --op-shadow: rgba(6, 4, 10, 0.55);
@@ -33,22 +33,22 @@
   --op-brass: #e2bc63;
   --op-a: #ff5c93;
   --op-b: #2fc1c8;
-  --op-type: "Geist Variable", "Arial Narrow", system-ui, sans-serif;
+  --op-type: "Toolbox Hand", "Toolbox Sans", system-ui, sans-serif;
   /* paper tooth and ink mottle, computed (never a picture) */
   --op-tooth: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='180' height='180'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' seed='3' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 0.25  0 0 0 0 0.2  0 0 0 0 0.15  0 0 0 0.11 0'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>");
 }
 
 :root[data-theme="light"] [data-design="overprint"] {
-  --op-bench: #d8cfbb;
-  --op-bench-2: #e6dfcd;
-  --op-line: #b3a78e;
+  --op-bench: #d3d9c9;
+  --op-bench-2: #f5f6ef;
+  --op-line: #a5ab9b;
   --op-ink: #221e2a;
-  --op-dim: #544c5c;
+  --op-dim: #474d42;
   --op-key: #221e2a;
   --op-on-key: #f6f2e7;
   --op-warn: #8a5a00;
   --op-focus: #b4125c;
-  --op-wall: #dcd3c1;
+  --op-wall: #a3c7b4;
   --op-wall-lit: rgba(255, 250, 232, 0.85);
   --op-wall-dark: rgba(92, 72, 52, 0.28);
   --op-shadow: rgba(70, 52, 36, 0.38);

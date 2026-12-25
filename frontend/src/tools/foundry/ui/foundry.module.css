@@ -1,4 +1,4 @@
-/* Foundry's frame (Phase 26 SPEC §8.2): the root, the rune field and the three columns. Colours come from tokens.css. */
+/* Foundry's frame (Phase 26 SPEC §8.2): the root and the three columns. Colours come from tokens.css. */
 
 .root {
   position: relative;
@@ -12,16 +12,6 @@
   font-family: var(--font-ui);
   font-size: var(--text-md);
   line-height: var(--text-md-lh);
-}
-
-.rune {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  pointer-events: none;
-  color: var(--fd-rune);
-  opacity: 0.55;
 }
 
 .body {

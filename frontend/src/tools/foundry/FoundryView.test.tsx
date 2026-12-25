@@ -59,7 +59,7 @@ import { useUI } from "@/state/ui";
 import { AppWindowContext, MutableWindowHandle } from "@/desktop/window/context";
 import { useDesktop } from "@/desktop/store";
 import { useModules, type ModuleView } from "@/state/modules";
-import FoundryView, { resetStudioDefault } from "./FoundryView";
+import FoundryView from "./FoundryView";
 import { billingView } from "./ui/Header";
 import { SEND_BACK_EVENT } from "./ui/keys";
 
@@ -109,7 +109,6 @@ beforeEach(() => {
   h.readText.mockReset();
   useFoundry.setState({ loaded: false, error: "", status: EMPTY_STATUS, settings: null, projects: {}, projectOrder: [], items: {}, lastRun: {}, screen: "forge", selected: "", tab: "spec", projectFilter: "", stageFilter: "", search: "" });
   useFoundryView.setState({ familyFilter: "", chamberOpen: false, inscribe: { open: false, preset: [], text: "" }, armId: "", projectId: "", todayOpen: false, earlierOpen: false, lastProject: "", deployAsk: "", anywayAsk: "", abandonId: "", shell: null });
-  resetStudioDefault();
   useDeps.setState({ list: [], byId: {} });
 });
 
@@ -137,7 +136,7 @@ describe("first run and states", () => {
 
   it("shows the empty-queue line, and 'Arm a project to start' with no armed project", async () => {
     await open({ projects: [P2] });
-    expect(screen.getByText("Nothing in the forge. Inscribe a feature.")).toBeTruthy();
+    expect(screen.getByText("Nothing here yet. Add a feature.")).toBeTruthy();
     const dock = screen.getByTestId("inscribe-dock");
     expect(within(dock).getByText("Arm a project to start.")).toBeTruthy();
     await userEvent.click(within(dock).getByRole("button", { name: /Arm tierlistify/ }));
@@ -181,10 +180,10 @@ describe("header", () => {
     const header = screen.getByTestId("foundry-header");
     expect(within(header).queryByRole("button", { name: /Ledger/ })).toBeNull();
     expect(within(header).getByRole("button", { name: /More/ })).toBeTruthy();
-    expect(within(header).getByRole("button", { name: /Inscribe/ })).toBeTruthy();
+    expect(within(header).getByRole("button", { name: /New item/ })).toBeTruthy();
   });
 
-  it("Studio mode is the window's full screen: the settings default asks for it once, the toggle leaves it", async () => {
+  it("opens like any other window, whatever its old Studio setting says", async () => {
     const m = { id: "foundry", name: "Foundry", icon: "box", hidden: false } as ModuleView;
     useModules.setState({ list: [m], byId: { foundry: m } });
     useDesktop.getState().setArea({ w: 1600, h: 900 }, { w: 1600, h: 944 });
@@ -196,8 +195,7 @@ describe("header", () => {
         <FoundryView />
       </AppWindowContext.Provider>,
     );
-    await waitFor(() => expect(useDesktop.getState().windows[id]?.mode).toBe("fullscreen")); // the settings default
-    await userEvent.click(await screen.findByRole("button", { name: "Leave Studio mode" }));
+    await screen.findByTestId("foundry-header");
     expect(useDesktop.getState().windows[id]?.mode).toBe("maximized");
     useDesktop.getState().close(id);
   });
@@ -331,13 +329,13 @@ describe("keyboard", () => {
     expect(useFoundry.getState().tab).toBe("spec");
   });
 
-  it("Alt+Arrow moves a queued item and Ctrl+N opens Inscribe", async () => {
+  it("Alt+Arrow moves a queued item and Ctrl+N opens a new item", async () => {
     await open({ items: [mkItem("F-1", S.StageQueued, { priority: 1 }), mkItem("F-2", S.StageQueued, { priority: 2 }), mkItem("F-3", S.StageQueued, { priority: 3 })] });
     await select("F-2");
     await userEvent.keyboard("{Alt>}{ArrowUp}{/Alt}");
     expect(h.svc.SetPriority).toHaveBeenCalledWith("F-2", 0);
     await userEvent.keyboard("{Control>}n{/Control}");
-    expect(await screen.findByRole("dialog", { name: "Inscribe a feature" })).toBeTruthy();
+    expect(await screen.findByRole("dialog", { name: "New item" })).toBeTruthy();
   });
 
   it("does not act on letters while typing or while a dialog is open", async () => {
@@ -470,7 +468,7 @@ describe("inscribe", () => {
     h.svc.AddItems.mockResolvedValue([]);
     await open();
     useFoundryView.getState().openInscribe({ text: "Quick thing" });
-    const dialog = await screen.findByRole("dialog", { name: "Inscribe a feature" });
+    const dialog = await screen.findByRole("dialog", { name: "New item" });
     const options = within(within(dialog).getByRole("combobox", { name: "Project" })).getAllByRole("option");
     expect(options.map((o) => o.textContent)).toEqual(["wizard-wars"]);
     await userEvent.click(within(dialog).getByRole("switch", { name: /Quick/ }));
@@ -482,7 +480,7 @@ describe("inscribe", () => {
     h.readText.mockImplementation(async (p: string) => (p.endsWith("a.md") ? "Feature A" : "Feature B"));
     await open();
     act(() => useUI.getState().handOff({ moduleId: "foundry", inputs: ["C:\\lib\\a.md", "C:\\lib\\b.txt", "C:\\lib\\pic.png"] }));
-    const dialog = await screen.findByRole("dialog", { name: "Inscribe a feature" });
+    const dialog = await screen.findByRole("dialog", { name: "New item" });
     expect(within(dialog).getAllByRole("listitem").map((l) => l.textContent)).toEqual(["Feature A", "Feature B"]);
     expect(h.readText).toHaveBeenCalledTimes(2);
   });

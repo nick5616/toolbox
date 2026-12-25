@@ -290,7 +290,7 @@ export default function RedactView({ moduleId }: ToolViewProps) {
           {warning}
           <DepsGate moduleId={moduleId} />
           <div className={styles.empty}>
-            <DropZone id="redact-drop" className={styles.fullDrop} label="Drop photos or one video" hint="Blur, pixelate or black out faces and number plates." icon="scan-face">
+            <DropZone tool="redact" id="redact-drop" className={styles.fullDrop} label="Drop photos or one video" hint="Blur, pixelate or black out faces and number plates." icon="scan-face">
               <div style={{ display: "flex", gap: "var(--space-2)", flexWrap: "wrap", justifyContent: "center" }}>
                 <Button variant="secondary" icon="folder-open" data-tip="Pick photos, or a single video, to hide faces and plates in" onClick={() => void inputs.pick()}>
                   Choose files

@@ -32,7 +32,7 @@
 .toggle[aria-pressed="true"] {
   color: var(--fd-ichor-ink);
   background: var(--fd-ichor-soft);
-  box-shadow: 0 0 8px var(--fd-ichor-glow);
+
 }
 
 .count {
@@ -86,8 +86,6 @@
 .role {
   font-size: 11px;
   color: var(--fd-text-faint);
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
 }
 .text[data-role="user"] p {
   color: var(--fd-text-dim);

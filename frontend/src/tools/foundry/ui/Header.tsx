@@ -1,6 +1,6 @@
 /**
- * Foundry's header row (SPEC §8.2), portaled into the shell's top bar by `<ToolHeader>` (inline in Studio mode and
- * when embedded): the mark, Needs you, the billing source and today's spend, the agents meter, and the actions.
+ * Foundry's header row (SPEC §8.2), portaled into the shell's top bar by `<ToolHeader>` (inline when it is
+ * full screen or embedded): Needs you, the billing source and today's spend, the agents meter, and the actions.
  * It never wraps: it measures itself and moves the least important actions into More…
  */
 import { useState } from "react";
@@ -10,7 +10,6 @@ import { FoundryService, type FoundryStatus } from "@/lib/api";
 import { useFoundry, type FoundryScreen } from "@/foundry/state";
 import { useFoundryView } from "@/foundry/viewState";
 import { act, clock } from "./act";
-import { ObeliskMark } from "./glyphs";
 import { Chip, usd } from "./kit";
 import { KEYS } from "./keys";
 import { useNow } from "./useNow";
@@ -58,7 +57,7 @@ export function AgentsMeter({ running, max }: { running: number; max: number }) 
   );
 }
 
-export function Header({ studio, showStudio, onToggleStudio, onNeeds }: { studio: boolean; showStudio: boolean; onToggleStudio: () => void; onNeeds: () => void }) {
+export function Header({ onNeeds }: { onNeeds: () => void }) {
   const status = useFoundry((s) => s.status);
   const screen = useFoundry((s) => s.screen);
   const setScreen = useFoundry((s) => s.setScreen);
@@ -76,7 +75,6 @@ export function Header({ studio, showStudio, onToggleStudio, onNeeds }: { studio
   if (tight) {
     more.push({ id: "ledger", label: "Ledger", icon: "chart-column", onSelect: () => go("ledger") });
     more.push({ id: "playbook", label: "Playbook", icon: "book-open", onSelect: () => go("playbook") });
-    if (showStudio) more.push({ id: "studio", label: studio ? "Leave Studio mode" : "Studio mode", icon: "maximize", onSelect: onToggleStudio });
     more.push({ id: "pause", label: status.paused ? "Resume factory" : "Pause factory", icon: status.paused ? "play" : "pause", onSelect: togglePause });
   }
   if (tiny) more.push({ id: "settings", label: "Settings", icon: "settings", onSelect: () => go("settings") });
@@ -84,11 +82,7 @@ export function Header({ studio, showStudio, onToggleStudio, onNeeds }: { studio
   return (
     // The header is portaled into the shell's top bar, outside the tool's root: it carries the tokens itself.
     <div ref={setEl} className={styles.header} data-design="foundry" data-testid="foundry-header">
-      {screen !== "forge" && <IconButton size="sm" icon="arrow-left" label="Back to the forge" onClick={() => setScreen("forge")} />}
-      <span className={styles.mark}>
-        <ObeliskMark decorative />
-        {studio && !tiny && <span className={styles.name}>Foundry</span>}
-      </span>
+      {screen !== "forge" && <IconButton size="sm" icon="arrow-left" label="Back to the work" onClick={() => setScreen("forge")} />}
       <button
         type="button"
         className={styles.needs}
@@ -108,7 +102,7 @@ export function Header({ studio, showStudio, onToggleStudio, onNeeds }: { studio
       {!tiny && <AgentsMeter running={status.running} max={status.maxAgents} />}
       <span className={styles.spacer} />
       <Button size="sm" variant="primary" icon="plus" kbd={KEYS.inscribe} data-tip="Write a feature request" onClick={() => openInscribe()}>
-        Inscribe
+        New item
       </Button>
       {!tight && (
         <>
@@ -121,9 +115,6 @@ export function Header({ studio, showStudio, onToggleStudio, onNeeds }: { studio
         </>
       )}
       {!tiny && <IconButton size="sm" icon="settings" label="Settings" pressed={screen === "settings"} data-tip="Repos folder, budgets, models and billing" onClick={() => go("settings")} />}
-      {!tight && showStudio && (
-        <IconButton size="sm" icon="maximize" label={studio ? "Leave Studio mode" : "Studio mode"} pressed={studio} data-tip="Make this window full screen" onClick={onToggleStudio} />
-      )}
       {!tight && (
         <Button size="sm" icon={status.paused ? "play" : "pause"} data-tip={status.paused ? "Let the factory start new runs again" : "Stop starting new runs (running ones finish their step)"} kbd={KEYS.pauseFactory} onClick={togglePause}>
           {status.paused ? "Resume factory" : "Pause factory"}

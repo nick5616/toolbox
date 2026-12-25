@@ -4,7 +4,7 @@
  * DesktopShell mounts `<Switcher />` once.
  */
 import { useEffect, useRef } from "react";
-import { Icon, cx } from "@/components";
+import { cx, ToolGlyph } from "@/components";
 import { useModules } from "@/state/modules";
 import { appMeta } from "../apps";
 import { Z } from "../layers";
@@ -43,7 +43,7 @@ function Card({ id, selected, domId, onPick, onHover }: { id: WindowId; selected
       tabIndex={-1}
       data-switcher-card={id}
     >
-      <Icon name={meta?.icon ?? "app-window"} size={28} className={styles.icon} />
+      <ToolGlyph id={w.app} icon={meta?.icon} size={52} className={styles.icon} />
       <span className={styles.title}>{meta?.name ?? w.app}</span>
       <span className={styles.doc}>{w.doc ? `${w.doc.name}${w.doc.dirty ? " •" : ""}` : " "}</span>
       <span className={styles.job}>{line || state || " "}</span>

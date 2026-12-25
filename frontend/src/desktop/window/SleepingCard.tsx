@@ -5,7 +5,7 @@
  */
 import { useMemo } from "react";
 import { useShallow } from "zustand/react/shallow";
-import { Icon } from "@/components";
+import { ToolGlyph } from "@/components";
 import { isActive, useJobs, type JobView } from "@/state/jobs";
 import { useModules } from "@/state/modules";
 import { sharedStoreFamily } from "@/state/windows";
@@ -38,7 +38,7 @@ export function SleepingCard({ id }: { id: WindowId }) {
   const meta = appMeta(w.app, byId);
   return (
     <button type="button" className={styles.card} onClick={() => useDesktop.getState().wake(id)} data-sleeping-card aria-label={`${meta?.name ?? w.app} is asleep. Click to wake it.`}>
-      <Icon name={meta?.icon ?? "app-window"} size={32} className={styles.icon} />
+      <ToolGlyph id={w.app} icon={meta?.icon} size={72} className={styles.icon} />
       <span className={styles.name}>{meta?.name ?? w.app}</span>
       {w.doc ? <span className={styles.docName}>{w.doc.name}</span> : null}
       {jobs.length > 0 ? (

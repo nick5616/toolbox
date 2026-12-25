@@ -14,13 +14,10 @@
 
 .label {
   margin: 0;
-  font-size: var(--text-xs);
-  line-height: var(--text-xs-lh);
-  font-weight: 600;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
-  color: var(--fg-subtle);
-  text-shadow: 0 1px 0 rgba(0, 0, 0, 0.45);
+  font-size: var(--text-lg);
+  line-height: var(--text-lg-lh);
+  font-weight: 800;
+  color: var(--fg);
   user-select: none;
 }
 

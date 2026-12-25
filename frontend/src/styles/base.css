@@ -17,7 +17,6 @@ body {
   font-family: var(--font-ui);
   font-size: var(--text-md);
   line-height: var(--text-md-lh);
-  font-feature-settings: "cv11" 0;
   -webkit-font-smoothing: antialiased;
   text-rendering: optimizeLegibility;
 }
@@ -32,6 +31,15 @@ textarea {
 
 button {
   cursor: default;
+  font-family: var(--font-hand);
+}
+
+h1,
+h2,
+h3,
+h4,
+legend {
+  font-family: var(--font-hand);
 }
 
 h1,
@@ -48,7 +56,6 @@ samp,
 pre,
 .mono {
   font-family: var(--font-mono);
-  font-feature-settings: "tnum", "cv11" 0;
   font-variant-numeric: tabular-nums;
 }
 

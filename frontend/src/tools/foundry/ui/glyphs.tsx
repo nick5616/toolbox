@@ -148,13 +148,3 @@ export function KindGlyph({ kind, size = 18, decorative, className, style }: Gly
   );
 }
 
-/** The obelisk: the tool's mark. */
-export function ObeliskMark({ size = 20, decorative, className, style }: GlyphProps) {
-  return (
-    <svg {...svgProps(size, "Foundry", decorative, className, style)} data-glyph="obelisk">
-      <path d="M9 21 10.4 8 12 3.5 13.6 8 15 21z" />
-      <path d="M12 8.5v9" strokeWidth={1.2} />
-      <path d="M6.5 21h11" />
-    </svg>
-  );
-}

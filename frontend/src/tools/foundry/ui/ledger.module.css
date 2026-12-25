@@ -5,14 +5,14 @@
 .scroll > * { flex: none; }
 .pickLabel { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: var(--fd-text-dim); }
 .dim { color: var(--fd-text-dim); margin: 0; font-size: 12px; }
-.h { margin: 0 0 var(--space-2); font-size: 11px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: var(--fd-text-dim); }
+.h { margin: 0 0 var(--space-2); font-size: 11px; font-weight: 600; color: var(--fd-text-dim); }
 .srOnly { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .linkBtn { margin-left: 12px; border: 0; background: none; padding: 0; font: inherit; font-size: 12px; font-weight: 400; color: var(--fd-ichor-ink); cursor: pointer; text-decoration: underline; }
 .linkBtn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 
 .tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: var(--space-3); }
 .tile { display: flex; flex-direction: column; gap: 4px; padding: 12px; border-radius: var(--fd-radius); background: var(--fd-stone-2); box-shadow: inset 0 1px 0 var(--fd-etch-strong); min-width: 0; }
-.tileLabel { font-size: 11px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: var(--fd-text-dim); }
+.tileLabel { font-size: 11px; font-weight: 600; color: var(--fd-text-dim); }
 .tileValue { font-size: 24px; font-weight: 600; font-variant-numeric: tabular-nums; color: var(--fd-text); }
 .tileSub { font-size: 12px; color: var(--fd-text-dim); }
 .sizes { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 3px; font-variant-numeric: tabular-nums; }
@@ -22,7 +22,7 @@
 .block { padding: var(--space-3) var(--space-4); border-radius: var(--fd-radius); }
 
 .chart { margin: 0; display: flex; flex-direction: column; gap: 6px; }
-.chartTitle { font-size: 11px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: var(--fd-text-dim); }
+.chartTitle { font-size: 11px; font-weight: 600; color: var(--fd-text-dim); }
 .svg { width: 100%; max-width: 760px; height: auto; display: block; }
 .grid { stroke: var(--fd-etch-strong); stroke-width: 1; }
 .axis { fill: var(--fd-text-dim); font-size: 10px; font-family: var(--font-mono); }

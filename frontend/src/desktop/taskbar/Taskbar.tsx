@@ -4,7 +4,7 @@
  * the extra buttons go into a ⋯ menu. Auto-hides per `desktop.taskbar.autoHide`.
  */
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { Icon, cx } from "@/components";
+import { Icon, cx, ToolGlyph } from "@/components";
 import { useToastStore } from "@/components/toast";
 import { hasTool, readTool } from "@/lib/fileDrag";
 import { useElementSize } from "@/lib/useElementSize";
@@ -50,7 +50,7 @@ function StartButton() {
       onClick={() => useUI.getState().setPaletteOpen(!open)}
       {...roving}
     >
-      <Icon name="layout-grid" size={20} />
+      <ToolGlyph id="toolbox" size={28} />
     </button>
   );
 }
@@ -98,7 +98,7 @@ function OverflowMenu({ items, onClose }: { items: TaskbarItem[]; onClose: () =>
               activateItem(it);
             }}
           >
-            <Icon name={meta?.icon ?? "app-window"} size={16} />
+            <ToolGlyph id={it.app} icon={meta?.icon} size={20} />
             <span>{meta?.name ?? it.app}</span>
           </button>
         );
@@ -176,7 +176,7 @@ export function Taskbar() {
     <RovingProvider initial={TASKBAR_ENTRY}>
       <div className={cx(styles.root, hidden && styles.hidden)} data-region="taskbar" data-hidden={hidden ? "true" : undefined} data-reduce-motion={reduce ? "true" : undefined} {...handlers}>
         <div className={styles.edge} aria-hidden="true" />
-        <div className={cx(styles.bar, "forge-chrome", "forge-sheen")} role="toolbar" aria-label="Taskbar" aria-orientation="horizontal" onKeyDown={rovingKeyDown}>
+        <div className={cx(styles.bar, "on-shell")} role="toolbar" aria-label="Taskbar" aria-orientation="horizontal" onKeyDown={rovingKeyDown}>
           <StartButton />
           <div
             ref={setAppsEl}
