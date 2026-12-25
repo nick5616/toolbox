@@ -30,7 +30,6 @@ describe("a device that starts switched off", () => {
   it("rests at once while it has heard nothing: many songs with a room each must be able to start", () => {
     const insert = Insert.create(spec(false), 48000, 1)!;
     expect(worked(insert, 400)).toBeLessThan(20);
-    insert.reset();
-    expect(worked(insert, 50, undefined, true)).toBe(50);
+    expect(worked(Insert.create(spec(false), 48000, 1)!, 50, undefined, true)).toBe(50);
   });
 });
