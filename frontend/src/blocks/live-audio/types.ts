@@ -70,6 +70,8 @@ export interface SoundLane {
   swingSlice?: number;
   /** Where the slices are counted from. */
   swingFrom?: number;
+  /** The same again from each moment the tempo changes. */
+  grooves?: { sec: number; swing: number; slice: number }[];
 }
 
 export interface SoundEvent {
@@ -184,6 +186,8 @@ export interface DspDef {
   meters?: string[];
   /** Longest ring-out, in seconds: renders run on for this long. */
   tailSec: number;
+  /** Once it has been silent this long it stays silent, when that is sooner than tailSec. */
+  restSec?: number;
   /** false: the core doesn't hold its loudness near the dry sound (default true for effects). */
   fair?: boolean;
   create(ctx: DspContext): DspDevice;

@@ -26,6 +26,7 @@ export type {
     SoundClip,
     SoundDuck,
     SoundEvent,
+    SoundGroove,
     SoundInsert,
     SoundLane,
     SoundPlan,

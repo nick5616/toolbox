@@ -191,3 +191,62 @@ func TestTheNextSongCarriesOn(t *testing.T) {
 		t.Fatalf("a third song: %v", err)
 	}
 }
+
+// A tempo that moves in every section of a long set used to make a lane, with
+// every effect on it, for every step of every glide: hundreds, and silence.
+func TestAMovingTempoKeepsOneLaneASource(t *testing.T) {
+	doc, look, p := fourSongs(t)
+	p.Swing = 0.15
+	p.Sauce = &Sauce{Seed: 1, Amount: 1, Set: map[string]float64{"swirl": 1, "steam": 0.5, "drip": 0.5, "bounce": 0.5}}
+	for i, s := range p.Sections {
+		p.Tunes = append(p.Tunes, Tune{Section: s.ID, BPM: p.BPM + 6*math.Sin(float64(i)), Ease: 4})
+	}
+	built := BuildScore(doc, p, look)
+	in := render.Input{Score: built.Score, Tracks: built.Tracks}
+	legs := legsOf(p)
+	parts := stretches(p, built.Score)
+	for i, s := range parts {
+		in.Parts = append(in.Parts, render.Stretch{Score: s, AtSec: legs[i].Sec, Sec: legs[i].Bars * 240 / legs[i].BPM})
+	}
+	res, err := render.Build(sauced(in, p))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(res.Plan.Lanes) > len(built.Score.Sources) || len(legs) < 30 {
+		t.Errorf("%d lanes for %d sources over %d tempos", len(res.Plan.Lanes), len(built.Score.Sources), len(legs))
+	}
+	if n := len(byCopy(p, parts)); n > 8 {
+		t.Errorf("%d copies of every stem", n)
+	}
+	for _, l := range legs {
+		if c := copyTempo(p, l.BPM); math.Abs(l.BPM/c-1) > 0.0101 {
+			t.Errorf("%g plays copies at %g", l.BPM, c)
+		}
+	}
+	ids := map[string]bool{}
+	for _, l := range res.Plan.Lanes {
+		chain := 0
+		for _, x := range l.Inserts {
+			if ids[x.ID] {
+				t.Errorf("two effects are called %s", x.ID)
+			}
+			ids[x.ID] = true
+			if x.ToSec <= x.FromSec {
+				chain++
+			}
+		}
+		if chain > 6 {
+			t.Errorf("%d effects the whole way on %s", chain, l.ID)
+		}
+		for i := 1; i < len(l.Clips); i++ {
+			if l.Clips[i].ID == l.Clips[i-1].ID {
+				t.Error("two clips with one name")
+			}
+		}
+		for i := 1; i < len(l.Grooves); i++ {
+			if l.Grooves[i].Sec <= l.Grooves[i-1].Sec {
+				t.Error("grooves out of order")
+			}
+		}
+	}
+}

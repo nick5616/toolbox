@@ -53,6 +53,11 @@ func (r reading) inSec(srcBar float64) float64 {
 	return r.first + srcBar*r.barSec
 }
 
+// closeEnough is how far from its own tempo a copy may be played without a word
+// about it: a tempo that moves shares copies between neighbours (a sixth of a
+// semitone, and everything together).
+const closeEnough = 0.0125
+
 func (b *builder) reading(bl *arrange.Block, src *arrange.Source) reading {
 	shift := src.Shift + bl.Shift
 	if src.Role == arrange.RoleDrums || src.Key == "" {
@@ -75,7 +80,7 @@ func (b *builder) reading(bl *arrange.Block, src *arrange.Source) reading {
 	}
 	r.barSec = 240 / bpm
 	r.first = audio.Grid.FirstMs / 1000
-	if off := b.score.TempoBPM/bpm - 1; !r.oneShot && math.Abs(off) > 0.005 {
+	if off := b.score.TempoBPM/bpm - 1; !r.oneShot && math.Abs(off) > closeEnough {
 		b.note("%s plays at %+.0f%% speed, pitch and all: there's no warped copy of it yet.", src.Name, off*100)
 	}
 	if !r.oneShot && bl.Loop {

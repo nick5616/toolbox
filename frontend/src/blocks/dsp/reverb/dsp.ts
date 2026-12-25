@@ -16,6 +16,8 @@ const def: DspDef = {
     { id: "send", label: "Send", min: 0, max: 1, def: 1, tip: "How much new sound goes in. 0 leaves only the tail." },
   ],
   meters: ["level"],
+  // once it is silent it stays silent
+  restSec: 0.3,
   tailSec: 12,
   create({ sampleRate }) {
     const fdn = new Fdn(sampleRate);

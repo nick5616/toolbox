@@ -180,6 +180,17 @@ interface Groove {
   late: number;
   slice: number;
   from: number;
+  /** Where the tempo changes: the groove from each `from` on. `late` is then the most of them. */
+  parts?: Groove[];
+}
+
+/** The groove at a second. */
+function grooveAt(g: Groove, sec: number): Groove {
+  const p = g.parts;
+  if (!p) return g;
+  let i = 0;
+  while (i + 1 < p.length && p[i + 1]!.from <= sec + 1e-6) i++;
+  return p[i]!;
 }
 
 /** A swing join ends this long before the attack it must not touch, and lasts this long. */
@@ -442,9 +453,13 @@ export class BoardCore {
       if (lane.side) this.side(lane.side).used = true;
       lane.auto.sort(clips);
       lane.clips = lane.auto.clips();
-      const slice = l.swingSlice ?? 0;
       // whole frames, so a swung part is still read sample for sample
-      lane.groove = { late: slice > 0 ? Math.round(clamp(l.swing ?? 0, 0, slice / 2) * this.sr) / this.sr : 0, slice, from: l.swingFrom ?? 0 };
+      const groove = (swing: number, slice: number, from: number): Groove => ({ late: slice > 0 ? Math.round(clamp(swing, 0, slice / 2) * this.sr) / this.sr : 0, slice, from });
+      lane.groove = groove(l.swing ?? 0, l.swingSlice ?? 0, l.swingFrom ?? 0);
+      if (l.grooves && l.grooves.length > 1) {
+        const parts = l.grooves.map((g) => groove(g.swing, g.slice, g.sec));
+        lane.groove = { ...lane.groove, late: Math.max(...parts.map((g) => g.late)), parts };
+      }
       ({ list: lane.inserts, pending: lane.pending } = chain(l.inserts, was?.inserts ?? []));
       lane.duck = this.dry
         ? []
@@ -1148,7 +1163,8 @@ export class BoardCore {
     }
   }
 
-  private addAll(clips: Clip[], g: Groove, into: StereoBlock, n: number, pos: number, dt: number, w: number, dw: number): void {
+  private addAll(clips: Clip[], all: Groove, into: StereoBlock, n: number, pos: number, dt: number, w: number, dw: number): void {
+    const g = grooveAt(all, pos);
     if (g.late <= 0) {
       for (const c of clips) {
         addClip(c, into.L, into.R, 0, n, pos, dt, w, dw);

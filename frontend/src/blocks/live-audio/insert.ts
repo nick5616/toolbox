@@ -53,6 +53,7 @@ export class Insert {
   entering = false;
   /** Frames of silence in and out: past the tail there is nothing to work on. */
   private quiet = 0;
+  private heard = false;
   private idle = 0;
   readonly meter: Float32Array;
   private readonly fair: boolean;
@@ -120,6 +121,7 @@ export class Insert {
       return;
     }
     if (name.startsWith("!")) {
+      this.heard = true;
       this.idle = this.quiet = 0; // something may be about to sound, even switched off
       this.dev.trigger?.(name.slice(1), value);
       return;
@@ -142,6 +144,7 @@ export class Insert {
   reset(): void {
     this.fresh = true;
     this.idle = this.quiet = 0;
+    this.heard = false;
     this.entering = false;
     this.dev.reset();
     for (const k of this.kw) k.reset();
@@ -234,8 +237,14 @@ export class Insert {
       if (io.L[i] !== 0 || io.R[i] !== 0) loud = true;
     }
     // Silent in, and rung out: the device rests. (Ones with triggers or ears elsewhere never do.)
+    // One that has heard nothing since it started has nothing to ring out either:
+    // it only gets long enough to show that it makes no sound of its own. A set of
+    // many songs with a room on every track would otherwise run every room at once
+    // wherever it is started, and no processor keeps up with that.
     const rests = !loud && !this.def.triggers && !this.aux.length;
-    if (rests && this.quiet > (this.def.tailSec + 0.05) * this.sampleRate) return;
+    if (loud) this.heard = true;
+    const wait = this.heard ? (this.def.restSec ?? this.def.tailSec + 0.05) : 0.03;
+    if (rests && this.quiet > wait * this.sampleRate) return;
     b.n = n;
     this.dev.process(b);
     const outL = b.out.L;
@@ -251,7 +260,7 @@ export class Insert {
 
     let out = 0;
     if (rests) for (let i = 0; i < n; i++) out = Math.max(out, Math.abs(outL[i]!), Math.abs(outR[i]!));
-    this.quiet = rests && out < 1e-6 ? this.quiet + n : 0;
+    this.quiet = rests && out < (this.def.restSec === undefined ? 1e-6 : 2e-5) ? this.quiet + n : 0;
 
     const prev = this.gain;
     if (this.fair) this.trim(n);

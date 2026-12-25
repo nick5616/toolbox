@@ -2,6 +2,7 @@ package render
 
 import (
 	"fmt"
+	"slices"
 
 	"toolbox/core/arrange"
 )
@@ -16,13 +17,16 @@ type Stretch struct {
 	Sec   float64
 }
 
-// buildParts lays each part out by itself and sets them one after another. The
-// first part keeps its lanes' names; later ones get lanes of their own, since a
-// lane has one swing and one set of tails.
+// buildParts lays each part out by itself and sets them one after another. A
+// source stays on one lane the whole way: a print whose tempo moves in every
+// section would otherwise make hundreds of them, each with devices of its own,
+// and no computer plays that.
 func buildParts(in Input) (Result, error) {
 	var out Result
 	bufs := map[string]string{}
 	noted := map[string]bool{}
+	lanes := map[string]int{} // where each lane is
+	chains := map[string][]arrange.SoundInsert{}
 	for n, p := range in.Parts {
 		sub := in
 		sub.Parts, sub.Score, sub.Audio = nil, p.Score, p.Audio
@@ -46,35 +50,23 @@ func buildParts(in Input) (Result, error) {
 			}
 			own[b.ID] = id
 		}
-		name := func(id string) string {
-			if n == 0 {
-				return id
-			}
-			return fmt.Sprintf("%s@%d", id, n)
-		}
 		end := p.AtSec + p.Sec
 		for i, l := range r.Plan.Lanes {
-			l.ID = name(l.ID)
-			l.SwingFrom = p.AtSec
 			for k := range l.Clips {
 				c := &l.Clips[k]
-				c.ID, c.Buffer = fmt.Sprintf("%s:%d", l.ID, k), own[c.Buffer]
+				c.ID, c.Buffer = fmt.Sprintf("%s@%d:%d", l.ID, n, k), own[c.Buffer]
 				c.AtSec += p.AtSec
 			}
-			for k := range l.Duck {
-				l.Duck[k].Key = name(l.Duck[k].Key)
-			}
-			for k := range l.Inserts {
-				x := &l.Inserts[k]
+			var timed, whole []arrange.SoundInsert
+			for _, x := range l.Inserts {
+				if x.ToSec <= x.FromSec { // the source's own chain, the whole way through
+					whole = append(whole, x)
+					continue
+				}
 				if n > 0 {
-					x.ID = name(x.ID)
+					x.ID = fmt.Sprintf("%s@%d", x.ID, n)
 				}
-				for a := range x.Aux {
-					x.Aux[a] = name(x.Aux[a])
-				}
-				if x.ToSec > x.FromSec {
-					x.FromSec, x.ToSec = x.FromSec+p.AtSec, x.ToSec+p.AtSec
-				}
+				x.FromSec, x.ToSec = x.FromSec+p.AtSec, x.ToSec+p.AtSec
 				for id, c := range x.Curves {
 					moved := make([]arrange.SoundPoint, len(c))
 					for q, pt := range c {
@@ -82,11 +74,35 @@ func buildParts(in Input) (Result, error) {
 					}
 					x.Curves[id] = moved
 				}
+				timed = append(timed, x)
 			}
-			info := r.Lanes[i]
-			info.ID = l.ID
-			out.Plan.Lanes = append(out.Plan.Lanes, l)
-			out.Lanes = append(out.Lanes, info)
+			groove := arrange.SoundGroove{Sec: p.AtSec, Swing: l.Swing, Slice: l.SwingSlice}
+			at, seen := lanes[l.ID]
+			if !seen {
+				lanes[l.ID] = len(out.Plan.Lanes)
+				l.Inserts, l.SwingFrom = timed, p.AtSec
+				if l.Inserts == nil {
+					l.Inserts = []arrange.SoundInsert{}
+				}
+				if l.Swing > 0 {
+					l.Grooves = []arrange.SoundGroove{groove}
+				}
+				chains[l.ID] = whole
+				out.Plan.Lanes = append(out.Plan.Lanes, l)
+				out.Lanes = append(out.Lanes, r.Lanes[i])
+				continue
+			}
+			to := &out.Plan.Lanes[at]
+			to.Clips = append(to.Clips, l.Clips...)
+			to.Inserts = append(to.Inserts, timed...)
+			if l.Swing > 0 {
+				to.Grooves = append(to.Grooves, groove)
+			}
+			for _, d := range l.Duck {
+				if !slices.Contains(to.Duck, d) {
+					to.Duck = append(to.Duck, d)
+				}
+			}
 		}
 		for _, c := range r.Plan.Chords {
 			if c.Sec < p.Sec {
@@ -102,6 +118,11 @@ func buildParts(in Input) (Result, error) {
 		}
 		out.Missing = append(out.Missing, r.Missing...)
 		out.Plan.Seconds = max(out.Plan.Seconds, end, p.AtSec+r.Plan.Seconds)
+	}
+	// a source's own chain comes after whatever its blocks do, once
+	for i := range out.Plan.Lanes {
+		l := &out.Plan.Lanes[i]
+		l.Inserts = append(l.Inserts, chains[l.ID]...)
 	}
 	return out, nil
 }

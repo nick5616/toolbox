@@ -23,6 +23,8 @@ const def: DspDef = {
     { id: "send", label: "Send", min: 0, max: 1, def: 1, tip: "How much new sound goes in. 0 leaves only what is echoing." },
   ],
   meters: ["level", "seconds"],
+  // the longest gap between two echoes
+  restSec: 4.1,
   tailSec: 8,
   create({ sampleRate }) {
     const lines = [new DelayLine(MAX_SEC * sampleRate + 8), new DelayLine(MAX_SEC * sampleRate + 8)];

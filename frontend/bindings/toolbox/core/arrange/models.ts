@@ -607,6 +607,15 @@ export interface SoundEvent {
 }
 
 /**
+ * SoundGroove is a lane's swing from Sec on.
+ */
+export interface SoundGroove {
+    "sec": number;
+    "swing": number;
+    "slice": number;
+}
+
+/**
  * SoundInsert is a DSP device from frontend/src/blocks/dsp/<device>/dsp.ts.
  */
 export interface SoundInsert {
@@ -675,6 +684,12 @@ export interface SoundLane {
      * SwingFrom is where the slices are counted from (0 = the start).
      */
     "swingFrom"?: number;
+
+    /**
+     * Grooves say it again from each moment the tempo changes; then the three
+     * above are only the first.
+     */
+    "grooves"?: SoundGroove[] | null;
 }
 
 /**

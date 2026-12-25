@@ -80,6 +80,16 @@ type SoundLane struct {
 	SwingSlice float64 `json:"swingSlice"`
 	// SwingFrom is where the slices are counted from (0 = the start).
 	SwingFrom float64 `json:"swingFrom,omitempty"`
+	// Grooves say it again from each moment the tempo changes; then the three
+	// above are only the first.
+	Grooves []SoundGroove `json:"grooves,omitempty"`
+}
+
+// SoundGroove is a lane's swing from Sec on.
+type SoundGroove struct {
+	Sec   float64 `json:"sec"`
+	Swing float64 `json:"swing"`
+	Slice float64 `json:"slice"`
 }
 
 // SoundTempo is the tempo from Sec on.

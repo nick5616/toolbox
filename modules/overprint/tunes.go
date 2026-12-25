@@ -7,6 +7,7 @@ package overprint
 
 import (
 	"fmt"
+	"maps"
 	"math"
 	"slices"
 
@@ -336,8 +337,13 @@ func withTempos(work *arrangework.Module, p Print, score arrange.Score, built Bu
 	in := work.RenderInput(score)
 	in.Tracks = built.Tracks
 	legs := legsOf(p)
-	for i, s := range stretches(p, score) {
-		in.Parts = append(in.Parts, render.Stretch{Score: s, Audio: work.RenderInput(s).Audio, AtSec: legs[i].Sec, Sec: legs[i].Bars * 240 / legs[i].BPM})
+	parts := stretches(p, score)
+	copies := map[float64]render.Input{}
+	for tempo, s := range byCopy(p, parts) {
+		copies[tempo] = work.RenderInput(s)
+	}
+	for i, s := range parts {
+		in.Parts = append(in.Parts, render.Stretch{Score: s, Audio: copies[copyTempo(p, s.TempoBPM)].Audio, AtSec: legs[i].Sec, Sec: legs[i].Bars * 240 / legs[i].BPM})
 	}
 	return sauced(withChains(in, p), p)
 }
@@ -349,14 +355,40 @@ func (m *Module) warps(p Print, score arrange.Score) []warp.Spec {
 		return m.cfg.Work.WarpMissing(score)
 	}
 	var out []warp.Spec
-	seen := map[string]bool{}
+	scores := byCopy(p, parts)
+	for _, tempo := range slices.Sorted(maps.Keys(scores)) {
+		out = append(out, m.cfg.Work.WarpMissing(scores[tempo])...)
+	}
+	return out
+}
+
+// copyStep is how far apart the tempos are that songs are stretched to. In
+// between, everything runs up to one percent fast or slow together, as on a
+// turntable: a copy of every stem for every step of every glide would be
+// thousands of files.
+const copyStep = 1.02
+
+// copyTempo is the tempo of the copies a stretch at bpm plays.
+func copyTempo(p Print, bpm float64) float64 {
+	k := math.Round(math.Log(bpm/p.BPM) / math.Log(copyStep))
+	if k == 0 {
+		return p.BPM
+	}
+	return math.Round(p.BPM*math.Pow(copyStep, k)*1000) / 1000
+}
+
+// byCopy gathers the stretches that play the same copies, as one score each.
+func byCopy(p Print, parts []arrange.Score) map[float64]arrange.Score {
+	out := map[float64]arrange.Score{}
 	for _, s := range parts {
-		for _, w := range m.cfg.Work.WarpMissing(s) {
-			if id := w.Path + "|" + warp.Name(w); !seen[id] {
-				seen[id] = true
-				out = append(out, w)
-			}
+		tempo := copyTempo(p, s.TempoBPM)
+		c, ok := out[tempo]
+		if !ok {
+			c = s
+			c.TempoBPM, c.Blocks = tempo, nil
 		}
+		c.Blocks = append(c.Blocks, s.Blocks...)
+		out[tempo] = c
 	}
 	return out
 }
