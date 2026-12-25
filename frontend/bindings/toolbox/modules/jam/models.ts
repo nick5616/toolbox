@@ -188,6 +188,12 @@ export interface Document {
     "strict": boolean;
 
     /**
+     * Limits are how many of a kind may play at once: "voice", "drums", "bass",
+     * "music" and "all" (0 = any number; missing = as Jam comes).
+     */
+    "limits"?: { [_ in string]?: number } | null;
+
+    /**
      * Chains are each stream's and each channel's own effects, by their ID.
      */
     "chains": { [_ in string]?: Fx[] | null } | null;
@@ -448,6 +454,12 @@ export interface Stream {
      * Key is the song's key when she corrected it ("" = as it was heard).
      */
     "key": string;
+
+    /**
+     * Free: not kept on the beat. Nudge: moved against the others by hand, seconds.
+     */
+    "free"?: boolean;
+    "nudge"?: number;
 }
 
 /**

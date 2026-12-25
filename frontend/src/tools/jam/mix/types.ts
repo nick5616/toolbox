@@ -1,11 +1,13 @@
 /**
  * Jam as a mixer of any number of songs (docs/specs/phase-29-round5.md, J).
- * The contract between the board (store.ts, mix/blend.ts) and the mixer the
+ * The contract between the board (store.ts, mix/slots.ts) and the mixer the
  * hands are on (mix/*.tsx). Frozen while both are being built.
  *
  * A stream is any set of stems with one fader, one transport and one effect
  * chain: usually a song. A channel's `side` is its stream's id.
  */
+import type { Limits, Slots } from "./slots";
+
 export interface Stream {
   id: string;
   /** The song's name, or what she called it. */
@@ -17,7 +19,14 @@ export interface Stream {
   muted: boolean;
   /** The song's key when she corrected it ("" = as it was heard). */
   key: string;
+  /** Not kept on the beat: she moves it herself. */
+  free: boolean;
+  /** Moved against the others by hand, seconds. */
+  nudge: number;
 }
+
+/** Whose drums it follows: its own ("drives"), the driver's, nobody's, or it is still finding the beat. */
+export type SyncState = "drives" | "locked" | "free" | "finding";
 
 /** What the blend is doing to one stem right now. */
 export interface Pull {
@@ -33,6 +42,14 @@ export interface MixState {
   streams: Stream[];
   /** Strictly add/subtract: a fader moves nothing but itself. */
   strict: boolean;
+  /** How many of each kind may play at once (0 = any number). */
+  limits: Limits;
+  /** By channel id: playing, waiting for a place, resting, or not wanted. */
+  places: Slots["state"];
+  /** How many of each kind play now. */
+  counts: Slots["playing"];
+  /** By stream id. */
+  sync: Record<string, SyncState>;
   /** By channel id; missing = nothing. */
   pulls: Record<string, Pull>;
   /** A stream's fader as it comes out after the others' pulls, 0..1, for the ghost. */
@@ -88,6 +105,10 @@ export interface MixBoard {
   /** Live while dragging; the others make room unless `strict`. */
   setFader(stream: string, value: number): void;
   setStrict(on: boolean): void;
+  setLimit(kind: keyof Limits, n: number): void;
+  setWant(channel: string, value: number): void;
+  setSync(stream: string, on: boolean): void;
+  nudge(stream: string, sec: number): void;
   /** Takes hold of a stem or stream the blend has moved: from now on it is hers. */
   hold(target: string): void;
   release(target: string): void;
@@ -102,6 +123,7 @@ export interface MixBoard {
   streamAt(id: string): { sec: number; bar: number; bars: number; part: string };
   /** Jumps a stream to a bar of its song, on the snap. */
   jumpStream(id: string, bar: number): void;
+  nextPart(id: string, dir?: 1 | -1): void;
   playStream(id: string, on: boolean): void;
   addFx(target: string, device: string): string;
   setFx(target: string, id: string, p: Partial<Pick<Fx, "off" | "params">>): void;

@@ -5,16 +5,14 @@
  */
 import { useSeen } from "@/desktop/window/frames";
 import { useReduced } from "../decks/hooks";
-import { Button } from "@/components";
 import { useWindowKey } from "@/lib/shortcuts";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Meter } from "../decks/Fader";
-import { jamBoard, useJam, type Channel } from "../store";
+import { useJam, type Channel } from "../store";
 import { mix, mixState, useMembers, useMix } from "./board";
 import { Chain } from "./Chain";
 import { Column, ROLE } from "./Column";
-import { Coming, RewindButton } from "./KeepGoing";
-import { Keys, KeysButton } from "./Keys";
+import { Keys } from "./Keys";
+import { Master } from "./Master";
 import { Queue } from "./Queue";
 import { useSleeves } from "./sleeves";
 import { perf, startWater, vessels, type Water } from "./water";
@@ -22,31 +20,11 @@ import s from "./mix.module.css";
 
 const typing = (t: EventTarget | null) => t instanceof HTMLElement && (t.isContentEditable || t.tagName === "TEXTAREA" || t.tagName === "SELECT" || (t.tagName === "INPUT" && (t as HTMLInputElement).type === "text"));
 
-/** When the set began: the first time anything played in this window. */
-let began = 0;
-function SetClock() {
-  const playing = useJam((j) => j.playing);
-  const [, tick] = useState(0);
-  if (playing && !began) began = Date.now();
-  useEffect(() => {
-    const t = window.setInterval(() => tick((n) => n + 1), 500);
-    return () => window.clearInterval(t);
-  }, []);
-  const sec = began ? Math.floor((Date.now() - began) / 1000) : 0;
-  return (
-    <span className={s.clock} role="timer" aria-label="Set clock">
-      {Math.floor(sec / 60)}:{String(sec % 60).padStart(2, "0")}
-    </span>
-  );
-}
-
 export function Mixer({ dropId, record }: { dropId: string; record: React.ReactNode }) {
   const streams = useMix((m) => m.streams);
   const strict = useMix((m) => m.strict);
-  const going = useJam((j) => j.going.on);
   const members = useMembers();
   const channels = useJam((j) => j.channels);
-  const playing = useJam((j) => j.playing);
   const busy = useJam((j) => j.busy);
   const still = useReduced();
   const [open, setOpen] = useState<string[]>([]);
@@ -182,24 +160,7 @@ export function Mixer({ dropId, record }: { dropId: string; record: React.ReactN
         </div>
         <Queue dropId={dropId} />
       </div>
-      <footer className={s.master}>
-        <Button variant="primary" size="sm" icon={playing ? "square" : "play"} onClick={() => jamBoard().toggleTransport()} data-tip="Space">
-          {playing ? "Stop" : "Play"}
-        </Button>
-        <RewindButton />
-        <SetClock />
-        {record}
-        <Coming />
-        <label className={s.strict} data-on={strict || undefined}>
-          <input type="checkbox" checked={strict} onChange={(e) => mix.setStrict(e.target.checked)} />
-          Strictly add/subtract
-        </label>
-        <KeysButton open={keys && !chain} onClick={() => (setChain(null), setKeys(!!chain || !keys))} />
-        {!going && <span className={s.said}>{strict ? "A fader moves only itself" : "Slide one up and the others make room"}</span>}
-        <span className={s.out}>
-          <Meter target="master" label="Everything" axis="x" />
-        </span>
-      </footer>
+      <Master record={record} said={strict ? "A fader moves only itself" : "Slide one up and it takes a place; the others make room"} strict="Strictly add/subtract" keys={keys && !chain} onKeys={() => (setChain(null), setKeys(!!chain || !keys))} />
       {drag && (
         <div ref={floating} className={s.floating} style={{ "--hue": ROLE(drag.c.role).color } as React.CSSProperties}>
           {drag.c.name}

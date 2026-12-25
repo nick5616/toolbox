@@ -28,6 +28,9 @@ type Document struct {
 	Streams []Stream `json:"streams"`
 	// Strict: a fader moves nothing but itself.
 	Strict bool `json:"strict"`
+	// Limits are how many of a kind may play at once: "voice", "drums", "bass",
+	// "music" and "all" (0 = any number; missing = as Jam comes).
+	Limits map[string]int `json:"limits,omitempty"`
 	// Chains are each stream's and each channel's own effects, by their ID.
 	Chains map[string][]Fx `json:"chains"`
 	// Queue is what comes in next.
@@ -56,6 +59,9 @@ type Stream struct {
 	Muted bool    `json:"muted"`
 	// Key is the song's key when she corrected it ("" = as it was heard).
 	Key string `json:"key"`
+	// Free: not kept on the beat. Nudge: moved against the others by hand, seconds.
+	Free  bool    `json:"free,omitempty"`
+	Nudge float64 `json:"nudge,omitempty"`
 }
 
 // Fx is one device in a stream's or a channel's chain.
