@@ -53,6 +53,7 @@ import {
 } from "@/lib/api";
 import { FALLBACK_LANGUAGES } from "@/tools/ocr/options";
 import { MAX_SIMILARITY, MIN_SIMILARITY } from "@/tools/organize/options";
+import { ACTION_CHOICES, DEST_CHOICES, PACK_FORMAT_CHOICES } from "@/tools/crate/options";
 import { CODEC_CHOICES, COMPRESS_LIMITS, IMAGE_FORMAT_CHOICES, MAX_HEIGHTS, STATIC_TARGETS, TOO_SMALL_CHOICES, maxHeightLabel } from "@/tools/compress/options";
 import { SILENCE_LIMITS } from "@/tools/silence/options";
 import { SIDE_LIMITS } from "@/tools/imagebatch/options";
@@ -805,6 +806,18 @@ const BASE: Readonly<Record<string, ParamOverrides>> = {
     "/keepAudio": { label: "Keep sound" },
     "/imageFormat": { label: "Photo format", type: "choice", choices: ch(...IMAGE_FORMAT_CHOICES.map((c) => [c.value, c.label] as const)) },
     "/keepMetadata": { label: "Keep location & camera data" },
+  },
+
+  // ── crate.tsx ──
+  crate: {
+    "/action": { label: "Do this", type: "choice", choices: ch(...ACTION_CHOICES.map((c) => [c.value, c.label] as const)), primary: true },
+    "/dest": { label: "Unpack", type: "choice", choices: ch(...DEST_CHOICES.map((c) => [c.value, c.label] as const)), primary: true },
+    "/folder": { label: "Folder", tip: "Used when Unpack is 'In a folder I choose': an existing folder" },
+    "/ownFolder": { label: "Each archive in its own folder" },
+    "/packFormat": { label: "Format", type: "choice", choices: ch(...PACK_FORMAT_CHOICES.map((c) => [c.value, c.label] as const)), primary: true },
+    "/packName": { label: "Archive name", tip: "Without the extension; empty = named after the first file" },
+    "/entries": { hidden: true },
+    "/passwordRef": { hidden: true },
   },
 
   // ── tts.tsx ──

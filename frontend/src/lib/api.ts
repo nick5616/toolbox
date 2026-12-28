@@ -264,7 +264,7 @@ export type { Options as DocumentsOptions } from "@bindings/modules/documents/mo
 export { DupAction as OrganizeDupAction, DupMode as OrganizeDupMode, GroupBy as OrganizeGroupBy } from "@bindings/modules/organize/models";
 export type { DuplicateGroup as OrganizeDuplicateGroup, Options as OrganizeOptions, Preview as OrganizePreview, PreviewFile as OrganizePreviewFile, PreviewFolder as OrganizePreviewFolder } from "@bindings/modules/organize/models";
 export { Action as CrateAction, Dest as CrateDest, PackFormat as CratePackFormat } from "@bindings/modules/crate/models";
-export type { Entry as CrateEntry, ExtractResult as CrateExtractResult, Listing as CrateListing, Options as CrateOptions, TestResult as CrateTestResult } from "@bindings/modules/crate/models";
+export type { Entry as CrateEntry, Listing as CrateListing, Options as CrateOptions } from "@bindings/modules/crate/models";
 export type { BrowserInfo as ArchiverBrowserInfo, Options as ArchiverOptions } from "@bindings/modules/archiver/models";
 export { Action as VisualizerAction, Mode as VisualizerMode } from "@bindings/modules/visualizer/models";
 export type {

@@ -1,0 +1,149 @@
+.wrap {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+  min-width: 0;
+}
+
+.head,
+.row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: 0 var(--space-3);
+  min-width: 0;
+}
+
+.head {
+  flex: none;
+  height: 26px;
+  border-bottom: 1px solid var(--line);
+  font-size: var(--text-xs);
+  color: var(--fg-subtle);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.list {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  outline: none;
+}
+
+.list:focus-visible {
+  box-shadow: inset var(--focus-ring);
+}
+
+.inner {
+  position: relative;
+}
+
+.row {
+  height: var(--row-h);
+  font-size: var(--text-md);
+  color: var(--fg);
+  cursor: default;
+  user-select: none;
+}
+
+.row:hover {
+  background: var(--bg-hover);
+}
+
+.selected,
+.selected:hover {
+  background: var(--accent-soft);
+}
+
+.cursor {
+  box-shadow: inset 2px 0 0 var(--accent);
+}
+
+.skipped .name {
+  color: var(--fg-subtle);
+  text-decoration: line-through;
+}
+
+.nameCol {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  flex: 1 1 200px;
+  min-width: 0;
+}
+
+.name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.chevron {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 18px;
+  height: 18px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--fg-muted);
+  border-radius: var(--r-sm);
+}
+
+button.chevron:hover {
+  background: var(--bg-active);
+  color: var(--fg);
+}
+
+.icon {
+  flex: none;
+  color: var(--fg-muted);
+}
+
+.lock {
+  display: inline-flex;
+  flex: none;
+  color: var(--warn);
+}
+
+.num {
+  flex: none;
+  width: 84px;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  color: var(--fg-muted);
+  white-space: nowrap;
+}
+
+.date {
+  flex: none;
+  width: 150px;
+  color: var(--fg-muted);
+  font-size: var(--text-sm);
+  white-space: nowrap;
+}
+
+.empty {
+  margin: var(--space-6) var(--space-3);
+  color: var(--fg-subtle);
+  font-size: var(--text-md);
+  text-align: center;
+}
+
+/* The window decides, not the screen: small windows drop the quieter columns. */
+@container app (max-width: 700px) {
+  .date {
+    display: none;
+  }
+}
+
+@container app (max-width: 520px) {
+  .packed {
+    display: none;
+  }
+}
