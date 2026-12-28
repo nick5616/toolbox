@@ -6,6 +6,9 @@ type Mode string
 const (
 	ModeAudio Mode = "audio"
 	ModeVideo Mode = "video"
+	// ModeFile downloads the file a link points at, over HTTPS only, with
+	// no yt-dlp (docs/specs/crate.md §5).
+	ModeFile Mode = "file"
 )
 
 // AudioFormat is the target audio container/codec.
@@ -55,6 +58,10 @@ type Options struct {
 	EmbedMetadata  bool   `json:"embedMetadata"`
 	EmbedThumbnail bool   `json:"embedThumbnail"`
 	Playlist       bool   `json:"playlist"`
+	// Checksum (file mode, optional) is the SHA-256 (64 hex digits, or
+	// "sha256:<hex>") the site publishes; a download that doesn't match is
+	// deleted and the job fails.
+	Checksum string `json:"checksum"`
 }
 
 // DefaultOptions are used when the UI has no saved state.

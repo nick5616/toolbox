@@ -1501,3 +1501,11 @@ The aim: jam out, make amazing music, move people, have a good time. The tools w
 - Paint+, Flipbook and Glam keep their own layouts but take the app's surfaces, ink and accent. Horizon, Overprint, Cabinet and Jam's Stage keep their pictures and take the type.
 - An empty tool shows itself: a big drop zone with its drawing, in one readable column in the middle of a wide window.
 - New app, tray and window icons from the same drawing (`build/icongen`). `darwin/Assets.car` still has the old one; it can only be made on a Mac.
+
+## Crate and direct downloads (2026-12-28)
+
+- **Asked for directly** ("WinRAR but my own", "I gave the link and it did it"), so the spec is a short tool spec (`docs/specs/crate.md`) rather than a phase, built without a review stop, like Selective Color.
+- **Go only, no 7-Zip or unrar binaries:** `nwaples/rardecode/v2` (BSD-2) for RAR, `bodgit/sevenzip` (BSD-3) for 7z, the standard library and the existing `ulikunitz/xz` / `klauspost/compress` for the rest. That added `bodgit/*`, `pierrec/lz4`, `andybalholm/brotli`, `stangelandcl/ppmd`, `spf13/afero`, `go4.org`, and bumped `klauspost/compress` (1.21.0), `ulikunitz/xz` (0.5.18) and `x/text` (0.45.0).
+- **Crate makes zip and tar.gz only.** RAR creation is proprietary; there is no maintained pure-Go 7z writer.
+- **Mark of the Web** (`core/motw`): downloads are marked as from the internet and Crate carries an archive's mark onto what it unpacks, so Windows SmartScreen and Office's protected view still apply.
+- **The Downloader's file mode refuses web pages** instead of scraping file-hosting sites: a link must point at the file itself.

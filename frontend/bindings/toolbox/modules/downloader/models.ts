@@ -60,6 +60,12 @@ export enum Mode {
 
     ModeAudio = "audio",
     ModeVideo = "video",
+
+    /**
+     * ModeFile downloads the file a link points at, over HTTPS only, with
+     * no yt-dlp (docs/specs/crate.md §5).
+     */
+    ModeFile = "file",
 };
 
 /**
@@ -81,4 +87,11 @@ export interface Options {
     "embedMetadata": boolean;
     "embedThumbnail": boolean;
     "playlist": boolean;
+
+    /**
+     * Checksum (file mode, optional) is the SHA-256 (64 hex digits, or
+     * "sha256:<hex>") the site publishes; a download that doesn't match is
+     * deleted and the job fails.
+     */
+    "checksum": string;
 }

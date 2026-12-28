@@ -52,6 +52,7 @@ import (
 	"toolbox/modules/clipboard"
 	"toolbox/modules/composer"
 	"toolbox/modules/compress"
+	"toolbox/modules/crate"
 	"toolbox/modules/converter"
 	"toolbox/modules/devutils"
 	"toolbox/modules/documents"
@@ -216,6 +217,7 @@ func run() error {
 
 	exifMod := exif.New(depSvc.Resolve)
 	organizeMod := organize.New(depSvc.Resolve)
+	crateMod := crate.New(crate.Config{TmpDir: paths.TmpDir})
 	// Local File Transfer (Phase 13): the only code that may listen on the
 	// local network, and only while receiving is on.
 	lanRT, err := lan.New(lan.Config{
@@ -353,6 +355,7 @@ func run() error {
 		func() error { return scenes.Register(reg) },
 		func() error { return gif.Register(reg) },
 		func() error { return organize.Register(reg, organizeMod) },
+		func() error { return crate.Register(reg, crateMod) },
 		func() error { return silence.Register(reg, depSvc.Resolve) },
 		func() error { return compress.Register(reg, depSvc.Resolve) },
 		func() error { return imagebatch.Register(reg) },
@@ -736,6 +739,7 @@ func run() error {
 			application.NewServiceWithOptions(scenes.NewService(jobs), opts),
 			application.NewServiceWithOptions(gif.NewService(jobs), opts),
 			application.NewServiceWithOptions(organize.NewService(jobs, organizeMod), opts),
+			application.NewServiceWithOptions(crate.NewService(jobs, crateMod), opts),
 			application.NewServiceWithOptions(lanSvc, opts),
 			application.NewServiceWithOptions(silence.NewService(jobs, depSvc.Resolve), opts),
 			application.NewServiceWithOptions(compress.NewService(jobs, depSvc.Resolve), opts),

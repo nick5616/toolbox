@@ -65,7 +65,7 @@ func PlatformKey(goos, goarch string) string {
 }
 
 // BuiltIn are module IDs that need no download (shown, never packed).
-var BuiltIn = []string{"clipboard", "pdf", "vault", "dev-utils", "organize", "lan-share", "focus", "sheet-split", "unwatermark", "picks", "foundry", "inbox", "notes", "workbench", "later", "boards", "atlas", "cabinet", "jam"}
+var BuiltIn = []string{"clipboard", "pdf", "vault", "dev-utils", "organize", "lan-share", "focus", "sheet-split", "unwatermark", "picks", "foundry", "inbox", "notes", "workbench", "later", "boards", "atlas", "cabinet", "jam", "crate"}
 
 const mb = 1_000_000
 

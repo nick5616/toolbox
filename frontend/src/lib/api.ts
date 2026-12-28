@@ -40,6 +40,7 @@ export * as VisualizerService from "@bindings/modules/visualizer/service";
 export * as DevUtilsService from "@bindings/modules/devutils/service";
 export * as DocumentsService from "@bindings/modules/documents/service";
 export * as OrganizeService from "@bindings/modules/organize/service";
+export * as CrateService from "@bindings/modules/crate/service";
 // --- Phase 13: Local File Transfer ---
 export * as LanShareService from "@bindings/modules/lanshare/service";
 export { FromMode as LanFromMode, PromptKind as LanPromptKind, ReceiveMode as LanReceiveMode } from "@bindings/core/lan/models";
@@ -262,6 +263,8 @@ export { Format as DocumentFormat } from "@bindings/modules/documents/models";
 export type { Options as DocumentsOptions } from "@bindings/modules/documents/models";
 export { DupAction as OrganizeDupAction, DupMode as OrganizeDupMode, GroupBy as OrganizeGroupBy } from "@bindings/modules/organize/models";
 export type { DuplicateGroup as OrganizeDuplicateGroup, Options as OrganizeOptions, Preview as OrganizePreview, PreviewFile as OrganizePreviewFile, PreviewFolder as OrganizePreviewFolder } from "@bindings/modules/organize/models";
+export { Action as CrateAction, Dest as CrateDest, PackFormat as CratePackFormat } from "@bindings/modules/crate/models";
+export type { Entry as CrateEntry, ExtractResult as CrateExtractResult, Listing as CrateListing, Options as CrateOptions, TestResult as CrateTestResult } from "@bindings/modules/crate/models";
 export type { BrowserInfo as ArchiverBrowserInfo, Options as ArchiverOptions } from "@bindings/modules/archiver/models";
 export { Action as VisualizerAction, Mode as VisualizerMode } from "@bindings/modules/visualizer/models";
 export type {
