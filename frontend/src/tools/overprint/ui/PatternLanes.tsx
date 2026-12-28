@@ -4,7 +4,7 @@ import { baseName, emptyBlock, type Block, type Sound } from "../model";
 import { MIN, removeBlocks, stepOf, uidFor } from "../edit";
 import { useOverprint } from "../session";
 import { useLabel } from "@/lib/trackLabels";
-import { position, useBed, type Item } from "./bed";
+import { position, useBed, type Item } from "./bedState";
 import { LaneHead } from "./LaneHead";
 import s from "./Bed.module.css";
 

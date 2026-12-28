@@ -3,7 +3,7 @@ import { copyOfChain, newFxId, type Choice, type Fx } from "@/blocks/rack/chain"
 import { Rack as SharedRack } from "@/blocks/rack/Rack";
 import { PLAIN_MIX, trackIndex } from "../model";
 import { openPrint, useOverprint } from "../session";
-import { useBed } from "./bed";
+import { useBed } from "./bedState";
 import s from "./Bed.module.css";
 
 export function Rack({ source, name, colour }: { source: string; name: string; colour: string }) {

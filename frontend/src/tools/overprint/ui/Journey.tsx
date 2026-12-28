@@ -1,7 +1,7 @@
 /** A row's name with its Journey button: one shape over the whole print. */
 import { create } from "zustand";
 import { drawn, FAR, SHAPES, type Row } from "../journeys";
-import { useBed, type Item } from "./bed";
+import { useBed, type Item } from "./bedState";
 import s from "./Bed.module.css";
 
 const useFar = create<{ far: Partial<Record<Row, number>>; each: boolean }>(() => ({ far: {}, each: false }));

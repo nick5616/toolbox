@@ -12,7 +12,7 @@ import * as E from "../edit";
 import type { SungLine } from "../words";
 import { useWords } from "./useWords";
 import { openPrint, useOverprint, type Session } from "../session";
-import { BedContext, HEAD, position, type BedApi, type Item, type Lines } from "./bed";
+import { BedContext, HEAD, position, type BedApi, type Item, type Lines } from "./bedState";
 import { dragged, near, type Gesture } from "./drag";
 import { Lane } from "./Lane";
 import { Legend } from "./Legend";

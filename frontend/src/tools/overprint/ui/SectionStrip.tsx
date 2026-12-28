@@ -1,7 +1,7 @@
 /** The song at a glance under the ruler: who sings, whose drums and band, section by section. Any number may sit. */
 import { inkHex, type Section } from "../model";
 import { SEATS, sitting, takers, type Seat } from "../sections";
-import { useBed } from "./bed";
+import { useBed } from "./bedState";
 import { hear } from "./hear";
 import { sectionItems } from "./sectionMenu";
 import { RowName } from "./Journey";

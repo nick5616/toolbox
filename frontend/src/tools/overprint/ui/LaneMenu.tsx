@@ -3,7 +3,7 @@ import { useWindowKey } from "@/lib/shortcuts";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { INKS } from "@/blocks/looks/press";
-import type { Item } from "./bed";
+import type { Item } from "./bedState";
 import s from "./Bed.module.css";
 
 export function LaneMenu({ at, items, title, root, onClose }: { at: { x: number; y: number }; items: Item[]; title?: string; root: HTMLElement; onClose(): void }) {

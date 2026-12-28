@@ -5,7 +5,7 @@ import { toast } from "@/components";
 import { toAppError } from "@/lib/errors";
 import { normalize, type Print, type Section } from "../model";
 import type { Session } from "../session";
-import type { Item } from "./bed";
+import type { Item } from "./bedState";
 
 /** The same players, other bits of their songs: every lane that plays here, as one step. */
 export async function otherBits(session: Session, print: Print, sec: Section): Promise<void> {

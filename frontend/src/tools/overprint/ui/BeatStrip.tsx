@@ -7,7 +7,7 @@ import { useEffect, useRef, useState } from "react";
 import { useWindowKey } from "@/lib/shortcuts";
 import type { Section } from "../model";
 import { useOverprint } from "../session";
-import { useBed, type Item } from "./bed";
+import { useBed, type Item } from "./bedState";
 import { kindOfSection } from "./loud";
 import { RowName } from "./Journey";
 import s from "./Bed.module.css";

@@ -4,7 +4,7 @@ import { effect } from "@/blocks/cabinet/registry";
 import { IconButton } from "@/components";
 import { usePlaced } from "../stage/Deep";
 import { useJam } from "../store";
-import { change, putAway, restore, useFloor, type Placed } from "./floor";
+import { change, putAway, restore, useFloor, type Placed } from "./floorState";
 import { instrument } from "./instruments";
 import { Picture } from "./Picture";
 import { PlainInstrument } from "./Plain";

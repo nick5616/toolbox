@@ -1,7 +1,7 @@
 /** The whole set on one strip: its shape by section, every track in its ink, and where you are. */
 import { useEffect, useRef, type RefObject } from "react";
 import { inkHex, type Print, type Row } from "../model";
-import { HEAD } from "./bed";
+import { HEAD } from "./bedState";
 import { loudAt, ramp, stepOf, tintOf, type Heard } from "./loud";
 import s from "./Bed.module.css";
 

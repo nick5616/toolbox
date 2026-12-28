@@ -5,7 +5,7 @@ import { kindOfSection, tintOf } from "./loud";
 import { sectionItems } from "./sectionMenu";
 import type { Print, Section } from "../model";
 import type { Session } from "../session";
-import type { Item } from "./bed";
+import type { Item } from "./bedState";
 import s from "./Bed.module.css";
 
 export interface RulerProps {

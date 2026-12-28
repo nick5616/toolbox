@@ -1,7 +1,7 @@
 /** The head of a lane: its colour, its name, its level, mute, solo and the rest behind ⋯. */
 import { useState } from "react";
 import { TrackName } from "@/blocks/track-name";
-import { useBed, type Item } from "./bed";
+import { useBed, type Item } from "./bedState";
 import s from "./Bed.module.css";
 
 export interface HeadProps {

@@ -4,7 +4,7 @@ import { KEYS, shiftKey } from "@/lib/keys";
 import { factor, inkHex, type Section } from "../model";
 import { heardIn, songsOf, type SongSpan } from "../songs";
 import { clockOf } from "../time";
-import { useBed, type Item } from "./bed";
+import { useBed, type Item } from "./bedState";
 import { openSong } from "../nextSong";
 import { coverOf } from "./usePressPrint";
 import { RowName } from "./Journey";

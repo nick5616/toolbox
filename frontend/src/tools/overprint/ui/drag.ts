@@ -1,7 +1,7 @@
 /** A drag on the bed, and the print as it leaves it: what you see while dragging is what you get. */
 import type { Block as Data, Print } from "../model";
 import * as E from "../edit";
-import type { Grab, Lines } from "./bed";
+import type { Grab, Lines } from "./bedState";
 
 export interface Gesture {
   kind: Grab | "sweep";

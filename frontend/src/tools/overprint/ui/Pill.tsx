@@ -7,7 +7,7 @@ import { labelOf } from "@/lib/trackLabels";
 import { useWindowKey } from "@/lib/shortcuts";
 import { roleLabel, trackIndex, type Doc, type Print } from "../model";
 import { useOverprint, type Session } from "../session";
-import { barsText } from "./bed";
+import { barsText } from "./bedState";
 import s from "./Bed.module.css";
 
 export interface PillAsk {

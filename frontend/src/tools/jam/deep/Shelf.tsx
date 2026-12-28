@@ -5,7 +5,7 @@ import { alpha, blob, glow, rng, TAU } from "@/blocks/deep/kit";
 import type { DeepFrame } from "@/blocks/deep/types";
 import { place, usePlaced, useStanding } from "../stage/Deep";
 import { useJam } from "../store";
-import { drop, useFloor } from "./floor";
+import { drop, useFloor } from "./floorState";
 import { frameOf, hostFor } from "./host";
 import { INSTRUMENTS, type Instrument } from "./instruments";
 import s from "./deep.module.css";

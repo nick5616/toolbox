@@ -2,7 +2,7 @@
 import type { PressLaneKind } from "@/blocks/looks/press";
 import type { Block as Data } from "../model";
 import { leadOf } from "../edit";
-import { barsText, position, useBed, type Lines } from "./bed";
+import { barsText, position, useBed, type Lines } from "./bedState";
 import type { SungLine } from "../words";
 import { FineWave, LANE, PICTURE } from "./FineWave";
 import s from "./Bed.module.css";

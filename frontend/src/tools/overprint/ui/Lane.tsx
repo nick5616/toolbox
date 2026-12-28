@@ -3,7 +3,7 @@ import { factor, inkHex, kindOf, roleLabel, trackIndex, type Row } from "../mode
 import { useOverprint } from "../session";
 import { duplicateLane, uidFor } from "../edit";
 import { labelOf, useLabel } from "@/lib/trackLabels";
-import { useBed, type Item } from "./bed";
+import { useBed, type Item } from "./bedState";
 import { loudAt, type Heard } from "./loud";
 import { sectionItems } from "./sectionMenu";
 import { useMemo } from "react";
