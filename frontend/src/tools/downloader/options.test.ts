@@ -5,7 +5,7 @@ import { extrasSummary, formatSummary, mergeOptions, trimSummary } from "./optio
 const defaults: DownloaderOptions = {
   mode: DownloadMode.ModeAudio, audioFormat: AudioFormat.FormatMP3, audioQuality: AudioQuality.QualityBest,
   maxResolution: MaxResolution.ResBest, trimEnabled: false, trimStart: "", trimEnd: "",
-  embedMetadata: true, embedThumbnail: true, playlist: false,
+  embedMetadata: true, embedThumbnail: true, playlist: false, checksum: "",
 };
 
 describe("click-in summaries", () => {

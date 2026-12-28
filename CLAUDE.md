@@ -615,6 +615,14 @@ The main window is a **desktop** (`frontend/src/desktop/`): **Home** (every app 
 - **Workflows** live in `modules/pipelines/templates_music.go`; their steps are `loop-kit`, `living-page` and `print-fold` plus the four tools. Pages they write load nothing from the internet.
 - **Wiring:** `wiring_music.go` + one `wiring_music_<tool>.go` each.
 
+## Crate and direct downloads (2026-12-28)
+
+- **Crate** (`crate`, `modules/crate`, `tools/crate/`; spec `docs/specs/crate.md`): built in, pure Go. Opens RAR (`nwaples/rardecode/v2`, multi-volume, passwords), ZIP, 7z (`bodgit/sevenzip`), tar and gz/bz2/xz/zst, found by their first bytes; lists, tests and unpacks; packs zip or tar.gz only (no RAR or 7z writing).
+- **Unpacking rules:** never outside the destination (paths cleaned and re-checked), no links or special files, never over an existing file (`name (2)`), names made valid for the OS (reported), a declared-size bomb guard and a free-space check. The archive is never changed. Crate never opens a program inside an archive (`Entry.Program`); Peek copies other single files to `<support>/tmp/crate/` to open them.
+- **Passwords** for archives live only in Crate's in-memory store (refs, like the PDF module); never in options, the DB, logs or errors.
+- **Mark of the Web** (`core/motw`): the Downloader's file mode marks every download as from the internet, and Crate copies an archive's mark onto what it unpacks.
+- **Downloader file mode** (`ModeFile`): HTTPS only, public addresses only (checked on the dialed IP), no yt-dlp, resumable with `If-Range`, SHA-256 always shown and checked when given, a web page is refused (never scrape file-hosting sites), the file's real kind is named and programs get a "scan it first" line.
+
 ## Polish rules (every screen)
 
 Full list in docs/specs/phase-12.md §13.1. In short:

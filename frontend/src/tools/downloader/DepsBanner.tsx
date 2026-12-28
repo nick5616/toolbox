@@ -9,10 +9,10 @@ import styles from "./DepsBanner.module.css";
 export const REQUIRED_DEPS = ["yt-dlp", "ffmpeg", "ffprobe"] as const;
 
 /** Reason submit is blocked, or null. Treats a not-yet-loaded deps list as fine. */
-export function useDepsBlockReason(): string | null {
+export function useDepsBlockReason(fileMode = false): string | null {
   const byId = useDeps((s) => s.byId);
   const loaded = useDeps((s) => s.list.length > 0);
-  if (!loaded) return null;
+  if (!loaded || fileMode) return null; // file mode never runs yt-dlp or ffmpeg
   if (!isOk(byId["yt-dlp"])) return "yt-dlp isn't installed";
   if (!isOk(byId["ffmpeg"]) || !isOk(byId["ffprobe"])) return "ffmpeg is required for conversion and merging";
   return null;
@@ -26,13 +26,13 @@ function Hint({ text }: { text: string }) {
   ) : null;
 }
 
-export function DepsBanner() {
+export function DepsBanner({ fileMode = false }: { fileMode?: boolean }) {
   const byId = useDeps((s) => s.byId);
   const loaded = useDeps((s) => s.list.length > 0);
   const updateYtDlp = useDeps((s) => s.updateYtDlp);
   const installing = useJobs((s) => Object.values(s.byId).some((j) => j.moduleId === "system-ytdlp-update" && isActive(j)));
   const ffJob = useFfmpegJob();
-  if (!loaded) return null;
+  if (!loaded || fileMode) return null;
 
   const installFfmpeg = () => {
     DepsService.InstallFFmpeg()

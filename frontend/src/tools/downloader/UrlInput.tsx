@@ -1,5 +1,6 @@
 import { forwardRef } from "react";
 import { Icon, TextArea, Tooltip, cx } from "@/components";
+import { HTTPS_ONLY_MESSAGE } from "./fileMode";
 import type { ParsedUrl } from "./urls";
 import styles from "./UrlInput.module.css";
 
@@ -22,7 +23,8 @@ export const UrlInput = forwardRef<HTMLTextAreaElement, UrlInputProps>(function 
   ref,
 ) {
   const invalid = parsed.filter((p) => !p.valid || serverErrors[p.raw]).length;
-  const summary = `${parsed.length} ${parsed.length === 1 ? "link" : "links"}${invalid ? ` · ${invalid} invalid` : ""}`;
+  const httpsOnly = parsed.some((p) => p.error === HTTPS_ONLY_MESSAGE);
+  const summary = `${parsed.length} ${parsed.length === 1 ? "link" : "links"}${invalid ? ` · ${invalid} invalid` : ""}${httpsOnly ? ` · ${HTTPS_ONLY_MESSAGE}` : ""}`;
   return (
     <div className={styles.root}>
       <TextArea

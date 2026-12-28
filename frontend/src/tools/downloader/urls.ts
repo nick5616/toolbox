@@ -1,6 +1,8 @@
 // Mirrors modules/downloader/validate.go (validateURL, maxInputs). Keep in sync.
 
 export const MAX_URLS = 50;
+import { HTTPS_ONLY_MESSAGE } from "./fileMode";
+
 export const URL_ERROR_MESSAGE = "Enter a valid http or https link";
 export const MAX_URLS_MESSAGE = `At most ${MAX_URLS} links at a time`;
 
@@ -20,12 +22,13 @@ export interface ParsedUrl {
 // so require the "//" authority explicitly.
 const HTTP_AUTHORITY = /^https?:\/\/[^/?#\s]/i;
 
-function parseOne(raw: string): Omit<ParsedUrl, "count"> {
+function parseOne(raw: string, fileMode: boolean): Omit<ParsedUrl, "count"> {
   const bad = (): Omit<ParsedUrl, "count"> => ({ raw, host: "", path: "", valid: false, error: URL_ERROR_MESSAGE });
   if (!HTTP_AUTHORITY.test(raw)) return bad();
   try {
     const url = new URL(raw);
     if ((url.protocol !== "http:" && url.protocol !== "https:") || url.hostname === "") return bad();
+    if (fileMode && url.protocol !== "https:") return { raw, host: "", path: "", valid: false, error: HTTPS_ONLY_MESSAGE };
     const path = url.pathname === "/" && !url.search ? "" : url.pathname + url.search;
     return { raw, url, host: url.hostname.replace(/^www\./, ""), path, valid: true };
   } catch {
@@ -33,8 +36,11 @@ function parseOne(raw: string): Omit<ParsedUrl, "count"> {
   }
 }
 
-/** Splits on whitespace; duplicates (exact same token) collapse into one entry with `count`. */
-export function parseUrls(text: string): ParsedUrl[] {
+/**
+ * Splits on whitespace; duplicates (exact same token) collapse into one entry with `count`.
+ * In file mode only https links are valid.
+ */
+export function parseUrls(text: string, fileMode = false): ParsedUrl[] {
   const out: ParsedUrl[] = [];
   const seen = new Map<string, ParsedUrl>();
   for (const token of text.split(/\s+/)) {
@@ -44,7 +50,7 @@ export function parseUrls(text: string): ParsedUrl[] {
       prev.count++;
       continue;
     }
-    const entry: ParsedUrl = { ...parseOne(token), count: 1 };
+    const entry: ParsedUrl = { ...parseOne(token, fileMode), count: 1 };
     seen.set(token, entry);
     out.push(entry);
   }

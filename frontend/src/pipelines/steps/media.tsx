@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState, type ReactNode } from "react";
-import { Field, SegmentedControl, Select, Slider, Stepper, Switch, TimecodeInput } from "@/components";
+import { Field, SegmentedControl, Select, Slider, Stepper, Switch, TextField, TimecodeInput } from "@/components";
 import {
   AudioFormat,
   AudioQuality,
@@ -36,6 +36,7 @@ import {
 } from "@/lib/api";
 import { OptionsPanel as RedactOptionsPanel } from "@/tools/redact/OptionsPanel";
 import { DEFAULT_SETTINGS as REDACT_DEFAULTS, sanitizeSettings as sanitizeRedact } from "@/tools/redact/logic";
+import { normalizeChecksum } from "@/tools/downloader/fileMode";
 import { DEFAULT_OPTIONS as DOWNLOADER_DEFAULTS, sanitizeOptions as sanitizeDownloader } from "@/tools/downloader/options";
 import { DEFAULT_CONVERTER_OPTIONS, presetHint, presetSelectOptions, sanitizeConverterOptions } from "@/tools/converter/options";
 import { DEFAULT_CLEANUP_OPTIONS, sanitizeCleanupOptions } from "@/tools/audiocleanup/options";
@@ -108,10 +109,23 @@ function DownloaderEditor({ value, onChange }: StepEditorProps<DownloaderOptions
           options={[
             { value: DownloadMode.ModeAudio, label: "Audio" },
             { value: DownloadMode.ModeVideo, label: "Video" },
+            { value: DownloadMode.ModeFile, label: "File" },
           ]}
         />
       </Row>
-      {audio ? (
+      {value.mode === DownloadMode.ModeFile ? (
+        <Row label="SHA-256">
+          <TextField
+            aria-label="SHA-256 from the site"
+            mono
+            spellCheck={false}
+            placeholder="optional"
+            value={value.checksum}
+            invalid={normalizeChecksum(value.checksum) === null}
+            onChange={(e) => set({ checksum: e.target.value })}
+          />
+        </Row>
+      ) : audio ? (
         <>
           <Row label="Format">
             <SegmentedControl
@@ -136,13 +150,17 @@ function DownloaderEditor({ value, onChange }: StepEditorProps<DownloaderOptions
           <Select aria-label="Max resolution" value={value.maxResolution} onChange={(maxResolution) => set({ maxResolution })} options={RESOLUTIONS} />
         </Row>
       )}
+      {value.mode !== DownloadMode.ModeFile && (
       <Row label="Embed">
         <Switch checked={value.embedMetadata} onChange={(embedMetadata) => set({ embedMetadata })} label="Metadata" />
         <Switch checked={value.embedThumbnail && !wav} disabled={wav} onChange={(embedThumbnail) => set({ embedThumbnail })} label="Thumbnail" />
       </Row>
+      )}
+      {value.mode !== DownloadMode.ModeFile && (
       <Row label="Playlists">
         <Switch checked={value.playlist} onChange={(playlist) => set({ playlist })} label="Download the whole playlist when a link is one" />
       </Row>
+      )}
     </div>
   );
 }
