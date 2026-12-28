@@ -6,6 +6,7 @@
  */
 export const TOOL_KEYWORDS: Record<string, string[]> = {
   focus: ["focus", "block", "distraction", "lock", "apps", "pomodoro", "deep work", "timer", "concentrate", "study"],
+  crate: ["rar", "zip", "7z", "unzip", "unrar", "extract", "archive", "winrar", "tar", "compress", "pack", "gz", "unpack", "7zip", "password"],
   compress: ["shrink", "smaller", "size", "mb", "limit", "discord", "email", "gmail", "whatsapp", "fit", "reduce"],
   stems: ["vocals", "karaoke", "instrumental", "acapella", "drums", "bass", "separate", "isolate"],
   exif: ["metadata", "location", "gps", "photo", "privacy", "strip", "camera"],

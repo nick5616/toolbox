@@ -13,6 +13,7 @@ import "./organize";
 import "./lanshare";
 import "./silence";
 import "./compress";
+import "./crate";
 import "./imagebatch";
 import "./focus";
 import "./wait";

@@ -42,6 +42,7 @@ const loaders: Record<string, ToolLoader> = {
   "lan-share": () => import("./lan-share/LanShareView"),
   silence: () => import("./silence/SilenceView"),
   compress: () => import("./compress/CompressView"),
+  crate: () => import("./crate/CrateView"),
   focus: () => import("./focus/FocusView"),
   imagebatch: () => import("./imagebatch/ImageBatchView"),
   "sheet-split": () => import("./sheet-split/SheetSplitView"),
