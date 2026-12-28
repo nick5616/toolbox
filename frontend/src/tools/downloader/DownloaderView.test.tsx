@@ -11,7 +11,7 @@ vi.mock("@/lib/api", async (orig) => {
     DownloaderService: {
       Defaults: async () => ({
         mode: "audio", audioFormat: "mp3", audioQuality: "best", maxResolution: "best",
-        trimEnabled: false, trimStart: "", trimEnd: "", embedMetadata: true, embedThumbnail: true, playlist: false,
+        trimEnabled: false, trimStart: "", trimEnd: "", embedMetadata: true, embedThumbnail: true, playlist: false, checksum: "",
       }),
       Enqueue: enqueue,
     },
@@ -35,6 +35,33 @@ describe("DownloaderView", () => {
     expect(screen.getByRole("button", { name: /Trim/ }).textContent).toContain("Whole file");
     await user.click(format);
     expect(await screen.findByRole("radiogroup", { name: "Audio format" })).toBeTruthy();
+  });
+
+  it("File mode hides the media options, asks for a checksum and refuses http", async () => {
+    const user = userEvent.setup();
+    render(<DownloaderView moduleId="downloader" />);
+    await screen.findByRole("radiogroup", { name: "Mode" });
+    expect(screen.queryByLabelText(/SHA-256 from the site/)).toBeNull();
+    await user.click(screen.getByRole("radio", { name: "File" }));
+    expect(screen.queryByRole("button", { name: /Trim/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: /Format/ })).toBeNull();
+    await user.type(screen.getByLabelText(/SHA-256 from the site/), "abc");
+    expect(await screen.findByText(/64 hex characters/)).toBeTruthy();
+
+    await user.click(screen.getByLabelText("Links"));
+    await user.paste("http://a.com/x.zip");
+    expect(await screen.findByText(/Only secure https links/)).toBeTruthy();
+  });
+
+  it("suggests File mode for a link to an archive", async () => {
+    const user = userEvent.setup();
+    render(<DownloaderView moduleId="downloader" />);
+    await screen.findByRole("radiogroup", { name: "Mode" });
+    await user.click(screen.getByLabelText("Links"));
+    await user.paste("https://a.com/pack.zip");
+    await user.click(await screen.findByRole("button", { name: "Switch to File" }));
+    expect(screen.queryByRole("button", { name: "Switch to File" })).toBeNull();
+    expect(screen.getByLabelText(/SHA-256 from the site/)).toBeTruthy();
   });
 
   it("counts valid links and enqueues them", async () => {

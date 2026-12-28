@@ -58,6 +58,9 @@ func (m *Module) StepDefaults() any { return stepDefaults() }
 
 // stepSummary is the one-line summary, e.g. "Video · up to 1080p".
 func stepSummary(o Options) string {
+	if o.Mode == ModeFile {
+		return "File \u00b7 https only"
+	}
 	if o.Mode == ModeVideo {
 		if o.MaxResolution == ResBest {
 			return "Video · best quality"
@@ -91,7 +94,9 @@ func (m *Module) DescribeStep(options json.RawMessage) (core.StepInfo, error) {
 		return core.StepInfo{}, plainProblem(err)
 	}
 	prod := core.StepProduct{Many: o.Playlist}
-	if o.Mode == ModeVideo {
+	if o.Mode == ModeFile {
+		prod.Label = "File" // any kind: the link decides
+	} else if o.Mode == ModeVideo {
 		prod.Kind, prod.Exts = core.KindVideo, []string{".mp4"}
 	} else {
 		prod.Kind, prod.Exts = core.KindAudio, []string{"." + string(o.AudioFormat)}

@@ -61,3 +61,33 @@
 .row:focus-within .actions {
   opacity: 1;
 }
+
+.details {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  padding: 0 var(--space-2) var(--space-2);
+  font-size: var(--text-xs);
+  color: var(--fg-subtle);
+}
+
+.detailLine {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.hash {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-family: var(--font-mono);
+  user-select: all;
+}
+
+.note {
+  margin: 0;
+  color: var(--fg-muted);
+}

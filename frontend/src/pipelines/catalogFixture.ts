@@ -135,7 +135,7 @@ export const STEP_DEFAULTS: Record<string, string> = {
   "converter": "{\"preset\":\"mp3-320\",\"maxHeight\":\"keep\",\"keepMetadata\":true}",
   "dev-utils": "{\"action\":\"checksums\",\"format\":\"sidecar\",\"algorithms\":[\"sha256\",\"sha1\",\"md5\"],\"encoding\":\"base64\",\"name\":\"\"}",
   "documents": "{\"to\":\"docx\",\"pageSize\":\"a4\",\"marginMm\":25,\"mainFont\":\"\",\"fontSizePt\":11,\"toc\":false,\"numberSections\":false,\"referenceDoc\":\"\",\"embedResources\":true,\"extractMedia\":false}",
-  "downloader": "{\"mode\":\"audio\",\"audioFormat\":\"mp3\",\"audioQuality\":\"320\",\"maxResolution\":\"1080\",\"trimEnabled\":false,\"trimStart\":\"\",\"trimEnd\":\"\",\"embedMetadata\":true,\"embedThumbnail\":true,\"playlist\":false}",
+  "downloader": "{\"mode\":\"audio\",\"audioFormat\":\"mp3\",\"audioQuality\":\"320\",\"maxResolution\":\"1080\",\"trimEnabled\":false,\"trimStart\":\"\",\"trimEnd\":\"\",\"embedMetadata\":true,\"embedThumbnail\":true,\"playlist\":false,\"checksum\":\"\"}",
   "edit-studio": "{\"recipeId\":\"downbeat\",\"seed\":1,\"order\":\"recipe\",\"song\":\"\",\"startMs\":0,\"lengthMs\":30000,\"aspect\":\"9:16\",\"fps\":30,\"height\":1080,\"name\":\"\"}",
   "exif": "{\"action\":\"strip-location\",\"keepOrientation\":true,\"fields\":{}}",
   "flipbook": "{\"size\":\"hd\",\"fit\":\"cover\",\"fps\":12,\"hold\":1,\"format\":\"mp4\",\"scale\":0,\"pad\":\"\",\"loops\":1,\"pingPong\":false,\"sort\":\"name\",\"overlay\":\"\",\"paper\":\"#f6f1e3\",\"name\":\"Stop-motion {date}\"}",

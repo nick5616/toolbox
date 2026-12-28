@@ -25,6 +25,10 @@ func (m *Module) Run(ctx context.Context, job *core.JobContext) error {
 		return core.ValidationError("No link to download", nil)
 	}
 
+	if opts.Mode == ModeFile {
+		return m.runFile(ctx, job, opts)
+	}
+
 	ytdlp, err := job.Tool("yt-dlp")
 	if err != nil {
 		return err

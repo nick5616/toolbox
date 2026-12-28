@@ -18,6 +18,12 @@ describe("parseUrls", () => {
     expect(p[0]?.count).toBe(2);
     expect(validUrls(p)).toEqual(["https://a.com/x", "https://b.com"]);
   });
+  it("file mode accepts https only", () => {
+    const p = parseUrls("https://a.com/x.zip http://a.com/y.zip", true);
+    expect(p.map((x) => x.valid)).toEqual([true, false]);
+    expect(p[1]?.error).toBe("Only secure https links");
+    expect(parseUrls("http://a.com/y.zip")[0]?.valid).toBe(true);
+  });
   it("empty text gives nothing", () => expect(parseUrls("  \n ")).toEqual([]));
   it("enforces max", () => {
     const text = Array.from({ length: MAX_URLS + 1 }, (_, i) => `https://a.com/${i}`).join(" ");
