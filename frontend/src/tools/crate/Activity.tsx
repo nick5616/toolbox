@@ -49,7 +49,13 @@ function ExtractDone({ job, result }: { job: JobView; result: ExtractResult }) {
   const outputs = job.outputs;
   const folderName = baseName(result.folder);
   const single = outputs.length === 1 ? outputs[0] : undefined;
-  const showFolder = () => void LibraryService.RevealPath(result.folder).catch(fail);
+  // Outside the Library (next to the archive, or a chosen folder) RevealPath refuses; show the first file instead.
+  const showFolder = () =>
+    void LibraryService.RevealPath(result.folder).catch((e: unknown) => {
+      const first = outputs[0];
+      if (first) return LibraryService.Reveal(first.id).catch(fail);
+      fail(e);
+    });
   const open = () => {
     if (single) void LibraryService.Open(single.id).catch(fail);
     else showFolder();

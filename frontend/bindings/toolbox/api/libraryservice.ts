@@ -52,6 +52,15 @@ export function OpenLibraryFolder(subdir: string): $CancellablePromise<void> {
 }
 
 /**
+ * OpenTempFile opens a file the app copied into its own tmp folder (Crate's
+ * peeks) with its default application. Anything outside <support>/tmp, and
+ * programs, are refused: the app never runs what it unpacked.
+ */
+export function OpenTempFile(path: string): $CancellablePromise<void> {
+    return $Call.ByID(2856707105, path);
+}
+
+/**
  * Places lists projects (every kind) and saved masks.
  */
 export function Places(): $CancellablePromise<core$0.LibraryPlaces> {

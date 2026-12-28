@@ -13,6 +13,7 @@ const svc = vi.hoisted(() => ({
   pickFolder: vi.fn(),
   stat: vi.fn(),
   revealPath: vi.fn(),
+  openTemp: vi.fn(),
   saveText: vi.fn(),
 }));
 
@@ -35,7 +36,7 @@ vi.mock("@/lib/api", async (orig) => {
       Stat: (...a: unknown[]) => svc.stat(...a),
       SaveText: (...a: unknown[]) => svc.saveText(...a),
     },
-    LibraryService: { Reveal: async () => undefined, Open: async () => undefined, RevealPath: (...a: unknown[]) => svc.revealPath(...a), SaveCopies: async () => "" },
+    LibraryService: { Reveal: async () => undefined, Open: async () => undefined, RevealPath: (...a: unknown[]) => svc.revealPath(...a), OpenTempFile: (...a: unknown[]) => svc.openTemp(...a), SaveCopies: async () => "" },
     SettingsService: { ModuleState: async () => "", SetModuleState: async () => undefined },
   };
 });
@@ -123,6 +124,7 @@ describe("CrateView", () => {
     svc.isArchive.mockResolvedValue(false);
     svc.forgetPassword.mockResolvedValue(undefined);
     svc.revealPath.mockResolvedValue(undefined);
+    svc.openTemp.mockResolvedValue(undefined);
     useJobs.setState({ byId: {} });
     useUI.setState({ handoff: null });
     useModules.getState().setAll([mod]);
@@ -271,7 +273,7 @@ describe("CrateView", () => {
     const user = await openZip();
     await user.dblClick(screen.getByRole("treeitem", { name: "notes.txt" }));
     await waitFor(() => expect(svc.peek).toHaveBeenCalledWith("/dl/photos.zip", "notes.txt", ""));
-    await waitFor(() => expect(svc.revealPath).toHaveBeenCalledWith("/support/tmp/crate/01/notes.txt"));
+    await waitFor(() => expect(svc.openTemp).toHaveBeenCalledWith("/support/tmp/crate/01/notes.txt"));
   });
 
   it("never peeks at a skipped entry", async () => {

@@ -145,6 +145,36 @@ func (s *LibraryService) RevealPath(path string) error {
 	return application.Get().Env.OpenFileManager(path, !info.IsDir())
 }
 
+// OpenTempFile opens a file the app copied into its own tmp folder (Crate's
+// peeks) with its default application. Anything outside <support>/tmp, and
+// programs, are refused: the app never runs what it unpacked.
+func (s *LibraryService) OpenTempFile(path string) error {
+	tmp := filepath.Join(s.Paths.SupportDir, "tmp")
+	if s.Paths.TmpDir != "" {
+		tmp = s.Paths.TmpDir
+	}
+	if !core.IsWithin(path, tmp) {
+		return core.Errorf(core.CodeConflict, "Only the app's own temporary copies can be opened this way")
+	}
+	if isProgramName(path) {
+		return core.Errorf(core.CodeConflict, "Toolbox never opens programs").WithHint("Unpack it and scan it before you run it")
+	}
+	info, err := os.Stat(path)
+	if err != nil || info.IsDir() {
+		return core.Errorf(core.CodeNotFound, "%s doesn't exist", filepath.Base(path))
+	}
+	return application.Get().Browser.OpenFile(path)
+}
+
+// isProgramName mirrors Crate's program list (docs/specs/crate.md §4).
+func isProgramName(path string) bool {
+	switch strings.ToLower(filepath.Ext(path)) {
+	case ".exe", ".msi", ".msix", ".appx", ".bat", ".cmd", ".com", ".scr", ".pif", ".ps1", ".psm1", ".vbs", ".vbe", ".js", ".jse", ".wsf", ".wsh", ".hta", ".cpl", ".lnk", ".reg", ".dll", ".sys", ".jar", ".app", ".command", ".pkg", ".dmg", ".sh", ".run", ".bin", ".apk", ".url", ".appref-ms", ".msp", ".scf", ".inf":
+		return true
+	}
+	return false
+}
+
 // Remove deletes an output from the library database (not from disk).
 func (s *LibraryService) Remove(outputID string) error {
 	if err := s.Outputs.DeleteOutput(context.Background(), outputID); err != nil {

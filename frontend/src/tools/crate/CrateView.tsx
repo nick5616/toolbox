@@ -41,12 +41,9 @@ interface Ask {
 
 const fail = (e: unknown) => toast({ title: toAppError(e).message, tone: "danger" });
 
-/**
- * Brings up a file Crate unpacked for a peek. The app has no "open this path in its default app" call
- * (LibraryService.Open takes an output id), so for now it is shown selected in its folder.
- */
+/** Opens a file Crate unpacked for a peek (in <support>/tmp/crate) in its default app. */
 async function showPeeked(path: string): Promise<void> {
-  await LibraryService.RevealPath(path);
+  await LibraryService.OpenTempFile(path);
 }
 
 export default function CrateView({ moduleId }: ToolViewProps) {

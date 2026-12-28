@@ -56,5 +56,16 @@ func (s *Service) Enqueue(inputs []string, opts Options) ([]core.Job, error) {
 	if err != nil {
 		return nil, fmt.Errorf("marshal crate options: %w", err)
 	}
-	return s.jobs.Submit(context.Background(), ModuleID, inputs, string(raw))
+	if opts.Action == ActionPack {
+		return s.jobs.Submit(context.Background(), ModuleID, inputs, string(raw))
+	}
+	out := []core.Job{}
+	for _, in := range inputs {
+		jobs, err := s.jobs.Submit(context.Background(), ModuleID, []string{in}, string(raw))
+		if err != nil {
+			return out, err
+		}
+		out = append(out, jobs...)
+	}
+	return out, nil
 }
