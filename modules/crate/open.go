@@ -434,7 +434,7 @@ func (a *archive) walkZip(ctx context.Context, visit visitFn) error {
 		if f.UncompressedSize64 <= 1<<62 {
 			size = int64(f.UncompressedSize64)
 		}
-		e, keep := newRaw(f.Name, k, size, int64(f.CompressedSize64), f.Modified, mode&0o111 != 0, enc)
+		e, keep := newRaw(f.Name, k, size, int64(f.CompressedSize64), zipTime(f.Modified), mode&0o111 != 0, enc)
 		if !keep {
 			continue
 		}
@@ -639,3 +639,13 @@ func (a *archive) walkSingle(ctx context.Context, visit visitFn) error {
 type closerFunc func()
 
 func (f closerFunc) Close() error { f(); return nil }
+
+// zipTime: a zip with only the MS-DOS date holds local wall-clock time, which
+// archive/zip returns as if it were UTC (its Location is exactly time.UTC).
+// An extended timestamp comes back in a fixed zone and is kept as it is.
+func zipTime(t time.Time) time.Time {
+	if t.IsZero() || t.Location() != time.UTC {
+		return t
+	}
+	return time.Date(t.Year(), t.Month(), t.Day(), t.Hour(), t.Minute(), t.Second(), t.Nanosecond(), time.Local)
+}
