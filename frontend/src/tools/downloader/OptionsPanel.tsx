@@ -1,5 +1,6 @@
-import { Badge, ClickIn, Field, SegmentedControl, Section, Select, Switch } from "@/components";
+import { Badge, ClickIn, Field, SegmentedControl, Section, Select, Switch, TextField } from "@/components";
 import { AudioFormat, AudioQuality, DownloadMode, MaxResolution, type DownloaderOptions } from "@/lib/api";
+import { checksumError } from "./fileMode";
 import { TrimFields } from "./TrimFields";
 import type { TrimErrors } from "./timecode";
 import { extrasSummary, formatSummary, trimSummary } from "./options";
@@ -31,11 +32,12 @@ const RESOLUTIONS = [
 
 /** Mode at the top level; format, trim and extras are click-ins with a summary each. */
 export function OptionsPanel({ options, onChange, trimErrors }: OptionsPanelProps) {
+  const file = options.mode === DownloadMode.ModeFile;
   const audio = options.mode === DownloadMode.ModeAudio;
   const wav = options.audioFormat === AudioFormat.FormatWAV;
   return (
     <div className={styles.panel}>
-      <Section label="Mode" tip="Save just the sound or the full video">
+      <Section label="Mode" tip="Save just the sound, the full video, or a file as it is">
         <SegmentedControl
           aria-label="Mode"
           value={options.mode}
@@ -43,10 +45,29 @@ export function OptionsPanel({ options, onChange, trimErrors }: OptionsPanelProp
           options={[
             { value: DownloadMode.ModeAudio, label: "Audio", tip: "Extract only the sound and save it as an audio file" },
             { value: DownloadMode.ModeVideo, label: "Video", tip: "Save the picture and sound together as an MP4 video" },
+            { value: DownloadMode.ModeFile, label: "File", tip: "Download a file from a direct https link exactly as it is (zip, pdf, installer, ...)" },
           ]}
         />
       </Section>
 
+      {file && (
+        <Field label="SHA-256 from the site (optional)" error={checksumError(options.checksum)}>
+          {(c) => (
+            <TextField
+              {...c}
+              mono
+              spellCheck={false}
+              placeholder="64 hex characters, or sha256:…"
+              data-tip="If the download page publishes a SHA-256, paste it here. The file is deleted if it doesn't match"
+              value={options.checksum}
+              invalid={!!checksumError(options.checksum)}
+              onChange={(e) => onChange({ checksum: e.target.value })}
+            />
+          )}
+        </Field>
+      )}
+
+      {!file && (
       <div className={styles.rows}>
         <ClickIn icon="music" title="Format" summary={formatSummary(options)} tip={audio ? "Which audio file type and quality to save" : "The tallest picture to download"} width={320}>
           <div className={styles.stack}>
@@ -128,6 +149,7 @@ export function OptionsPanel({ options, onChange, trimErrors }: OptionsPanelProp
           </div>
         </ClickIn>
       </div>
+      )}
     </div>
   );
 }

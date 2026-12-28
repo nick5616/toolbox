@@ -96,7 +96,8 @@ const RECIPES = ch(
 const BASE: Readonly<Record<string, ParamOverrides>> = {
   // ── media.tsx ──
   downloader: {
-    "/mode": { label: "Download", type: "choice", choices: ch([DownloadMode.ModeAudio, "Audio"], [DownloadMode.ModeVideo, "Video"]), primary: true },
+    "/mode": { label: "Download", type: "choice", choices: ch([DownloadMode.ModeAudio, "Audio"], [DownloadMode.ModeVideo, "Video"], [DownloadMode.ModeFile, "File"]), primary: true },
+    "/checksum": { label: "SHA-256 from the site", tip: "File mode: the download is deleted if it does not match" },
     "/audioFormat": {
       label: "Audio format",
       type: "choice",

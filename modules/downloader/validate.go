@@ -27,15 +27,28 @@ func (m *Module) Validate(inputs []string, options json.RawMessage) error {
 		fields["inputs"] = fmt.Sprintf("At most %d links at a time", maxInputs)
 	}
 	for i, in := range inputs {
-		if msg := validateURL(in); msg != "" {
+		msg := validateURL(in)
+		if opts.Mode == ModeFile {
+			msg = validateFileURL(in)
+		}
+		if msg != "" {
 			fields[fmt.Sprintf("inputs.%d", i)] = msg
 		}
 	}
 
 	switch opts.Mode {
-	case ModeAudio, ModeVideo:
+	case ModeAudio, ModeVideo, ModeFile:
 	default:
 		fields["mode"] = "Choose audio or video"
+	}
+	if opts.Mode == ModeFile {
+		if _, ok := ParseChecksum(opts.Checksum); !ok {
+			fields["checksum"] = "Use the 64 hex characters of a SHA-256"
+		}
+		if len(fields) > 0 {
+			return core.ValidationError("Check the highlighted fields", fields)
+		}
+		return nil
 	}
 	switch opts.AudioFormat {
 	case FormatMP3, FormatWAV, FormatFLAC:

@@ -18,6 +18,7 @@ export const DEFAULT_OPTIONS: DownloaderOptions = {
   embedMetadata: true,
   embedThumbnail: true,
   playlist: false,
+  checksum: "",
 };
 
 /** Merges saved module state (JSON text) over defaults; unknown or invalid fields are ignored. */
@@ -45,6 +46,7 @@ export function sanitizeOptions(raw: unknown, defaults: DownloaderOptions): Down
   if (typeof r.embedMetadata === "boolean") out.embedMetadata = r.embedMetadata;
   if (typeof r.embedThumbnail === "boolean") out.embedThumbnail = r.embedThumbnail;
   if (typeof r.playlist === "boolean") out.playlist = r.playlist;
+  if (typeof r.checksum === "string") out.checksum = r.checksum;
   return out;
 }
 
@@ -62,6 +64,7 @@ const QUALITY_LABEL: Record<string, string> = {
 
 /** One-line state of the Format click-in: "MP3 · 320k", "FLAC", "MP4 · 1080p". */
 export function formatSummary(o: DownloaderOptions): string {
+  if (o.mode === DownloadMode.ModeFile) return "Any file";
   if (o.mode === DownloadMode.ModeVideo) {
     return `MP4 · ${o.maxResolution === MaxResolution.ResBest ? "best" : `${o.maxResolution}p`}`;
   }

@@ -12,6 +12,20 @@ describe("RecentDownloads", () => {
     );
   });
 
+  it("shows the SHA-256, kind and warnings of a file download", async () => {
+    const { useJobs } = await import("@/state/jobs");
+    const hex = "ab".repeat(32);
+    useJobs.getState().upsert({
+      id: "j", moduleId: "downloader", status: "done", inputs: [], outputs: [], title: "", options: "", message: "", progress: 1,
+      resultJson: JSON.stringify({ url: "https://x.com/a.mp3", file: "/lib/a.mp3", bytes: 1, sha256: hex, kind: "program", program: true, extMismatch: true }),
+    } as never);
+    render(<RecentDownloads />);
+    expect(screen.getByText(hex)).toBeTruthy();
+    expect(screen.getByText(/This is a program\. Scan it/)).toBeTruthy();
+    expect(screen.getByText("Named .mp3 but it is a program")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Copy SHA-256" })).toBeTruthy();
+  });
+
   it("offers Send to on each finished file", () => {
     render(<RecentDownloads />);
     expect(screen.getByText("a.mp3").getAttribute("data-tip")).toBe("/lib/a.mp3");

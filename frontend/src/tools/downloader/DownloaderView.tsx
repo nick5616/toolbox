@@ -1,5 +1,5 @@
 import { useCallback, useMemo, useRef, useState } from "react";
-import { Button, ClickInHost, toast } from "@/components";
+import { Banner, Button, ClickInHost, toast } from "@/components";
 import { DownloaderService, DownloadMode, LibraryService, type DownloaderOptions } from "@/lib/api";
 import { useCommands } from "@/lib/commands";
 import { useToolHandoff } from "@/lib/embed";
@@ -13,6 +13,7 @@ import { RecentDownloads } from "./RecentDownloads";
 import { UrlInput } from "./UrlInput";
 import { useModuleOptions } from "../_kit/useModuleOptions";
 import { DEFAULT_OPTIONS, MODULE_ID, sanitizeOptions } from "./options";
+import { checksumError, suggestsFileMode } from "./fileMode";
 import { validateTrim, type TrimErrors } from "./timecode";
 import { parseUrls, urlsError, validUrls } from "./urls";
 import styles from "./DownloaderView.module.css";
@@ -26,7 +27,8 @@ export default function DownloaderView(_props: ToolViewProps) {
   const [submitting, setSubmitting] = useState(false);
 
   const libraryDir = useSettings((s) => s.settings.libraryDir);
-  const blockReason = useDepsBlockReason();
+  const fileMode = options?.mode === DownloadMode.ModeFile;
+  const blockReason = useDepsBlockReason(fileMode);
 
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const submitRef = useRef<HTMLButtonElement>(null);
@@ -39,7 +41,8 @@ export default function DownloaderView(_props: ToolViewProps) {
     requestAnimationFrame(() => submitRef.current?.focus());
   });
 
-  const parsed = useMemo(() => parseUrls(text), [text]);
+  const parsed = useMemo(() => parseUrls(text, fileMode), [text, fileMode]);
+  const fileLinks = useMemo(() => (fileMode ? 0 : validUrls(parsed).filter(suggestsFileMode).length), [parsed, fileMode]);
   const urls = useMemo(() => validUrls(parsed), [parsed]);
   const listError = useMemo(() => urlsError(parsed), [parsed]);
 
@@ -63,9 +66,10 @@ export default function DownloaderView(_props: ToolViewProps) {
     async (override?: Partial<DownloaderOptions>) => {
       if (!options || submitting || blockReason) return;
       const opts = { ...options, ...override };
-      const list = validUrls(parseUrls(text));
+      const list = validUrls(parseUrls(text, opts.mode === DownloadMode.ModeFile));
       if (list.length === 0 || list.length > 50) return;
-      if (Object.keys(validateTrim(opts.trimEnabled, opts.trimStart, opts.trimEnd)).length > 0) return;
+      if (opts.mode !== DownloadMode.ModeFile && Object.keys(validateTrim(opts.trimEnabled, opts.trimStart, opts.trimEnd)).length > 0) return;
+      if (opts.mode === DownloadMode.ModeFile && checksumError(opts.checksum)) return;
       setSubmitting(true);
       try {
         await DownloaderService.Enqueue(list, opts);
@@ -110,18 +114,34 @@ export default function DownloaderView(_props: ToolViewProps) {
   useCommands([
     { id: "downloader.audio", title: "Download as audio", section: "Downloader", icon: "music", run: () => submit({ mode: DownloadMode.ModeAudio }) },
     { id: "downloader.video", title: "Download as video", section: "Downloader", icon: "film", run: () => submit({ mode: DownloadMode.ModeVideo }) },
+    { id: "downloader.file", title: "Download a file", section: "Downloader", icon: "download", run: () => submit({ mode: DownloadMode.ModeFile }) },
     { id: "downloader.focus-input", title: "Focus link input", section: "Downloader", icon: "link", shortcut: "Mod+L", run: focusInput },
   ]);
 
   const destination = libraryDir ? `${libraryDir}${libraryDir.includes("\\") ? "\\" : "/"}Downloads` : "";
-  const canSubmit = !!options && urls.length > 0 && !listError && !blockReason && Object.keys(trimErrors).length === 0;
+  const canSubmit =
+    !!options && urls.length > 0 && !listError && !blockReason && (fileMode ? !checksumError(options.checksum) : Object.keys(trimErrors).length === 0);
 
   return (
     <ClickInHost className={styles.host}>
     <div className={styles.root}>
-      <DepsBanner />
+      <DepsBanner fileMode={fileMode} />
 
       <UrlInput ref={inputRef} value={text} onChange={onText} parsed={parsed} serverErrors={serverUrlErrors} listError={listError} />
+
+      {fileLinks > 0 && (
+        <Banner
+          tone="info"
+          title={fileLinks === 1 ? "This link looks like a file, not a video" : "These links look like files, not videos"}
+          action={
+            <Button size="sm" variant="primary" data-tip="Download as a file, exactly as it is" onClick={() => patchOptions({ mode: DownloadMode.ModeFile })}>
+              Switch to File
+            </Button>
+          }
+        >
+          File mode saves it as it is and shows its SHA-256.
+        </Banner>
+      )}
 
       {options && <OptionsPanel options={options} onChange={patchOptions} trimErrors={trimErrors} />}
 
