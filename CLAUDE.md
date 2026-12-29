@@ -624,6 +624,10 @@ The main window is a **desktop** (`frontend/src/desktop/`): **Home** (every app 
 - **Mark of the Web** (`core/motw`): the Downloader's file mode marks every download as from the internet, and Crate copies an archive's mark onto what it unpacks.
 - **Downloader file mode** (`ModeFile`): HTTPS only, public addresses only (checked on the dialed IP), no yt-dlp, resumable with `If-Range`, SHA-256 always shown and checked when given, a web page is refused (never scrape file-hosting sites), the file's real kind is named and programs get a "scan it first" line.
 
+## Versions of every project (2026-12-29)
+
+- `core/projectdocs` keeps earlier documents in `<support>/project-history/<id>/` (spec `docs/specs/project-history.md`): automatically on save (10 min), before a save its kind's `Docs.Loses` says loses work, before delete and restore, and `Rescue` for a refused save. Never write a project document around `Docs.Save`/`Delete`, and give a new kind a `Loses` when one save can throw away hours of work. Picks shows them (Versions…, `PicksService.Versions/RestoreVersion`).
+
 ## Polish rules (every screen)
 
 Full list in docs/specs/phase-12.md §13.1. In short:

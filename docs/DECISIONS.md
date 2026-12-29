@@ -1519,3 +1519,11 @@ The aim: jam out, make amazing music, move people, have a good time. The tools w
 - **Never closes Toolbox itself:** if the installed copy is running, Setup and Uninstall ask the person to quit it from the tray and Retry (Restart Manager is off). A real Focus session may refuse to quit, so killing it would be wrong.
 - **WebView2** is installed with Microsoft's bootstrapper (the copy Wails ships) only when Windows has no runtime.
 - Unsigned: an installer copied from another computer or downloaded gets SmartScreen's "Windows protected your PC" (More info → Run anyway). One built here carries no Mark of the Web.
+
+## Versions of every project (2026-12-29)
+
+- **Why:** a Picks session's elimination work seemed lost and nothing older than the live database row existed to look in. Spec: `docs/specs/project-history.md`.
+- **Every `projectdocs` save keeps the document it replaces** in `<support>/project-history/<id>/` (gzip): every 10 minutes while saving, right before a save that loses work (`Docs.Loses`; Picks: ≥ 10 Rounds votes, ≥ 3 Eliminate heats, a new elimination or funnel replacing one, ≥ 20 ranking answers, ≥ 20 decided pictures), and always before a delete or a restore. Versions older than 30 days thin to one a day; the newest is never pruned.
+- **Delete refuses when it can't keep the document first** (builder's call, kept: history writes never fail a save, but a delete is final).
+- **A refused Picks save keeps the refused document** as a `rescue` version and says so in a toast that stays. A save that keeps failing keeps the run's first rescue, about one a minute, and always the latest.
+- Picks has **Versions…** (session list, the session's More menu, Rounds' More menu) with what each version held and Restore. Other tools keep versions without a UI yet.
