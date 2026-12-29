@@ -7,6 +7,7 @@ import { formatResultDate } from "../_kit/format";
 import { IMAGE_EXTS, createSession, deleteSession, listSessions, openSession, pickPictures, pictureInputs, renameSession } from "./actions";
 import { DEFAULT_TARGET, baseName } from "./logic";
 import styles from "./Picks.module.css";
+import { openVersions, useVersions } from "./VersionsDialog";
 
 /** The pictures waiting to become a session (a drop, a pick, a hand-off). */
 interface DraftState {
@@ -95,7 +96,8 @@ export function Start() {
   const [renameTo, setRenameTo] = useState("");
   const [deleting, setDeleting] = useState<ProjectInfo | null>(null);
   const reload = useCallback(() => void listSessions().then(setSessions, () => setSessions([])), []);
-  useEffect(reload, [reload]);
+  const restored = useVersions((v) => v.restored);
+  useEffect(reload, [reload, restored]);
   return (
     <div className={styles.start} data-testid="start">
       <NewSession />
@@ -142,6 +144,7 @@ export function Start() {
                       setRenameTo(s.name);
                     }}
                   />
+                  <IconButton size="sm" icon="history" label="Versions…" onClick={() => openVersions(s.id, s.name)} />
                   <IconButton size="sm" icon="trash-2" label="Delete session" onClick={() => setDeleting(s)} />
                 </>
               )}

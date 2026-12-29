@@ -670,6 +670,7 @@ func run() error {
 			gradeMod.PruneCache,                 // cache/grade (30 days, 5 GB)
 			glamMod.PruneCache,                  // cache/glam (60 days, 2 GB)
 			func() { musicD.Work.PruneCache() }, // cache/arrange (30 days, 10 GB)
+			func() { projectdocs.PruneHistory(projectsDir, time.Now()) }, // project-history (30 days, then one a day)
 			func() { // Notebook history (30 days)
 				if mindPruneNotesHistory != nil {
 					mindPruneNotesHistory()

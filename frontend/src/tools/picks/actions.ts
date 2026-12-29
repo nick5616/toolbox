@@ -11,7 +11,7 @@
  * the backend submits (Create, Regroup).
  */
 import { toast } from "@/components";
-import { FilesService, PicksService, type PicksExportOptions, type ProjectInfo } from "@/lib/api";
+import { FilesService, PicksService, type PicksExportOptions, type PicksVersionInfo, type ProjectInfo } from "@/lib/api";
 import { copyText } from "@/lib/copy";
 import { toAppError } from "@/lib/errors";
 import { saveTextAs } from "@/lib/saveText";
@@ -33,23 +33,59 @@ export async function listSessions(): Promise<ProjectInfo[]> {
   return (await PicksService.Sessions()) ?? [];
 }
 
+/** Puts a loaded document on screen as the open session. */
+function adoptSession(id: string, doc: Doc, restored = false): void {
+  const want = modeToOpen(id);
+  st().openDoc(id, doc);
+  // A restored document with no funnel must not get one made (that would be an edit and a save).
+  if (restored && want === "rounds" && !doc.funnel) return;
+  // Picks opens on the wall: at the funnel's round, the Report once finished. Unless the session was left in
+  // another mode (SPEC §13).
+  if (want === "rounds") {
+    st().startRounds();
+    const f = st().doc?.funnel;
+    if (f && f.finished > 0 && f.round !== 5) st().setRound(5);
+  } else if (want === "grid") st().setMode("grid");
+}
+
 /** Loads a session into the store (flushes the open one first). */
 export async function openSession(id: string): Promise<boolean> {
   await flushSave();
   try {
-    const doc = normalizeDoc(await PicksService.Load(id));
-    const want = modeToOpen(id);
-    st().openDoc(id, doc);
-    // Picks opens on the wall: at the funnel's round, the Report once finished. Unless the session was left in
-    // another mode (SPEC §13).
-    if (want === "rounds") {
-      st().startRounds();
-      const f = st().doc?.funnel;
-      if (f && f.finished > 0 && f.round !== 5) st().setRound(5);
-    } else if (want === "grid") st().setMode("grid");
+    adoptSession(id, normalizeDoc(await PicksService.Load(id)));
     return true;
   } catch (e) {
     toast({ title: toAppError(e).message, description: toAppError(e).hint, tone: "danger" });
+    return false;
+  }
+}
+
+// ---- versions (docs/specs/project-history.md) ----
+
+// TEMPORARY: the generated service has these once the bindings are regenerated; then this cast goes.
+const picksVersionsApi = PicksService as unknown as {
+  Versions(id: string): Promise<PicksVersionInfo[] | null>;
+  RestoreVersion(id: string, versionId: string): Promise<Parameters<typeof normalizeDoc>[0]>;
+};
+
+/** A session's kept versions, newest first. */
+export async function listVersions(id: string): Promise<PicksVersionInfo[]> {
+  return (await picksVersionsApi.Versions(id)) ?? [];
+}
+
+/**
+ * Puts a version back. What is unsaved is saved first (so the current document is kept as a version too); when
+ * the session is open, the store adopts the restored document as it is (not an edit, nothing to save).
+ */
+export async function restoreVersion(id: string, versionId: string, when: number): Promise<boolean> {
+  try {
+    await flushSave();
+    const doc = normalizeDoc(await picksVersionsApi.RestoreVersion(id, versionId));
+    if (st().id === id) adoptSession(id, doc, true);
+    toast({ title: `Restored the version from ${new Date(when).toLocaleString()}`, tone: "success" });
+    return true;
+  } catch (e) {
+    toast({ title: "Couldn't restore that version", description: toAppError(e).message, tone: "danger" });
     return false;
   }
 }
@@ -108,6 +144,7 @@ export async function pickPictures(): Promise<string[]> {
 
 let timer: ReturnType<typeof setTimeout> | null = null;
 let inflight: Promise<void> = Promise.resolve();
+let failedToast = false; // one sticky "couldn't save" toast at a time, until a save works again
 
 /** Saves now when there is something unsaved. Replicas never reach this (no view mounts the autosave there). */
 export function saveNow(): Promise<void> {
@@ -121,9 +158,15 @@ export function saveNow(): Promise<void> {
     usePicks.setState({ dirty: false }); // edits during the call set it again
     try {
       await PicksService.Save(id, toWire(doc));
+      failedToast = false;
     } catch (e) {
       usePicks.setState({ dirty: true });
-      toast({ title: "Couldn't save the session", description: toAppError(e).message, tone: "danger" });
+      // Stays until dismissed: unsaved work is not something to miss. The hint says the work is kept.
+      if (!failedToast) {
+        failedToast = true;
+        const ae = toAppError(e);
+        toast({ title: "Couldn't save the session", description: [ae.message, ae.hint].filter(Boolean).join(". "), tone: "danger", duration: 0 });
+      }
     }
   });
   return inflight;

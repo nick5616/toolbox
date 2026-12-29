@@ -55,7 +55,7 @@ type Module struct {
 // New builds the module.
 func New(d Deps) *Module {
 	m := &Module{d: d}
-	m.docs = &projectdocs.Docs{Store: d.Store, Root: d.ProjectsDir, Kind: core.ProjectPicks, Summarize: summarize}
+	m.docs = &projectdocs.Docs{Store: d.Store, Root: d.ProjectsDir, Kind: core.ProjectPicks, Summarize: summarize, Loses: loses}
 	return m
 }
 
