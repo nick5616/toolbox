@@ -788,3 +788,66 @@ export interface StepOptions {
     "sheet": boolean;
     "copies": boolean;
 }
+
+/**
+ * VersionInfo is one kept version of a session.
+ */
+export interface VersionInfo {
+    "id": string;
+
+    /**
+     * Unix ms
+     */
+    "time": number;
+
+    /**
+     * auto, before-loss, before-restore, before-delete, rescue
+     */
+    "reason": string;
+    "bytes": number;
+    "summary": VersionSummary;
+}
+
+/**
+ * VersionSummary is what a kept version held, in numbers.
+ */
+export interface VersionSummary {
+    /**
+     * Rounds: liked in round 1
+     */
+    "liked1": number;
+
+    /**
+     * Rounds: good enough
+     */
+    "goodEnough": number;
+
+    /**
+     * Rounds: left after flaws
+     */
+    "survive": number;
+
+    /**
+     * Rounds: picked in the final
+     */
+    "picked": number;
+
+    /**
+     * the funnel's round on screen (0 = no funnel)
+     */
+    "round": number;
+
+    /**
+     * funnel events
+     */
+    "votes": number;
+    "elimHeats": number;
+    "elimDone": boolean;
+
+    /**
+     * pictures the ranking has placed
+     */
+    "ranked": number;
+    "pickedStates": number;
+    "rejected": number;
+}

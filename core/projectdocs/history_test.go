@@ -218,3 +218,23 @@ func TestPruneHistory(t *testing.T) {
 		t.Fatal("empty folder stays")
 	}
 }
+
+func TestRescueRunKeepsFirstLatestAndAboutOnePerMinute(t *testing.T) {
+	d, c, _ := histDocs(t)
+	for i := 0; i < 1800; i++ { // an hour of refused autosaves, one every 2 s
+		c.add(2 * time.Second)
+		d.Rescue("p1", `{"n":`+strings.Repeat("1", i%5+1)+`,"i":"`+time.Duration(i).String()+`"}`)
+	}
+	vs, _ := d.Versions("p1")
+	if len(vs) < 30 || len(vs) > 70 {
+		t.Fatalf("%d rescue versions in an hour", len(vs))
+	}
+	latest, err := d.ReadVersion("p1", vs[0].ID)
+	if err != nil || !strings.Contains(latest, `"i":"1.799µs"`) {
+		t.Fatalf("newest rescue isn't the latest document: %q %v", latest, err)
+	}
+	first, _ := d.ReadVersion("p1", vs[len(vs)-1].ID)
+	if !strings.Contains(first, `"i":"0s"`) {
+		t.Fatalf("first rescue of the run is gone: %q", first)
+	}
+}

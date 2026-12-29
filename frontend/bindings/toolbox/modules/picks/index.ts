@@ -32,5 +32,7 @@ export type {
     Rect,
     Round,
     SetReport,
-    StepOptions
+    StepOptions,
+    VersionInfo,
+    VersionSummary
 } from "./models.js";

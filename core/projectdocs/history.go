@@ -259,11 +259,31 @@ func (d *Docs) versionBeforeSave(ctx context.Context, id string, loaded *core.St
 	}
 }
 
-// Rescue keeps data (a document a save refused) as a version, without
-// throttling.
+// RescueEvery is how long a rescue version is replaced by the next one
+// rather than kept beside it, so a save that keeps failing (autosave every
+// few seconds) keeps its latest work without filling the disk.
+const RescueEvery = time.Minute
+
+// Rescue keeps data (a document a save refused) as a version. The newest
+// rescue is always the latest refused document.
 func (d *Docs) Rescue(id string, data string) {
+	prev := d.newestOf(id)
+	var prevID string
+	if prev.ok && prev.reason == ReasonRescue && d.now().UnixMilli()-prev.ms < RescueEvery.Milliseconds() {
+		if vs := listVersions(d.HistoryDir(id)); len(vs) > 0 && vs[0].Reason == ReasonRescue {
+			prevID = vs[0].ID
+		}
+	}
 	if err := d.writeVersion(id, ReasonRescue, data); err != nil {
 		slog.Warn("project history: rescue", "id", id, "err", err)
+		return
+	}
+	if prevID != "" {
+		// Keep the first rescue of a run (when the failing began) and the latest.
+		vs := listVersions(d.HistoryDir(id))
+		if len(vs) >= 3 && vs[1].ID == prevID && vs[2].Reason == ReasonRescue && prev.ms-vs[2].Time < RescueEvery.Milliseconds() {
+			_ = os.Remove(filepath.Join(d.HistoryDir(id), prevID))
+		}
 	}
 }
 

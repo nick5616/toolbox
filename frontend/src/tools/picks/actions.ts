@@ -62,15 +62,9 @@ export async function openSession(id: string): Promise<boolean> {
 
 // ---- versions (docs/specs/project-history.md) ----
 
-// TEMPORARY: the generated service has these once the bindings are regenerated; then this cast goes.
-const picksVersionsApi = PicksService as unknown as {
-  Versions(id: string): Promise<PicksVersionInfo[] | null>;
-  RestoreVersion(id: string, versionId: string): Promise<Parameters<typeof normalizeDoc>[0]>;
-};
-
 /** A session's kept versions, newest first. */
 export async function listVersions(id: string): Promise<PicksVersionInfo[]> {
-  return (await picksVersionsApi.Versions(id)) ?? [];
+  return (await PicksService.Versions(id)) ?? [];
 }
 
 /**
@@ -80,7 +74,7 @@ export async function listVersions(id: string): Promise<PicksVersionInfo[]> {
 export async function restoreVersion(id: string, versionId: string, when: number): Promise<boolean> {
   try {
     await flushSave();
-    const doc = normalizeDoc(await picksVersionsApi.RestoreVersion(id, versionId));
+    const doc = normalizeDoc(await PicksService.RestoreVersion(id, versionId));
     if (st().id === id) adoptSession(id, doc, true);
     toast({ title: `Restored the version from ${new Date(when).toLocaleString()}`, tone: "success" });
     return true;

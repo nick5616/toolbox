@@ -642,32 +642,10 @@ export type {
 } from "@bindings/modules/unwatermark/models";
 export * as PicksService from "@bindings/modules/picks/service";
 export { ElimKind as PicksElimKind, PickState, StepMode as PicksStepMode } from "@bindings/modules/picks/models";
-// TEMPORARY SHIM (project history): PicksService.Versions/RestoreVersion and these types come from the
-// bindings once the architect regenerates them. Then delete this block and export
-// `VersionInfo as PicksVersionInfo, VersionSummary as PicksVersionSummary` from the models list above,
-// and remove the cast in tools/picks/actions.ts (`picksVersionsApi`).
-export interface PicksVersionSummary {
-  liked1: number;
-  goodEnough: number;
-  survive: number;
-  picked: number;
-  round: number;
-  votes: number;
-  elimHeats: number;
-  elimDone: boolean;
-  ranked: number;
-  pickedStates: number;
-  rejected: number;
-}
-export interface PicksVersionInfo {
-  id: string;
-  time: number;
-  reason: string;
-  bytes: number;
-  summary: PicksVersionSummary;
-}
 export type {
   Doc as PicksDoc,
+  VersionInfo as PicksVersionInfo,
+  VersionSummary as PicksVersionSummary,
   ElimEntry as PicksElimEntry,
   Elimination as PicksElimination,
   ExportOptions as PicksExportOptions,

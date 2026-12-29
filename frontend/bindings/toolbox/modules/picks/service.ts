@@ -122,6 +122,14 @@ export function ReportMarkdown(id: string): $CancellablePromise<string> {
 }
 
 /**
+ * RestoreVersion puts a version back as the session's document (the current
+ * one is kept as a version first) and returns it.
+ */
+export function RestoreVersion(id: string, versionID: string): $CancellablePromise<$models.Doc> {
+    return $Call.ByID(1882307306, id, versionID);
+}
+
+/**
  * RoundsReport is the Rounds report of a session.
  */
 export function RoundsReport(id: string): $CancellablePromise<$models.FunnelReport> {
@@ -165,6 +173,14 @@ export function Suggest(id: string): $CancellablePromise<$models.Doc> {
  */
 export function Undo(id: string): $CancellablePromise<$models.Doc> {
     return $Call.ByID(1153514986, id);
+}
+
+/**
+ * Versions lists a session's kept versions, newest first (at most 200), each
+ * with what it held. Works for deleted sessions too.
+ */
+export function Versions(id: string): $CancellablePromise<$models.VersionInfo[] | null> {
+    return $Call.ByID(3768814169, id);
 }
 
 /**
