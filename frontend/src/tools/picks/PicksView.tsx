@@ -28,6 +28,7 @@ import { pathsOf } from "./Upscale";
 import { usePicks } from "./store";
 import { ShootPanel } from "./ShootPanel";
 import { StageSwitch } from "./StageSwitch";
+import { VersionsDialog, openVersionsOfOpen } from "./VersionsDialog";
 import { StoryBar } from "./Story";
 import { Start, addDraftPictures } from "./Start";
 import { picksWorkspace as ws } from "./workspace";
@@ -206,6 +207,7 @@ export default function PicksView({ moduleId }: ToolViewProps) {
           data-tip="Other sessions, regroup, or show the exports in the Library"
           items={() => [
             { id: "sessions", label: "All sessions…", icon: "images", onSelect: () => void closeToSessions() },
+            { id: "versions", label: "Versions…", icon: "history", onSelect: () => openVersionsOfOpen() },
             { id: "regroup", label: "Group the pictures again", icon: "refresh-cw", onSelect: () => void regroup() },
             { id: "lib", label: "Show Picks' files in Library", icon: "folder-open", onSelect: () => openLibrary({ moduleId: MODULE_ID }) },
           ]}
@@ -221,6 +223,7 @@ export default function PicksView({ moduleId }: ToolViewProps) {
     return (
       <ClickInHost className={styles.view}>
         <UpscaleHooks />
+        <VersionsDialog />
         <StageSwitch />
         {/* The Report's "Export picks…" opens the Export drawer. */}
         <span hidden>
@@ -233,6 +236,7 @@ export default function PicksView({ moduleId }: ToolViewProps) {
   return (
     <ClickInHost className={styles.view}>
       <UpscaleHooks />
+      <VersionsDialog />
       <StudioLayout
         header={header}
         rail={open && !narrow ? <WorkspaceRail ws={ws} panels={PANELS} summaries={summaries} /> : undefined}

@@ -4,6 +4,7 @@
  */
 import { useState } from "react";
 import { ConfirmDialog, Icon, IconButton, MenuButton, Stepper } from "@/components";
+import { openVersionsOfOpen } from "../VersionsDialog";
 import { useElementSize } from "@/lib/useElementSize";
 import type { Screen } from "../rounds";
 import { MAX_ROWS } from "../wall/layout";
@@ -109,6 +110,7 @@ export function Strip(p: StripProps) {
           { id: "all-clear", label: all[2], icon: "eraser", onSelect: () => p.onAllOnScreen("clear") },
         ]
       : []),
+    { id: "versions", label: "Versions…", icon: "history", onSelect: () => openVersionsOfOpen() },
     { id: "limits", label: "Limits: like cap and picks…", icon: "settings", onSelect: () => openLimits() },
   ];
   const openLimits = () => {
