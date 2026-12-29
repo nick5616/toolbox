@@ -1509,3 +1509,13 @@ The aim: jam out, make amazing music, move people, have a good time. The tools w
 - **Crate makes zip and tar.gz only.** RAR creation is proprietary; there is no maintained pure-Go 7z writer.
 - **Mark of the Web** (`core/motw`): downloads are marked as from the internet and Crate carries an archive's mark onto what it unpacks, so Windows SmartScreen and Office's protected view still apply.
 - **The Downloader's file mode refuses web pages** instead of scraping file-hosting sites: a link must point at the file itself.
+
+## Windows installer (2026-12-28)
+
+- **Asked for directly** ("click through a basic wizard and then have the application"). `wails3 task installer` builds the app and then `bin/Toolbox-Setup-<version>.exe` (`build/windows/installer/`: `toolbox.iss` + `make-installer.ps1`).
+- **Inno Setup 6, not the Wails NSIS template.** Inno was already on the dev box (NSIS wasn't), and it gives the uninstaller, the Settings → Apps entry, upgrades in place (fixed `AppId`) and light/dark wizards without extra scripting. The NSIS files in `build/windows/nsis/` stay as Wails generated them, unused.
+- **Per user, no administrator prompt:** `%LOCALAPPDATA%\Programs\Toolbox`, Start menu shortcut, optional desktop shortcut, "Open Toolbox now" at the end. The app's data was always per user, so a per-machine install would only add a UAC prompt.
+- **Setup and Uninstall never touch data.** They install and remove `toolbox.exe` and the uninstaller only. The Library, workspaces, settings, tool packs, caches and the WebView2 profile stay (the Wails NSIS template deleted `%APPDATA%\toolbox.exe`, which holds a WebView2 profile). Uninstall removes "Start at login" Run values that point at the copy it removes, nothing else.
+- **Never closes Toolbox itself:** if the installed copy is running, Setup and Uninstall ask the person to quit it from the tray and Retry (Restart Manager is off). A real Focus session may refuse to quit, so killing it would be wrong.
+- **WebView2** is installed with Microsoft's bootstrapper (the copy Wails ships) only when Windows has no runtime.
+- Unsigned: an installer copied from another computer or downloaded gets SmartScreen's "Windows protected your PC" (More info → Run anyway). One built here carries no Mark of the Web.

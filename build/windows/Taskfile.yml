@@ -104,6 +104,13 @@ tasks:
       FORMAT: '{{.FORMAT | default "nsis"}}'
       INSTALL_SCOPE: '{{.INSTALL_SCOPE | default "machine"}}'
 
+  installer:
+    summary: Builds the app, then the click-through installer bin/Toolbox-Setup-<version>.exe (Inno Setup 6)
+    deps:
+      - task: build
+    cmds:
+      - powershell -NoProfile -ExecutionPolicy Bypass -File "{{.ROOT_DIR}}/build/windows/installer/make-installer.ps1"
+
   generate:syso:
     summary: Generates Windows `.syso` file
     dir: build

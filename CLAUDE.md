@@ -83,6 +83,7 @@ TOOLBOX_DEVTOOLS_PORT=9222 ...  # sandbox only: WebView2 DevTools on 127.0.0.1 f
 TOOLBOX_FOCUS_DRYRUN=1 ...      # Focus Lock decides but never stops programs (set by dev:sandbox; forced by a sandbox support dir)
 wails3 dev                  # dev against the real support dir and ~/Toolbox
 wails3 build                # production binary in bin/
+wails3 task installer       # Windows: the app, then bin/Toolbox-Setup-<version>.exe (Inno Setup 6; per user, keeps all data on uninstall)
 wails3 generate bindings -clean=true -ts -i   # regenerate frontend/bindings (architect only)
 
 go build ./... && go vet ./... && go test -race ./...   # backend checks (-race needs cgo; omit on Windows without a C toolchain)

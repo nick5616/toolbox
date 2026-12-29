@@ -27,6 +27,11 @@ tasks:
     cmds:
       - task: "{{.GOOS}}:package"
 
+  installer:
+    summary: Builds the Windows installer (bin/Toolbox-Setup-<version>.exe)
+    cmds:
+      - task: windows:installer
+
   run:
     summary: Runs the application
     cmds:
