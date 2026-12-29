@@ -2,6 +2,7 @@ package picks
 
 import (
 	"context"
+	"encoding/json"
 
 	"toolbox/core"
 	"toolbox/core/projectdocs"
@@ -30,7 +31,13 @@ func (m *Module) update(ctx context.Context, id string, fn func(d *Doc) error) (
 func (m *Module) save(ctx context.Context, id string, doc Doc) (core.ProjectInfo, error) {
 	doc.Normalize()
 	if err := doc.Validate(); err != nil {
-		return core.ProjectInfo{}, err
+		// A refused save never loses the work: keep the document as a version.
+		if _, lerr := m.docs.Load(ctx, id); lerr == nil {
+			if b, merr := json.Marshal(doc); merr == nil {
+				m.docs.Rescue(id, string(b))
+			}
+		}
+		return core.ProjectInfo{}, rescued(err)
 	}
 	m.mu.Lock()
 	defer m.mu.Unlock()
