@@ -10,7 +10,9 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
 	"sync/atomic"
+	"time"
 	"unicode/utf8"
 
 	"toolbox/core"
@@ -51,6 +53,14 @@ type Docs struct {
 	Summarize Summarize
 	// Flags fills ProjectInfo.Flags (nil = none).
 	Flags func(data string) []string
+	// Loses says the new document loses work the old one had; Save then
+	// keeps the old one as a before-loss version (nil = never).
+	Loses func(old, next string) bool
+	// Now is the clock (nil = time.Now); tests set it.
+	Now func() time.Time
+
+	histMu    sync.Mutex
+	newestMem map[string]newest
 }
 
 // Dir is the project's folder (not created).
@@ -193,6 +203,7 @@ func (d *Docs) Save(ctx context.Context, id, name string, doc any) (core.Project
 	if err != nil {
 		return core.ProjectInfo{}, err
 	}
+	d.versionBeforeSave(ctx, id, loaded, data)
 	p := core.StoredProject{ID: id, Kind: d.Kind}
 	if loaded != nil {
 		p = *loaded
@@ -231,8 +242,13 @@ func (d *Docs) Duplicate(ctx context.Context, id string) (core.ProjectInfo, erro
 
 // Delete removes a project and its folder.
 func (d *Docs) Delete(ctx context.Context, id string) error {
-	if _, err := d.Load(ctx, id); err != nil {
+	old, err := d.Load(ctx, id)
+	if err != nil {
 		return err
+	}
+	// The document is kept first; if it can't be, nothing is deleted.
+	if err := d.writeVersion(id, ReasonBeforeDelete, old.Data); err != nil {
+		return fmt.Errorf("keeping the project before deleting it: %w", err)
 	}
 	if err := d.Store.DeleteProject(ctx, id); err != nil {
 		return err

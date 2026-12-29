@@ -81,6 +81,12 @@ func TestSaveUsesKindReader(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	// The first save keeps the document it replaces (one read); once a version
+	// is fresh, saves don't read the stored document at all.
+	if _, err := d.Save(ctx, info.ID, "A", doc{Paths: []string{"w"}}); err != nil {
+		t.Fatal(err)
+	}
+	ks.gets = 0
 	saved, err := d.Save(ctx, info.ID, "B", doc{Paths: []string{"x"}})
 	if err != nil || saved.Name != "B" {
 		t.Fatalf("save = %+v, %v", saved, err)
