@@ -49,6 +49,13 @@ type setter struct {
 	loved map[string][][3]float64
 	// likes are the parts she rated.
 	likes []Like
+	// full is how full each song's band is, bar by bar (by group ID).
+	full map[string]bandFill
+}
+
+type bandFill struct {
+	bars []float64
+	top  float64
 }
 
 // songLanes reads every song once.
@@ -127,33 +134,62 @@ func (s *setter) mark(src string, bar int) {
 }
 
 // take chooses where in its song a set of stems plays from: a stretch of the
-// right kind that has been used least.
-func (s *setter) take(lanes []*lane, n int, kind string, voice bool, rng *rand.Rand) (stretch, bool) {
+// right kind, as full as the section asks (want, 0 = any) and used least.
+// Every stem of the part has a say, not just the first: of forty tracks the
+// first may be one impact.
+func (s *setter) take(lanes []*lane, n int, kind string, want float64, voice bool, rng *rand.Rand) (stretch, bool) {
 	l := lanes[0]
-	list := l.stretches(n)
-	for len(list) == 0 && n > 1 {
+	var list []stretch
+	seen := map[int]bool{}
+	add := func(x stretch) {
+		if !seen[x.from] {
+			seen[x.from] = true
+			list = append(list, x)
+		}
+	}
+	for {
+		for _, y := range lanes {
+			for _, x := range y.stretches(n) {
+				add(x)
+			}
+		}
+		if len(list) > 0 || n <= 1 {
+			break
+		}
 		n /= 2
-		list = l.stretches(n)
 	}
 	// every other whole bar too, so that a long set has somewhere new to go
 	for bar := 0; float64(bar+n) <= l.length+0.5; bar += max(1, min(4, n)) {
-		if l.share(float64(bar), n) >= 0.5 {
-			list = append(list, stretch{bar, n, ""})
+		if partShare(lanes, float64(bar), n) >= 0.5 {
+			add(stretch{bar, n, sectKind(l, bar)})
 		}
 	}
 	if len(list) == 0 {
 		return stretch{}, false
 	}
-	want := map[string]string{"chorus": mash.Chorus, "drop": mash.Chorus, "everybody": mash.Chorus, "verse": mash.Verse, "answer": mash.Verse, "break": mash.Break, "open": mash.Intro, "outro": mash.Outro}[kind]
+	wanted := map[string]string{"chorus": mash.Chorus, "drop": mash.Chorus, "everybody": mash.Chorus, "verse": mash.Verse, "answer": mash.Verse, "break": mash.Break, "open": mash.Intro, "outro": mash.Outro}[kind]
+	band := s.bandOf(l)
 	best, top := list[0], math.Inf(-1)
 	for _, x := range list {
 		used := 0.0
-		for k := x.from; k < x.from+x.bars; k++ {
-			used += float64(s.used[l.id][k])
+		for _, y := range lanes {
+			for k := x.from; k < x.from+x.bars; k++ {
+				used += float64(s.used[y.id][k]) / float64(len(lanes))
+			}
 		}
-		v := 0.9*rng.Float64() - 4*used/float64(x.bars) + l.share(float64(x.from), x.bars)
-		if x.kind == want {
+		// a hook may come round again: choruses repeat
+		again := 4.0
+		if want >= 1 {
+			again = 2
+		}
+		v := 0.9*rng.Float64() - again*used/float64(x.bars) + partShare(lanes, float64(x.from), x.bars)
+		if x.kind == wanted {
 			v += 1
+		}
+		if want > 0 && len(band) > 0 {
+			// as full as the section asks: the band of a song of many tracks is
+			// thin in its breaks and full in its drops
+			v += (1 + 2*want) * fullFit(s.fullness(band, x.from, x.bars), want)
 		}
 		// a moment she saved is what the record is built around
 		for _, m := range s.loved[l.group.ID] {
@@ -184,10 +220,107 @@ func (s *setter) take(lanes []*lane, n int, kind string, voice bool, rng *rand.R
 	return best, top > -50
 }
 
+// sectKind is the kind of the song's section a bar is in.
+func sectKind(l *lane, bar int) string {
+	for _, x := range l.sects {
+		if bar >= x.Bar && bar < x.Bar+x.Len {
+			return x.Kind
+		}
+	}
+	return ""
+}
+
+// partShare is how much of a part plays over n bars from a bar, 0..1, its
+// stems weighed by how loud they are. A part is playing when its main stems
+// are, not only when every last one is.
+func partShare(lanes []*lane, from float64, n int) float64 {
+	if len(lanes) == 1 {
+		return lanes[0].share(from, n)
+	}
+	v, w := 0.0, 0.0
+	for _, l := range lanes {
+		x := math.Max(0.05, mash.StemWeight(l.track))
+		v, w = v+x*l.share(from, n), w+x
+	}
+	if w == 0 {
+		return 0
+	}
+	return math.Min(1, 2*v/w)
+}
+
+// bandOf is the band of a lane's song: every stem that isn't a voice.
+func (s *setter) bandOf(l *lane) []*lane {
+	for _, x := range s.songs {
+		if x.g.ID != l.group.ID {
+			continue
+		}
+		var out []*lane
+		for _, part := range []string{"drums", "bass", "music"} {
+			out = append(out, x.lanes[part]...)
+		}
+		if len(out) == 0 {
+			out = x.lanes["whole"]
+		}
+		return out
+	}
+	return nil
+}
+
+// fullness is how full a song's band is over n bars from a bar, against its
+// fullest stretch, 0..1.2.
+func (s *setter) fullness(band []*lane, from, n int) float64 {
+	key := band[0].group.ID
+	f, ok := s.full[key]
+	if !ok {
+		length := 0.0
+		for _, l := range band {
+			length = math.Max(length, l.length)
+		}
+		f.bars = make([]float64, int(math.Ceil(length)))
+		for _, l := range band {
+			w := mash.StemWeight(l.track)
+			for b := range f.bars {
+				if l.has(float64(b)) {
+					f.bars[b] += w
+				}
+			}
+		}
+		f.top = mash.FullTop(f.bars)
+		s.full[key] = f
+	}
+	if f.top <= 0 || n <= 0 {
+		return 0
+	}
+	v := 0.0
+	for k := from; k < from+n; k++ {
+		if k >= 0 && k < len(f.bars) {
+			v += f.bars[k]
+		}
+	}
+	return math.Min(1.2, v/float64(n)/f.top)
+}
+
+// fullFit is how well a fullness suits what is wanted, 0..1 (fuller than the
+// song's own fullest stretches costs a little).
+func fullFit(f, want float64) float64 {
+	return math.Max(0, 1-math.Abs(math.Min(1, f)-want)) - 0.5*math.Max(0, f-1)
+}
+
+// wantFull is how full a section of some energy should be.
+func wantFull(x sceneAt) float64 {
+	switch {
+	case x.hook:
+		return 1
+	case x.open || x.close:
+		return 0.5
+	}
+	return []float64{0.45, 0.7, 0.85, 1}[x.energy]
+}
+
 func newSetter(doc Document, look Lookup, p Print, songs []*setSong, id string, seed int64) *setter {
 	b := workOn(doc, p, look, seed)
 	b.p.Blocks = []arrange.Block{}
-	s := &setter{b: b, songs: songs, used: map[string]map[int]int{}, seed: seed, id: id, must: map[string][]string{}, at: map[string]int{}, now: map[string]stretch{}, heard: map[string]float64{}, likes: doc.Likes}
+	s := &setter{b: b, songs: songs, used: map[string]map[int]int{}, seed: seed, id: id, must: map[string][]string{}, at: map[string]int{}, now: map[string]stretch{}, heard: map[string]float64{}, likes: doc.Likes, full: map[string]bandFill{}}
 	for _, x := range songs {
 		for part, list := range x.lanes { // nothing in it she could stand
 			if _, out := fond(s.likes, list); out {

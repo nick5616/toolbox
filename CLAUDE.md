@@ -610,6 +610,7 @@ The main window is a **desktop** (`frontend/src/desktop/`): **Home** (every app 
 - **The craft floor** (`core/arrange/floor`) is the only judge, and it never judges shape: no check for a build, a drop, a chorus or a climax, ever. `OnPurpose` switches a promise off. Never treat the user's own exports as models of structure.
 - **Everything is seeded.** Same document and seed, same print.
 - **No generated audio**, except a drum pattern computed and played with supplied one-shots. Ask (the local model) is optional and may only suggest edits.
+- **Songs of many tracks** (Overprint): a DAW's multitrack export (≥ 3 equal-length files of one folder) is one song (`modules/overprint/session.go`), and stretches are chosen for how full they are (`mash/fill.go`: tracks playing, weighed by loudness). Never judge a part by its first stem; use `partShare`/`fullness` over all of them.
 - **Real songs never enter the repo**, a fixture, a screenshot or a test: tests use `core/arrange/fixture` (`go run ./core/arrange/fixture/gen .dev/music-fixtures`).
 - **MIDI controllers** (Jam): Web MIDI, main window only, never SysEx, asked for only when Controllers is opened or bindings exist (`wiring_midi.go`). Macs start with mouse and keyboard.
 - **Taste** (`core/arrange/taste`) is one local model in `<support>/arrange/taste.json`, shared by Horizon and Overprint, readable, pausable and resettable. One in three options ignores it. Breeding ignores it always, so the same parents and seed give the same children.

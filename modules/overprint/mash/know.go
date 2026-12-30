@@ -90,6 +90,13 @@ type song struct {
 	gaps   [][2]float64 // breaths of the lead voice, in bars
 	Sects  []Sect
 	gain   float64
+	// fill is how full the band is in each bar (StemWeight summed), fillTop
+	// its fullest
+	fill    []float64
+	fillTop float64
+	// partFill is the same for each part, partTop its fullest
+	partFill [5][]float64
+	partTop  [5]float64
 }
 
 func (s *song) sings() bool {
@@ -158,6 +165,7 @@ func know(in Song, bpm float64) *song {
 	if v := s.parts[partVoice]; len(v) > 0 {
 		s.voice(v[0])
 	}
+	s.readFill()
 	s.sections()
 	return s
 }
@@ -212,6 +220,10 @@ func (s *song) phase() int {
 		for p := range s.on {
 			if b >= 0 && b < s.bars && s.on[p][b] {
 				v[p] = 1
+				// a part of many stems changes when some of them come in
+				if top := s.partTop[p]; top > 0 && b < len(s.partFill[p]) {
+					v[p] = math.Min(1, s.partFill[p][b]/top)
+				}
 			}
 		}
 		return v
@@ -228,6 +240,11 @@ func (s *song) phase() int {
 		if b+3 < s.bars && b >= 4 {
 			d += 3 * math.Abs(mean(s.energy[b:b+4])-mean(s.energy[b-4:b]))
 			d += math.Abs(mean(s.voiced[b:b+4]) - mean(s.voiced[b-4:b]))
+		}
+		// tracks coming in or out together say exactly where (the windows above
+		// blur it over the bars either side)
+		if s.fillTop > 0 {
+			d += 4 * math.Abs(s.fill[b]-s.fill[b-1]) / s.fillTop
 		}
 		score[b%8] += math.Abs(d)
 	}

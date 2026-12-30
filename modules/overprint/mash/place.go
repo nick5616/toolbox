@@ -71,10 +71,17 @@ func (s *song) runs(n int) (out []run) {
 	return out
 }
 
+// share is how much of a part plays over n bars, 0..1: of a part with many
+// stems, how much of it against its fullest (a lone hi-hat is not the drums).
 func (s *song) share(part, bar, n int) float64 {
 	v := 0.0
 	for k := bar; k < bar+n && k < s.bars; k++ {
-		if s.on[part][k] {
+		if !s.on[part][k] {
+			continue
+		}
+		if top := s.partTop[part]; top > 0 && k < len(s.partFill[part]) {
+			v += math.Min(1, s.partFill[part][k]/top)
+		} else {
 			v++
 		}
 	}
@@ -177,6 +184,8 @@ func (m *maker) pair(sl slot) (vbar, dbar, mbar int) {
 					w = Verse
 				}
 				c += 1.1*full + 0.6*wants(b, w) - 0.5*float64(sum)/float64(n) - 20*float64(max(0, worst-2))
+				// as full as the slot asks: a song of many tracks is thin in places
+				c += 2 * fillFit(sl, s.fullness(b.bar, n))
 				switch sl.kind { // a record opens on how the song opens, and ends on how it ends
 				case Intro:
 					c -= 1.5 * float64(b.bar) / float64(s.bars)

@@ -127,6 +127,29 @@ func AddFiles(doc Document, paths []string, origin Origin) (Document, []string, 
 		}
 	}
 	changed, notes := []string{}, []string{}
+	// A multitrack export is one song, whatever its files are called.
+	var fresh []string
+	for _, p := range paths {
+		if !have[p] {
+			fresh = append(fresh, p)
+		}
+	}
+	for _, s := range sessions(fresh, origin) {
+		gi, ok := index["title:"+strings.ToLower(s.title)]
+		if !ok {
+			doc.Groups = append(doc.Groups, SongGroup{ID: newID("g"), Name: freeName(doc, s.title), Ink: nextInk(doc), Tracks: []Track{}})
+			gi = len(doc.Groups) - 1
+			index["title:"+strings.ToLower(s.title)] = gi
+		}
+		g := &doc.Groups[gi]
+		for _, p := range s.paths {
+			have[p] = true
+			g.Tracks = append(g.Tracks, Track{ID: newID("t"), Path: p, Role: s.roles[p]})
+		}
+		if !slices.Contains(changed, g.ID) {
+			changed = append(changed, g.ID)
+		}
+	}
 	sorted := slices.Clone(paths)
 	// Originals first, so their stems can find them.
 	slices.SortStableFunc(sorted, func(a, b string) int {

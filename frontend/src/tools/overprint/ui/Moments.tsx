@@ -1,8 +1,7 @@
 /** Favourite moments: stretches she saved. New prints are built around them. */
 import { ShowInFolder } from "@/blocks/show-in-folder";
 import { useLabels } from "@/lib/trackLabels";
-import { songName } from "@/lib/songName";
-import { barMs, inkHex, roleLabel, trackIndex } from "../model";
+import { barMs, inkHex, roleLabel, trackIndex, trackPart } from "../model";
 import { openPrint, useOverprint, type Session } from "../session";
 import { HearButton } from "./HearButton";
 import s from "./Overprint.module.css";
@@ -22,7 +21,7 @@ export function Moments({ session }: { session: Session }) {
         if (!at) return null;
         const from = (barMs(at.group.grid, k.bar) + at.track.offsetMs) / 1000;
         const sec = (barMs(at.group.grid, k.bar + k.bars) + at.track.offsetMs) / 1000 - from;
-        const part = names[at.track.path] || songName(at.track.path).part || roleLabel(at.track.role);
+        const part = names[at.track.path] || trackPart(at.group.tracks.map((t) => t.path), at.track.path) || roleLabel(at.track.role);
         return (
           <div key={k.id} className={s.moment} style={{ ["--ink" as string]: inkHex(at.group.ink) }}>
             <HearButton path={at.track.path} from={from} sec={sec} what={k.name} />

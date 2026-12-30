@@ -1,8 +1,20 @@
 import { describe, expect, it } from "vitest";
-import { barMs, beatsBetween, clearSpan, emptyBlock, factor, gridError, lay, ownBarAt, stretchTo, tapTempo, toggleKeepsake, type Grid, type Placed, type Print } from "./model";
+import { barMs, beatsBetween, clearSpan, emptyBlock, factor, gridError, lay, ownBarAt, stretchTo, tapTempo, toggleKeepsake, trackPart, type Grid, type Placed, type Print } from "./model";
 import { emptyDoc } from "./session";
 
 const grid = (bpm: number, firstMs = 0): Grid => ({ bpm, firstMs, steady: true, barsMs: null, confirmed: false, confidence: 1, medianErrMs: 0, problem: "" });
+
+describe("track names", () => {
+  const dir = "/music/export/";
+  const export_ = ["Proj_2", "Proj_2_01_FX_Impact", "Proj_2_Insert 3", "Proj_2_AB1 Closed Hihat 1"].map((n) => `${dir}${n}.wav`);
+  it("names a DAW export's tracks by what follows the song's name", () => {
+    expect(export_.map((p) => trackPart(export_, p))).toEqual(["", "01 FX Impact", "Insert 3", "AB1 Closed Hihat 1"]);
+  });
+  it("keeps a splitter's own part names", () => {
+    const split = ["Song (Vocals)", "Song (Drums)", "Song (Bass)", "Song (Other)"].map((n) => `${dir}${n}.wav`);
+    expect(split.map((p) => trackPart(split, p))).toEqual(["Vocals", "Drums", "Bass", "Other"]);
+  });
+});
 
 describe("overprint model", () => {
   it("counts half and double time without stretching", () => {

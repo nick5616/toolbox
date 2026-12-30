@@ -469,8 +469,8 @@ func (s *setter) mend(x sceneAt, sec arrange.Section, rng *rand.Rand, rec *mash.
 				if len(lanes) == 0 {
 					continue
 				}
-				spot, ok := s.take(lanes, n, "", part == "voice", rng)
-				if !ok || lanes[0].share(float64(spot.from), spot.bars) < 0.99 {
+				spot, ok := s.take(lanes, n, "", 0, part == "voice", rng)
+				if !ok || partShare(lanes, float64(spot.from), spot.bars) < 0.99 {
 					continue
 				}
 				spot.bars = min(spot.bars, n)
@@ -613,7 +613,11 @@ func (s *setter) lay(song *setSong, part, kind string, at, bars, gain float64, x
 		}
 		spot, ok := s.now[where]
 		if !ok {
-			if spot, ok = s.next(lanes, key, n, kind, part == "voice", rng); !ok {
+			want := 0.0
+			if part != "voice" {
+				want = wantFull(x)
+			}
+			if spot, ok = s.next(lanes, key, n, kind, want, part == "voice", rng); !ok {
 				return
 			}
 			spot.bars = min(spot.bars, n)
@@ -661,8 +665,9 @@ func (s *setter) put(lanes []*lane, spot stretch, part string, at, end, gain flo
 }
 
 // next is where a part goes on: straight on from where it was when there is
-// still music there, else (and for a hook) the best place not heard yet.
-func (s *setter) next(lanes []*lane, key string, n int, kind string, voice bool, rng *rand.Rand) (stretch, bool) {
+// still music there and it is about as full as asked, else (and for a hook)
+// the best place not heard yet.
+func (s *setter) next(lanes []*lane, key string, n int, kind string, want float64, voice bool, rng *rand.Rand) (stretch, bool) {
 	l := lanes[0]
 	if at, ok := s.at[key]; ok && kind != mash.Chorus && float64(at+n) <= l.length+0.5 {
 		fresh := 0
@@ -672,10 +677,14 @@ func (s *setter) next(lanes []*lane, key string, n int, kind string, voice bool,
 			}
 		}
 		like, no := liked(s.likes, l, float64(at), float64(n))
-		if l.share(float64(at), n) >= 0.6 && fresh >= n/2 && !no && like > -0.4 {
+		fits := true
+		if band := s.bandOf(l); want > 0 && len(band) > 0 {
+			fits = math.Abs(math.Min(1, s.fullness(band, at, n))-want) < 0.3
+		}
+		if partShare(lanes, float64(at), n) >= 0.6 && fresh >= n/2 && !no && like > -0.4 && fits {
 			return stretch{at, n, kind}, true
 		}
 	}
-	want := map[string]string{mash.Chorus: "chorus", mash.Verse: "verse"}[kind]
-	return s.take(lanes, n, want, voice, rng)
+	wanted := map[string]string{mash.Chorus: "chorus", mash.Verse: "verse"}[kind]
+	return s.take(lanes, n, wanted, want, voice, rng)
 }

@@ -10,7 +10,7 @@ import { AUDIO_EXTS } from "../files";
 import { useCovers } from "@/lib/covers";
 import { coverOf } from "./usePressPrint";
 import { firstPhrase } from "../known";
-import { barMs, baseName, INK_IDS, inkHex, inkName, ROLES, type Group, type Study } from "../model";
+import { barMs, baseName, INK_IDS, inkHex, inkName, ROLES, trackPart, type Group, type Study } from "../model";
 import { useOverprint, type Session } from "../session";
 import { OverprintService } from "@/lib/api";
 import { hear } from "../hear";
@@ -182,6 +182,7 @@ function SongCard({ group: g, session }: { group: Group; session: Session }) {
   const bad = g.tracks.filter((t) => unreadable.includes(t.path)).length;
   const heard = g.tracks.every((t) => studies.get(t.id)?.heard || studies.get(t.id)?.missing);
   const canSplit = !bad && g.tracks.length === 1 && g.tracks[0]!.role === "full-mix";
+  const paths = g.tracks.map((t) => t.path);
 
   const drop = (e: DragEvent) => {
     const id = e.dataTransfer.getData(DRAG);
@@ -240,9 +241,9 @@ function SongCard({ group: g, session }: { group: Group; session: Session }) {
               e.dataTransfer.effectAllowed = "move";
             }}
           >
-            <HearButton path={t.path} from={firstSoundSec(studies.get(t.id), g, t.offsetMs)} what={`${songName(t.path).part || "the whole song"}, ${g.name}`} />
+            <HearButton path={t.path} from={firstSoundSec(studies.get(t.id), g, t.offsetMs)} what={`${trackPart(paths, t.path) || "the whole song"}, ${g.name}`} />
             <span className={s.fileName}>
-              <TrackName path={t.path} own={songName(t.path).part || "Whole song"} />
+              <TrackName path={t.path} own={trackPart(paths, t.path) || "Whole song"} />
               {studies.get(t.id)?.missing ? " (missing)" : unreadable.includes(t.path) ? " (unreadable)" : ""}
             </span>
             <select className={`${s.field} ${s.select}`} aria-label={`Role of ${baseName(t.path)}`} value={t.role} onChange={(e) => session.editTrack(t.id, { role: e.target.value })}>

@@ -6,6 +6,7 @@
  */
 import type { PressLaneKind, PressPrint } from "@/blocks/looks/press";
 import { clearSpan, moveBlocks, trimEnd, uidFor } from "./edit";
+import { songName } from "@/lib/songName";
 import { INKS, layoutFor } from "@/blocks/looks/press";
 import type { Block, Break, Grid, Section } from "@bindings/core/arrange/models";
 import type { Document, Fragment, Print as RawPrint, LaneMix, Shift, Sound, SongGroup, PrintSong, Track, TrackStudy, Tune, Twist } from "@bindings/modules/overprint/models";
@@ -342,6 +343,35 @@ export function tapTempo(taps: readonly number[]): number | null {
 export const clock = (sec: number): string => `${Math.floor(Math.max(0, sec) / 60)}:${String(Math.floor(Math.max(0, sec) % 60)).padStart(2, "0")}`;
 
 export const baseName = (p: string): string => p.split(/[\\/]/).pop() ?? p;
+
+const stemOf = (p: string): string => baseName(p).replace(/\.[^.]+$/, "");
+const tidy = (s: string): string => s.replace(/_/g, " ").replace(/\s+/g, " ").replace(/^[\s.-]+|[\s.-]+$/g, "");
+
+/**
+ * A track's own name ("" = the whole song). A splitter names it ("Song (Drums)"); a DAW's export
+ * of every mixer track names the song first and the track after it ("Song_2_Insert 3"), so of
+ * three or more files the words they all start with are the song's and the rest is the track's.
+ */
+export function trackPart(paths: readonly string[], path: string): string {
+  const own = songName(path).part;
+  if (paths.length < 3) return own;
+  const stems = paths.map(stemOf);
+  const me = stemOf(path);
+  // the export's mix is named as every other track begins
+  const starts = (y: string, x: string) => y.length > x.length && y.slice(0, x.length).toLowerCase() === x.toLowerCase();
+  const rest = stems.filter((x) => !stems.every((y) => y === x || starts(y, x)));
+  if (!rest.includes(me)) return own;
+  let prefix = rest[0] ?? "";
+  for (const x of rest) {
+    let n = 0;
+    while (n < prefix.length && n < x.length && prefix[n]!.toLowerCase() === x[n]!.toLowerCase()) n++;
+    prefix = prefix.slice(0, n);
+  }
+  const cut = Math.max(...["_", "-", " ", "."].map((c) => prefix.lastIndexOf(c)));
+  const part = cut < 0 ? "" : tidy(me.slice(cut + 1));
+  if (!/\p{L}/u.test(part)) return own;
+  return own && own.length <= part.length ? own : part;
+}
 
 /** A track nothing was changed on. */
 export const PLAIN_MIX = { gainDb: 0, groove: "", presence: null, effects: null, key: "", semitones: 0, voice: "", tone: 0 };
